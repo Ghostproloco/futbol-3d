@@ -58,6 +58,9 @@ export function setupControls(cb) {
   bindBtn('b-sprint', () => { input.sprintBtn = true; sprintAt = performance.now(); }, () => { input.sprintBtn = false; if (performance.now() - sprintAt < 200) cb.action('skill'); });
 }
 
+// Stick virtual (pruebas y entrenamiento guiado): mismo camino que el joystick táctil
+export function setStick(x, z) { joy.x = x; joy.y = z; }
+
 // Se llama una vez por paso de simulación: combina joystick y teclado en una dirección de módulo <= 1
 export function readInput() {
   let x = joy.x, z = joy.y;
