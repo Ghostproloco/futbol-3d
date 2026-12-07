@@ -10,7 +10,8 @@
     "test:scenarios": "node tests/scenarios.cjs",
     "test:touch": "node tests/touch.cjs",
     "test:camera": "node tests/camera.cjs",
-    "test:attack": "node tests/attack.cjs"
+    "test:attack": "node tests/attack.cjs",
+    "test:reception": "node tests/reception.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

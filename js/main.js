@@ -356,7 +356,7 @@ function action(kind, on) {
   // Primer toque: si el balón viene hacia el jugador controlado (pase de un compañero), pulsar PASE o AL HUECO lo
   // deja preparado y sale al controlar, sin pararse (pared, combinaciones rápidas). Dirección: el stick al controlar.
   const incoming = !ball.owner && ball.target === ctrl && ball.last === ctrl.team;
-  if (incoming && (kind === 'passDown' || (kind === 'long' && on))) { firstTime = { p: ctrl, kind: kind === 'long' ? 'through' : 'pass', t: 1.6 }; return; }
+  if (incoming && (kind === 'passDown' || (kind === 'long' && on))) { readInput(); firstTime = { p: ctrl, kind: kind === 'long' ? 'through' : 'pass', t: 1.6, dir: Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : null }; return; }
   if (incoming && kind === 'shootDown') { firstTime = { p: ctrl, kind: 'shot', t: 1.6, held: 0 }; return; }   // remate de primeras (antes: entrada a un balón de un compañero)
   if (kind === 'shootUp' && firstTime && firstTime.kind === 'shot') { firstTime.pow = Math.max(0.3, Math.min(1, 0.3 + firstTime.held * 1.25)); return; }
   if (kind === 'passUp' && firstTime) return;
@@ -1501,7 +1501,8 @@ function update(dt) {
 
   if (firstTime) {
     const f = firstTime; f.t -= dt; if (f.kind === 'shot' && f.pow == null) f.held += dt;
-    if (ball.owner === f.p && f.p === ctrl && state === 'play') { firstTime = null; logEvent('first_time', { by: f.p.name, kind: f.kind }); if (f.kind === 'through') doThrough(f.p, inputDir(f.p)); else if (f.kind === 'shot') { readInput(); doShot(f.p, f.pow ?? Math.min(1, 0.3 + f.held * 1.25), input.z); } else doPass(f.p, inputDir(f.p), false); }
+    if (ball.owner === f.p && f.p === ctrl && state === 'play') { firstTime = null; logEvent('first_time', { by: f.p.name, kind: f.kind }); const fd = (readInput(), Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : f.dir || inputDir(f.p));   // stick al controlar o, si ya lo soltó, el apuntado al pulsar
+      if (f.kind === 'through') doThrough(f.p, fd); else if (f.kind === 'shot') { readInput(); doShot(f.p, f.pow ?? Math.min(1, 0.3 + f.held * 1.25), input.z); } else doPass(f.p, fd, false); }
     else if (f.t <= 0 || f.p !== ctrl || ball.owner || ball.target !== f.p) firstTime = null;
   }
   if (shootHeld) { shootPow = Math.min(1, shootPow + dt * 1.25); }
@@ -1750,6 +1751,9 @@ function ballContacts(a) {
     if (o && p.team === o.team) continue;
     const prepared = p === ball.target && !o;
     const c = o ? (bodyContact(p, a, b, -0.15)) : bodyContact(p, a, b, prepared ? 0.25 : 0);
+    // un compañero que no es el destino deja pasar un balón aéreo de su equipo con el cuerpo (se aparta); de cabeza
+    // sí puede rematar un centro. Antes el delantero del primer palo desviaba el centro dirigido al del segundo.
+    if (c && !o && c.zone !== 'head' && ball.y > 0.5 && ball.last === p.team && ball.target && ball.target !== p && ball.target.team === p.team) continue;
     if (c && (!first || c.t < first.c.t)) first = { p, c };
   }
   if (!first) return;
@@ -1884,6 +1888,9 @@ function autoSwitch() {
   if (autoplay) { ctrl = null; return; }
   if (!ctrl || !players.includes(ctrl)) { ctrl = null; switchPlayer(); return; }
   if (ball.owner && ball.owner.team === 0) return;
+  // pase propio en el aire: el controlado sigue siendo el receptor hasta que llegue (antes, en pases de más de 18 m con
+  // el stick suelto, el control volvía al pasador a mitad de vuelo y el receptor quedaba sin asistencia)
+  if (!ball.owner && ball.target && ball.target.team === 0 && ctrl === ball.target) return;
   if (switchLock > 0) return;
   const dc = Math.hypot(ctrl.x - ball.x, ctrl.z - ball.z);
   if (dc < 18 || Math.hypot(input.x, input.z) > 0.2) return;
