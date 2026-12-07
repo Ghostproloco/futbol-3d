@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0b3d1e">
+<meta name="theme-color" content="#0a1018">
 <title>Golazo Liga</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -17,6 +17,7 @@
   <div id="tag" class="hide"><b></b><i></i></div>
   <div id="joy"><div id="jbase"><div id="knob"></div></div></div>
   <div id="btns">
+    <button id="b-cross" class="b cross"><span>CENTRO</span></button>
     <button id="b-long" class="b blue"><span>CENTRO</span></button>
     <button id="b-pass" class="b green"><span>PASE</span><i id="ppw"></i></button>
     <button id="b-shoot" class="b red"><span>TIRO</span><i id="pw"></i></button>
@@ -27,17 +28,31 @@
 </div>
 
 <div id="home" class="screen menu2">
-  <header class="topbar"><div class="logo">Golazo <span>Liga</span></div>
-    <div class="tbr"><span class="coins" id="mycoinsm"></span><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div></header>
-  <div class="tiles">
-    <button class="tile hero" id="t-quick"><small>JUGAR</small><b>Partido rápido</b><i>96 clubes · 5 grandes ligas</i></button>
-    <button class="tile mine" id="mybtn"><small>MODO</small><b>Mi Equipo</b><i id="t-my-sub"></i></button>
-    <button class="tile t-packs" id="t-packs"><small>ABRIR</small><b>Sobres</b></button>
-    <button class="tile t-market" id="t-market"><small>FICHAJES</small><b>Mercado</b></button>
-    <button class="tile" id="t-names"><small>EDITAR</small><b>Plantillas y nombres</b></button>
-    <button class="tile" id="t-music"><small>SONIDO</small><b>Mi música</b><i id="t-mus-sub"></i></button>
-  </div>
-  <p class="foot">Versión de prueba con nombres reales · Toca la pantalla para que suene tu música.</p>
+  <header class="topbar homebar">
+    <div class="brand"><span class="brandmark">G<span class="arrow-icon" aria-hidden="true"></span></span><div class="logo">GOLAZO <span>LIGA</span><small>THE BEAUTIFUL GAME</small></div></div>
+    <nav class="homenav" aria-label="Menú principal"><span class="active">Jugar</span><button data-go="mym">Mi club</button><button data-go="namem">Plantillas</button></nav>
+    <div class="tbr"><span class="coinicon" aria-hidden="true">◈</span><span class="coins" id="mycoinsm"></span><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div>
+  </header>
+  <main class="homebody">
+    <section class="matchday">
+      <div class="hero-copy"><span class="eyebrow"><i></i> MATCHDAY / TEMPORADA 26–27</span><h1>EL PARTIDO<br>ES <em>TUYO.</em></h1>
+        <p>Encuentra el espacio. Crea la jugada.<br>Haz que cada toque cuente.</p>
+        <button id="t-quick" class="playnow">Jugar partido <span class="arrow-icon" aria-hidden="true"></span></button>
+        <div class="hero-meta"><b>96</b> clubes <span></span><b>5</b> ligas <span></span><b>11v11</b></div>
+      </div>
+      <div class="hero-art" aria-hidden="true"><div class="orbit"></div><span class="outline-year">26</span><span class="art-label">PASIÓN POR EL JUEGO.</span></div>
+      <div class="featured"><span class="eyebrow">EN EL FOCO</span><div><img id="featured-home" alt=""><b id="featured-vs">VS</b><img id="featured-away" alt=""></div><small id="featured-names"></small></div>
+    </section>
+    <div class="section-label"><span>TU FÚTBOL, A TU MANERA</span><span>EXPLORA LOS MODOS ↘</span></div>
+    <section class="mode-grid" aria-label="Modos de juego">
+      <button class="mode-card club-mode" id="mybtn"><span class="mode-icon">◈</span><small>CONSTRUYE TU LEGADO</small><b>Mi Equipo <span class="arrow-icon" aria-hidden="true"></span></b><i id="t-my-sub"></i></button>
+      <button class="mode-card" id="t-packs"><span class="mode-icon">▱</span><small>EL PRÓXIMO FICHAJE</small><b>Sobres <span class="arrow-icon" aria-hidden="true"></span></b><i>Descubre tu próxima estrella</i></button>
+      <button class="mode-card" id="t-market"><span class="mode-icon">⇄</span><small>REFUERZA TU ONCE</small><b>Mercado <span class="arrow-icon" aria-hidden="true"></span></b><i>El talento marca la diferencia</i></button>
+      <button class="mode-card" id="t-names"><span class="mode-icon">☷</span><small>DALE TU IDENTIDAD</small><b>Plantillas <span class="arrow-icon" aria-hidden="true"></span></b><i>Clubes, jugadores y apariencia</i></button>
+      <button class="mode-card" id="t-music"><span class="mode-icon">♫</span><small>PONLE TU RITMO</small><b>Mi música <span class="arrow-icon" aria-hidden="true"></span></b><i id="t-mus-sub"></i></button>
+    </section>
+  </main>
+  <footer class="homefooter"><span><i></i> JUEGA A TU MANERA</span><span>GOLAZO LIGA <b> / </b> MATCHDAY EDITION</span></footer>
 </div>
 
 <div id="menu" class="screen menu2 hide">
@@ -78,10 +93,11 @@
       <div class="pmvs" id="pmvs"></div>
       <small>Dificultad</small>
       <div class="diff" id="diff"><button data-d="0">Fácil</button><button data-d="1" class="on">Normal</button><button data-d="2">Difícil</button></div>
+      <div class="match-options"><label>Plan de juego<select id="tactic"><option value="balanced">Equilibrado</option><option value="possession">Posesión</option><option value="counter">Contraataque</option></select></label><label>Cámara<select id="camera-mode"><option value="broadcast">Retransmisión</option><option value="tactical">Táctica</option><option value="close">Cercana</option></select></label></div>
       <small>Duración</small>
       <div class="diff" id="dur"><button data-m="3">3 min</button><button data-m="4" class="on">4 min</button><button data-m="6">6 min</button><button data-m="8">8 min</button></div>
-      <button id="kickoff" class="cta">¡A jugar!</button>
-      <p class="help">PASE: toque corto, mantén = largo · AL HUECO · TIRO: mantén para cargar · SPRINT: toque = regate</p>
+      <button id="kickoff" class="cta">Entrar al estadio ↗</button>
+      <p class="help">CENTRO por alto · AL HUECO al espacio · TIRO: mantén para cargar · SPRINT: toque para regatear, mantén para correr.</p>
     </div>
     <div class="lineup" id="lu1"></div>
   </div>
@@ -95,7 +111,7 @@
     <div class="setrow"><span>Música en los menús</span><button id="o-mus" class="tog"></button></div>
     <div class="setrow"><span>Música durante el partido</span><button id="o-musm" class="tog"></button></div>
     <p class="help">Controles: PASE (toque corto, mantener = largo) · AL HUECO · TIRO (mantener para cargar) · SPRINT (mantener; toque con balón = regate).
-    En defensa: CAMBIO, ENTRADA y PRESIÓN. Cambios desde la pausa. Teclado: flechas · J pase · K tiro · L hueco · Shift sprint.</p>
+    En defensa: CAMBIO, ENTRADA y PRESIÓN. Cambios desde la pausa. Teclado: flechas o WASD · J pase/cambio · K tiro/entrada · L hueco/presión · I centro/contener · Shift sprint.</p>
   </div>
 </div>
 

@@ -3,7 +3,7 @@
 // aspecto (piel, pelo, color de pelo, barba, altura y complexión). Animaciones procedurales por capas.
 import * as THREE from '../lib/three.module.min.js';
 
-const L = c => new THREE.MeshLambertMaterial({ color: c });
+const L = c => new THREE.MeshStandardMaterial({ color: c,roughness:0.92,metalness:0 });
 export const SKIN_TONES = [0xf6d3b3, 0xeec39c, 0xe0ac82, 0xc98f62, 0xa8714a, 0x8a5636, 0x6b3f26, 0x4a2a19];
 export const HAIR_COLORS = [0x15100a, 0x3b2412, 0x6b4423, 0xc9a35a, 0xe8d29a, 0x8c3b1c, 0xdedede];
 export const HAIR_NAMES = ['Corto', 'Rapado', 'Afro', 'Melena', 'Moño', 'Cresta', 'Rizos', 'Calvo', 'Trenzas', 'Tupé'];
@@ -21,11 +21,11 @@ const G = {
   neck: new THREE.CylinderGeometry(0.05, 0.06, 0.13, 8).translate(0, 0.06, 0),
   head: new THREE.SphereGeometry(0.115, 16, 12),
   jaw: new THREE.SphereGeometry(0.085, 10, 8, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
-  nose: new THREE.ConeGeometry(0.02, 0.05, 6).rotateZ(-Math.PI / 2),
-  ear: new THREE.SphereGeometry(0.027, 6, 5),
-  eye: new THREE.SphereGeometry(0.014, 6, 5),
-  eyeW: new THREE.SphereGeometry(0.021, 6, 5),
-  brow: new THREE.BoxGeometry(0.012, 0.011, 0.045),
+  nose: new THREE.ConeGeometry(0.014, 0.028, 6).rotateZ(-Math.PI / 2),
+  ear: new THREE.SphereGeometry(0.02, 6, 5),
+  eye: new THREE.SphereGeometry(0.008, 6, 5),
+  eyeW: new THREE.SphereGeometry(0.015, 6, 5),
+  brow: new THREE.BoxGeometry(0.01, 0.007, 0.036),
   mouth: new THREE.BoxGeometry(0.01, 0.01, 0.05),
   hairShort: new THREE.SphereGeometry(0.124, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
   hairBuzz: new THREE.SphereGeometry(0.118, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.42),
@@ -82,6 +82,7 @@ function kitTexture(kit, num, gk) {
   g.font = '900 20px system-ui,sans-serif'; g.lineWidth = 3;
   g.strokeText(String(num), 44, 38); g.fillText(String(num), 44, 38);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  t.userData.kitKey=key; t.userData.refs=0;
   return (kitCache[key] = t);
 }
 const matCache = {};
@@ -93,7 +94,7 @@ export function buildPlayer(info) {
   const shirt = mat(info.gk ? kit.gk : kit.c1), sleeve = mat(info.gk ? kit.gk : kit.pattern === 'sleeves' ? kit.c2 : kit.c1);
   const shortsM = mat(info.gk ? '#1a1a1a' : kit.shorts), sock = mat(info.gk ? '#1a1a1a' : kit.socks);
   const skin = SKIN[(info.skin ?? 1) % SKIN.length], hair = HAIR[(info.hairCol ?? 0) % HAIR.length];
-  const kitM = new THREE.MeshLambertMaterial({ map: kitTexture(kit, info.num, info.gk ? kit.gk : null) });
+  const kitM = new THREE.MeshStandardMaterial({ roughness:0.95, map: kitTexture(kit, info.num, info.gk ? kit.gk : null) });
   const detail = [];                                     // piezas pequeñas que se ocultan de lejos
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);        // raíz del cuerpo: saltos, caídas y estiradas
@@ -105,10 +106,10 @@ export function buildPlayer(info) {
   add(G.pelvis, shortsM, 0, 0, 0, pelvis).scale.set(0.72, 1, build);
   // columna en dos tramos: abdomen (spine) y pecho (upper)
   const spine = grp(0, 0.06, 0, pelvis);
-  const kitM2 = new THREE.MeshLambertMaterial({ map: kitTexture(kit, '', info.gk ? kit.gk : null) });
-  add(G.abdomen, [kitM2, shirt, shirt], 0, 0, 0, spine).scale.set(0.62, 1, build);
+  const kitM2 = new THREE.MeshStandardMaterial({ roughness:0.95, map: kitTexture(kit, '', info.gk ? kit.gk : null) });
+  add(G.abdomen, kitM2, 0, 0, 0, spine).scale.set(0.62, 1, build);
   const upper = grp(0, 0.24, 0, spine);
-  add(G.chest, [kitM, shirt, shirt], 0, 0, 0, upper).scale.set(0.66, 1, build);
+  add(G.chest, kitM, 0, 0, 0, upper).scale.set(0.66, 1, build);
   add(G.shoulder, sleeve, 0, 0.3, -0.2 * build, upper); add(G.shoulder, sleeve, 0, 0.3, 0.2 * build, upper);
   const neck = grp(0, 0.34, 0, upper);
   add(G.neck, skin, 0, 0, 0, neck);
@@ -169,7 +170,8 @@ export function buildPlayer(info) {
   }
   const sc = info.height || (0.95 + ((info.num * 13 + (info.skin || 0) * 7) % 11) / 100);
   root.scale.setScalar(sc);
-  return { g: root, body, pelvis, spine, upper, neck, head, legs, knees, feet, toes, arms, elbows, wrists, fingers, fingers2, thumbs, detail, _joints: null, _pv: null, _det: undefined };
+  kitM.map.userData.refs++; kitM2.map.userData.refs++;
+  return { ownedMaterials: [kitM,kitM2], g: root, body, pelvis, spine, upper, neck, head, legs, knees, feet, toes, arms, elbows, wrists, fingers, fingers2, thumbs, detail, _joints: null, _pv: null, _det: undefined };
 }
 
 const ease = (k) => k * k * (3 - 2 * k);
@@ -250,6 +252,11 @@ export function animate(p, t, dt = 1 / 60) {
   const yaw = clampN(p.lookYaw || 0, -1.2, 1.2);
   p.neck.rotation.y = yaw * 0.4; p.head.rotation.set(0, yaw * 0.6, (p.lookPitch || 0) - (u.rotation.z + sn.rotation.z) * 0.5);
 
+  // Cushion an incoming pass with the inside of the receiving foot.
+  if(p.controlT > 0 && !(p.kickT>0) && !(p.passT>0) && !p.holdBall) {
+    hr.rotation.z=0.25; kr.rotation.z=-0.65; fr.rotation.y=-0.7;
+    kl.rotation.z=-0.3; sn.rotation.z=-0.06; el.rotation.z=er.rotation.z=0.5;
+  }
   // Acciones
   if (p.kickT > 0) {                        // chut: armado, golpeo con el empeine y seguimiento
     const k = 1 - p.kickT / 0.32;
@@ -344,14 +351,14 @@ export function animate(p, t, dt = 1 / 60) {
   al.rotation.x = -al.rotation.x; ar.rotation.x = -ar.rotation.x;
   const open = gkPose || p.diveT > 0 || p.catchT > 0 ? 1 : 0;
   hand(p, 0, curl, open); hand(p, 1, curl, open);
-  blendPose(p);
+  blendPose(p,dt);
 }
 // Transiciones suaves: cada articulación se acerca a la pose nueva en vez de saltar
 const JOINTS = p => [p.body, p.pelvis, p.spine, p.upper, p.neck, ...p.legs, ...p.knees, ...p.feet, ...p.toes, ...p.arms, ...p.elbows, ...p.wrists];
-function blendPose(p) {
+function blendPose(p,dt) {
   const js = p._joints || (p._joints = JOINTS(p)), n = js.length * 3;
   const fast = p.kickT > 0 || p.passT > 0 || p.diveT > 0 || p.headT > 0 || p.slideT > 0 || p.gkThrowT > 0 || p.throwT > 0 || p.skillT > 0;
-  const a = fast ? 0.6 : 0.32;
+  const a = 1-Math.exp(-dt*(fast ? 45 : 23));
   if (!p._pv || p._pv.length !== n + 1) {
     p._pv = new Float32Array(n + 1);
     js.forEach((j, i) => { p._pv[i * 3] = j.rotation.x; p._pv[i * 3 + 1] = j.rotation.y; p._pv[i * 3 + 2] = j.rotation.z; });
@@ -362,7 +369,22 @@ function blendPose(p) {
     const r = j.rotation;
     r.x = v[i * 3] += (r.x - v[i * 3]) * a; r.y = v[i * 3 + 1] += (r.y - v[i * 3 + 1]) * a; r.z = v[i * 3 + 2] += (r.z - v[i * 3 + 2]) * a;
   });
-  p.body.position.y = v[n] += (p.body.position.y - v[n]) * (fast ? 0.6 : 0.35);
+  p.body.position.y = v[n] += (p.body.position.y - v[n]) * a;
 }
 // Detalle (cara, dedos, rodilleras) sólo para los jugadores cerca de la cámara
 export function setDetail(p, on) { if (p._det === on) return; p._det = on; for (const o of p.detail) o.visible = on; }
+
+// Release only per-player resources: skeleton geometries and colour materials are shared.
+export function releasePlayer(p) {
+  for(const material of p.ownedMaterials || []) {
+    const texture=material.map;
+    if(texture && --texture.userData.refs <= 0) { delete kitCache[texture.userData.kitKey]; texture.dispose(); }
+    material.dispose();
+  }
+  p.ownedMaterials=[];
+}
+
+export function modelResources() {
+  const textures=Object.values(kitCache);
+  return { kitTextures:textures.length, materialReferences:textures.reduce((n,t)=>n+t.userData.refs,0) };
+}
