@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b3d1e">
+<title>Golazo Liga</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hide">
+  <div id="score"><span class="tm home">HAL</span><b id="sc">0 - 0</b><span class="tm away">TOR</span><i id="clock">0'</i></div>
+  <button id="pause" aria-label="Pausa">II</button>
+  <canvas id="radar" width="210" height="136"></canvas>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="b-long" class="b blue"><span>CENTRO</span></button>
+    <button id="b-pass" class="b green"><span>PASE</span></button>
+    <button id="b-shoot" class="b red"><span>TIRO</span><i id="pw"></i></button>
+    <button id="b-sprint" class="b gray"><span>SPRINT</span></button>
+  </div>
+  <div id="banner"></div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="card">
+    <h1>Golazo<span>Liga</span></h1>
+    <p class="sub">Halcones FC vs Tormenta CF · prototipo</p>
+    <div class="diff" id="diff">
+      <button data-d="0">Fácil</button><button data-d="1" class="on">Normal</button><button data-d="2">Difícil</button>
+    </div>
+    <button id="play" class="cta">Jugar partido</button>
+    <p class="help">Móvil: joystick a la izquierda, botones a la derecha. Mantén TIRO para cargar fuerza.<br>
+    Teclado: flechas/WASD · J pase · K tiro · L centro · Shift sprint · en defensa J cambia, K entrada.</p>
+  </div>
+</div>
+
+<div id="pausem" class="screen hide"><div class="card">
+  <h2>Pausa</h2>
+  <button id="resume" class="cta">Seguir</button>
+  <button id="quit" class="cta ghost">Salir al menú</button>
+</div></div>
+
+<div id="endm" class="screen hide"><div class="card">
+  <h2>Final del partido</h2>
+  <p id="final" class="final"></p>
+  <button id="again" class="cta">Otra vez</button>
+  <button id="tomenu" class="cta ghost">Menú</button>
+</div></div>
+
+<div id="rotate"><div>Gira el teléfono<br><small>Se juega en horizontal</small></div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
