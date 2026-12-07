@@ -39,6 +39,9 @@ export function judge(dr, c) {
       const m = c.memo || {}, hit = events.some(e => e.type === 'save' || e.type === 'claim' || (e.type === 'deflect' && def.some(p => p.name === e.who)));
       if (hit && m.saveT == null) m.saveT = t;
       if (m.saveT != null && t - m.saveT > 2.5 && !ours) return ko('Parada del portero');
+      // tiro que no entra ni lo para nadie (fuera por poco no sale de banda si rebota): a los 4 s sin balón, fallo
+      if (m.shotT == null && events.some(e => e.type === 'shot')) m.shotT = t;
+      if (m.shotT != null && t - m.shotT > 4 && !ours) return ko('Sin gol');
       break;
     }
     case 'robo':

@@ -327,7 +327,8 @@ remate de primeras.
 **Entrenamiento** (menú → Entrenamiento): 6 ejercicios (conducción, pase y recepción, pase al hueco, centro y remate,
 tiro, defensa). Es `setupSituation` del partido: mismos jugadores, física, IA, reglas y controles; sólo se quitan los
 demás jugadores y se para el reloj. `js/training.js` juzga cada intento leyendo lo que pasa (gol, robo, pase cortado,
-balón fuera, tiempo); una falta a favor no cuenta. El intento se repite solo; ↻ o la tecla R lo repiten cuando quieras.
+balón fuera, tiempo; en tiro y centro, 4 s después del tiro sin gol, p. ej. al poste y el rechace queda suelto); una falta
+a favor no cuenta. El intento se repite solo; ↻ o la tecla R lo repiten cuando quieras.
 `tests/training.cjs`: cada ejercicio jugado bien sale alguna vez y quedarse quieto casi nunca (p. ej. tiro colocado con
 potencia 4/4 gol, tiro flojo al centro parado; remate de primeras ~1 de cada 3). Capturas en `docs/capturas/entrenamiento`.
 
