@@ -151,3 +151,21 @@ juegos de fútbol para móvil: 11 contra 11, joystick + botones. Nombre, equipos
 - Modo carrera: liga con calendario y clasificación, mejorar jugadores, estadio.
 - Elegir a mano a quién va el córner / la falta (ahora la IA o el pase normal).
 - Multijugador (posible reutilizar el servidor Colyseus de Legend Court).
+
+## Matchday: reconstrucción del partido y presentación
+
+- Nuevo `engine.js` con matemáticas de movimiento, trayectorias rasas y colocación táctica independientes de Three.js.
+- Se sacan del renderizador la orientación, la fase de zancada y los temporizadores físicos. Paso de simulación fijo a 60 Hz,
+  con límite de recuperación tras una pausa larga. Las simulaciones de laboratorio usan los mismos pasos del partido.
+- Conducción con impulsos y balón libre entre toques, primer control con amortiguación, frenada y aceleración limitadas.
+- Pases calibrados con la fricción real de rodadura y bloques contra el segmento recorrido por el balón. El tiro tiene
+  más error si se dispara girado, presionado o cansado. Los robos de pie requieren estar cerca del balón.
+- Líneas tácticas y amplitud, apoyos, marcaje por zona y llegada del centrocampista del lado contrario. Se elige plan
+  Equilibrado / Posesión / Contraataque antes del partido. Tres encuadres de cámara con anticipación de trayectoria.
+- Botón CENTRO / CONTENER (I). Se mantienen las acciones anteriores. La pausa y la pérdida de foco limpian controles.
+- El tiempo añadido de la primera parte ya no consume minutos de la segunda. El cambio de campo respeta la orientación.
+- Menú Matchday en tinta, marfil y lima, presentación de los modelos 3D del juego, previa y HUD con la misma identidad.
+- Césped y gradas menos saturados, materiales de ropa y piel con rugosidad, ojos menos grandes, pose de recepción y
+  transiciones de animación según el tiempo transcurrido. Se evita dibujar rasgos faciales durante la cámara lejana.
+- Liberación de materiales y texturas exclusivos de cada jugador al cambiar equipos o suplentes.
+- Comprobaciones reproducibles y comandos en README.md. Pendiente: iPhone real, sensibilidad y equilibrio con jugadores humanos.

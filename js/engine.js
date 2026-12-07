@@ -1,0 +1,54 @@
+// Shared match mathematics. Metres, seconds; independent from Three.js and rendering.
+export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+export const TACTICS = {
+  balanced: { name: 'Equilibrado', width: 1, depth: 0, support: 11, tempo: 1 },
+  possession: { name: 'Posesión', width: 1.12, depth: 4, support: 8, tempo: 0.9 },
+  counter: { name: 'Contraataque', width: 0.9, depth: -6, support: 14, tempo: 1.08 },
+};
+export const ROLL_DECEL = 1.65;
+export function groundPassSpeed(distance, arrival = 7) {
+  return Math.sqrt(arrival * arrival + 2 * ROLL_DECEL * distance);
+}
+export function groundTravel(speed, seconds) {
+  const t = Math.min(seconds, speed / ROLL_DECEL);
+  return Math.max(0, speed * t - 0.5 * ROLL_DECEL * t * t);
+}
+export function travelTime(distance, speed) {
+  const disc = speed * speed - 2 * ROLL_DECEL * distance;
+  return disc >= 0 ? (speed - Math.sqrt(disc)) / ROLL_DECEL : Infinity;
+}
+export function segmentDistance(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, len = dx * dx + dz * dz;
+  const t = len ? clamp(((px - ax) * dx + (pz - az) * dz) / len, 0, 1) : 0;
+  return { distance: Math.hypot(px - ax - t * dx, pz - az - t * dz), t };
+}
+export function moveVelocity(p, vx, vz, dt, carrying) {
+  const speed = Math.hypot(p.vx, p.vz), target = Math.hypot(vx, vz);
+  const agility = ((p.info?.dri ?? 70) + (p.info?.pac ?? 70)) / 2;
+  const ax = vx - p.vx, az = vz - p.vz, delta = Math.hypot(ax, az);
+  // Braking is stronger than acceleration; still allows a responsive standing turn.
+  const dot = speed * target > 0.01 ? (p.vx * vx + p.vz * vz) / (speed * target) : 1;
+  const brake = target < speed || dot < 0;
+  const limit = (brake ? 15 + agility * 0.065 : 7 + agility * 0.065) * (carrying ? 0.91 : 1) * dt;
+  const k = delta > 0 ? Math.min(1, limit / delta) : 1;
+  p.vx += ax * k; p.vz += az * k;
+}
+export function shapeTarget(role, index, bx, bz, possession, offsideLine, tactic = 'balanced') {
+  const t = TACTICS[tactic] || TACTICS.balanced;
+  const lanes = [0, -23, -8, 8, 23, -25, -8, 8, 25, -7, 7];
+  let x;
+  if (possession) {
+    x = role === 'DF' ? clamp(bx - 26, -36, 10) : role === 'MF' ? clamp(bx - 7, -21, 31) : clamp(bx + 15, 5, 44);
+    if (role === 'DF' && (index === 1 || index === 4) && bx > -8) x += 8;
+    x += t.depth;
+    x = Math.min(x, Math.max(offsideLine, bx, 0) - 1.5);
+  } else {
+    const line = clamp(bx - 15 + t.depth * 0.6, -43, -9);
+    x = line + (role === 'DF' ? 0 : role === 'MF' ? 12 : 25);
+    // Two banks with staggered midfielders instead of eleven players chasing the ball.
+    if (role === 'MF' && (index === 6 || index === 7)) x -= 2;
+  }
+  const width = possession ? t.width : 0.78;
+  const z = lanes[index] * width + clamp(bz * (possession ? 0.14 : 0.28), -8, 8);
+  return { x: clamp(x, -46, 47), z: clamp(z, -30.5, 30.5) };
+}

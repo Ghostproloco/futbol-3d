@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { groundPassSpeed, groundTravel, travelTime, moveVelocity, shapeTarget, segmentDistance } from '../js/engine.js';
+test('ground passes reach 5–50m with the requested receiving speed', () => {
+  for (const distance of [5, 12, 25, 42, 50]) {
+    const speed = groundPassSpeed(distance, 7), t = travelTime(distance, speed);
+    assert.ok(Number.isFinite(t));
+    assert.ok(Math.abs(groundTravel(speed, t) - distance) < 1e-8);
+    assert.ok(Math.abs(speed - 1.65 * t - 7) < 1e-8);
+  }
+});
+test('swept collision detects fast balls crossing a defender between steps', () => {
+  const hit = segmentDistance(0, 0, -2, 0, 2, 0);
+  assert.equal(hit.distance, 0); assert.equal(hit.t, 0.5);
+  assert.ok(segmentDistance(0, 2, -2, 0, 2, 0).distance > 1);
+});
+test('acceleration is invariant across render frame rates and can reverse', () => {
+  const run = hz => { const p = { vx: 0, vz: 0, info: { dri: 80, pac: 80 } };
+    for (let i=0;i<hz;i++) moveVelocity(p, 8, 0, 1/hz, false);
+    for (let i=0;i<hz*2;i++) moveVelocity(p, -8, 0, 1/hz, false);
+    return p; };
+  for (const hz of [30, 60, 120]) { const p = run(hz); assert.ok(p.vx < -7.9); assert.equal(p.vz, 0); }
+});
+test('defensive lines retain width; forwards stay onside while attacking', () => {
+  const back = [1,2,3,4].map(i=>shapeTarget('DF', i, -15, 12, false, 30));
+  assert.ok(Math.max(...back.map(p=>p.x))-Math.min(...back.map(p=>p.x)) < 1);
+  assert.ok(back[3].z-back[0].z > 30);
+  for (const tactic of ['balanced','possession','counter']) {
+    const f=shapeTarget('FW',9,20,0,true,28,tactic); assert.ok(f.x <= 26.5);
+  }
+});
