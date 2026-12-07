@@ -13,12 +13,24 @@ const BOOTS = [0x111111, 0xf4f4f4, 0x00e0a0, 0xff5a1f, 0x2d6bff, 0xff2d87, 0xffd
 const GLOVE = L(0xf4f4f4), GLOVE2 = L(0x22c55e), EYE = L(0x1a1410), WHITE = L(0xf2efe8), LIP = L(0x9a5a4a), SOLE = L(0x222222);
 
 const caps = (r, l, s = 8) => new THREE.CapsuleGeometry(r, l, 3, s);
+// Extremidad torneada desde la articulación hacia abajo: prof = [[radio, y], ...] con y <= 0.
+// Cierra los extremos con media esfera aplanada para que las juntas no dejen huecos al doblar.
+const limb = (prof, seg = 10) => {
+  const pts = [new THREE.Vector2(0, prof[0][1] + prof[0][0] * 0.6)];
+  for (let i = 0; i <= 3; i++) { const a = (1 - i / 3) * Math.PI / 2; pts.push(new THREE.Vector2(prof[0][0] * Math.cos(a), prof[0][1] + prof[0][0] * 0.6 * Math.sin(a))); }
+  for (const [r, y] of prof.slice(1)) pts.push(new THREE.Vector2(r, y));
+  const [rl, yl] = prof[prof.length - 1];
+  for (let i = 1; i <= 3; i++) { const a = i / 3 * Math.PI / 2; pts.push(new THREE.Vector2(rl * Math.cos(a), yl - rl * 0.6 * Math.sin(a))); }
+  return new THREE.LatheGeometry(pts.map(v => new THREE.Vector2(Math.max(v.x, 1e-4), v.y)).reverse(), seg);
+};
 const G = {
   pelvis: new THREE.CylinderGeometry(0.17, 0.2, 0.22, 12),
   abdomen: new THREE.CylinderGeometry(0.185, 0.17, 0.26, 14).translate(0, 0.13, 0),
   chest: new THREE.CylinderGeometry(0.215, 0.19, 0.34, 16).translate(0, 0.17, 0),
   shoulder: new THREE.SphereGeometry(0.088, 10, 8),
-  neck: new THREE.CylinderGeometry(0.05, 0.06, 0.13, 8).translate(0, 0.06, 0),
+  neck: new THREE.CylinderGeometry(0.056, 0.07, 0.13, 10).translate(0, 0.05, 0),
+  trap: new THREE.SphereGeometry(0.13, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.32),   // trapecios: une cuello y hombros
+  collar: new THREE.TorusGeometry(0.072, 0.014, 5, 14).rotateX(Math.PI / 2),
   head: new THREE.SphereGeometry(0.115, 16, 12),
   jaw: new THREE.SphereGeometry(0.085, 10, 8, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
   nose: new THREE.ConeGeometry(0.014, 0.028, 6).rotateZ(-Math.PI / 2),
@@ -39,16 +51,17 @@ const G = {
   beard: new THREE.SphereGeometry(0.098, 10, 8, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.45, Math.PI * 0.45),
   goatee: new THREE.SphereGeometry(0.035, 6, 5),
   moust: new THREE.BoxGeometry(0.015, 0.014, 0.06),
-  upperArm: caps(0.056, 0.17).translate(0, -0.13, 0),
-  foreArm: caps(0.045, 0.18).translate(0, -0.12, 0),
+  upperArm: limb([[0.06, 0], [0.064, -0.07], [0.056, -0.17], [0.046, -0.26]]),
+  sleeveTube: new THREE.CylinderGeometry(0.076, 0.07, 0.13, 10).translate(0, -0.045, 0),
+  foreArm: limb([[0.046, 0], [0.05, -0.06], [0.04, -0.17], [0.031, -0.24]]),
   palm: new THREE.BoxGeometry(0.035, 0.075, 0.075).translate(0, -0.04, 0),
   finger1: new THREE.BoxGeometry(0.03, 0.045, 0.07).translate(0, -0.022, 0),
   finger2: new THREE.BoxGeometry(0.026, 0.04, 0.066).translate(0, -0.02, 0),
   thumb: caps(0.013, 0.035, 5).translate(0, -0.025, 0),
-  thigh: caps(0.08, 0.28).translate(0, -0.2, 0),
-  shortLeg: new THREE.CylinderGeometry(0.095, 0.088, 0.2, 10).translate(0, -0.08, 0),
+  thigh: limb([[0.097, -0.05], [0.104, -0.1], [0.09, -0.24], [0.068, -0.38], [0.058, -0.44]], 12),
+  shortLeg: new THREE.CylinderGeometry(0.118, 0.112, 0.22, 12).translate(0, -0.08, 0),
   kneeCap: new THREE.SphereGeometry(0.066, 8, 6),
-  shin: caps(0.062, 0.3).translate(0, -0.21, 0),
+  shin: limb([[0.058, 0], [0.069, -0.09], [0.06, -0.2], [0.042, -0.33], [0.037, -0.41]], 12),
   heel: new THREE.BoxGeometry(0.16, 0.085, 0.105).translate(0.01, -0.03, 0),
   toe: new THREE.BoxGeometry(0.11, 0.065, 0.1).translate(0.05, -0.02, 0),
   sole: new THREE.BoxGeometry(0.27, 0.015, 0.1).translate(0.05, -0.075, 0),
@@ -110,8 +123,10 @@ export function buildPlayer(info) {
   add(G.abdomen, kitM2, 0, 0, 0, spine).scale.set(0.62, 1, build);
   const upper = grp(0, 0.24, 0, spine);
   add(G.chest, kitM, 0, 0, 0, upper).scale.set(0.66, 1, build);
-  add(G.shoulder, sleeve, 0, 0.3, -0.2 * build, upper); add(G.shoulder, sleeve, 0, 0.3, 0.2 * build, upper);
-  const neck = grp(0, 0.34, 0, upper);
+  for (const s of [-1, 1]) add(G.shoulder, sleeve, 0, 0.285, s * 0.205 * build, upper).scale.set(0.95, 0.78, 1);
+  add(G.trap, info.gk ? shirt : kitM2, -0.005, 0.27, 0, upper).scale.set(0.75, 0.55, 1.35 * build);
+  add(G.collar, mat(info.gk ? '#111111' : kit.c2), 0, 0.345, 0, upper).scale.set(0.85, 1, 1);
+  const neck = grp(0, 0.33, 0, upper);
   add(G.neck, skin, 0, 0, 0, neck);
   const head = grp(0.005, 0.2, 0, neck);
   add(G.head, skin, 0, 0, 0, head).scale.set(0.93, 1.08, 0.88);
@@ -158,7 +173,7 @@ export function buildPlayer(info) {
     add(G.toe, bootM, 0, 0, 0, toe);
     legs.push(hip); knees.push(knee); feet.push(foot); toes.push(toe);
     const sh = grp(0, 0.3, s * 0.235 * build, upper);
-    add(G.upperArm, sleeve, 0, 0, 0, sh);
+    add(G.upperArm, info.gk ? sleeve : skin, 0, 0, 0, sh); add(G.sleeveTube, sleeve, 0, 0, 0, sh);
     const el = grp(0, -0.27, 0, sh);
     add(G.foreArm, info.gk ? shirt : skin, 0, 0, 0, el);
     const wr = grp(0, -0.25, 0, el);
@@ -175,6 +190,11 @@ export function buildPlayer(info) {
 }
 
 const ease = (k) => k * k * (3 - 2 * k);
+export const KICK_FOLLOW = 0.2, PASS_FOLLOW = 0.15;   // s de animación tras el contacto
+const LEG = 0.9;                                    // cadera al suelo (m) con escala 1
+// Radianes de fase por metro recorrido: pasos cortos y rápidos al andar, zancada larga al esprintar
+// (~2.6 pasos/s trotando a 4.5 m/s, ~4.5 pasos/s a 8.5 m/s). main.js avanza p.phase con esto.
+export const stepRate = sp => 1.65 + 2.4 * Math.exp(-sp / 1.6);
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 // Mano: curl 0 = abierta (portero), 1 = puño; spread abre el pulgar
 function hand(p, i, curl, spread) {
@@ -203,12 +223,18 @@ export function animate(p, t, dt = 1 / 60) {
 
   if (sp > 0.35) {
     // Locomoción: andar / trotar / esprintar con fase de apoyo y de vuelo
-    const legA = walk ? 0.35 + sp * 0.08 : 0.55 + amp * 0.35 + sprint * 0.25;
-    const kneeS = walk ? 0.55 : 1.1 + sprint * 0.9;
+    // Amplitud de cadera ligada a la cadencia: el pie de apoyo retrocede a la misma velocidad que avanza el
+    // cuerpo (pierna ~0.9 m), así que no patina. Más flexión delante que extensión detrás, como al correr de verdad.
+    const legA = Math.min(0.75, 1 / (LEG * stepRate(sp)));
+    const kneeS = walk ? 0.5 : 0.95 + sprint * 0.85;
     const legL = Math.sin(ph), legR = -legL, swL = Math.max(0, c), swR = Math.max(0, -c);
     const dirM = back ? -0.7 : side ? 0.45 : 1;
-    hl.rotation.z = legL * legA * dirM; hr.rotation.z = legR * legA * dirM;
-    kl.rotation.z = -(0.12 + kneeS * swL ** 1.4); kr.rotation.z = -(0.12 + kneeS * swR ** 1.4);
+    const hipA = v => (v > 0 ? v * 1.15 : v * 0.85) * legA;
+    hl.rotation.z = hipA(legL) * dirM; hr.rotation.z = hipA(legR) * dirM;
+    // rodilla: flexión fuerte en el vuelo (talón hacia el glúteo) y leve amortiguación en el apoyo
+    const stL = Math.max(0, -c) * Math.max(0, 1 - Math.abs(legL) * 1.4), stR = Math.max(0, c) * Math.max(0, 1 - Math.abs(legR) * 1.4);
+    kl.rotation.z = -(0.1 + kneeS * swL ** 1.4 + stL * (walk ? 0.08 : 0.3));
+    kr.rotation.z = -(0.1 + kneeS * swR ** 1.4 + stR * (walk ? 0.08 : 0.3));
     // tobillo: talón al apoyar, punta al despegar; la punta del pie se dobla al empujar
     fl.rotation.z = 0.25 * legL - 0.35 * Math.max(0, -legL) * (walk ? 0.6 : 1); fr.rotation.z = 0.25 * legR - 0.35 * Math.max(0, -legR) * (walk ? 0.6 : 1);
     tl.rotation.z = 0.6 * Math.max(0, -legL) * Math.max(0.4, amp); tr.rotation.z = 0.6 * Math.max(0, -legR) * Math.max(0.4, amp);
@@ -259,8 +285,13 @@ export function animate(p, t, dt = 1 / 60) {
     kl.rotation.z=-0.3; sn.rotation.z=-0.06; el.rotation.z=er.rotation.z=0.5;
   }
   // Acciones
-  if (p.kickT > 0) {                        // chut: armado, golpeo con el empeine y seguimiento
-    const k = 1 - p.kickT / 0.32;
+  if (p.windup > 0 && !(p.kickT > 0) && !(p.passT > 0)) {   // cargando: pierna atrás, brazo contrario abierto
+    const w = ease(Math.min(1, p.windup));
+    hr.rotation.z = -1.0 * w; kr.rotation.z = -1.7 * w; fr.rotation.z = -0.55 * w; hl.rotation.z = 0.15; kl.rotation.z = -0.35 * w;
+    al.rotation.z = -0.4 * w; al.rotation.x = -1.0 * w; ar.rotation.z = 0.7 * w; pv.rotation.y = 0.35 * w; sn.rotation.z = -0.1;
+  }
+  if (p.kickT > 0) {                        // chut desde el contacto con el empeine (k=0.62, pierna vertical) hasta el seguimiento
+    const k = 0.62 + 0.38 * (1 - p.kickT / KICK_FOLLOW);
     hr.rotation.z = k < 0.38 ? -1.0 * ease(k / 0.38) : -1.0 + 2.6 * ease((k - 0.38) / 0.62);
     kr.rotation.z = k < 0.38 ? -1.7 * ease(k / 0.38) : -1.7 + 1.7 * ease(Math.min(1, (k - 0.38) / 0.3));
     fr.rotation.z = -0.55; tr.rotation.z = -0.2; hl.rotation.z = 0.15; kl.rotation.z = -0.35; fl.rotation.z = 0.1; tl.rotation.z = 0;
@@ -269,7 +300,7 @@ export function animate(p, t, dt = 1 / 60) {
     b.rotation.x = 0; curl = 0.3;
   }
   if (p.passT > 0) {                        // pase con el interior: pierna hacia dentro, tobillo bloqueado
-    const k = 1 - p.passT / 0.25;
+    const k = 0.45 + 0.55 * (1 - p.passT / PASS_FOLLOW);   // desde el contacto con el interior
     hr.rotation.x = 0.55 * Math.sin(k * Math.PI); hr.rotation.z = -0.45 + 1.0 * k; kr.rotation.z = -0.45 * (1 - k);
     fr.rotation.y = -1.0; fr.rotation.z = 0.15; al.rotation.x = -0.6; ar.rotation.x = 0.3; pv.rotation.y = -0.25 * Math.sin(k * Math.PI);
     kl.rotation.z = -0.25; hl.rotation.z = 0.1; b.position.y = -0.03;

@@ -226,3 +226,54 @@ partidos completos (4–6 por configuración) comparando con la versión anterio
   (3 de 3 bien después).
 - Pendiente: la reestructura completa de `main.js` en módulos (sólo se han separado contacto, portero e intercepción);
   modelos con esqueleto y animaciones capturadas; cámara/estadio; rendimiento medido en móvil.
+
+## Sensación de juego, futbolistas y cámara (rama claude/sensacion-jugadores)
+Cómo se ha probado **jugando**: `tools/playtest.cjs` juega partidos en **tiempo real** como una persona (con el teclado o
+con toques CDP sobre el joystick y los botones en un iPhone 13 emulado en horizontal), mira lo que se ve en pantalla y
+guarda capturas + `informe.json`. Es un jugador automático hecho por mí, no una persona: decide con reglas sencillas.
+
+Fallos encontrados jugando y corregidos (causa → arreglo):
+- **El radar (centro abajo) tapaba el balón y al jugador** (balón tapado por el HUD 11 % del tiempo con teclado, 13 % en
+  táctil) y **en la banda cercana la cámara se quedaba atrás** (6 de 15 posiciones con balón/jugador fuera de plano).
+  Causa: la cámara miraba a `balón.z*0.55-3`, 17 m por detrás del balón en la banda. Ahora `js/camera.js` sigue al balón en
+  profundidad, mezcla un poco al jugador controlado y el radar está arriba en el centro y más pequeño.
+  Jugando: balón tapado 0,1 %, en táctil balón fuera de plano 10,8 % → 0 %, jugador fuera 11,8 % → 0 %.
+  `tests/camera.cjs` (15 posiciones × 2 pantallas) y `tests/camera.test.js`.
+- **Pases a un compañero libre acababan en el rival.** Al pasar, el control salta al receptor y el stick seguía apretado
+  hacia donde se apuntó el pase, así que el receptor salía corriendo lejos del balón. Ahora hay asistencia de recepción
+  (1,6 s): va a por el balón salvo que muevas el stick claramente a otro lado. Escenario
+  `receptor_va_al_balon_con_stick_apretado`: sin el arreglo el rival se lleva 6/6; con él llegan 6/6.
+  Jugando (teclado, 150 s): 15 de 18 pases rasos llegan a un compañero; los que se pierden son sobre todo balones largos
+  por alto (mantener PASE), que es lo esperable.
+- **El balón salía antes que el pie**: el chut empezaba la animación de armado en el instante en que el balón ya volaba
+  (golpeo visible ~0,12 s tarde). Ahora el armado se ve mientras cargas TIRO/PASE (`p.windup`) y al soltar la animación
+  arranca en el contacto (pierna vertical sobre el balón).
+- **Zancada de esprint en "spagat"** (caderas a ±66°) y pies que patinaban: la amplitud no tenía relación con lo que avanza
+  el cuerpo. Ahora la cadencia (`stepRate`) y la amplitud de cadera se calculan juntas para que el pie de apoyo no patine,
+  con más flexión delante que extensión detrás, rodilla de apoyo que amortigua y talón al glúteo en el vuelo.
+- **Caras sin rasgos** salvo en un modo de cámara concreto: el detalle (ojos, nariz, dedos) depende ahora de la distancia
+  real a la cámara (< 16 m), así se ve en repeticiones y celebraciones.
+- **Balón de 36 cm** junto al pie en primeros planos: se dibuja a tamaño real de cerca y algo mayor en la vista de
+  transmisión (la física no cambia).
+- Córners/saques: el encuadre pesa más al receptor y sube la jugada para que el área no quede bajo los botones.
+
+Modelo: brazos y piernas torneados (muslo, gemelo, tobillo, antebrazo) en vez de cápsulas, manga corta separada del brazo,
+trapecios que unen cuello y hombros, cuello más grueso, cuello de la camiseta, hombros integrados, muslo dentro del
+pantalón (antes asomaba piel por el lateral). `tools/modelshots.cjs` saca fotos de cada pose.
+
+Modelos riggeados: la opción con licencia compatible es Quaternius *Universal Base Characters* + *Universal Animation
+Library* (CC0, glTF, esqueleto humanoide para retargeting). No trae golpeos, entradas, controles ni estiradas de portero,
+así que habría que animarlos igualmente; Mixamo no conviene en un repositorio público. No se ha integrado: sigue el modelo
+procedural mejorado. Siguiente paso posible: cargar un glTF CC0 con `GLTFLoader` y mover sus huesos con las mismas capas de
+`animate()`.
+
+Organización: `js/camera.js` (encuadre puro, probado en node) y `js/input.js` (teclado, joystick, botones) salen de
+`main.js`; la simulación sigue siendo una sola y las pruebas usan el mismo motor (`__game.lab`).
+
+Resultado de partidos jugados (tiempo real, Normal): teclado 0-2, táctil 0-3, 0-0 en 150 s; sin errores JS; saques en
+1,0–1,9 s. **Mi jugador automático casi nunca llega a zona de tiro** (0–1 tiros por partido): conduce recto y pasa
+cuando le presionan; no sé separar cuánto es culpa suya y cuánto del apoyo de los compañeros. Es lo primero que hay que
+mirar con una persona jugando.
+
+NO probado: iPhone físico (tacto, rendimiento con los nuevos modelos, Safari), partidos jugados por una persona, cámara
+en vertical, porteros de cerca durante un partido (sólo poses fijas).

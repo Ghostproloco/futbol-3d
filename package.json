@@ -8,7 +8,8 @@
     "test:browser": "node tests/browser.cjs",
     "test:restarts": "node tests/restarts-browser.cjs",
     "test:scenarios": "node tests/scenarios.cjs",
-    "test:touch": "node tests/touch.cjs"
+    "test:touch": "node tests/touch.cjs",
+    "test:camera": "node tests/camera.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

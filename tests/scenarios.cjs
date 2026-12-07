@@ -152,6 +152,31 @@ const PORT = 8771;
     });
     check('amago_no_congela_al_humano', feint.stunned === 0 && feint.tackled === feint.trials, feint);
 
+    // 4c. Pasar con el stick apretado (como hace una persona): el control salta al receptor y antes salía corriendo
+    //     en la dirección del stick, alejándose del balón; el rival que cerraba llegaba primero. Visto jugando.
+    const recv = await page.evaluate(() => {
+      const run = (noAssist) => {
+        const r = { ours: 0, theirs: 0, n: 0, huida: 0 };
+        for (let k = 0; k < 6; k++) {
+          S.reset(false); const L = S.L, d = __game.t.flip, a = L.teams[0].find(p => p.role === 'MF'), m = S.fw(0), o = S.df(1);
+          S.park([a, m, o]); a.stun = m.stun = o.stun = 0;
+          L.place(a, -24 * d, 0, d > 0 ? 0 : Math.PI); L.place(m, -6 * d, 1, 0); L.place(o, (-2 + k) * d, 4.5, 0);
+          L.setCtrl(a); L.takeBall(a);
+          const key = (t, code) => dispatchEvent(new KeyboardEvent(t, { code }));
+          const arrow = d > 0 ? 'ArrowRight' : 'ArrowLeft';
+          key('keydown', arrow); __game.step(0.1); key('keydown', 'KeyJ'); __game.step(1 / 60); key('keyup', 'KeyJ');   // pase real con el teclado
+          L.clear(); r.n++;
+          r.to = r.to || __game.ball.target && __game.ball.target.name === m.name ? 1 : 0;
+          for (let i = 0; i < 150; i++) { if (noAssist) m.recvAssist = 0; __game.step(1 / 60); if (__game.ball.owner) break; }
+          const ow = __game.ball.owner; if (ow && ow.team === 0) r.ours++; else r.theirs++;
+          r.huida = Math.max(r.huida, +((m.x + 6 * d) * d).toFixed(1));     // metros que el receptor se alejó del pasador
+        }
+        dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' })); return r;
+      };
+      return { con: run(false), sin: run(true) };
+    });
+    check('receptor_va_al_balon_con_stick_apretado', recv.con.ours >= 5 && recv.con.huida < 1 && recv.sin.huida > 3, recv);
+
     // 5. Dificultad: el mismo jugador de la CPU no debe correr más en Difícil que en Normal
     const speeds = await page.evaluate(() => {
       const out = [];
