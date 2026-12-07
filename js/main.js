@@ -3,7 +3,9 @@ import * as THREE from '../lib/three.module.min.js';
 import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, kitsFor, crestURL, renameClub, importNames, setLook } from './data.js';
 import { My, openMy, editName } from './myteam.js';
 import { Music } from './music.js';
-import { buildPlayer, animate, setDetail, releasePlayer, modelResources, SKIN_TONES, HAIR_COLORS, HAIR_NAMES, BEARD_NAMES } from './models.js';
+import { cameraFrame } from './camera.js';
+import { input, readInput, setupControls, resetControls } from './input.js';
+import { buildPlayer, animate, stepRate, KICK_FOLLOW, PASS_FOLLOW, setDetail, releasePlayer, modelResources, SKIN_TONES, HAIR_COLORS, HAIR_NAMES, BEARD_NAMES } from './models.js';
 import { Sound } from './audio.js';
 import { Restart, RESTART_RULES, inwardAim, throwTrajectory, firstExit, offsideExempt } from './restarts.js';
 import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, cardFor, TACKLE } from './contact.js';
@@ -341,66 +343,9 @@ const events = [];
 function logEvent(type, data = {}) { events.push({ type, t: +clock.toFixed(2), ...data }); if (events.length > 600) events.shift(); }
 
 // ---------- Entrada ----------
-const input = { x: 0, z: 0, sprint: false, press: false };
-const keys = {};
-let joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
-let shootHeld = false, shootPow = 0, passHeld = false, passPow = 0, sprintAt = 0;
-addEventListener('keydown', e => {
-  if (e.repeat) return; keys[e.code] = true;
-  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') sprintAt = performance.now();
-  if (state !== 'play' && state !== 'freeze') return;
-  if (e.code === 'KeyJ') action('passDown');
-  if (e.code === 'KeyL') action('long', true);
-  if (e.code === 'KeyI') action('cross', true);
-  if (e.code === 'KeyK') action('shootDown');
-  if (e.code === 'Escape' || e.code === 'KeyP') pauseGame();
-});
-addEventListener('keyup', e => {
-  keys[e.code] = false;
-  if (e.code === 'KeyK') action('shootUp');
-  if (e.code === 'KeyJ') action('passUp');
-  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && performance.now() - sprintAt < 200) action('skill');
-  if (e.code === 'KeyL') action('long', false);
-  if (e.code === 'KeyI') action('cross', false);
-});
-const joyEl = $('joy'), knob = $('knob'), jbase = $('jbase');
-function joyMove(e) {
-  const r = jbase.getBoundingClientRect(), max = r.width * 0.42;
-  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-  const m = Math.hypot(dx, dy); if (m > max) { dx *= max / m; dy *= max / m; }
-  joy.x = dx / max; joy.y = dy / max;
-  if (Math.hypot(joy.x, joy.y) < 0.12) joy.x = joy.y = 0;
-  knob.style.transform = `translate(${dx}px,${dy}px)`;
-}
-joyEl.addEventListener('pointerdown', e => {
-  Sound.init(); joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (_) {} jbase.classList.add('on'); joyMove(e);
-});
-joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) joyMove(e); });
-const joyEnd = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; jbase.classList.remove('on'); };
-joyEl.addEventListener('lostpointercapture', joyEnd);
-joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
-function bindBtn(id, down, up) {
-  const el = $(id);
-  el.addEventListener('pointerdown', e => { e.preventDefault(); Sound.init(); el.classList.add('down'); try { el.setPointerCapture(e.pointerId); } catch (_) {} down && down(); });
-  const end = () => { if (!el.classList.contains('down')) return; el.classList.remove('down'); up && up(); };
-  el.addEventListener('lostpointercapture', end);
-  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-}
-bindBtn('b-pass', () => action('passDown'), () => action('passUp'));
-bindBtn('b-shoot', () => action('shootDown'), () => action('shootUp'));
-bindBtn('b-cross', () => action('cross',true), () => action('cross',false));
-bindBtn('b-long', () => action('long', true), () => action('long', false));
-// SPRINT: mantener = correr; toque corto con balón = regate
-bindBtn('b-sprint', () => { input.sprintBtn = true; sprintAt = performance.now(); }, () => { input.sprintBtn = false; if (performance.now() - sprintAt < 200) action('skill'); });
-
-function readInput() {
-  let x = joy.x, z = joy.y;
-  if (keys.ArrowLeft || keys.KeyA) x -= 1; if (keys.ArrowRight || keys.KeyD) x += 1;
-  if (keys.ArrowUp || keys.KeyW) z -= 1; if (keys.ArrowDown || keys.KeyS) z += 1;
-  const m = Math.hypot(x, z); if (m > 1) { x /= m; z /= m; }
-  input.x = x; input.z = z;
-  input.sprint = !!(keys.ShiftLeft || keys.ShiftRight || input.sprintBtn);
-}
+let shootHeld = false, shootPow = 0, passHeld = false, passPow = 0;
+// teclado, joystick y botones táctiles viven en input.js; aquí sólo se reciben las acciones
+setupControls({ action, pause: () => pauseGame(), active: () => state === 'play' || state === 'freeze', touch: () => Sound.init() });
 
 function action(kind, on) {
   if (!ctrl || (state !== 'play' && state !== 'freeze')) return;
@@ -528,7 +473,9 @@ function kick(p, vx, vy, vz, power) {
   ball.noPick = p; ball.noPickT = 0.3; ball.target = null; ball.shot = false; ball.flightFrom = { x: p.x, team: p.team };
   if (p.holdThrow) { p.holdThrow = false; p.throwT = 0.45; }
   else if (p.holdBall) { p.holdBall = false; p.gkThrowT = 0.5; }
-  else if (power < 0.5) p.passT = 0.25; else p.kickT = 0.32;
+  // las animaciones empiezan en el contacto del pie: el armado previo se ve mientras se carga (p.windup)
+  else if (power < 0.5) p.passT = PASS_FOLLOW; else p.kickT = KICK_FOLLOW;
+  p.windup = 0;
   Sound.kick(p.throwT > 0.3 || p.gkThrowT > 0.3 ? 0.15 : power);
   if (state === 'freeze') { state = 'play'; freeze = 0; }
 }
@@ -585,7 +532,11 @@ function passTo(p, t, lofted) {
   }
   ball.aerialIntent=lofted&&Math.abs(p.z)>16&&p.x*dirOf(p.team)>HL-25?'cross':'pass';
   ball.target = t; ball.offside = exempt ? null : offsideMark(p, t);
-  if (t.team === 0 && t.role !== 'GK') ctrl = t;
+  if (t.team === 0 && t.role !== 'GK') {
+    // El control pasa al receptor, pero el stick sigue apretado hacia donde se apuntó el pase: sin esto el
+    // receptor salía corriendo en esa dirección, lejos del balón, y el rival llegaba antes (visto jugando).
+    ctrl = t; t.recvAssist = 1.6; t.recvStick = { x: input.x, z: input.z };
+  }
 }
 // Pase al hueco: al espacio por delante del compañero que corre
 function doThrough(p, dir) {
@@ -954,7 +905,7 @@ function stepPlayer(p, dt) {
     p.face += delta * (1-Math.exp(-dt*(watch || jockey ? 10 : o===p ? 11 : 13)));
   }
   // Phase follows distance travelled: planted feet no longer keep running while stationary.
-  if (sp > 0.15) p.phase += dt * sp * (sp > 6.5 ? 1.65 : 2.05);
+  if (sp > 0.15) p.phase += dt * sp * stepRate(sp);
   tickTimers(p, dt);
 }
 function nearestOpp(p) {
@@ -1349,6 +1300,9 @@ function update(dt) {
 
   if (shootHeld) { shootPow = Math.min(1, shootPow + dt * 1.25); }
   if (passHeld) { passPow = Math.min(1, passPow + dt * 1.3); }
+  // armado visible de la pierna mientras la persona carga el tiro o el pase
+  for (const q of players) q.windup = 0;
+  if (ctrl && ball.owner === ctrl) ctrl.windup = shootHeld ? Math.min(1, 0.35 + shootPow) : passHeld ? Math.min(0.8, 0.3 + passPow * 0.6) : 0;
   if (state === 'play') director(dt);
   if (ball.owner && state === 'play') stats.poss[ball.owner.team] += dt;
 
@@ -1424,6 +1378,13 @@ function controlUser(p, dt) {
     if (!o && (ball.target === p || Math.hypot(ball.x - p.x, ball.z - p.z) < 3)) { const l = chasePoint(p); steer(p, l.x, l.z, 7 * spd(p), dt); }
     else accel(p, 0, 0, dt);
     return;
+  }
+  // Asistencia de recepción: mientras el pase viene hacia él, el receptor va a por el balón salvo que la persona
+  // mueva el stick claramente hacia otro lado (más de ~45º respecto a cómo lo tenía al pasar).
+  if (!o && ball.target === p && p.recvAssist > 0) {
+    const r = p.recvStick, same = r && Math.hypot(r.x, r.z) > 0.2 && (input.x * r.x + input.z * r.z) / (m * Math.hypot(r.x, r.z)) > 0.7;
+    if (same) { const l = chasePoint(p); steer(p, l.x, l.z, (input.sprint ? 7.8 : 7) * spd(p), dt); return; }
+    p.recvAssist = 0;
   }
   const has = o === p;
   const sp = ((has ? 5.6 : 6.2) + (input.sprint && p.sta > 0.18 ? (has ? 1.9 : 2.0) * (0.6 + 0.4 * p.sta) : 0)) * spd(p);
@@ -1751,6 +1712,7 @@ function tickTimers(p, dt) {
   p.wantHeader=Math.max(0,(p.wantHeader||0)-dt);
   p.touchT = Math.max(0,(p.touchT || 0)-dt);
   p.controlT = Math.max(0,(p.controlT || 0)-dt);
+  if (p.recvAssist > 0 && ball.target !== p) p.recvAssist = 0; else if (p.recvAssist > 0) p.recvAssist -= dt;
 }
 // ---------- Dibujo ----------
 const camPos = new THREE.Vector3(0, 30, 40), camLook = new THREE.Vector3();
@@ -1769,12 +1731,18 @@ function render(dt) {
     let la = Math.atan2(bdz, bdx) - p.face; while (la > Math.PI) la -= Math.PI * 2; while (la < -Math.PI) la += Math.PI * 2;
     const wantY = bd > 0.5 ? -la : 0, wantP = clamp(Math.atan2(ball.y - 1.6, bd + 0.5), -0.45, 0.6);
     p.lookYaw += (wantY - p.lookYaw) * Math.min(1, dt * 8); p.lookPitch += (wantP - p.lookPitch) * Math.min(1, dt * 8);
-    setDetail(p, (cameraMode === 'close' && Math.hypot(p.x - camLook.x, p.z - camLook.z) < 8) || state === "replay" || state === "goal" || state === "intro");
+    // detalle (cara, dedos, rodillera) según la distancia real a la cámara: así se ve en repeticiones,
+    // celebraciones y cámara cercana sin pagar el coste en la vista de transmisión
+    setDetail(p, (p._camD = camera.position.distanceTo(p.g.position)) < 16);
     animate(p, tNow, dt);
     p.g.position.set(p.x, 0, p.z); p.g.rotation.y = -p.face;
     p.shadow.position.set(p.x + 0.25, 0.02, p.z + 0.2);
   }
-  ballMesh.position.set(ball.x, ball.y, ball.z);
+  // El balón físico mide R=0.18 (legible desde la cámara de transmisión). De cerca se dibuja a tamaño real
+  // (~0.11 m de radio) apoyado en el mismo punto del suelo, para que no parezca un balón medicinal junto al pie.
+  const bd = camera.position.distanceTo(ballMesh.position), bSc = clamp(0.62 + (bd - 12) / 24 * 0.38, 0.62, 1);
+  ballMesh.scale.setScalar(bSc);
+  ballMesh.position.set(ball.x, ball.y - R * (1 - bSc), ball.z);
   const bs = Math.hypot(ball.vx, ball.vz);
   if (bs > 0.05) ballMesh.rotateOnWorldAxis(new THREE.Vector3(ball.vz / bs, 0, -ball.vx / bs), bs * dt / R);
   ballShadow.position.set(ball.x + ball.y * 0.25, 0.025, ball.z + ball.y * 0.2);
@@ -1787,19 +1755,10 @@ function render(dt) {
     placeTag();
     arrow.position.set(ctrl.x, 2.35 + Math.sin(performance.now() / 160) * 0.08, ctrl.z);
   }
-  // cámara estilo transmisión
-  const portrait = camera.aspect < 1.2;
-  const tx = clamp(ball.x+ball.vx*0.28, -HL+12, HL-12);
-  const spread=cameraMode==='tactical'?1.25:cameraMode==='close'?0.85:1;
-  let want, look;
-  if(restart && state==='freeze') {
-    const p=restart.taker,t=restart.selection||p,cx=(p.x+t.x)/2,cz=(p.z+t.z)/2;
-    want=new THREE.Vector3(cx-2,25*spread,Math.min(46,cz+33*spread));look=new THREE.Vector3(cx,0,cz-1);
-  }
-  else if(showroom) { want=new THREE.Vector3(4.4,2.1,4.7); look=new THREE.Vector3(0,1.05,0); }
-  else if (state === 'intro') { const a = tNow * 0.22; want = new THREE.Vector3(Math.sin(a) * 48, 16 + Math.sin(a * 0.7) * 4, Math.cos(a) * 40); look = new THREE.Vector3(0, 0, 0); }
-  else if (state === 'replay') { const sg = Math.sign(ball.x) || 1; want = new THREE.Vector3(ball.x - sg * 13, 6.5, ball.z + 12); look = new THREE.Vector3(ball.x, 1, ball.z); }
-  else { want = new THREE.Vector3(tx-2, (portrait ? 27 : 22)*spread, ball.z*0.32+(portrait?36:32)*spread); look = new THREE.Vector3(tx+1.5, 0, ball.z*0.55-3); }
+  // cámara: el encuadre lo calcula camera.js; aquí sólo se suaviza
+  const fr = cameraFrame({ state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow });
+  let want = new THREE.Vector3(...fr.pos), look = new THREE.Vector3(...fr.look);
+  if (labCam) { want = new THREE.Vector3(...labCam.pos); look = new THREE.Vector3(...labCam.look); camPos.copy(want); camLook.copy(look); }
   if(showroom) { camera.setViewOffset(innerWidth,innerHeight,-innerWidth*0.18,-innerHeight*0.08,innerWidth,innerHeight); }
   else if(camera.view?.enabled) camera.clearViewOffset();
   camPos.lerp(want, 1 - Math.exp(-dt * 3));
@@ -1934,10 +1893,8 @@ function endMatch() {
 }
 let prevState = 'play';
 function clearInput() {
-  for(const k in keys) keys[k]=false;
-  input.x=input.z=joy.x=joy.y=0; input.press=input.sprint=input.sprintBtn=input.jockey=false;
-  shootHeld=passHeld=false; shootPow=passPow=0; joy.id=null;
-  knob.style.transform=''; jbase.classList.remove('on'); document.querySelectorAll('.b.down').forEach(el=>el.classList.remove('down'));
+  resetControls();
+  shootHeld=passHeld=false; shootPow=passPow=0;
 }
 addEventListener('blur',()=>{ clearInput(); pauseGame(); });
 function pauseGame() { if (state !== 'play' && state !== 'freeze') return; clearInput(); prevState = state; state = 'pause'; $('pausem').classList.remove('hide'); }
@@ -2182,7 +2139,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 placeAll(0); state = 'menu';
 let last = performance.now(), fpsAcc = 0, fpsN = 0, accumulator = 0;
 const FIXED_DT=1/60;
-let labHold = false;
+let labHold = false, labCam = null;   // labCam: { pos:[x,y,z], look:[x,y,z] } para fotos de modelos
 function loop(now) {
   const dt = Math.min(0.15, (now - last) / 1000); last = now;
   accumulator=labHold ? 0 : Math.min(accumulator+dt,0.15);    // labHold: pruebas visuales, dibuja sin simular
@@ -2233,5 +2190,5 @@ window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*6
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; } },
-    startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input };
+      clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; } },
+    get camera() { return camera; }, startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input };

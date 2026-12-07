@@ -56,7 +56,14 @@ npm run test:browser
 npm run test:restarts
 npm run test:scenarios   # situaciones forzadas con el motor real (REPORT_ONLY=1 sólo informa)
 npm run test:touch       # joystick y botones en un iPhone emulado
+npm run test:camera      # balón, jugador y opción de pase visibles y no tapados por el HUD (bandas, esquinas, áreas)
+node tools/playtest.cjs teclado 300 carpeta   # juega un partido EN TIEMPO REAL con teclado (o 'tactil') e informa
+node tools/modelshots.cjs carpeta             # fotos de cerca de los futbolistas en cada pose
 ```
+
+`tools/playtest.cjs` no es un test que pase o falle: es un jugador automático que usa los mismos controles que una
+persona (teclas o toques CDP sobre el joystick y los botones), mira lo que se ve en pantalla y guarda capturas e
+`informe.json` (pases y a quién llegan, recepciones perdidas, saques y su espera, balón tapado por el HUD...).
 
 `tests/engine.test.js` comprueba la distancia de pase, colisiones entre pasos, aceleración y colocación táctica.
 `tests/browser.cjs` comprueba navegación móvil, sobres, recepción, pausa, descanso y final, simulaciones completas y
@@ -66,11 +73,18 @@ liberación de texturas al reconstruir equipos. Genera capturas en una carpeta t
 `tests/scenarios.cjs` monta jugadas concretas (balón muy rápido, defensor de frente, plancha por detrás, mismo tiro
 repetido, dificultad, cambio con el stick, expulsión, portero con el balón en las manos, amago al humano) usando
 `__game.lab`, una API de pruebas que no cambia el juego normal.
+`tests/camera.test.js` comprueba el encuadre (`js/camera.js`) sin navegador; `tests/camera.cjs` lo comprueba en pantalla.
+
+Módulos: `main.js` (partido, IA, reglas, render), `engine.js` (tácticas, pases, intercepción), `contact.js` (toques y
+entradas), `keeper.js` (portero), `restarts.js` (balón parado), `camera.js` (encuadre), `input.js` (teclado, joystick
+y botones), `models.js` (modelo y animaciones).
 
 ## Alcance actual
 
 Los jugadores son modelos procedurales estilizados, con animaciones por articulaciones; no son modelos escaneados ni
-animaciones de captura de movimiento. Las pruebas automáticas de Chromium no sustituyen probar el tacto y rendimiento
+animaciones de captura de movimiento. Alternativa con licencia compatible estudiada: Quaternius *Universal Base
+Characters* + *Universal Animation Library* (CC0, glTF), pero no incluyen golpeos, entradas ni estiradas de portero;
+Mixamo no conviene en un repositorio público (redistribuir sus ficheros no está claramente permitido). Ver NOTAS.md. Las pruebas automáticas de Chromium no sustituyen probar el tacto y rendimiento
 en Safari de un iPhone real. La dificultad y las nuevas tácticas necesitan pruebas de juego con personas.
 
 Mi Equipo y sus monedas se guardan en el navegador; la música personal se guarda en IndexedDB. No hay cuentas ni economía

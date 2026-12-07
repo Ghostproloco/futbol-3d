@@ -1,0 +1,31 @@
+// Encuadre de la cámara (sin Three.js): devuelve la posición deseada y el punto al que mirar como [x, y, z].
+// render() en main.js sólo suaviza hacia estos valores. Así el encuadre se prueba en node (tests/camera.test.js).
+const HL = 52.5;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// s: { state, mode, portrait, ball:{x,z,vx}, ctrl:{x,z}|null, restart:{taker,selection}|null, showroom, t }
+export function cameraFrame(s) {
+  const { ball, ctrl } = s;
+  const spread = s.mode === 'tactical' ? 1.25 : s.mode === 'close' ? 0.85 : 1;
+  if (s.restart && s.state === 'freeze') {          // balón parado: entre el lanzador y su objetivo
+    // (córner con el área en la banda cercana: antes el área quedaba bajo los botones; se pesa más el receptor
+    // y se mira un poco por delante para subir la jugada en pantalla)
+    const p = s.restart.taker, t = s.restart.selection || p;
+    const cx = clamp(p.x * 0.4 + t.x * 0.6, -HL + 10, HL - 10), cz = p.z * 0.4 + t.z * 0.6;
+    return { pos: [cx - 2, 25 * spread, Math.min(46, cz * 0.5 + 33 * spread)], look: [cx, 0, cz * 0.75 + 3] };
+  }
+  if (s.showroom) return { pos: [4.4, 2.1, 4.7], look: [0, 1.05, 0] };
+  if (s.state === 'intro') { const a = s.t * 0.22; return { pos: [Math.sin(a) * 48, 16 + Math.sin(a * 0.7) * 4, Math.cos(a) * 40], look: [0, 0, 0] }; }
+  if (s.state === 'replay') { const sg = Math.sign(ball.x) || 1; return { pos: [ball.x - sg * 13, 6.5, ball.z + 12], look: [ball.x, 1, ball.z] }; }
+  // Transmisión: sigue al balón también en profundidad (antes se quedaba atrás en la banda cercana y el balón
+  // caía bajo el HUD) y mezcla un poco al jugador controlado si está cerca, para que no se salga de plano.
+  const tx = clamp(ball.x + ball.vx * 0.28, -HL + 12, HL - 12);
+  const near = ctrl && Math.hypot(ctrl.x - ball.x, ctrl.z - ball.z) < 22 ? 0.22 : 0;
+  const fx = tx * (1 - near) + clamp(ctrl ? ctrl.x : tx, -HL + 12, HL - 12) * near;
+  const fz = ball.z * (1 - near) + (ctrl ? ctrl.z : ball.z) * near;
+  return {
+    pos: [fx - 2, (s.portrait ? 27 : 22) * spread, fz * 0.5 + (s.portrait ? 36 : 32) * spread],
+    // banda cercana: el balón queda algo por encima del centro (lejos de joystick y botones); banda lejana:
+    // casi centrado para que el pase hacia dentro del campo siga en plano
+    look: [fx + 1.5, 0, fz * (fz > 0 ? 0.88 : 0.97) + 2.5],
+  };
+}
