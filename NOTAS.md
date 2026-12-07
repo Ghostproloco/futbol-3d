@@ -24,6 +24,26 @@ juegos de fútbol para móvil: 11 contra 11, joystick + botones. Nombre, equipos
 - Probado en Chromium sin pantalla (844x390): gol forzado + repetición, falta, penalti, descanso y segunda parte, 40s de juego, sin errores.
 - NO probado: iPhone real, fuera de juego en partido real, tarjeta roja (solo la ruta de código), voz en Safari.
 
+## Tanda 3
+- **Clubes inventados** (`js/data.js`): 10 equipos con nombre, escudo y equipaciones propias (inspirados en estilos
+  de clubes reales, pero sin nombres parecidos, sin escudos reales y sin jugadores reales). Plantillas de 16 con nombres
+  inventados (generador con semilla) y **media (OVR)** + VEL/TIR/PAS/DEF/POR. Segunda equipación si chocan colores.
+- Los atributos cambian el juego: velocidad, potencia y precisión de tiro, error en pases, robos y entradas, paradas.
+- **Menú**: eliges tu equipo y rival (flechas), ves la media por líneas y la plantilla completa.
+- **Modelos nuevos** (`js/models.js`): cuerpo con rodillas y codos, camiseta con textura (rayas, aros, mitades, banda),
+  dorsal, peinados, botas de colores; animaciones de carrera, chut, entrada en plancha, estirada del portero, celebración, caído.
+- **Estadio**: cielo nocturno, torres de focos con halo, techo de gradas, vallas con anuncios inventados, banderines, césped con textura.
+- **Joystick fijo** abajo a la izquierda (no se mueve a donde tocas).
+- **Entrada**: ENTRADA = plancha con autoapuntado al rival cercano; éxito según DEF y VEL del rival; por detrás = falta probable.
+  El jugador controlado también roba de pie si está pegado. PRESIÓN mantenida: tu jugador persigue al rival.
+- **Comentarista grabado** con ElevenLabs (`assets/voz/a` Clásico, `assets/voz/b` Épico; 40 frases cada uno, incluidos
+  goles de cada club) y sonidos de estadio (`assets/sfx`). Se elige en el menú (Clásico / Épico / No). `js/audio.js`.
+  Las frases están en `assets/voz/lines.json`; el guion para regenerarlas no está en el repo (se hizo desde la sesión).
+- HUD: nombre + media sobre tu jugador, escudo y goleador al marcar, estadísticas al final (posesión, tiros, goleadores).
+- Probado en Chromium sin pantalla: menú, plantilla, joystick, 12 entradas (8 ganadas de frente), gol + repetición, final,
+  decodificación de los mp3. Sin errores.
+- NO probado: iPhone real (rendimiento con los modelos nuevos, tacto del joystick), cómo suenan las voces (no las he escuchado).
+
 ## Pendiente
 - Tiros libres con barrera, saques de esquina con centro dirigido, porteros que se lanzan.
 - Modo carrera: divisiones, monedas, fichajes, mejorar jugadores, estadio.

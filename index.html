@@ -11,10 +11,11 @@
 <canvas id="c"></canvas>
 
 <div id="hud" class="hide">
-  <div id="score"><span class="tm home">HAL</span><b id="sc">0 - 0</b><span class="tm away">TOR</span><i id="clock">0'</i></div>
+  <div id="score"><span class="tm" id="sb0">HAL</span><b id="sc">0 - 0</b><span class="tm" id="sb1">TOR</span><i id="clock">0'</i></div>
   <button id="pause" aria-label="Pausa">II</button>
   <canvas id="radar" width="210" height="136"></canvas>
-  <div id="joy"><div id="knob"></div></div>
+  <div id="tag" class="hide"><b></b><i></i></div>
+  <div id="joy"><div id="jbase"><div id="knob"></div></div></div>
   <div id="btns">
     <button id="b-long" class="b blue"><span>CENTRO</span></button>
     <button id="b-pass" class="b green"><span>PASE</span></button>
@@ -22,21 +23,45 @@
     <button id="b-sprint" class="b gray"><span>SPRINT</span><i id="sw"></i></button>
   </div>
   <div id="banner"></div>
+  <div id="goalinfo"></div>
 </div>
 
 <div id="menu" class="screen">
-  <div class="card">
-    <h1>Golazo<span>Liga</span></h1>
-    <p class="sub">Halcones FC vs Tormenta CF · prototipo</p>
-    <div class="diff" id="diff">
-      <button data-d="0">Fácil</button><button data-d="1" class="on">Normal</button><button data-d="2">Difícil</button>
+  <div class="card wide">
+    <h1>Golazo <span>Liga</span></h1>
+    <div class="pick">
+      <div class="team" id="pk0">
+        <small class="who">Tu equipo</small>
+        <div class="trow"><button class="arr" data-t="0" data-d="-1" aria-label="Anterior">‹</button>
+          <img alt=""><button class="arr" data-t="0" data-d="1" aria-label="Siguiente">›</button></div>
+        <b></b><div><span class="ovr"></span> <span class="lines"></span></div>
+        <button class="link" id="sq0">Ver plantilla</button>
+      </div>
+      <div class="vs">VS</div>
+      <div class="team" id="pk1">
+        <small class="who">Rival</small>
+        <div class="trow"><button class="arr" data-t="1" data-d="-1" aria-label="Anterior">‹</button>
+          <img alt=""><button class="arr" data-t="1" data-d="1" aria-label="Siguiente">›</button></div>
+        <b></b><div><span class="ovr"></span> <span class="lines"></span></div>
+        <button class="link" id="sq1">Ver plantilla</button>
+      </div>
     </div>
-    <div class="diff" id="opts"><button id="o-snd" class="on">Sonido</button><button id="o-voice" class="on">Comentarista</button></div>
+    <div class="opts">
+      <div class="diff" id="diff"><button data-d="0">Fácil</button><button data-d="1" class="on">Normal</button><button data-d="2">Difícil</button></div>
+      <div class="diff"><button id="o-snd" class="on">Sonido</button><button id="o-voice" class="on">Comentarista</button></div>
+    </div>
     <button id="play" class="cta">Jugar partido</button>
-    <p class="help">Móvil: joystick a la izquierda, botones a la derecha. Mantén TIRO para cargar fuerza.<br>
-    Teclado: flechas/WASD · J pase · K tiro · L centro · Shift sprint · en defensa J cambia, K entrada.</p>
+    <p class="help">Joystick fijo abajo a la izquierda. Mantén TIRO para cargar. En defensa: CAMBIO, ENTRADA (plancha) y PRESIÓN (mantener: tu jugador persigue al rival).
+    Teclado: flechas · J pase · K tiro/entrada · L centro/presión · Shift sprint.</p>
+    <p class="help">Clubes, escudos y jugadores inventados.</p>
   </div>
 </div>
+
+<div id="squadm" class="screen hide"><div class="card wide">
+  <h2 id="sqtitle"></h2>
+  <div class="tblwrap"><table id="sqtable"></table></div>
+  <button id="sqclose" class="cta">Cerrar</button>
+</div></div>
 
 <div id="pausem" class="screen hide"><div class="card">
   <h2>Pausa</h2>
@@ -47,6 +72,8 @@
 <div id="endm" class="screen hide"><div class="card">
   <h2>Final del partido</h2>
   <p id="final" class="final"></p>
+  <p id="result" class="result"></p>
+  <table id="stats"></table>
   <button id="again" class="cta">Otra vez</button>
   <button id="tomenu" class="cta ghost">Menú</button>
 </div></div>
