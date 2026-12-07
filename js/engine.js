@@ -52,3 +52,20 @@ export function shapeTarget(role, index, bx, bz, possession, offsideLine, tactic
   const z = lanes[index] * width + clamp(bz * (possession ? 0.14 : 0.28), -8, 8);
   return { x: clamp(x, -46, 47), z: clamp(z, -30.5, 30.5) };
 }
+// Punto donde un jugador puede llegar antes al balón: avanza el vuelo (parábola) y luego la rodada con
+// deceleración constante, y devuelve el primer punto al que llega corriendo a vmax tras su reacción.
+export function interceptPoint(ball, p, vmax, g = 9.8, react = 0.15, reach = 0.6) {
+  const hs = Math.hypot(ball.vx, ball.vz), ux = hs > 0.01 ? ball.vx / hs : 0, uz = hs > 0.01 ? ball.vz / hs : 0;
+  const tAir = ball.y > 0.3 || ball.vy > 0.5 ? Math.max(0, (ball.vy + Math.sqrt(Math.max(0, ball.vy * ball.vy + 2 * g * (ball.y - 0.3)))) / g) : 0;
+  const at = t => {
+    const s = t <= tAir ? hs * t : hs * tAir + groundTravel(hs * (tAir > 0 ? 0.75 : 1), t - tAir);
+    return { x: ball.x + ux * s, z: ball.z + uz * s };
+  };
+  const tEnd = tAir + hs / ROLL_DECEL;
+  for (let t = 0; t <= Math.min(tEnd, 5); t += 1 / 30) {
+    if (t < tAir - 0.25) continue;                      // en el aire: espera a que baje a una altura jugable
+    const q = at(t);
+    if (Math.hypot(q.x - p.x, q.z - p.z) - reach <= vmax * Math.max(0, t - react)) return { ...q, t };
+  }
+  const q = at(Math.min(tEnd, 5)); return { ...q, t: Math.min(tEnd, 5) };
+}

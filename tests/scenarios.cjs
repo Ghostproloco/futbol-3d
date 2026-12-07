@@ -120,6 +120,23 @@ const PORT = 8771;
     check('portero_consistente_mismo_tiro', consistent, keeper);
     check('portero_para_tiro_a_media_altura_cerca', keeper.media.save >= 14 && keeper.centro.save >= 15, keeper);
 
+    // 4b. Rival delante del portero con el balón en las manos: no puede taparle el saque (regla 12) ni crear un bucle
+    const gkHold = await page.evaluate(() => {
+      const r = { trials: 8, released: 0, regrabs: 0 };
+      for (let k = 0; k < r.trials; k++) {
+        S.reset(true); const g = S.gk(0), f = S.fw(1), d = __game.t.flip; S.park([g, f]); g.stun = 0;
+        S.L.place(g, -d * 47, 0, d > 0 ? 0 : Math.PI);
+        S.L.takeBall(g, 'hands');
+        let grabs = 0, freed = false;
+        // el rival se queda plantado justo delante (como un humano que no se aparta)
+        for (let i = 0; i < 360; i++) { S.L.place(f, -d * 45.8, 0.1 * (k % 3 - 1), d > 0 ? Math.PI : 0); __game.step(1 / 60); if (__game.ball.owner !== g) freed = true; }
+        grabs = S.L.events.filter(e => e.type === 'control' && e.who === g.name).length - 1;
+        if (freed) r.released++; r.regrabs += Math.max(0, grabs);
+      }
+      return r;
+    });
+    check('portero_saca_sin_bucle', gkHold.released === gkHold.trials && gkHold.regrabs === 0, gkHold);
+
     // 5. Dificultad: el mismo jugador de la CPU no debe correr más en Difícil que en Normal
     const speeds = await page.evaluate(() => {
       const out = [];
