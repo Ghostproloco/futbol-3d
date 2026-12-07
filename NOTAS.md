@@ -44,7 +44,42 @@ juegos de fútbol para móvil: 11 contra 11, joystick + botones. Nombre, equipos
   decodificación de los mp3. Sin errores.
 - NO probado: iPhone real (rendimiento con los modelos nuevos, tacto del joystick), cómo suenan las voces (no las he escuchado).
 
+## Tanda 4
+- **40 clubes** (`js/data.js`): 20 de la Liga Ibérica y 20 de la Liga Inglesa, reconocibles por ciudad y colores
+  (estilo juegos sin licencia: "Madrid Blanco", "Merseyside Rojo"...), sin nombres oficiales, escudos ni jugadores reales.
+  Plantillas de 18 (11 + 7 suplentes) con nombres inventados al estilo de cada nacionalidad y atributos VEL/TIR/PAS/REG/DEF/FIS/POR.
+- **Editor de nombres**: en "Ver plantilla" (y en Mi Equipo) el lápiz ✎ cambia el nombre de cualquier jugador. Se guarda
+  solo en ese móvil (`localStorage` gl_names). Así cada persona puede poner los nombres que quiera sin que el repo los lleve.
+- **Menú**: botón de liga en cada equipo (⇄) y flechas dentro de la liga. "Partido rápido" o "Mi Equipo".
+- **Controles**: PASE toque = corto, mantener = largo (barra amarilla, más lejos cuanto más tiempo). AL HUECO = pase al espacio
+  (el compañero arranca a correr). SPRINT toque corto con balón = regate (éxito según REG; si sale, el rival se queda clavado
+  y no te pueden robar ~0,6 s). La IA también regatea si tiene REG alto.
+- **Resistencia por jugador** (FIS): baja al correr/esprintar, recupera al trotar y +20% en el descanso. Menos resistencia = menos
+  velocidad, menos sprint y peores robos. Barra de SPRINT = resistencia de tu jugador; color bajo la etiqueta del nombre.
+- **Cambios**: Pausa → Cambios (5 por partido, 7 suplentes). La IA cambia a sus 2 más cansados en el descanso.
+- **Cabezazos**: balón a 1,2-2,6 m → remate de cabeza cerca del área rival, si no despeje/pase de cabeza.
+- **Porteros**: se colocan en la línea balón-portería (cierran ángulo), postura de guardia, salen al mano a mano, estirada
+  alta o baja, blocan o despejan de puños según POR, sacan con la mano (pase corto) o de volea (largo).
+- **Saque de banda** con el balón sobre la cabeza (botones SACAR/LARGO). Celebraciones variadas (4 tipos). La cabeza de
+  cada jugador sigue al balón. Animaciones nuevas en `js/models.js` (pase con el interior, regate, cabezazo, saques, blocaje).
+- **Comentarista continuo**: 316 frases (voz Clásico) + 185 (Épico) con ElevenLabs `eleven_v4` (etiquetas de emoción).
+  `js/main.js` → `director()` elige qué decir según la zona del balón (salida, medio, ataque, peligro, contra, relleno,
+  final de partido) cuando no está hablando; goles según marcador (empata, adelanta, sentencia, gol tardío) + nombre del club.
+  Guion para regenerar: `tools/comentarista.py` (usa la clave de ElevenLabs del entorno; no se guarda ninguna clave en el repo).
+  Gastados ~11.400 de 40.000 caracteres del plan.
+- **Mi Equipo** (`js/myteam.js`, se guarda en `localStorage` gl_my): empiezas con 2000 monedas y 18 jugadores (~70).
+  Ganar 300 / empatar 150 / perder 80 + 25 por gol. Sobres Básico 500 (3), Oro 1500 (5, 75+), Estrellas 4000 (3, uno 84+)
+  con animación de apertura; repetidos = monedas. Mercado de 24 jugadores (cambia tras cada partido), vender al 40%.
+  Once titular por puestos, nombre, siglas, colores y diseño de camiseta. El rival se elige con media parecida.
+- Probado en Chromium sin pantalla (844x390): menú y ligas, renombrar, Mi Equipo (plantilla, sobre, mercado), partido de
+  Mi Equipo, pase corto/largo, al hueco, regate (8/8 con REG 74 en la prueba forzada; la probabilidad real es ~73%),
+  cabezazo a puerta, 6 tiros a puerta (1-3 paradas), saque de banda, resistencia tras 60 s (0,80-0,96), cambio, premio
+  al final, comentarista hablando ~60% del tiempo. Sin errores de consola.
+- NO probado: iPhone real (rendimiento, tamaño de botones nuevos), cómo suenan las 501 frases (no las he escuchado una a una),
+  equilibrio de dificultad en partidos completos.
+
 ## Pendiente
 - Tiros libres con barrera, saques de esquina con centro dirigido, porteros que se lanzan.
-- Modo carrera: divisiones, monedas, fichajes, mejorar jugadores, estadio.
+- Modo carrera: liga con calendario y clasificación, mejorar jugadores, estadio.
+- Tiros libres con barrera y córners dirigidos.
 - Multijugador (posible reutilizar el servidor Colyseus de Legend Court).

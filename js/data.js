@@ -1,114 +1,169 @@
-// Clubes y jugadores INVENTADOS. Nombres, escudos y plantillas son originales:
-// no usamos nombres, escudos ni jugadores de clubes reales.
+// Clubes y jugadores SIN LICENCIA: los clubes se reconocen por ciudad y colores (estilo de los juegos
+// sin licencia), pero no usan nombres oficiales, escudos ni jugadores reales. Los nombres de jugadores son
+// inventados; cada persona puede renombrarlos en su propio móvil (editor de nombres).
 
-// Equipaciones: pattern = solid | stripes | hoops | halves | sash
-export const CLUBS = [
-  { name: 'Brisamar CF',        short: 'BRI', rating: 86, c1: '#f4f4f4', c2: '#d4a72c', shorts: '#f4f4f4', socks: '#f4f4f4', pattern: 'solid',
-    away: { c1: '#1b1f3a', c2: '#d4a72c', shorts: '#1b1f3a', socks: '#1b1f3a', pattern: 'solid' }, gk: '#2ecc71' },
-  { name: 'Unión Granate',      short: 'UGR', rating: 85, c1: '#8a1538', c2: '#123a8c', shorts: '#123a8c', socks: '#8a1538', pattern: 'stripes',
-    away: { c1: '#f2c94c', c2: '#8a1538', shorts: '#f2c94c', socks: '#f2c94c', pattern: 'solid' }, gk: '#ff8c1a' },
-  { name: 'Sierra Roja AC',     short: 'SRA', rating: 83, c1: '#d0202a', c2: '#ffffff', shorts: '#1f3c88', socks: '#d0202a', pattern: 'stripes',
-    away: { c1: '#111111', c2: '#d0202a', shorts: '#111111', socks: '#111111', pattern: 'solid' }, gk: '#7d3cff' },
-  { name: 'Celeste Norte',      short: 'CEN', rating: 82, c1: '#79b8ea', c2: '#ffffff', shorts: '#ffffff', socks: '#79b8ea', pattern: 'solid',
-    away: { c1: '#24304a', c2: '#79b8ea', shorts: '#24304a', socks: '#24304a', pattern: 'sash' }, gk: '#f2c94c' },
-  { name: 'Lobos de Bruma',     short: 'LBR', rating: 80, c1: '#111111', c2: '#f4f4f4', shorts: '#111111', socks: '#111111', pattern: 'stripes',
-    away: { c1: '#e8e3d0', c2: '#111111', shorts: '#e8e3d0', socks: '#e8e3d0', pattern: 'solid' }, gk: '#ff5aa5' },
-  { name: 'Halcones FC',        short: 'HAL', rating: 78, c1: '#1556d8', c2: '#ffffff', shorts: '#ffffff', socks: '#1556d8', pattern: 'solid',
-    away: { c1: '#ffffff', c2: '#1556d8', shorts: '#1556d8', socks: '#ffffff', pattern: 'sash' }, gk: '#22c55e' },
-  { name: 'Tormenta CF',        short: 'TOR', rating: 77, c1: '#d6262b', c2: '#1a1a1a', shorts: '#1a1a1a', socks: '#d6262b', pattern: 'halves',
-    away: { c1: '#f4f4f4', c2: '#d6262b', shorts: '#f4f4f4', socks: '#f4f4f4', pattern: 'solid' }, gk: '#f2c014' },
-  { name: 'Sporting Altavista', short: 'SAV', rating: 76, c1: '#178a45', c2: '#ffffff', shorts: '#ffffff', socks: '#178a45', pattern: 'hoops',
-    away: { c1: '#f08a24', c2: '#178a45', shorts: '#f08a24', socks: '#f08a24', pattern: 'solid' }, gk: '#3a3a3a' },
-  { name: 'Racing Puerto Oro',  short: 'RPO', rating: 74, c1: '#f5c400', c2: '#111111', shorts: '#111111', socks: '#f5c400', pattern: 'hoops',
-    away: { c1: '#3c6fd6', c2: '#f5c400', shorts: '#3c6fd6', socks: '#3c6fd6', pattern: 'solid' }, gk: '#e5484d' },
-  { name: 'Dragones Púrpura',   short: 'DPU', rating: 73, c1: '#6b2fb3', c2: '#f2c94c', shorts: '#6b2fb3', socks: '#f2c94c', pattern: 'sash',
-    away: { c1: '#f4f4f4', c2: '#6b2fb3', shorts: '#6b2fb3', socks: '#f4f4f4', pattern: 'solid' }, gk: '#1aa3a3' },
+// [nombre, corto, media, color1, color2, pantalón, medias, dibujo, [2ª: color1, color2, pantalón, medias, dibujo], portero, nacionalidad base]
+const ES = [
+  ['Madrid Blanco', 'MBL', 88, '#f6f6f6', '#c9a227', '#f6f6f6', '#f6f6f6', 'solid', ['#14213d', '#c9a227', '#14213d', '#14213d', 'solid'], '#2ecc71'],
+  ['Barcelona Azulgrana', 'BAZ', 87, '#a50044', '#004d98', '#004d98', '#a50044', 'stripes', ['#f2c94c', '#a50044', '#f2c94c', '#f2c94c', 'solid'], '#ff8c1a'],
+  ['Madrid Rojiblanco', 'MRB', 84, '#cb3524', '#ffffff', '#262e61', '#cb3524', 'stripes', ['#111111', '#cb3524', '#111111', '#111111', 'solid'], '#7d3cff'],
+  ['Bilbao Rojiblanco', 'BIL', 80, '#e30613', '#ffffff', '#111111', '#111111', 'stripes', ['#1b5e20', '#ffffff', '#1b5e20', '#1b5e20', 'solid'], '#f2c94c'],
+  ['Villarreal Amarillo', 'VAM', 81, '#ffe100', '#005187', '#005187', '#ffe100', 'solid', ['#0a2a5e', '#ffe100', '#0a2a5e', '#0a2a5e', 'solid'], '#e5484d'],
+  ['Sevilla Verdiblanco', 'SVB', 80, '#00954c', '#ffffff', '#ffffff', '#00954c', 'stripes', ['#f6f6f6', '#00954c', '#f6f6f6', '#f6f6f6', 'solid'], '#ff5aa5'],
+  ['Donostia Blanquiazul', 'DBA', 79, '#0067b1', '#ffffff', '#ffffff', '#0067b1', 'stripes', ['#ff7a1a', '#111111', '#ff7a1a', '#ff7a1a', 'solid'], '#2ecc71'],
+  ['Valencia Blanquinegro', 'VBN', 77, '#f6f6f6', '#111111', '#111111', '#f6f6f6', 'solid', ['#ff7a1a', '#111111', '#ff7a1a', '#ff7a1a', 'solid'], '#1aa3a3'],
+  ['Sevilla Blanco', 'SBL', 77, '#f6f6f6', '#d71920', '#f6f6f6', '#f6f6f6', 'solid', ['#d71920', '#111111', '#d71920', '#d71920', 'solid'], '#2d6bff'],
+  ['Girona Rojiblanco', 'GIR', 77, '#e4002b', '#ffffff', '#ffffff', '#e4002b', 'stripes', ['#111111', '#e4002b', '#111111', '#111111', 'solid'], '#2ecc71'],
+  ['Vigo Celeste', 'VCE', 76, '#8ac3ee', '#ffffff', '#ffffff', '#8ac3ee', 'solid', ['#c8102e', '#ffffff', '#c8102e', '#c8102e', 'solid'], '#f2c94c'],
+  ['Vallecas Franja Roja', 'VFR', 75, '#f6f6f6', '#e30613', '#f6f6f6', '#f6f6f6', 'sash', ['#111111', '#e30613', '#111111', '#111111', 'sash'], '#2ecc71'],
+  ['Pamplona Rojillo', 'PRO', 75, '#d91a21', '#0a2240', '#0a2240', '#0a2240', 'solid', ['#f6f6f6', '#d91a21', '#f6f6f6', '#f6f6f6', 'solid'], '#f2c94c'],
+  ['Getafe Azul', 'GAZ', 75, '#005999', '#ffffff', '#005999', '#005999', 'solid', ['#e30613', '#ffffff', '#e30613', '#e30613', 'solid'], '#f2c94c'],
+  ['Barcelona Blanquiazul', 'BBA', 75, '#007fc8', '#ffffff', '#ffffff', '#007fc8', 'stripes', ['#111111', '#00c389', '#111111', '#111111', 'solid'], '#ff8c1a'],
+  ['Palma Bermellón', 'PBE', 74, '#e20613', '#111111', '#111111', '#111111', 'solid', ['#f6f6f6', '#e20613', '#f6f6f6', '#f6f6f6', 'solid'], '#2ecc71'],
+  ['Vitoria Albiazul', 'VAL', 74, '#0761af', '#ffffff', '#0761af', '#0761af', 'stripes', ['#f2c94c', '#0761af', '#f2c94c', '#f2c94c', 'solid'], '#ff5aa5'],
+  ['Elche Franjiverde', 'EFV', 73, '#f6f6f6', '#05642c', '#f6f6f6', '#f6f6f6', 'band', ['#05642c', '#f6f6f6', '#05642c', '#05642c', 'solid'], '#f2c94c'],
+  ['Valencia Azulgrana', 'VAZ', 72, '#a50044', '#0b4ea2', '#0b4ea2', '#0b4ea2', 'stripes', ['#f6f6f6', '#a50044', '#f6f6f6', '#f6f6f6', 'solid'], '#f2c94c'],
+  ['Oviedo Azul', 'OAZ', 72, '#0047ab', '#ffffff', '#ffffff', '#0047ab', 'solid', ['#f6f6f6', '#0047ab', '#f6f6f6', '#f6f6f6', 'solid'], '#e5484d'],
 ];
+const EN = [
+  ['Manchester Celeste', 'MCE', 88, '#6cabdd', '#ffffff', '#ffffff', '#6cabdd', 'solid', ['#1c2c5b', '#6cabdd', '#1c2c5b', '#1c2c5b', 'solid'], '#f2c94c'],
+  ['North London Rojo', 'NLR', 87, '#ef0107', '#ffffff', '#ffffff', '#ef0107', 'sleeves', ['#f2c94c', '#023474', '#023474', '#f2c94c', 'solid'], '#2ecc71'],
+  ['Merseyside Rojo', 'MSR', 87, '#c8102e', '#f6eb61', '#c8102e', '#c8102e', 'solid', ['#f6f6f6', '#c8102e', '#f6f6f6', '#f6f6f6', 'solid'], '#2ecc71'],
+  ['West London Azul', 'WLA', 84, '#034694', '#ffffff', '#034694', '#ffffff', 'solid', ['#f2c94c', '#034694', '#f2c94c', '#f2c94c', 'solid'], '#ff8c1a'],
+  ['Tyneside Blanquinegro', 'TYN', 83, '#111111', '#ffffff', '#111111', '#111111', 'stripes', ['#1aa3a3', '#ffffff', '#1aa3a3', '#1aa3a3', 'solid'], '#2ecc71'],
+  ['Manchester Rojo', 'MRO', 82, '#da291c', '#111111', '#ffffff', '#111111', 'solid', ['#f6f6f6', '#da291c', '#f6f6f6', '#f6f6f6', 'solid'], '#2ecc71'],
+  ['Midlands Burdeos', 'MBU', 82, '#670e36', '#95bfe5', '#ffffff', '#95bfe5', 'sleeves', ['#f6f6f6', '#670e36', '#670e36', '#f6f6f6', 'solid'], '#f2c94c'],
+  ['North London Blanco', 'NLB', 81, '#f6f6f6', '#132257', '#132257', '#f6f6f6', 'solid', ['#132257', '#f6f6f6', '#132257', '#132257', 'solid'], '#2ecc71'],
+  ['Sussex Albiazul', 'SUS', 79, '#0057b8', '#ffffff', '#0057b8', '#ffffff', 'stripes', ['#f2c94c', '#0057b8', '#f2c94c', '#f2c94c', 'solid'], '#111111'],
+  ['East London Burdeos', 'ELB', 78, '#7a263a', '#1bb1e7', '#ffffff', '#ffffff', 'sleeves', ['#1bb1e7', '#7a263a', '#1bb1e7', '#1bb1e7', 'solid'], '#2ecc71'],
+  ['South London Rojiazul', 'SLR', 78, '#1b458f', '#c4122e', '#1b458f', '#1b458f', 'stripes', ['#f6f6f6', '#c4122e', '#f6f6f6', '#f6f6f6', 'sash'], '#2ecc71'],
+  ['Trent Rojo', 'TRE', 78, '#dd0000', '#ffffff', '#ffffff', '#dd0000', 'solid', ['#f6f6f6', '#dd0000', '#111111', '#f6f6f6', 'solid'], '#2ecc71'],
+  ['Merseyside Azul', 'MSA', 77, '#003399', '#ffffff', '#ffffff', '#ffffff', 'solid', ['#f6f6f6', '#003399', '#003399', '#f6f6f6', 'solid'], '#f2c94c'],
+  ['Dorset Rojinegro', 'DOR', 77, '#da291c', '#111111', '#111111', '#111111', 'stripes', ['#f6f6f6', '#da291c', '#f6f6f6', '#f6f6f6', 'solid'], '#2ecc71'],
+  ['West London Rojiblanco', 'WLR', 76, '#e30613', '#ffffff', '#111111', '#e30613', 'stripes', ['#111111', '#f2c94c', '#111111', '#111111', 'solid'], '#2ecc71'],
+  ['Thames Blanco', 'THA', 76, '#f6f6f6', '#111111', '#111111', '#f6f6f6', 'solid', ['#111111', '#e30613', '#111111', '#111111', 'solid'], '#f2c94c'],
+  ['Midlands Oro', 'MOR', 75, '#fdb913', '#231f20', '#231f20', '#fdb913', 'solid', ['#231f20', '#fdb913', '#231f20', '#231f20', 'solid'], '#2ecc71'],
+  ['Yorkshire Blanco', 'YOR', 74, '#f6f6f6', '#1d428a', '#f6f6f6', '#f6f6f6', 'solid', ['#1d428a', '#ffcd00', '#1d428a', '#1d428a', 'solid'], '#2ecc71'],
+  ['Lancashire Clarete', 'LCL', 73, '#6c1d45', '#99d6ea', '#f6f6f6', '#6c1d45', 'sleeves', ['#99d6ea', '#6c1d45', '#99d6ea', '#99d6ea', 'solid'], '#f2c94c'],
+  ['Wearside Rojiblanco', 'WEA', 73, '#eb172b', '#ffffff', '#111111', '#111111', 'stripes', ['#111111', '#eb172b', '#111111', '#111111', 'solid'], '#2ecc71'],
+];
+const mk = (a, lg) => ({ name: a[0], short: a[1], rating: a[2], c1: a[3], c2: a[4], shorts: a[5], socks: a[6], pattern: a[7],
+  away: { c1: a[8][0], c2: a[8][1], shorts: a[8][2], socks: a[8][3], pattern: a[8][4] }, gk: a[9], league: lg });
+export const CLUBS = [...ES.map(a => mk(a, 0)), ...EN.map(a => mk(a, 1))];
+export const LEAGUES = [{ name: 'Liga Ibérica', from: 0, to: 20 }, { name: 'Liga Inglesa', from: 20, to: 40 }];
 
-const FIRST = ['Adrián', 'Álvaro', 'Bruno', 'Hugo', 'Mateo', 'Iván', 'Óscar', 'Marcos', 'Nico', 'Rubén', 'Tomás', 'Unai',
-  'Víctor', 'Joel', 'Elías', 'Gael', 'Jonás', 'Lucas', 'Martín', 'Pablo', 'Samuel', 'Teo', 'Yago', 'Abel', 'Aitor', 'Ander',
-  'Borja', 'Ciro', 'Darío', 'Emil', 'Fabio', 'Gonzalo', 'Ilan', 'Jairo', 'Kofi', 'Malik', 'Nuno', 'Omar', 'Paulo', 'Quique',
-  'Ramiro', 'Santi', 'Tiago', 'Uriel', 'Wilson', 'Yusuf', 'Amadou', 'Bastien', 'Cédric', 'Dimitri', 'Enzo', 'Florin',
-  'Goran', 'Hamza', 'Ivo', 'Jens', 'Kasper', 'Lorenz', 'Milos', 'Niklas', 'Orest', 'Rasmus', 'Stefan', 'Tarik', 'Viggo', 'Wout'];
-const LAST = ['Arrieta', 'Bellido', 'Cabezas', 'Doménech', 'Echarri', 'Fuster', 'Hidalgo', 'Ibarra', 'Jaramillo', 'Lacasa',
-  'Navarrete', 'Olano', 'Peral', 'Quesada', 'Robles', 'Toral', 'Urquiza', 'Vidaurre', 'Zabala', 'Almagro', 'Beltrán',
-  'Escolano', 'Galindo', 'Huertas', 'Iriarte', 'Lombardo', 'Nogales', 'Orozco', 'Rivas', 'Salcedo', 'Tejero', 'Yáñez',
-  'Aldana', 'Bermejo', 'Cifuentes', 'Dorado', 'Espinar', 'Frutos', 'Gamboa', 'Lasarte', 'Mediavilla', 'Noriega', 'Ocaña',
-  'Prieto', 'Rueda', 'Tapia', 'Velasco', 'Zubiri', 'Akande', 'Bekele', 'Dossou', 'Eklund', 'Fjeld', 'Grahn', 'Holm',
-  'Ivanov', 'Jansen', 'Kovalenko', 'Lindqvist', 'Petrov', 'Rask', 'Sørensen', 'Tanaka', 'Varga', 'Weber', 'Yilmaz', 'Zoric',
-  'Amorim', 'Barreto', 'Cunha', 'Esteves', 'Falcão', 'Leitão', 'Moura', 'Pacheco', 'Sampaio', 'Teixeira', 'Varela'];
+// Nombres inventados por estilo/nacionalidad
+const NAT = {
+  es: [['Adrián', 'Álvaro', 'Borja', 'Dani', 'Diego', 'Fran', 'Gonzalo', 'Hugo', 'Íñigo', 'Javi', 'Jorge', 'Juanma', 'Luis', 'Marcos', 'Mario', 'Nacho', 'Óscar', 'Pablo', 'Rubén', 'Samu', 'Unai', 'Víctor', 'Aitor', 'Ander', 'Gorka', 'Mikel', 'Oier', 'Asier', 'Manu', 'Alberto', 'Pedro', 'Iván'],
+       ['Arrieta', 'Bellido', 'Cabezas', 'Doménech', 'Echarri', 'Fuster', 'Hidalgo', 'Ibarra', 'Lacasa', 'Navarrete', 'Olano', 'Peral', 'Quesada', 'Robles', 'Toral', 'Urquiza', 'Vidaurre', 'Almagro', 'Escolano', 'Galindo', 'Huertas', 'Iriarte', 'Nogales', 'Orozco', 'Salcedo', 'Tejero', 'Yáñez', 'Bermejo', 'Cifuentes', 'Dorado', 'Espinar', 'Frutos', 'Gamboa', 'Lasarte', 'Mediavilla', 'Ocaña', 'Prieto', 'Rueda', 'Tapia', 'Velasco', 'Zubiri', 'Larrañaga', 'Mendizabal', 'Ugalde', 'Goikoetxea', 'Etxeberria', 'Montoya', 'Carrión', 'Bustamante', 'Peralta']],
+  br: [['Caio', 'Davi', 'Gustavo', 'Heitor', 'Igor', 'João', 'Lucca', 'Matheus', 'Otávio', 'Renan', 'Wesley', 'Wellington', 'Guilherme', 'Bruno'],
+       ['Albuquerque', 'Bezerra', 'Cavalcanti', 'Dantas', 'Farias', 'Gusmão', 'Linhares', 'Macedo', 'Nogueira', 'Pimentel', 'Queiroz', 'Resende', 'Siqueira', 'Tavares', 'Valadares', 'Brandão']],
+  fr: [['Baptiste', 'Clément', 'Damien', 'Étienne', 'Florian', 'Gaël', 'Julien', 'Loïc', 'Mathis', 'Nolan', 'Quentin', 'Romain', 'Théo', 'Ibrahima', 'Moussa', 'Bakary'],
+       ['Arnaud', 'Bertin', 'Chevalier', 'Delorme', 'Fabre', 'Garnier', 'Lacroix', 'Marchand', 'Perrin', 'Renaud', 'Vasseur', 'Bamba', 'Coulibaly', 'Diakité', 'Sangaré', 'Konaté']],
+  en: [['Aaron', 'Billy', 'Callum', 'Danny', 'Elliot', 'Freddie', 'George', 'Harvey', 'Jack', 'Kieran', 'Lewis', 'Nathan', 'Ollie', 'Sam', 'Tom', 'Will', 'Jamie', 'Ryan', 'Josh', 'Alfie'],
+       ['Ashworth', 'Bennett', 'Carver', 'Dawson', 'Kendrick', 'Lowther', 'Marsh', 'Pickering', 'Radford', 'Thornton', 'Whitlock', 'Yardley', 'Holloway', 'Brennan', 'Cartwright', 'Ellison', 'Fairbairn', 'Harrow', 'Langley', 'Moorcroft', 'Pennington', 'Rowntree', 'Stanforth', 'Wakefield']],
+  de: [['Jonas', 'Lukas', 'Felix', 'Niklas', 'Timo', 'Jannik', 'Lars', 'Sven', 'Bram', 'Daan', 'Joris', 'Sem', 'Mikkel', 'Emil', 'Oskar', 'Rasmus'],
+       ['Hoffmann', 'Krämer', 'Lindner', 'Vogt', 'Wendt', 'Ziegler', 'Bakker', 'Visser', 'Mulder', 'Smit', 'Dekker', 'Brouwer', 'Lund', 'Strand', 'Nyberg', 'Dahl']],
+  sa: [['Facundo', 'Nahuel', 'Valentín', 'Exequiel', 'Matías', 'Agustín', 'Joaquín', 'Franco', 'Santiago', 'Thiago'],
+       ['Acosta', 'Benítez', 'Cabral', 'Domínguez', 'Ferreyra', 'Ledesma', 'Quiroga', 'Sosa', 'Villalba', 'Arévalo', 'Olmedo', 'Correa']],
+  pt: [['Rúben', 'Gonçalo', 'Tiago', 'Diogo', 'Rafael', 'Nuno', 'André', 'Vasco'], ['Barreto', 'Esteves', 'Leitão', 'Pacheco', 'Sampaio', 'Teixeira', 'Varela', 'Magalhães', 'Pinheiro']],
+  af: [['Amadou', 'Cheikh', 'Kwame', 'Kofi', 'Yaw', 'Chidi', 'Emeka', 'Ousmane', 'Seydou', 'Tunde'], ['Camara', 'Diop', 'Ndiaye', 'Mensah', 'Owusu', 'Okonkwo', 'Nwosu', 'Abubakar', 'Asante', 'Oyelaran']],
+};
+const MIX = [
+  { es: 62, br: 8, fr: 8, sa: 10, pt: 5, af: 7 },
+  { en: 38, br: 10, fr: 13, pt: 9, de: 12, af: 10, es: 4, sa: 4 },
+];
 
 // Posiciones del 4-4-2 (mismo orden que FORM en main.js) y suplentes
 export const POS = ['POR', 'LI', 'DFC', 'DFC', 'LD', 'MI', 'MC', 'MC', 'MD', 'DC', 'DC'];
-const ROLE = { POR: 'GK', LI: 'DF', DFC: 'DF', LD: 'DF', MI: 'MF', MC: 'MF', MD: 'MF', DC: 'FW' };
-const SUBS = ['POR', 'DFC', 'MC', 'MD', 'DC'];
+export const ROLE = { POR: 'GK', LI: 'DF', DFC: 'DF', LD: 'DF', MI: 'MF', MC: 'MF', MD: 'MF', DC: 'FW' };
+const SUBS = ['POR', 'DFC', 'LD', 'MC', 'MI', 'DC', 'DC'];
 
 function rng(seed) {
   return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
-const cl = (v) => Math.max(30, Math.min(99, Math.round(v)));
+const cl = (v) => Math.max(25, Math.min(99, Math.round(v)));
+function pickNat(r, mix) { let x = r() * 100; for (const [k, w] of Object.entries(mix)) { if ((x -= w) < 0) return k; } return 'es'; }
 
-function makePlayer(r, pos, ovr, used) {
+let names = {};
+try { names = JSON.parse(localStorage.getItem('gl_names') || '{}'); } catch (e) {}
+export function renamePlayer(id, name) {
+  name = String(name || '').trim().slice(0, 22);
+  if (name) names[id] = name; else delete names[id];
+  try { localStorage.setItem('gl_names', JSON.stringify(names)); } catch (e) {}
+  cache.delete(Math.floor(id / 100));
+}
+
+function makePlayer(r, pos, ovr, used, mix) {
+  const nat = pickNat(r, mix), [F, L] = NAT[nat];
   let name;
-  do { name = FIRST[(r() * FIRST.length) | 0][0] + '. ' + LAST[(r() * LAST.length) | 0]; } while (used.has(name));
+  do { name = F[(r() * F.length) | 0][0] + '. ' + L[(r() * L.length) | 0]; } while (used.has(name));
   used.add(name);
   const role = ROLE[pos], v = () => (r() - 0.5) * 12;
-  const b = { GK: [-25, -40, -15, -25, 0], DF: [-4, -18, -6, 4, -60], MF: [-2, -4, 4, -10, -60], FW: [4, 4, -6, -30, -60] }[role];
+  //             pac  sho  pas  dri  def  sta  gk
+  const b = { GK: [-25, -40, -15, -30, -25, -10, 0], DF: [-4, -18, -6, -8, 4, 2, -60], MF: [-2, -4, 4, 2, -10, 4, -60], FW: [4, 4, -6, 3, -30, -2, -60] }[role];
   return {
-    name, pos, role, ovr,
-    pac: cl(ovr + b[0] + v()), sho: cl(ovr + b[1] + v()), pas: cl(ovr + b[2] + v()),
-    def: cl(ovr + b[3] + v()), gk: cl(ovr + b[4] + v()),
-    skin: (r() * 4) | 0, hair: (r() * 5) | 0, hairCol: (r() * 4) | 0,
+    name, pos, role, ovr, nat,
+    pac: cl(ovr + b[0] + v()), sho: cl(ovr + b[1] + v()), pas: cl(ovr + b[2] + v()), dri: cl(ovr + b[3] + v()),
+    def: cl(ovr + b[4] + v()), sta: cl(ovr + b[5] + v()), gk: cl(ovr + b[6] + v()),
+    skin: nat === 'af' ? 3 : nat === 'br' ? (r() * 4) | 0 : (r() * 3) | 0, hair: (r() * 5) | 0, hairCol: nat === 'de' || nat === 'en' ? (r() * 4) | 0 : r() < 0.8 ? 0 : 3,
   };
 }
 
+const cache = new Map();
 export function squad(ci) {
-  const c = CLUBS[ci], r = rng(1000 + ci * 7919), used = new Set();
-  const star = 9 + ((r() * 2) | 0);           // un delantero estrella
-  const mid = 6 + ((r() * 2) | 0);            // y un mediocentro top
+  if (cache.has(ci)) return cache.get(ci);
+  const c = CLUBS[ci], r = rng(1000 + ci * 7919), used = new Set(), mix = MIX[c.league];
+  const star = 9 + ((r() * 2) | 0), mid = 6 + ((r() * 2) | 0), def = 2 + ((r() * 2) | 0);
   const list = POS.map((pos, i) => {
     let o = c.rating + Math.round((r() - 0.5) * 7);
-    if (i === star) o = c.rating + 5 + ((r() * 3) | 0);
+    if (i === star) o = c.rating + 4 + ((r() * 4) | 0);
     if (i === mid) o = c.rating + 3 + ((r() * 3) | 0);
-    return makePlayer(r, pos, Math.min(94, o), used);
+    if (i === def) o = c.rating + 2 + ((r() * 3) | 0);
+    return makePlayer(r, pos, Math.min(95, o), used, mix);
   });
-  for (const pos of SUBS) list.push(makePlayer(r, pos, c.rating - 6 + ((r() * 4) | 0), used));
-  list.forEach((p, i) => (p.num = i === 0 ? 1 : i < 11 ? [0, 3, 4, 5, 2, 11, 8, 6, 7, 9, 10][i] : 12 + i));
+  for (const pos of SUBS) list.push(makePlayer(r, pos, c.rating - 7 + ((r() * 5) | 0), used, mix));
+  const nums = [1, 3, 4, 5, 2, 11, 8, 6, 7, 9, 10, 13, 15, 12, 16, 14, 19, 18];
+  list.forEach((p, i) => { p.num = nums[i]; p.id = ci * 100 + i; p.club = ci; if (names[p.id]) p.name = names[p.id]; });
+  cache.set(ci, list);
   return list;
 }
+export const card = (id) => ({ ...squad(Math.floor(id / 100))[id % 100] });
 export const teamOvr = (sq) => Math.round(sq.slice(0, 11).reduce((a, p) => a + p.ovr, 0) / 11);
 export function lineRatings(sq) {
   const avg = (ids) => Math.round(ids.reduce((a, i) => a + sq[i].ovr, 0) / ids.length);
   return { atq: avg([9, 10]), med: avg([5, 6, 7, 8]), def: avg([0, 1, 2, 3, 4]) };
 }
+export const ALL_IDS = CLUBS.flatMap((_, ci) => Array.from({ length: 18 }, (_, i) => ci * 100 + i));
 
 // Si las camisetas se parecen, el visitante usa la segunda equipación
 const hex = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const dist = (a, b) => { const x = hex(a), y = hex(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
-export function kitsFor(home, away) {
-  const h = CLUBS[home], a = CLUBS[away];
-  const ak = dist(h.c1, a.c1) < 130 || dist(h.shorts, a.shorts) < 60 && dist(h.c1, a.c1) < 200 ? { ...a, ...a.away } : a;
+export function kitsFor(h, a) {
+  const ak = dist(h.c1, a.c1) < 140 || (dist(h.shorts, a.shorts) < 60 && dist(h.c1, a.c1) < 200) ? { ...a, ...a.away } : a;
   return [h, ak];
 }
 
-// Escudo original: forma de escudo con los colores y las iniciales
-export function drawCrest(g, ci, s) {
-  const c = CLUBS[ci];
+// Escudo genérico (forma + colores + siglas), nunca el escudo real
+export function drawCrest(g, c, s) {
   g.save(); g.scale(s / 100, s / 100);
   g.beginPath(); g.moveTo(10, 8); g.lineTo(90, 8); g.lineTo(90, 52); g.quadraticCurveTo(90, 84, 50, 96); g.quadraticCurveTo(10, 84, 10, 52); g.closePath();
-  g.fillStyle = c.c1; g.fill(); g.lineWidth = 6; g.strokeStyle = c.c2 === '#ffffff' || c.c2 === '#f4f4f4' ? '#222' : c.c2; g.stroke();
+  g.fillStyle = c.c1; g.fill(); g.lineWidth = 6; g.strokeStyle = /^#f[0-9a-f]f/i.test(c.c2) || c.c2 === '#ffffff' ? '#222' : c.c2; g.stroke();
   g.clip();
   g.fillStyle = c.c2;
   if (c.pattern === 'stripes') for (let x = 18; x < 90; x += 22) g.fillRect(x, 0, 11, 100);
   else if (c.pattern === 'hoops') for (let y = 14; y < 100; y += 22) g.fillRect(0, y, 100, 11);
   else if (c.pattern === 'halves') g.fillRect(50, 0, 50, 100);
   else if (c.pattern === 'sash') { g.beginPath(); g.moveTo(0, 20); g.lineTo(20, 0); g.lineTo(100, 80); g.lineTo(80, 100); g.fill(); }
+  else if (c.pattern === 'band') g.fillRect(0, 40, 100, 18);
   else g.fillRect(0, 8, 100, 18);
   g.restore(); g.save(); g.scale(s / 100, s / 100);
   g.font = '900 30px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineWidth = 6; g.strokeStyle = '#000a'; g.strokeText(c.short, 50, 54); g.fillStyle = '#fff'; g.fillText(c.short, 50, 54);
   g.restore();
 }
-export function crestURL(ci, s = 64) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = s; drawCrest(cv.getContext('2d'), ci, s); return cv.toDataURL();
+const crestCache = {};
+export function crestURL(c, s = 64) {
+  const k = c.short + c.c1 + c.c2 + s; if (crestCache[k]) return crestCache[k];
+  const cv = document.createElement('canvas'); cv.width = cv.height = s; drawCrest(cv.getContext('2d'), c, s); return (crestCache[k] = cv.toDataURL());
 }

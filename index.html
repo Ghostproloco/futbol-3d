@@ -18,7 +18,7 @@
   <div id="joy"><div id="jbase"><div id="knob"></div></div></div>
   <div id="btns">
     <button id="b-long" class="b blue"><span>CENTRO</span></button>
-    <button id="b-pass" class="b green"><span>PASE</span></button>
+    <button id="b-pass" class="b green"><span>PASE</span><i id="ppw"></i></button>
     <button id="b-shoot" class="b red"><span>TIRO</span><i id="pw"></i></button>
     <button id="b-sprint" class="b gray"><span>SPRINT</span><i id="sw"></i></button>
   </div>
@@ -35,7 +35,7 @@
         <div class="trow"><button class="arr" data-t="0" data-d="-1" aria-label="Anterior">‹</button>
           <img alt=""><button class="arr" data-t="0" data-d="1" aria-label="Siguiente">›</button></div>
         <b></b><div><span class="ovr"></span> <span class="lines"></span></div>
-        <button class="link" id="sq0">Ver plantilla</button>
+        <button class="link lg" data-t="0"></button><button class="link" id="sq0">Ver plantilla</button>
       </div>
       <div class="vs">VS</div>
       <div class="team" id="pk1">
@@ -43,16 +43,17 @@
         <div class="trow"><button class="arr" data-t="1" data-d="-1" aria-label="Anterior">‹</button>
           <img alt=""><button class="arr" data-t="1" data-d="1" aria-label="Siguiente">›</button></div>
         <b></b><div><span class="ovr"></span> <span class="lines"></span></div>
-        <button class="link" id="sq1">Ver plantilla</button>
+        <button class="link lg" data-t="1"></button><button class="link" id="sq1">Ver plantilla</button>
       </div>
     </div>
     <div class="opts">
       <div class="diff" id="diff"><button data-d="0">Fácil</button><button data-d="1" class="on">Normal</button><button data-d="2">Difícil</button></div>
       <div class="diff"><button id="o-snd" class="on">Sonido</button><button id="o-voice" class="on">Comentarista</button></div>
     </div>
-    <button id="play" class="cta">Jugar partido</button>
-    <p class="help">Joystick fijo abajo a la izquierda. Mantén TIRO para cargar. En defensa: CAMBIO, ENTRADA (plancha) y PRESIÓN (mantener: tu jugador persigue al rival).
-    Teclado: flechas · J pase · K tiro/entrada · L centro/presión · Shift sprint.</p>
+    <div class="modes"><button id="play" class="cta">Partido rápido</button><button id="mybtn" class="cta gold">Mi Equipo <small id="mycoinsm"></small></button></div>
+    <p class="help">PASE: toca = pase corto · mantén = pase largo (más lejos cuanto más tiempo). AL HUECO: pase al espacio. TIRO: mantén para cargar.
+    SPRINT: mantén para correr · toque rápido con balón = regate (sale mejor con REG alto). Defensa: CAMBIO, ENTRADA y PRESIÓN.
+    Cambios desde la pausa. Teclado: flechas · J pase · K tiro · L hueco · Shift sprint (toque = regate).</p>
     <p class="help">Clubes, escudos y jugadores inventados.</p>
   </div>
 </div>
@@ -66,6 +67,7 @@
 <div id="pausem" class="screen hide"><div class="card">
   <h2>Pausa</h2>
   <button id="resume" class="cta">Seguir</button>
+  <button id="subs" class="cta ghost">Cambios</button>
   <button id="quit" class="cta ghost">Salir al menú</button>
 </div></div>
 
@@ -73,9 +75,30 @@
   <h2>Final del partido</h2>
   <p id="final" class="final"></p>
   <p id="result" class="result"></p>
+  <p id="reward" class="reward"></p>
   <table id="stats"></table>
   <button id="again" class="cta">Otra vez</button>
   <button id="tomenu" class="cta ghost">Menú</button>
+</div></div>
+
+<div id="subm" class="screen hide"><div class="card wide">
+  <h2>Cambios</h2><p id="subinfo" class="help"></p>
+  <div class="subcols"><div class="tblwrap"><table id="subon"></table></div><div class="tblwrap"><table id="subbench"></table></div></div>
+  <button id="subclose" class="cta">Listo</button>
+</div></div>
+
+<div id="mym" class="screen hide"><div class="card wide">
+  <div class="myhead"><img id="mycrest" alt="">
+    <div class="myid"><input id="myname" maxlength="20" aria-label="Nombre del equipo"><input id="myshort" maxlength="3" aria-label="Siglas"><small id="myovr"></small></div>
+    <b id="mycoins" class="coins"></b><button id="myclose" class="x" aria-label="Cerrar">✕</button></div>
+  <div class="tabs" id="mytabs"><button data-v="club" class="on">Club</button><button data-v="xi">Plantilla</button><button data-v="packs">Sobres</button><button data-v="market">Mercado</button></div>
+  <div id="myview"></div>
+</div></div>
+
+<div id="packo" class="screen hide"><div class="card wide">
+  <h2>¡Sobre abierto!</h2>
+  <div id="packcards" class="grid"></div>
+  <button id="packclose" class="cta">Genial</button>
 </div></div>
 
 <div id="rotate"><div>Gira el teléfono<br><small>Se juega en horizontal</small></div></div>
