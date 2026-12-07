@@ -2048,6 +2048,16 @@ function placeTag() {
   if (el.dataset.p !== ctrl.name) { el.dataset.p = ctrl.name; el.querySelector('b').textContent = ctrl.name; el.querySelector('i').textContent = ctrl.ovr; }
   const lv = ctrl.sta > 0.6 ? 'hi' : ctrl.sta > 0.35 ? 'mid' : 'lo';
   if (el.dataset.s !== lv) { el.dataset.s = lv; el.className = 'st-' + lv; }
+  // barra de potencia encima del jugador mientras se mantiene TIRO o PASE (la del botón queda bajo el pulgar).
+  // Tiro: verde → amarillo → rojo (al máximo puede irse por encima). Pase: corto = raso, pasada la marca = por alto.
+  const held = ball.owner === ctrl && (shootHeld || passHeld), v = shootHeld ? shootPow : passPow, pb = $('powbar');
+  pb.classList.toggle('hide', !held);
+  if (held) {
+    const kind = shootHeld ? (setPiece === 'throw' ? 'pase' : 'tiro') : 'pase';
+    pb.dataset.k = kind; $('powfill').style.width = Math.round(v * 100) + '%';
+    pb.dataset.z = kind === 'tiro' ? (v > 0.95 ? 'r' : v > 0.7 ? 'y' : 'g') : (v < 0.2 ? 'g' : 'b');
+    $('powlbl').textContent = kind === 'tiro' ? (v > 0.95 ? 'MUY FUERTE' : v > 0.7 ? 'FUERTE' : 'COLOCADO') : (v < 0.2 ? 'RASO' : 'POR ALTO');
+  }
 }
 let giT = null;
 function showGoalInfo(team, p, min) {

@@ -328,3 +328,11 @@ body.training #score,body.training #clock{display:none}
 .trlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;max-width:900px;margin:0 auto;padding:0 16px 20px}
 .drill{text-align:left;padding:14px;border-radius:6px;background:#ffffff0d;border:1px solid #ffffff22;color:#fff;min-height:80px}.drill b{display:block;font-size:16px;color:var(--accent)}.drill small{display:block;margin-top:6px;font-size:12px;color:#c1cedb;line-height:1.35}
 @media(max-height:430px){#trainbar{top:4px;padding:4px 8px;gap:6px}#trainbar small{font-size:8px}#trainbar button{min-height:32px;padding:4px 7px}.drill{min-height:64px;padding:10px}}
+
+/* Barra de potencia sobre el jugador (tiro / pase mantenidos) */
+#powbar{position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);width:max(100%,84px);height:8px;background:#0c162be6;border:1px solid #ffffff60;border-radius:3px;overflow:visible}
+#powfill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:#3ddc84}
+#powbar[data-z=y] #powfill{background:#ffd23c}#powbar[data-z=r] #powfill{background:#ff4b4b}#powbar[data-z=b] #powfill{background:#6fb4ff}
+#powbar[data-k=tiro]{background:linear-gradient(90deg,transparent 70%,#ffd23c33 70%,#ffd23c33 95%,#ff4b4b55 95%),#0c162be6}
+#powbar[data-k=pase]{background:linear-gradient(90deg,transparent 19.5%,#fff 19.5%,#fff 20.5%,transparent 20.5%),#0c162be6}
+#powlbl{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:2px;font-size:9px;font-style:normal;font-weight:800;letter-spacing:.5px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}

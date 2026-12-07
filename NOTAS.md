@@ -342,3 +342,10 @@ test:browser, test:camera, todo en Chromium sin pantalla. **NO probado**: una pe
 entrenamiento, iPhone físico (tacto de los botones durante el primer toque, rendimiento, Safari), si los ejercicios son
 divertidos o demasiado fáciles (conducción con regate sale 4/4 a mi jugador automático), y si la IA rival defiende bien
 contra una persona.
+
+## Barra de potencia sobre el jugador
+Al mantener TIRO o PASE sale una barra encima del nombre del jugador (la del botón queda bajo el pulgar). Tiro: verde
+"COLOCADO", amarillo "FUERTE" (> 70 %), rojo "MUY FUERTE" (> 95 %: puede irse por encima). Pase: "RASO" hasta la marca
+blanca (20 %) y "POR ALTO" después. Se oculta al soltar. Probado en Chromium (iPhone emulado 844×390): aparece, cambia de
+color y texto y se oculta; test:touch, test:camera, test:training y npm test pasan. Captura: `docs/capturas/entrenamiento/barra-potencia.png`.
+NO probado en iPhone físico (si se lee bien con el dedo encima y con la cámara en movimiento).
