@@ -48,9 +48,71 @@ const EN = [
   ['Wearside Rojiblanco', 'WEA', 73, '#eb172b', '#ffffff', '#111111', '#111111', 'stripes', ['#111111', '#eb172b', '#111111', '#111111', 'solid'], '#2ecc71'],
 ];
 import { REAL, REAL_ON, realSquad } from './real.js';
+const IT = [
+  ["Milano Nerazzurro", "MNE", 84, "#0068a8", "#111111", "#111111", "#111111", "stripes", ["#f6f6f6", "#0068a8", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Napoli Azzurro", "NAZ", 83, "#12a0d7", "#ffffff", "#ffffff", "#12a0d7", "solid", ["#f6f6f6", "#12a0d7", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Milano Rossonero", "MRO", 82, "#d0021b", "#111111", "#ffffff", "#111111", "stripes", ["#f6f6f6", "#d0021b", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Torino Bianconero", "TBI", 82, "#ffffff", "#111111", "#ffffff", "#ffffff", "stripes", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Bergamo Nerazzurro", "BNE", 80, "#1e71b8", "#111111", "#111111", "#111111", "stripes", ["#f6f6f6", "#1e71b8", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Roma Giallorosso", "RGI", 80, "#8e1f2f", "#f0bc42", "#8e1f2f", "#8e1f2f", "solid", ["#f6f6f6", "#8e1f2f", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Como Lariano", "CLA", 79, "#1a3c8c", "#ffffff", "#ffffff", "#1a3c8c", "solid", ["#f6f6f6", "#1a3c8c", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Roma Biancoceleste", "RBI", 78, "#87d8f7", "#ffffff", "#ffffff", "#87d8f7", "solid", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Bologna Rossoblù", "BRO", 77, "#a21c26", "#1a2f48", "#ffffff", "#1a2f48", "stripes", ["#f6f6f6", "#a21c26", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Firenze Viola", "FVI", 77, "#592c82", "#ffffff", "#ffffff", "#592c82", "solid", ["#f6f6f6", "#592c82", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Torino Granata", "TGR", 75, "#8a1e03", "#ffffff", "#ffffff", "#8a1e03", "solid", ["#f6f6f6", "#8a1e03", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Udine Bianconero", "UBI", 74, "#ffffff", "#111111", "#111111", "#ffffff", "stripes", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Genova Rossoblù", "GRO", 74, "#a7192d", "#002c5f", "#002c5f", "#002c5f", "halves", ["#f6f6f6", "#a7192d", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Parma Crociato", "PCR", 73, "#ffffff", "#ffd200", "#ffffff", "#ffffff", "band", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Cagliari Rossoblù", "CRO", 73, "#a01b20", "#12284c", "#12284c", "#12284c", "halves", ["#f6f6f6", "#a01b20", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Sassuolo Neroverde", "SNE", 73, "#00a651", "#111111", "#111111", "#00a651", "stripes", ["#f6f6f6", "#00a651", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Lecce Giallorosso", "LGI", 72, "#ffd200", "#d71920", "#111111", "#d71920", "stripes", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Monza Biancorosso", "MBI", 72, "#e30613", "#ffffff", "#ffffff", "#e30613", "band", ["#f6f6f6", "#e30613", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Venezia Arancioneroverde", "VAR", 72, "#111111", "#f37021", "#111111", "#111111", "band", ["#f6f6f6", "#111111", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Frosinone Giallazzurro", "FGI", 71, "#ffd200", "#004b93", "#004b93", "#ffd200", "solid", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+];
+const DE = [
+  ["Múnich Rojo", "MRO", 87, "#dc052d", "#ffffff", "#dc052d", "#dc052d", "solid", ["#f6f6f6", "#dc052d", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Dortmund Amarillo", "DAM", 83, "#fde100", "#111111", "#111111", "#fde100", "solid", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Leverkusen Rojinegro", "LRO", 82, "#111111", "#e32221", "#111111", "#e32221", "solid", ["#f6f6f6", "#111111", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Leipzig Toro", "LTO", 81, "#ffffff", "#dd0741", "#ffffff", "#ffffff", "solid", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Stuttgart Blanquirrojo", "SBL", 80, "#ffffff", "#e32219", "#ffffff", "#ffffff", "band", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Frankfurt Águila", "FÁG", 79, "#111111", "#e1000f", "#111111", "#111111", "solid", ["#f6f6f6", "#111111", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Friburgo Rojo", "FRO", 77, "#e30613", "#111111", "#111111", "#e30613", "solid", ["#f6f6f6", "#e30613", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Hoffenheim Azul", "HAZ", 76, "#1961b5", "#ffffff", "#ffffff", "#1961b5", "solid", ["#f6f6f6", "#1961b5", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Gladbach Potro", "GPO", 76, "#ffffff", "#00a651", "#111111", "#ffffff", "solid", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Maguncia Rojo", "MRO", 75, "#c3141e", "#ffffff", "#ffffff", "#c3141e", "solid", ["#f6f6f6", "#c3141e", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Bremen Verde", "BVE", 75, "#1d9053", "#ffffff", "#ffffff", "#1d9053", "solid", ["#f6f6f6", "#1d9053", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Augsburgo Rojiverde", "ARO", 74, "#ba3733", "#46714d", "#ffffff", "#ba3733", "stripes", ["#f6f6f6", "#ba3733", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Berlín Unión", "BUN", 74, "#eb1923", "#ffffff", "#ffffff", "#eb1923", "solid", ["#f6f6f6", "#eb1923", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Colonia Blanco", "CBL", 74, "#ffffff", "#ed1c24", "#ffffff", "#ffffff", "solid", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Hamburgo Rombo", "HRO", 74, "#ffffff", "#0a3f86", "#e30613", "#0a3f86", "solid", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Gelsenkirchen Azul", "GAZ", 73, "#004d9d", "#ffffff", "#ffffff", "#004d9d", "solid", ["#f6f6f6", "#004d9d", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Paderborn Azul", "PAZ", 71, "#005ca9", "#111111", "#111111", "#005ca9", "stripes", ["#f6f6f6", "#005ca9", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Elversberg Negro", "ENE", 70, "#111111", "#ffffff", "#111111", "#111111", "band", ["#f6f6f6", "#111111", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+];
+const FR = [
+  ["París Azul", "PAZ", 86, "#004170", "#da291c", "#004170", "#004170", "solid", ["#f6f6f6", "#004170", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Marsella Blanco", "MBL", 80, "#ffffff", "#2faee0", "#ffffff", "#ffffff", "solid", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Mónaco Rojiblanco", "MRO", 79, "#e51b22", "#ffffff", "#e51b22", "#e51b22", "halves", ["#f6f6f6", "#e51b22", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Lille Dogo", "LDO", 79, "#e01e13", "#1a2d5a", "#1a2d5a", "#e01e13", "solid", ["#f6f6f6", "#e01e13", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Niza Rojinegro", "NRO", 76, "#d0021b", "#111111", "#111111", "#111111", "stripes", ["#f6f6f6", "#d0021b", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Lyon Blanco", "LBL", 77, "#ffffff", "#14387f", "#ffffff", "#ffffff", "band", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Lens Sangre y Oro", "LSR", 77, "#fdd800", "#ed1c24", "#111111", "#fdd800", "solid", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Rennes Rojinegro", "RRO", 76, "#e13327", "#111111", "#111111", "#111111", "solid", ["#f6f6f6", "#e13327", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Estrasburgo Azul", "EAZ", 76, "#009fe3", "#ffffff", "#ffffff", "#009fe3", "solid", ["#f6f6f6", "#009fe3", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Brest Rojo", "BRO", 74, "#ed1c24", "#ffffff", "#ffffff", "#ed1c24", "solid", ["#f6f6f6", "#ed1c24", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Toulouse Violeta", "TVI", 74, "#5a2a82", "#ffffff", "#ffffff", "#5a2a82", "solid", ["#f6f6f6", "#5a2a82", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Lorient Naranja", "LNA", 72, "#f58113", "#111111", "#111111", "#f58113", "solid", ["#f6f6f6", "#f58113", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["París Azul Marino", "PAA", 73, "#1a2a4f", "#a5d8f3", "#1a2a4f", "#1a2a4f", "solid", ["#f6f6f6", "#1a2a4f", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Angers Blanquinegro", "ABL", 71, "#111111", "#ffffff", "#111111", "#111111", "stripes", ["#f6f6f6", "#111111", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Auxerre Blanco", "ABL", 72, "#ffffff", "#1a5aa6", "#ffffff", "#ffffff", "solid", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Le Havre Celeste", "LHE", 71, "#76b6e4", "#0d2240", "#0d2240", "#0d2240", "halves", ["#14213d", "#ffffff", "#14213d", "#14213d", "solid"], "#2ecc71"],
+  ["Le Mans Rojo", "LMO", 70, "#e30613", "#ffd200", "#e30613", "#e30613", "solid", ["#f6f6f6", "#e30613", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+  ["Troyes Azul", "TAZ", 70, "#004f9f", "#ffffff", "#ffffff", "#004f9f", "solid", ["#f6f6f6", "#004f9f", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
+];
 const mk = (a, lg) => ({ name: a[0], short: a[1], rating: a[2], c1: a[3], c2: a[4], shorts: a[5], socks: a[6], pattern: a[7],
   away: { c1: a[8][0], c2: a[8][1], shorts: a[8][2], socks: a[8][3], pattern: a[8][4] }, gk: a[9], league: lg });
-export const CLUBS = [...ES.map(a => mk(a, 0)), ...EN.map(a => mk(a, 1))];
+export const CLUBS = [...ES.map(a => mk(a, 0)), ...EN.map(a => mk(a, 1)), ...IT.map(a => mk(a, 2)), ...DE.map(a => mk(a, 3)), ...FR.map(a => mk(a, 4))];
 // Modo prueba con nombres reales (js/real.js): se quita antes de publicar en tiendas
 if (REAL_ON) CLUBS.forEach((c, i) => { const R = REAL[i], q = realSquad(i); if (!R) return; c.name = R[0]; c.short = R[1]; c.real = true;
   if (R[3]) [c.c1, c.c2, c.shorts, c.socks, c.pattern] = R[3];
@@ -74,8 +136,10 @@ export function importNames(ci, text) {
   cache.delete(ci);
   return n;
 }
-export const LEAGUES = REAL_ON ? [{ name: 'LaLiga', from: 0, to: 20 }, { name: 'Premier League', from: 20, to: 40 }]
-  : [{ name: 'Liga Ibérica', from: 0, to: 20 }, { name: 'Liga Inglesa', from: 20, to: 40 }];
+const LG = (n, f, t) => ({ name: n, from: f, to: t });
+export const LEAGUES = REAL_ON
+  ? [LG('LaLiga', 0, 20), LG('Premier League', 20, 40), LG('Serie A', 40, 60), LG('Bundesliga', 60, 78), LG('Ligue 1', 78, 96)]
+  : [LG('Liga Ibérica', 0, 20), LG('Liga Inglesa', 20, 40), LG('Liga Itálica', 40, 60), LG('Liga Germana', 60, 78), LG('Liga Gala', 78, 96)];
 
 // Nombres inventados por estilo/nacionalidad
 const NAT = {
@@ -92,11 +156,16 @@ const NAT = {
   sa: [['Facundo', 'Nahuel', 'Valentín', 'Exequiel', 'Matías', 'Agustín', 'Joaquín', 'Franco', 'Santiago', 'Thiago'],
        ['Acosta', 'Benítez', 'Cabral', 'Domínguez', 'Ferreyra', 'Ledesma', 'Quiroga', 'Sosa', 'Villalba', 'Arévalo', 'Olmedo', 'Correa']],
   pt: [['Rúben', 'Gonçalo', 'Tiago', 'Diogo', 'Rafael', 'Nuno', 'André', 'Vasco'], ['Barreto', 'Esteves', 'Leitão', 'Pacheco', 'Sampaio', 'Teixeira', 'Varela', 'Magalhães', 'Pinheiro']],
+  it: [['Alessandro', 'Davide', 'Federico', 'Giacomo', 'Lorenzo', 'Matteo', 'Nicolò', 'Riccardo', 'Simone', 'Tommaso', 'Andrea', 'Marco', 'Luca', 'Pietro', 'Gianluca', 'Stefano'],
+       ['Bellucci', 'Caruso', 'De Santis', 'Ferrara', 'Galli', 'Lombardi', 'Mancuso', 'Moretti', 'Orlandi', 'Pagano', 'Rinaldi', 'Sartori', 'Testa', 'Valentini', 'Vitale', 'Zanetti', 'Marchetti', 'Bianchi', 'Gentile', 'Palumbo']],
   af: [['Amadou', 'Cheikh', 'Kwame', 'Kofi', 'Yaw', 'Chidi', 'Emeka', 'Ousmane', 'Seydou', 'Tunde'], ['Camara', 'Diop', 'Ndiaye', 'Mensah', 'Owusu', 'Okonkwo', 'Nwosu', 'Abubakar', 'Asante', 'Oyelaran']],
 };
 const MIX = [
   { es: 62, br: 8, fr: 8, sa: 10, pt: 5, af: 7 },
   { en: 38, br: 10, fr: 13, pt: 9, de: 12, af: 10, es: 4, sa: 4 },
+  { it: 55, br: 8, fr: 8, sa: 10, de: 7, af: 8, es: 4 },
+  { de: 60, fr: 8, af: 10, br: 6, en: 6, es: 4, pt: 6 },
+  { fr: 60, af: 22, br: 6, pt: 6, es: 6 },
 ];
 
 // Posiciones del 4-4-2 (mismo orden que FORM en main.js) y suplentes
@@ -135,6 +204,24 @@ function makePlayer(r, pos, ovr, used, mix) {
   };
 }
 
+// Aspecto de cada jugador (piel, pelo, color, barba, altura, complexión): fijo por jugador y editable
+const SKIN_BY = { af: [5, 6, 7, 4], br: [1, 2, 3, 4, 5, 6], sa: [1, 2, 3, 4], es: [0, 1, 2, 3], pt: [1, 2, 3, 4, 5], it: [0, 1, 2, 3], fr: [0, 1, 2, 4, 5, 6, 7], en: [0, 0, 1, 2, 5, 6], de: [0, 0, 1, 2, 5] };
+const HAIRC_BY = { de: [0, 1, 2, 3, 4, 5], en: [0, 1, 2, 3, 4, 5], fr: [0, 1, 2], it: [0, 1, 2], es: [0, 0, 1, 2], pt: [0, 0, 1], br: [0, 0, 1, 3], sa: [0, 0, 1, 2], af: [0, 0, 0, 3] };
+function lookFor(id, nat) {
+  const r = rng(55331 + id * 2654435), pick = (a) => a[(r() * a.length) | 0];
+  const skin = pick(SKIN_BY[nat] || [0, 1, 2, 3]), darkSk = skin >= 5;
+  const hairCol = darkSk ? (r() < 0.85 ? 0 : 3) : pick(HAIRC_BY[nat] || [0, 1, 2]);
+  const hair = darkSk ? pick([1, 2, 6, 8, 7, 0, 5]) : pick([0, 0, 1, 3, 4, 5, 9, 9, 6, 7]);
+  return { skin, hairCol: hair === 7 ? 0 : hairCol, hair, beard: r() < 0.45 ? 0 : 1 + ((r() * 4) | 0), height: +(0.93 + r() * 0.12).toFixed(3), build: +(0.92 + r() * 0.16).toFixed(3) };
+}
+let looks = {};
+try { looks = JSON.parse(localStorage.getItem('gl_looks') || '{}') || {}; } catch (e) {}
+export function setLook(id, look) {
+  if (look) looks[id] = look; else delete looks[id];
+  try { localStorage.setItem('gl_looks', JSON.stringify(looks)); } catch (e) {}
+  cache.delete(Math.floor(id / 100));
+}
+
 const cache = new Map();
 export function squad(ci) {
   if (cache.has(ci)) return cache.get(ci);
@@ -152,7 +239,7 @@ export function squad(ci) {
   const rq = realSquad(ci);
   if (rq) list.forEach((p, i) => { const q = rq[i]; if (!q) return; const d = q.ovr - p.ovr; p.name = q.name; p.ovr = q.ovr;
     for (const k of ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk']) p[k] = cl(p[k] + d); });
-  list.forEach((p, i) => { p.num = nums[i]; p.id = ci * 100 + i; p.club = ci; if (names[p.id]) p.name = names[p.id]; });
+  list.forEach((p, i) => { p.num = nums[i]; p.id = ci * 100 + i; p.club = ci; if (names[p.id]) p.name = names[p.id]; Object.assign(p, lookFor(p.id, p.nat), looks[p.id] || {}); });
   cache.set(ci, list);
   return list;
 }

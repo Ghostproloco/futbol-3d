@@ -119,6 +119,35 @@ juegos de fútbol para móvil: 11 contra 11, joystick + botones. Nombre, equipos
 - **Antes de subir a Google Play**: `REAL_ON = false` en `js/real.js` (vuelven los nombres inventados) o borrar el archivo.
 - Las canciones del usuario NO van en el repo (es público) ni en la página publicada: se añaden en Mi música.
 
+
+## Tanda 6: 5 ligas, jugadores con aspecto propio, porteros, regates y movimiento
+- **Ligas**: 96 clubes. A LaLiga y Premier se suman Serie A (20), Bundesliga (18) y Ligue 1 (18) en `data.js`
+  (versión inventada: Liga Itálica / Germana / Gala) y sus plantillas reales 2026-27 en `real.js` (Wikipedia, medias
+  estimadas por mí). Selección de equipo: botón ⇄ pasa por las 5 ligas y se muestran las 3 figuras de cada equipo.
+- **Modelos** (`models.js` reescrito): pelvis, abdomen y pecho por separado, cuello, muñecas, dedos (2 falanges) y
+  pulgar, punta del pie. 8 tonos de piel, 10 peinados, 7 colores de pelo, 5 tipos de barba, cejas, ojos, boca, altura
+  y complexión distintos por jugador (fijos por jugador según su país, `lookFor` en `data.js`). Los detalles pequeños
+  (cara, dedos) sólo se dibujan cerca de la cámara (`setDetail`).
+- **Editor de aspecto**: en Plantillas y nombres, botón 👤 de cada jugador (piel, pelo, color, barba). Se guarda en
+  `gl_looks` del dispositivo.
+- **Animaciones**: andar / trotar / esprintar distintos (zancada, rodilla, talón y punta, giro de pelvis contra el pecho,
+  codos a 90º), inclinación al acelerar, frenar y en las curvas, paso lateral y de espaldas, manos que se cierran al
+  correr y se abren en el portero. Portero: guardia agachado mirando siempre al balón, estirada y levantarse.
+- **Portero** (`keeperAI`): calcula dónde y a qué altura cruza el tiro su línea, tiempo de reacción según su media,
+  se coloca andando si llega o se estira hacia ese punto; la parada depende de si las manos llegan (margen), blocaje o
+  desvío a córner según velocidad del tiro y media; sale a por centros que caen en el área pequeña.
+  Banco de pruebas `__game.shotLab(n, mediaPortero)`: 150 tiros desde 12-26 m → para 71% (media 60), 79% (75), 82% (88)
+  de los que van a puerta.
+- **Regates** según el stick respecto a donde mira: sin dirección = bicicleta, a un lado = croqueta, atrás = cola de
+  vaca (gira), delante = autopase (suelta el balón y arranca). Éxito según regate contra defensa del rival. La IA los usa.
+- **Movimiento**: `accel` con inercia: giro máximo que baja con la velocidad y con balón, frena en giros bruscos,
+  aceleración según velocidad (pac) y agilidad (dri).
+- Arreglo: las simulaciones sin dibujo no descontaban los tiempos de animación (estiradas eternas). Ahora `tickTimers`.
+- Probado (Chromium sin pantalla): 4 simulaciones IA contra IA (2-3, 2-3, 3-0; 80-90 pases; sin atascos), flujo
+  completo de menús, editor de aspecto, 60 s jugando con teclado, los 4 regates del usuario, capturas de los modelos
+  (aspectos y poses). Sin errores de consola.
+- NO probado: iPhone real (rendimiento con más piezas por jugador), sensación del nuevo giro con el joystick táctil.
+
 - Modo carrera: liga con calendario y clasificación, mejorar jugadores, estadio.
 - Elegir a mano a quién va el córner / la falta (ahora la IA o el pase normal).
 - Multijugador (posible reutilizar el servidor Colyseus de Legend Court).

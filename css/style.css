@@ -244,3 +244,10 @@ body.playing #np{bottom:auto;top:max(58px,calc(env(safe-area-inset-top) + 48px))
 #endm .card.wide{max-width:640px}
 @media (max-height:430px){.tile b{font-size:17px}.tile.hero b{font-size:28px}.prem{font-size:12px}.pmvs img{width:40px;height:40px}#menu .trow img{width:70px;height:70px}}
 @media (max-width:700px) and (orientation:portrait){.tiles{grid-template-columns:1fr 1fr;grid-template-rows:auto}.tile.hero{grid-row:auto;grid-column:span 2;min-height:120px}.prem{grid-template-columns:1fr}}
+
+/* tanda 6: figuras del equipo y editor de aspecto */
+.keys{font-size:11px;opacity:.8;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.keys em{font-style:normal;color:#ffd23c;font-weight:800}
+.lookrow td{padding:4px 2px 8px}
+.lookrow select{background:#0e1a2b;color:#fff;border:1px solid #2c4a6e;border-radius:8px;padding:4px 2px;font-size:12px;margin:2px}
+.lookrow .sw{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:middle;border:1px solid #fff6;margin:0 2px}
