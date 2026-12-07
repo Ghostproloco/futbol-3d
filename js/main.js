@@ -428,6 +428,7 @@ function action(kind, on) {
     if (attacking && setPiece === 'throw') { passHeld = true; passPow = 0; }
     else if (attacking) { shootHeld = true; shootPow = 0; }
     else if (state === 'play' && ctrl.stun <= 0 && ctrl.tackleT <= 0) startTackle(ctrl);
+    else if (state === 'play') ctrl.tackleQueued = 0.3;                // pulsado durante un tropiezo: entra al recuperarse
   } else if (kind === 'shootUp') {
     if (shootHeld && ball.owner === ctrl) doShot(ctrl, Math.max(0.15, shootPow), input.z);
     else if (passHeld && ball.owner === ctrl) action('passUp');
@@ -499,8 +500,10 @@ function startSkill(p) {
   if (ok) {
     p.immune = Math.max(p.immune, type === 'knock' ? 0 : 0.55);
     if (o && od < 3 && o.role !== 'GK') {                               // el rival se come el amago: se va al lado contrario
-      o.stun = Math.max(o.stun, (type === 'step' ? 0.45 : 0.3) + (dri - 70) * 0.008);
-      o.vx = -px * 2.5; o.vz = -pz * 2.5;
+      // a la IA se la congela un instante; al jugador humano no: su inercia se va al lado equivocado y
+      // conserva el control (tiene que frenar y girar él)
+      if (o === ctrl) { o.vx = -px * 4.5 + o.vx * 0.3; o.vz = -pz * 4.5 + o.vz * 0.3; o.balanceT = 0.35; }
+      else { o.stun = Math.max(o.stun, (type === 'step' ? 0.45 : 0.3) + (dri - 70) * 0.008); o.vx = -px * 2.5; o.vz = -pz * 2.5; }
     }
     if (dri >= 80 || Math.random() < 0.45) { Sound.say('skill', 1); if (p.team === 0) flash(SKILL_NAME[type], 600); }
     if (Sound.ooh && dri >= 85 && Math.random() < 0.35) Sound.ooh();
@@ -938,7 +941,7 @@ function steer(p, tx, tz, speed, dt) {
 // Movimiento con inercia: el jugador no cambia de dirección al instante. Gira menos cuanto más rápido va
 // (y con balón), frena en los giros bruscos y acelera según su velocidad (pac) y agilidad (dri).
 function accel(p, vx, vz, dt) {
-  moveVelocity(p, vx, vz, dt, ball.owner === p);
+  moveVelocity(p, vx, vz, p.balanceT > 0 ? dt * 0.4 : dt, ball.owner === p);   // desequilibrado: reacciona con menos fuerza
 }
 // All facing, gait and action timers belong to simulation, including headless matches.
 function stepPlayer(p, dt) {
@@ -1364,7 +1367,10 @@ function update(dt) {
     if (p.stun > 0) { accel(p, 0, 0, dt * 0.5); }
     else if (p.tackleT > 0) tackleMove(p, dt);
     else if (p.skillT > 0.12 && p.skillV && (ball.owner === p || p.skillType === 'knock')) { const k = Math.min(1, dt * 14); p.vx += (p.skillV.x - p.vx) * k; p.vz += (p.skillV.z - p.vz) * k; }
-    else if (p === ctrl) controlUser(p, dt);
+    else if (p === ctrl) {
+      if (p.tackleQueued > 0) { p.tackleQueued -= dt; if (p.stun <= 0 && p.recoverT <= 0 && ball.owner !== p && state === 'play') { p.tackleQueued = 0; startTackle(p); continue; } }
+      controlUser(p, dt);
+    }
     else if (p.role === 'GK') keeperAI(p, dt);
     else if (ball.owner === p) ownerAI(p, dt);
     else if (state === 'freeze') accel(p, 0, 0, dt);
@@ -1741,7 +1747,7 @@ addEventListener('pointerdown', () => { if (state === 'replay') endReplay(); }, 
 // temporizadores de las animaciones (también se usan en las simulaciones sin dibujo)
 function tickTimers(p, dt) {
   p.getUpT -= dt; p.kickT -= dt; p.diveT -= dt; p.passT -= dt; p.skillT -= dt; p.headT -= dt; p.throwT -= dt; p.gkThrowT -= dt; p.catchT -= dt;
-  p.slideT -= dt; p.pokeT = (p.pokeT || 0) - dt;
+  p.slideT -= dt; p.pokeT = (p.pokeT || 0) - dt; p.balanceT = (p.balanceT || 0) - dt;
   p.wantHeader=Math.max(0,(p.wantHeader||0)-dt);
   p.touchT = Math.max(0,(p.touchT || 0)-dt);
   p.controlT = Math.max(0,(p.controlT || 0)-dt);
@@ -2176,9 +2182,10 @@ addEventListener('contextmenu', e => e.preventDefault());
 placeAll(0); state = 'menu';
 let last = performance.now(), fpsAcc = 0, fpsN = 0, accumulator = 0;
 const FIXED_DT=1/60;
+let labHold = false;
 function loop(now) {
   const dt = Math.min(0.15, (now - last) / 1000); last = now;
-  accumulator=Math.min(accumulator+dt,0.15);
+  accumulator=labHold ? 0 : Math.min(accumulator+dt,0.15);    // labHold: pruebas visuales, dibuja sin simular
   while(accumulator>=FIXED_DT) {
     update(FIXED_DT);
     if (state === 'play' || (state === 'goal' && celebrate > 2.2)) record(FIXED_DT);
@@ -2226,5 +2233,5 @@ window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*6
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster },
+      clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; } },
     startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input };

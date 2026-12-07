@@ -137,6 +137,21 @@ const PORT = 8771;
     });
     check('portero_saca_sin_bucle', gkHold.released === gkHold.trials && gkHold.regrabs === 0, gkHold);
 
+    // 4c. Un amago de la CPU no congela al defensor humano: pierde el equilibrio pero sigue respondiendo
+    const feint = await page.evaluate(() => {
+      const r = { trials: 6, stunned: 0, tackled: 0 };
+      for (let k = 0; k < r.trials; k++) {
+        S.reset(false); const a = S.fw(1), u = S.df(0); S.park([a, u]);
+        S.L.place(a, 0, 0, Math.PI); S.L.takeBall(a); a.stun = 0; a.skillCd = 0; a.sta = 1; a.info.dri = 95;
+        S.L.place(u, -1.6, 0.6, 0, [3, 0]); S.L.setCtrl(u); __game.input.x = __game.input.z = 0;
+        __game.startSkill(a); if (u.stun > 0) r.stunned++;
+        __game.action('shootDown'); __game.step(0.6);
+        if (S.L.events.some(e => e.type === 'tackle_start' && e.by === u.name)) r.tackled++;
+      }
+      return r;
+    });
+    check('amago_no_congela_al_humano', feint.stunned === 0 && feint.tackled === feint.trials, feint);
+
     // 5. Dificultad: el mismo jugador de la CPU no debe correr más en Difícil que en Normal
     const speeds = await page.evaluate(() => {
       const out = [];
