@@ -27,7 +27,7 @@ const PORT = 8771;
           const all = [...L.teams[0], ...L.teams[1]];
           all.forEach((p, i) => { if (except.includes(p)) return; L.place(p, (i % 2 ? 40 : -40), -30 + i * 2.5); p.stun = 999; });
         },
-        reset(dd) { L.play(); L.setAutoplay(dd ?? true); L.clear(); const b = __game.ball; b.owner = null; b.vx = b.vy = b.vz = 0; b.y = 0.18; b.target = null; b.noPick = null; b.shot = false; b.offside = null; b.restartOrigin = null; },
+        reset(dd) { L.resetRoster(); L.play(); L.setAutoplay(dd ?? true); L.clear(); const b = __game.ball; b.owner = null; b.vx = b.vy = b.vz = 0; b.y = 0.18; b.target = null; b.noPick = null; b.shot = false; b.offside = null; b.restartOrigin = null; },
         fw(t) { return L.teams[t].find(p => p.role === 'FW'); }, df(t) { return L.teams[t].find(p => p.role === 'DF'); }, gk(t) { return L.teams[t].find(p => p.role === 'GK'); },
       };
     });
@@ -60,11 +60,27 @@ const PORT = 8771;
           if (o !== prev && o) { r.changes = (r.changes || 0) + 1; const ok = S.L.events.some(e => (e.who === o.name || e.by === o.name) && e.t >= -1); if (!ok) r.silent = (r.silent || 0) + 1; }
           prev = o; if (__game.state !== 'play') break;
         }
-        for (const e of S.L.events) { if (e.type === 'foul') { r.fouls++; if (!e.contact) r.noContactFouls = (r.noContactFouls || 0) + 1; } if (e.type === 'steal') { r.steals++; r.maxBallD = Math.max(r.maxBallD, e.ballD); if (e.ballD > 1.0) r.farSteals++; } }
+        for (const e of S.L.events) { if (e.type === 'foul') { r.fouls++; if (!e.contact) r.noContactFouls = (r.noContactFouls || 0) + 1; } if (e.type === 'steal') { r.steals++; r.maxBallD = Math.max(r.maxBallD, e.footD ?? e.ballD); if ((e.footD ?? e.ballD) > 0.56) r.farSteals++; } }
       }
       return r;
     });
     check('sin_faltas_ni_robos_a_distancia', shield.farSteals === 0 && !shield.silent && !shield.noContactFouls, shield);
+
+    // 2b. Balón expuesto de cara al defensor CPU: debe poder robarlo limpiamente (con el pie en el balón)
+    const exposed = await page.evaluate(() => {
+      const r = { steals: 0, fouls: 0, trials: 6, t: [] };
+      for (let k = 0; k < r.trials; k++) {
+        S.reset(false); const a = S.fw(0), b = S.df(1); S.park([a, b]);
+        const d = __game.t.flip;
+        S.L.place(a, 0, 0, d > 0 ? 0 : Math.PI); S.L.place(b, d * 4, 0.3, d > 0 ? Math.PI : 0); S.L.setCtrl(a); __game.input.x = __game.input.z = 0;
+        S.L.takeBall(a); a.immune = 0;
+        for (let i = 0; i < 360; i++) { __game.step(1 / 60); if (S.L.events.some(e => e.type === 'steal' || e.type === 'foul')) { r.t.push(+(i / 60).toFixed(2)); break; } }
+        for (const e of S.L.events) { if (e.type === 'steal') r.steals++; if (e.type === 'foul') r.fouls++; }
+        if (__game.state !== 'play') S.L.play();
+      }
+      return r;
+    });
+    check('cpu_roba_balon_expuesto', exposed.steals >= 4, exposed);
 
     // 3. Plancha del usuario desde detrás del poseedor con el balón por delante: debe ser falta, no un robo al azar
     const slide = await page.evaluate(() => {
@@ -74,7 +90,7 @@ const PORT = 8771;
         S.L.place(a, 0, 0, 0); S.L.takeBall(a); a.immune = 0; a.controlT = a.touchT = 0;
         __game.ball.x = 0.6; __game.ball.z = 0;
         S.L.place(u, -1.5, 0, 0); S.L.setCtrl(u); a.stun = 999; // el poseedor quieto
-        S.L.startTackle(u); __game.step(0.7); a.stun = 0;
+        S.L.startTackle(u, 'slide'); __game.step(0.7); a.stun = 0;
         const ev = S.L.events; if (ev.some(e => e.type === 'foul')) r.foul++; else if (ev.some(e => e.type === 'steal')) r.steal++; else r.none++;
       }
       return r;
@@ -123,7 +139,7 @@ const PORT = 8771;
       const field = t0.filter(p => p.role !== 'GK');
       field.forEach((p, i) => L.place(p, -10 + (i % 3) * 4, -25 + i * 5));
       L.place(a, 0, 0, Math.PI); L.takeBall(a);
-      const cur = field[5]; L.place(cur, -2, 2); L.setCtrl(cur);
+      const cur = field[2]; L.place(cur, -2, 2); L.setCtrl(cur);
       const left = field[0]; L.place(left, -6, -24);             // lejos pero exactamente hacia donde apunta el stick
       L.place(field[1], 1.5, 3);                                 // el más cercano al balón está al lado contrario
       __game.input.x = 0; __game.input.z = -1;
