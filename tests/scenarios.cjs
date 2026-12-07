@@ -97,6 +97,22 @@ const PORT = 8771;
     });
     check('plancha_por_detras_es_falta', slide.steal === 0 && slide.foul >= 18, slide);
 
+    // 3b. ENTRADA (botón K) a media distancia y de frente: la persona se tira en plancha y gana el balón limpiamente
+    const slideBtn = await page.evaluate(() => {
+      const r = { slide: 0, steal: 0, foul: 0, n: 10 };
+      for (let k = 0; k < r.n; k++) {
+        S.reset(false); const a = S.fw(1), u = S.df(0); S.park([a, u]);
+        S.L.place(a, 0, 0, Math.PI); S.L.takeBall(a); a.immune = 0; a.controlT = a.touchT = 0; a.stun = 999;
+        __game.ball.x = -0.5; __game.ball.z = 0;
+        S.L.place(u, -2.9 - k * 0.04, 0.2, 0); S.L.setCtrl(u); __game.input.x = __game.input.z = 0;
+        __game.action('shootDown', true); __game.action('shootUp', false); __game.step(0.7); a.stun = 0;
+        const ev = S.L.events; if (ev.some(e => e.type === 'tackle_start' && e.kind === 'slide')) r.slide++;
+        if (ev.some(e => e.type === 'foul')) r.foul++; else if (ev.some(e => e.type === 'steal')) r.steal++;
+      }
+      return r;
+    });
+    check('boton_entrada_media_distancia_es_plancha_que_roba', slideBtn.slide === slideBtn.n && slideBtn.steal >= 8 && slideBtn.foul === 0, slideBtn);
+
     // 4. El mismo tiro repetido contra el mismo portero: el resultado no debe ser una lotería
     const keeper = await page.evaluate(() => {
       const out = {};
@@ -175,6 +191,27 @@ const PORT = 8771;
       };
       return { con: run(false), sin: run(true) };
     });
+    // 4d. Acción de primeras en cola: se ve encima del jugador, se ejecuta UNA vez al controlar y una falta o saque la borra
+    const queue = await page.evaluate(() => {
+      const setup = () => { S.reset(false); const L = S.L, d = __game.t.flip, a = L.teams[0].find(p => p.role === 'MF'), m = S.fw(0);
+        S.park([a, m]); a.stun = m.stun = 0; L.place(a, -24 * d, 0, d > 0 ? 0 : Math.PI); L.place(m, -10 * d, 1, d > 0 ? Math.PI : 0);
+        L.setCtrl(a); L.takeBall(a); __game.input.x = __game.input.z = 0; __game.action('passDown', true); __game.action('passUp', false); __game.step(0.15); return { L, m }; };
+      const r = {};
+      let { L, m } = setup();
+      __game.action('passDown', true); __game.action('passUp', false);              // pase de primeras preparado durante el viaje
+      const lbl = document.getElementById('qlbl');
+      for (let i = 0; i < 3; i++) __game.step(1 / 60);
+      r.preparado = L.queued.first; __game.lab.renderTag && __game.lab.renderTag(); r.visible = !lbl.classList.contains('hide') ? lbl.textContent : null; r.ctrl = __game.ctrl === m;
+      L.clear(); for (let i = 0; i < 150; i++) { __game.step(1 / 60); if (L.events.filter(e => e.type === 'pass').length) break; }
+      r.ejecutado = L.events.filter(e => e.type === 'first_time').length; __game.step(0.5); r.otraVez = L.events.filter(e => e.type === 'first_time').length; r.despues = L.queued.first;
+      ({ L, m } = setup()); __game.action('shootDown', true);
+      r.tiroPreparado = L.queued.first; __game.t.freeKick(1, 0, 0, 'FALTA'); r.trasFalta = L.queued.first; __game.action('shootUp', false);
+      __game.step(0.1); __game.lab.renderTag(); r.visibleTrasFalta = !lbl.classList.contains('hide');
+      return r;
+    });
+    check('accion_de_primeras_una_vez_visible_y_se_borra', queue.preparado === 'pass' && /PRIMERAS/.test(queue.visible || '') && queue.ejecutado === 1 && queue.otraVez === 1 && queue.despues === null
+      && queue.tiroPreparado === 'shot' && queue.trasFalta === null && !queue.visibleTrasFalta, queue);
+
     check('receptor_va_al_balon_con_stick_apretado', recv.con.ours >= 5 && recv.con.huida < 1 && recv.sin.huida > 3, recv);
 
     // 5. Dificultad: el mismo jugador de la CPU no debe correr más en Difícil que en Normal

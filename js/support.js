@@ -15,6 +15,7 @@ export function segDist(qx, qz, ax, az, bx, bz) {
 // cuando pasa el balón (reacción 0,4 s, alcance 0,6 m, 6 m/s). Positivo = el balón llega antes.
 // Calibrado con 45 pases reales del motor (10/18/26 m, rival a 30/60/90 % y a 1–6 m de la línea): acierta 41;
 // la medida anterior en metros (laneMargin) acertaba 31 y siempre fallaba diciendo "tapado" cuando el pase llegaba.
+export const REACT = 0.15, REACH = 1.6;   // reacción (s) y alcance sin correr (m) del rival que corta un pase raso
 export const PASS_ARRIVAL = 13.6;          // m/s con que llega un pase raso de la IA (passTo: 12.5 + pas/70)
 export function passMargin(ax, az, bx, bz, opps, arrival = PASS_ARRIVAL) {
   const L = Math.hypot(bx - ax, bz - az); if (L < 0.5) return 9;
@@ -28,11 +29,54 @@ export function passMargin(ax, az, bx, bz, opps, arrival = PASS_ARRIVAL) {
       // Antes se le daban 0,4 s de reacción también a él y un pase pegado al que presiona salía "abierto" (+0,3 s)
       // cuando el motor lo cortaba 4 de cada 4 veces (calibración ampliada, NOTAS.md).
       if (dd < 0.7) { m = Math.min(m, -0.5); continue; }
-      const td = 0.4 + Math.max(0, dd - 0.6) / 6;
+      // alcance sin correr ~1,6 m (pierna estirada, paso lateral) tras ~0,15 s de reacción, luego 6 m/s. Medido en partidos
+      // IA contra IA (tools/decisiones.cjs, 856 pases): con un rival a 1,2–1,7 m de la línea y el balón pasando a los
+      // 0,15–0,4 s se cortaban el 58 %; el modelo anterior (0,4 s + 0,6 m) las daba por abiertas con +0,2 s.
+      const td = REACT + Math.max(0, dd - REACH) / 6;
       m = Math.min(m, td - travelTime(s, v));
     }
   }
   return m;
+}
+// Valor de un pase raso EN MOVIMIENTO (no sólo la foto del instante):
+//  lane - holgura de la línea (s): la peor entre los rivales donde están y donde estarán en 0,4 s siguiendo su carrera
+//         (antes un rival que venía corriendo hacia la línea parecía lejos: 14 de 14 pases así se perdieron)
+//  recv - holgura al recibir (s): lo que tarda el rival más rápido en llegar al punto menos lo que tarda el balón en
+//         llegar y en controlarlo (0,3 s). Negativa = le entran mientras controla (15 pérdidas junto al receptor).
+//  tBall - tiempo de viaje del balón.
+export function passLane(ax, az, bx, bz, opps, arrival = PASS_ARRIVAL) {
+  const L = Math.hypot(bx - ax, bz - az), v = groundPassSpeed(Math.max(L, 0.5), arrival), tBall = L < 0.5 ? 0 : travelTime(L, v);
+  const moved = opps.map(o => ({ x: o.x + (o.vx || 0) * 0.4, z: o.z + (o.vz || 0) * 0.4 }));
+  const lane = Math.min(passMargin(ax, az, bx, bz, opps, arrival), passMargin(ax, az, bx, bz, moved, arrival));
+  let reach = 9;
+  for (let i = 0; i < opps.length; i++) for (const q of [opps[i], moved[i]]) reach = Math.min(reach, 0.3 + Math.max(0, Math.hypot(q.x - bx, q.z - bz) - 1.0) / 6.5);
+  return { lane, recv: reach - (tBall + 0.3), tBall };
+}
+// Pase por alto: lo que importa es quién llega antes al punto de caída (bx,bz) en T s de vuelo. Devuelve la holgura
+// (s) del receptor frente al rival más rápido, contando 0,4 s para controlar un balón alto. Antes la IA lo valoraba con
+// un margen en metros casi siempre favorable y, al endurecer el raso, cambió rasos por envíos largos que se perdían.
+export function airContest(bx, bz, T, opps, recv) {
+  let reach = 9;
+  for (const o of opps) for (const k of [0, 0.4]) {
+    const x = o.x + (o.vx || 0) * k, z = o.z + (o.vz || 0) * k;
+    reach = Math.min(reach, 0.3 + Math.max(0, Math.hypot(x - bx, z - bz) - 1.2) / 6.5);
+  }
+  const mine = recv ? Math.max(T, 0.2 + Math.max(0, Math.hypot(recv.x - bx, recv.z - bz) - 1) / 7) : T;
+  return reach - (mine + 0.4);
+}
+// Igual que passMargin pero dice QUIÉN corta la línea, dónde (s, metros desde el pasador) y los dos tiempos
+// (balón y rival). Sólo para diagnóstico (tools/decisiones.cjs).
+export function passThreat(ax, az, bx, bz, opps, arrival = PASS_ARRIVAL) {
+  const L = Math.hypot(bx - ax, bz - az); if (L < 0.5) return { m: 9 };
+  const v = groundPassSpeed(L, arrival), ux = (bx - ax) / L, uz = (bz - az) / L;
+  let r = { m: 9 };
+  for (const o of opps) for (let i = 1; i <= 24; i++) {
+    const s = L * i / 24; if (s > L - 0.8) break;
+    const dd = Math.hypot(ax + ux * s - o.x, az + uz * s - o.z), tb = travelTime(s, v);
+    const to = dd < 0.7 ? 0 : REACT + Math.max(0, dd - REACH) / 6, m = dd < 0.7 ? -0.5 : to - tb;
+    if (m < r.m) r = { m: +m.toFixed(2), who: o.name, s: +s.toFixed(1), tBall: +tb.toFixed(2), tOpp: +to.toFixed(2), dd: +dd.toFixed(1) };
+  }
+  return r;
 }
 // Holgura de la línea de pase raso (medida antigua, en metros; se conserva para comparar): margen (m) del rival que mejor la corta. Un rival lejos del pasador cubre más
 // (tiene más tiempo para llegar mientras rueda el balón): se descuenta 0.28 m por metro recorrido.

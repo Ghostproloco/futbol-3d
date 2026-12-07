@@ -347,5 +347,88 @@ contra una persona.
 Al mantener TIRO o PASE sale una barra encima del nombre del jugador (la del botón queda bajo el pulgar). Tiro: verde
 "COLOCADO", amarillo "FUERTE" (> 70 %), rojo "MUY FUERTE" (> 95 %: puede irse por encima). Pase: "RASO" hasta la marca
 blanca (20 %) y "POR ALTO" después. Se oculta al soltar. Probado en Chromium (iPhone emulado 844×390): aparece, cambia de
-color y texto y se oculta; test:touch, test:camera, test:training y npm test pasan. Captura: `docs/capturas/entrenamiento/barra-potencia.png`.
+color y texto y se oculta; test:touch, test:camera, test:training y npm test pasan. Captura: `docs/capturas/entrenamiento/barra-potencia.jpg`.
 NO probado en iPhone físico (si se lee bien con el dedo encima y con la cámara en movimiento).
+
+## IA ofensiva: decisiones, plancha, compañeros al balón y acciones en cola
+Rama `claude/ia-ofensiva`. Medido con `tools/fases.cjs` (IA contra IA, motor real, semillas reproducibles, 8 partidos ×
+240 s) y `tools/decisiones.cjs` (diagnóstico de cada pase). **Semillas 1–8 para ajustar; 101–108 reservadas** (no se
+miraron hasta el final). Es la IA contra sí misma: no dice si es divertido ni cómo juega contra una persona.
+
+**Diagnóstico de los pases a líneas cerradas** (375 pases, semillas 1–4). Se clasificó cada fallo según dónde fallaba:
+- **Predicción (23 casos).** La línea se medía desde el cuerpo del pasador, pero quien presiona está pegado al balón, a 0,5–0,6 m.
+- **Rival en movimiento (14 casos, los 14 perdidos).** La línea se medía con los rivales quietos.
+- **Recepción (15 casos).** Le entraban al recibir.
+- **Modelo (9 casos).** El tiempo de reacción de los defensores era irreal.
+- **Ejecución (1 caso)** y **ruido (0 casos).**
+
+Correcciones, no un castigo único:
+- **Desde dónde y adónde se mide.** Se evalúa desde el BALÓN hasta el punto que de verdad elegirá el pase (`passPoint`).
+- **Rivales en movimiento.** Se tienen en cuenta adelantando su posición 0,4 s (`passLane`).
+- **Alcance y reacción del defensor.** Calibrados con 856 pases reales del motor: 0,15 s de reacción y 1,6 m de alcance (`passMargin`).
+- **Pases por alto.** Se valora si un rival llega antes al punto de caída (`airContest`).
+
+Con eso, las líneas cerradas elegidas bajaron de 26 a 3–10 y la pérdida en pases rasos de 12,7 % a 9,7 %.
+
+**Opciones nuevas o distintas:**
+- Pase al hueco: usa el mismo punto de encuentro que el pase real (`throughPoint`).
+- Conducir: vale por el espacio útil, sin contar más allá de ~9 m de la portería.
+- Regate: sólo se puntúa bien si el motor dice que sale (`skillWins`, sin azar).
+- Proteger: el balón va al otro lado del cuerpo, de espaldas al rival y despacio. Los robos tras proteger bajaron de 36 a 18–19.
+- Esperar el desmarque.
+- Despejar en campo propio.
+
+**Lo que pediste (compañeros y entradas):**
+- **Compañeros a por el balón.** Con un balón suelto o un pase propio disputado (un rival llega casi a la vez), va también el segundo compañero más cercano. No va con el pase del rival: eso se defiende con la colocación (si no, el extremo del cambio de banda nunca quedaba libre).
+- **Plancha del jugador que manejas.** ENTRADA con el balón a 1,5–3,4 m es una plancha que apunta adonde estará el balón. Pegado al rival, sigue siendo entrada de pie.
+- **Plancha de la IA.** Se lanza sólo si, en dos lecturas (0,25 y 0,4 s), su pie llega al balón antes que al cuerpo. Nunca en el primer toque del rival ni contra quien le encara conduciendo. Una plancha por detrás sigue siendo falta.
+
+**Acciones en cola:**
+- La acción de primeras preparada (PASE, HUECO o TIRO) y la ENTRADA pulsada durante un tropiezo se ven encima del jugador: "DE PRIMERAS: PASE", "ENTRADA…".
+- Se ejecutan una vez.
+- Se borran con una pérdida, una falta, un saque o una pausa.
+- La entrada pendiente se cancela si tu equipo recupera el balón.
+
+**Entrenamiento:** cada intento explica por qué salió bien o mal, a partir de lo que pasó (falta, robo en plancha, pase tapado, tiro al centro…), en la barra del ejercicio y en dos líneas como máximo.
+
+**Comparación** (la línea base es `main` antes de esta rama; se reprodujo idéntica dos veces):
+
+| Medida | Ajuste 1–8: antes | Ajuste 1–8: ahora | Reservadas 101–108: antes | Reservadas 101–108: ahora |
+|---|---|---|---|---|
+| Posesiones | 416 | 288 | 510 | 259 |
+| Llegan al área (% de posesiones) | 14,7 | 21,2 | 16,3 | 23,6 |
+| Tiros por posesión (%) | 18,8 | 18,4 | 19,8 | 17,0 |
+| Tiros (total) | 78 | 53 | 101 | 44 |
+| Goles | 14 | 8 | 14 | 10 |
+| Pases completados (%) | 74 | 74,4 | 68,3 | 80,3 |
+| Distancia media del tiro (m) | 17,9 | 16,0 | 16,8 | 15,4 |
+| Robos tras regate | — | 15 | 51 | 11 |
+| Planchas (robos / faltas) | 2 (2/0) | 21 (8/5) | 4 (1/1) | 12 (2/1) |
+| Faltas totales | 15 | 19 | 27 | 10 |
+| "Pasó pudiendo tirar" | 7 | 10 | 10 | 18 |
+
+**Lectura honesta:**
+- **Mejor.** Hay menos pérdidas tontas: las posesiones duran el doble. Se llega más al área, se pasa mejor y los tiros son más cercanos.
+- **Peor.** Hay bastantes menos tiros y goles en total por partido: en las semillas 1–8 los goles bajan de 14 a 8. Esto no se ha corregido forzando tiros.
+- **"Pasó pudiendo tirar" sube, pero no es un fallo claro.** Lo revisé en 1–8: son 10 casos, todos tiros de 15–17 m con muy mal ángulo (valor del tiro alrededor de 0–1).
+
+**Pendiente:**
+- ritmo y número de ocasiones por partido;
+- coordinar los apoyos con los desmarques en profundidad (no se tocó en esta fase);
+- variaciones no preparadas más allá de las semillas: superioridad e inferioridad numérica, presión, otros equipos y atributos.
+
+**Pruebas:**
+- `tests/attack.cjs` ahora usa una semilla (`SEED=1` por defecto; `SEED=2…` para otras). Antes cada ejecución daba un resultado distinto.
+- Regresiones nuevas en `tests/scenarios.cjs`:
+  - `boton_entrada_media_distancia_es_plancha_que_roba`: 10/10 planchas, 10 robos, 0 faltas;
+  - `accion_de_primeras_una_vez_visible_y_se_borra`.
+- Regresión nueva en `tests/training.cjs`: `explica_cada_intento`.
+
+Probado: `npm test` (23), test:attack (con semilla; antes y después con la semilla 4: pared 9→8, cambio 9→7, el resto igual o ±1), test:reception, test:training, test:scenarios, test:touch, test:restarts, test:browser y test:camera, todo en Chromium sin pantalla.
+
+**NO probado:**
+- una persona jugando;
+- iPhone físico: si la plancha con ENTRADA a media distancia se siente bien con el dedo, y si los avisos se leen;
+- si la IA rival con plancha es injusta o divertida contra una persona.
+
+Capturas: las de `docs/capturas` pasan de PNG (29 MB) a JPEG (2,8 MB). El historial de git conserva las PNG antiguas. Nueva: `docs/capturas/entrenamiento/explicacion-intento.jpg`.

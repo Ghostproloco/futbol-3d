@@ -6,6 +6,8 @@
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const { SEEDED } = require('../tools/decisiones.cjs');
+const SEED = +(process.env.SEED || 1);   // azar reproducible: la misma semilla da el mismo resultado (SEED=2 ... para otras)
 const PORT = 8781;
 (async () => {
   const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: path.join(__dirname, '..'), stdio: 'ignore' });
@@ -14,6 +16,7 @@ const PORT = 8781;
     await new Promise(r => setTimeout(r, 500));
     browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    await page.addInitScript(SEEDED(SEED));
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
     await page.click('#t-quick'); await page.click('#play'); await page.click('#kickoff'); await page.click('#intro');

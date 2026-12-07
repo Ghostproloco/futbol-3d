@@ -87,6 +87,11 @@ Módulos: `main.js` (partido, IA, reglas, render), `engine.js` (tácticas, pases
 entradas), `keeper.js` (portero), `restarts.js` (balón parado), `camera.js` (encuadre), `input.js` (teclado, joystick
 y botones), `models.js` (modelo y animaciones).
 
+Medir la IA (no son pruebas de aprobado/suspenso): `node tools/fases.cjs 1,2,3 240 salida.json` sigue cada posesión
+por fases (salida, medio, último tercio, área, tiro), pérdidas por zona y causa, entradas y faltas; `node
+tools/decisiones.cjs` clasifica cada pase de la IA (predicción, puntuación, ejecución, recepción). Semillas reproducibles.
+`SEED=2 npm run test:attack` repite las situaciones de ataque con otra semilla.
+
 ## Alcance actual
 
 Los jugadores son modelos procedurales estilizados, con animaciones por articulaciones; no son modelos escaneados ni

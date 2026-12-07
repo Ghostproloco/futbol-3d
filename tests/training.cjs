@@ -68,6 +68,7 @@ const PORT = 8783;
           L.trainReset(); L.stick(0, 0); L.clear(); PLAN[id](); const e = result(); L.stick(0, 0);
           if (e && e.res === 'ok') r.bien++; r.porque.push(e ? e.why : 'sin resultado'); if (k === 0) r.ev = L.events.slice(0, 14).map(e => e.type + ':' + (e.by || e.who || '') + (e.kind ? '(' + e.kind + ')' : '')).join(' ');
           L.trainReset(); L.clear(); const q = result(); if (q && q.res === 'ok') r.quieto++; if (!q) r.quieto += 100;
+          for (const x of [e, q]) if (x && x.res !== 'rep') { r.tips = r.tips || []; if (x.tip) r.tips.push(x.tip); else r.sinPorque = (r.sinPorque || 0) + 1; }
         }
         r.porque = [...new Set(r.porque)].join(' | ');
       }
@@ -83,6 +84,9 @@ const PORT = 8783;
       if (id === 'repetir') check('repetir', r.moved > 2 && r.back < 0.5 && r.auto && r.res, r);
       else check(id, r.bien >= 1 && r.quieto <= 1 && r.quieto < r.bien, r);   // quieto: el rival puede fallar solo alguna vez
     }
+    // cada intento (bien o mal) explica por qué salió así, en la barra del ejercicio
+    const tips = Object.entries(res).filter(([id]) => id !== 'repetir'), sinPorque = tips.reduce((a, [, r]) => a + (r.sinPorque || 0), 0);
+    check('explica_cada_intento', sinPorque === 0, { sinPorque, ejemplos: [...new Set(tips.flatMap(([, r]) => r.tips || []))].slice(0, 8) });
     // salir: vuelve al menú y el siguiente partido normal no es entrenamiento
     await page.evaluate(() => document.getElementById('tr-list').click());
     const ex = await page.evaluate(() => ({ list: !document.getElementById('trainm').classList.contains('hide'), training: document.body.classList.contains('training') }));

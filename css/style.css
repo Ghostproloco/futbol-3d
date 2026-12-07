@@ -322,7 +322,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 /* Entrenamiento */
 body.training #score,body.training #clock{display:none}
 #trainbar{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:min(640px,70vw);padding:6px 10px;background:#0b1528e6;border:1px solid #d5ff5f55;border-left:3px solid var(--accent);border-radius:4px;box-shadow:0 6px 25px #0004;z-index:3}
-#trainbar>div{min-width:0}#trainbar b{display:block;color:var(--accent);font-size:11px;letter-spacing:.5px}#trainbar small{display:block;font-size:9px;color:#c1cedb;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#trainbar>div{min-width:0;flex:1 1 auto}#trainbar>span,#trainbar>button{flex:0 0 auto}#trainbar b{display:block;color:var(--accent);font-size:11px;letter-spacing:.5px}#trainbar small{display:block;font-size:9px;color:#c1cedb;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#trainbar small[data-r]{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:10px;line-height:1.25;color:#ffb3a8}#trainbar small[data-r=ok]{color:#c8ff7a}
 #tr-score{font-size:12px;font-weight:700;white-space:nowrap}#trainbar button{font-size:10px;background:#ffffff13;padding:6px 9px;border-radius:4px;min-height:36px;border:1px solid #ffffff25;white-space:nowrap;color:#fff}
 #trainm{overflow-y:auto}.trhelp{max-width:760px;margin:6px auto 12px;padding:0 16px;color:#c1cedb;font-size:13px}
 .trlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;max-width:900px;margin:0 auto;padding:0 16px 20px}
@@ -335,4 +336,5 @@ body.training #score,body.training #clock{display:none}
 #powbar[data-z=y] #powfill{background:#ffd23c}#powbar[data-z=r] #powfill{background:#ff4b4b}#powbar[data-z=b] #powfill{background:#6fb4ff}
 #powbar[data-k=tiro]{background:linear-gradient(90deg,transparent 70%,#ffd23c33 70%,#ffd23c33 95%,#ff4b4b55 95%),#0c162be6}
 #powbar[data-k=pase]{background:linear-gradient(90deg,transparent 19.5%,#fff 19.5%,#fff 20.5%,transparent 20.5%),#0c162be6}
+#qlbl{position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);padding:1px 6px;border-radius:3px;background:#1e7a3ce6;font-size:9px;font-style:normal;font-weight:800;letter-spacing:.5px;color:#fff;white-space:nowrap}#qlbl[data-k=tackle]{background:#b8322ee6}
 #powlbl{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:2px;font-size:9px;font-style:normal;font-weight:800;letter-spacing:.5px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}
