@@ -53,6 +53,7 @@ const mk = (a, lg) => ({ name: a[0], short: a[1], rating: a[2], c1: a[3], c2: a[
 export const CLUBS = [...ES.map(a => mk(a, 0)), ...EN.map(a => mk(a, 1))];
 // Modo prueba con nombres reales (js/real.js): se quita antes de publicar en tiendas
 if (REAL_ON) CLUBS.forEach((c, i) => { const R = REAL[i], q = realSquad(i); if (!R) return; c.name = R[0]; c.short = R[1]; c.real = true;
+  if (R[3]) [c.c1, c.c2, c.shorts, c.socks, c.pattern] = R[3];
   if (q) c.rating = Math.round(q.slice(0, 11).reduce((a, p) => a + p.ovr, 0) / 11); });
 // Nombres de club cambiados por la persona en su móvil (no se guardan en el repo)
 let clubNames = {};

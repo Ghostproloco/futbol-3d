@@ -111,8 +111,10 @@ juegos de fútbol para móvil: 11 contra 11, joystick + botones. Nombre, equipos
   reales del usuario dentro del juego (sólo se leyeron sus etiquetas), equilibrio de la IA jugando una persona.
 
 ## Modo prueba con nombres reales (tanda 5b)
-- `js/real.js`: nombres reales de los 40 clubes (LaLiga y Premier League) y sus 18 jugadores con media aproximada
-  (plantillas 2025-26 escritas de memoria: puede haber fichajes desfasados). `data.js` los aplica encima de los inventados.
+- `js/real.js`: nombres reales de los 40 clubes de LaLiga y Premier League **2026-27** (con los ascendidos: Racing,
+  Deportivo y Málaga en lugar de Girona, Mallorca y Oviedo; Coventry, Ipswich y Hull en lugar de West Ham, Wolves y
+  Burnley) y sus 18 jugadores. Plantillas sacadas de Wikipedia (texto de cada club) el 7-12-2026; la posición exacta y la
+  media son estimaciones mías. `data.js` los aplica encima de los inventados (y los colores de los ascendidos).
   El comentarista no dice el nombre del club cuando es real (las frases grabadas usan los inventados).
 - **Antes de subir a Google Play**: `REAL_ON = false` en `js/real.js` (vuelven los nombres inventados) o borrar el archivo.
 - Las canciones del usuario NO van en el repo (es público) ni en la página publicada: se añaden en Mi música.
