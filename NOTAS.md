@@ -277,3 +277,67 @@ mirar con una persona jugando.
 
 NO probado: iPhone físico (tacto, rendimiento con los nuevos modelos, Safari), partidos jugados por una persona, cámara
 en vertical, porteros de cerca durante un partido (sólo poses fijas).
+
+## Construcción de ataques, recepción y entrenamiento (rama claude/ataque-entrenamiento)
+Objetivo: saber **por qué los ataques no llegan a portería** sin tocar números a ciegas, y arreglar las causas.
+Herramientas (motor real, IA contra IA, NO sustituyen a una persona):
+- `tools/jugadas.cjs N segundos salida.json [nuevo|anterior]`: posesiones, opciones de pase en cada momento (delante /
+  lado / detrás, abiertas o no), pases por tipo y por qué acabó cada posesión. `anterior` apaga el plan de apoyos.
+- `tools/perdidas.cjs N segundos`: cada pase raso con la holgura que el motor predijo al golpear (`passMargin`, segundos)
+  y lo que pasó; separa "se eligió mal" de "se ejecutó mal".
+- `tools/situaciones.cjs`: monta y fotografía las situaciones de `js/situations.js`.
+
+Causas encontradas (con ejemplo) → arreglo:
+1. **La IA medía mal las líneas de pase**: un defensor a menos de 0,4 m de la línea, al lado del pasador, contaba como
+   +0,3 s de margen ("línea muy abierta") y el motor cortaba esos pases 4 de 4 veces. En `perdidas.cjs`, 35 de 38 pases
+   perdidos tenían la línea "muy abierta" y 39 de 45 pérdidas eran con el pasador presionado. Ahora un defensor a < 0,7 m
+   de la línea cuenta como cerrada (`support.js`). Pases rasos perdidos: 19 % (38/197) → 13,6 % (53/389, 4 × 240 s).
+   Siguen eligiéndose 36 líneas cerradas (se pierden 14): decisión de la IA, pendiente.
+2. **Nadie se movía para recibir con propósito**: plan de apoyos (`planSupport`): apoyo de cara, desmarque a la espalda,
+   amplitud en la banda contraria (antes el extremo lejano se cerraba y no había cambio de orientación posible), pared tras
+   pasar. Con plan vs sin plan (4 × 240 s): opciones por delante 0,24 → 0,36 y a los lados 0,50 → 0,87 por momento.
+   **No mejora las llegadas**: entradas al último tercio 86 → 79, tiros 43 → 42, pérdidas por pase 71 → 94 (más
+   posesiones, 184 → 218). Más opciones no se traducen aún en mejores decisiones de la IA: lo digo tal cual.
+3. **El stick se leía con un fotograma de retraso** al pulsar: el pase iba al compañero anterior. `inputDir` lee ahora.
+4. **Pase al hueco al portero o al central**: el punto se elegía con la velocidad del delantero. Ahora prueba varios puntos
+   de encuentro y elige el de más margen frente a rivales y portero (`doThrough`).
+5. **El receptor no iba al punto del pase** cuando lo controlaba la persona con el stick suelto (iba hacia el balón y éste
+   le pasaba por delante). Ahora va al punto (`runTo`/`recvPoint`) y, si el balón ya pasó ese punto, lo persigue.
+6. **Peso del pase**: el raso salía siempre fuerte; si el receptor aún estaba lejos del punto, el balón llegaba antes y se
+   iba por la banda (visto en el ejercicio de pases: 3.er pase fuera de banda siempre). Ahora se pasa más suave si hace falta.
+7. **No existía el primer toque** (pase, al hueco o tiro de primeras): se pulsa mientras viene el balón y sale al
+   controlarlo, con la dirección guardada al pulsar.
+8. **El receptor elegido no respetaba el stick**: ahora sólo compañeros a menos de ~45° y el ángulo pesa más.
+9. **Envíos largos cortos y "pesados"**: el aire los frenaba ~5 m (se compensa al golpear: cae a < 1 m de donde se apunta),
+   el control de un balón alto preparado era siempre malo y el punto de intercepción esperaba bajo un balón a 3 m.
+10. **Centros**: demasiado bombeados (el central llegaba antes), +3 m por delante del rematador (justo al central) y
+    chocaban con el compañero del primer palo. Ahora: centro tenso, al rematador, trayectoria que pasa por encima de los
+    cuerpos, compañeros que lo dejan pasar y remate de primeras.
+11. **Robado que recupera al instante**: el que pierde el balón no puede volver a entrar en 0,6 s y trastabilla 0,35 s.
+12. **Cambio automático de jugador en pleno pase** (pases > 18 m devolvían el control al pasador): bloqueado en vuelo.
+
+Situaciones reproducibles (`js/situations.js`, 13) y `tests/attack.cjs`: cada una se juega BIEN (opción razonable) y MAL
+(pase tapado o tarde) 10 veces con los defensores movidos; exige bien ≥ 60 %, mal < bien y que la defensa responda alguna
+vez (roba, corta, para o cierra el camino). Resultado: todas OK (p. ej. pared 8–9/10 bien, 0 mal; cambio de orientación
+6–9/10 con el receptor libre a > 3 m, 0 mal). No se usan victorias, posesión ni tiros como criterio.
+`tests/reception.cjs` (10): stick en el mismo fotograma, receptor apuntado, sin cambios en vuelo, asistencia cancelable,
+envío largo que cae donde se apunta, hueco al delantero, pase de primeras, robado sin recuperación instantánea, centro y
+remate de primeras.
+
+**Entrenamiento** (menú → Entrenamiento): 6 ejercicios (conducción, pase y recepción, pase al hueco, centro y remate,
+tiro, defensa). Es `setupSituation` del partido: mismos jugadores, física, IA, reglas y controles; sólo se quitan los
+demás jugadores y se para el reloj. `js/training.js` juzga cada intento leyendo lo que pasa (gol, robo, pase cortado,
+balón fuera, tiempo); una falta a favor no cuenta. El intento se repite solo; ↻ o la tecla R lo repiten cuando quieras.
+`tests/training.cjs`: cada ejercicio jugado bien sale alguna vez y quedarse quieto casi nunca (p. ej. tiro colocado con
+potencia 4/4 gol, tiro flojo al centro parado; remate de primeras ~1 de cada 3). Capturas en `docs/capturas/entrenamiento`.
+
+Capturas (`docs/capturas/fase-ataque`): córners desde las 4 esquinas (preparado, en el aire, llegada), porteros
+(estirada, blocaje, salida), recepción, tiro, entrada y parada en secuencia normal (0,15 s) y lenta (0,05 s) con cámara
+cercana y táctica, y la jugada en 667×375, 844×390, 932×430 y 1280×720. `eventos.json` dice qué pasó en cada secuencia.
+El tamaño físico del balón no cambia con su escala de dibujo (ya era así; no se ha tocado).
+
+Probado: `npm test` (23), test:attack, test:reception, test:training, test:scenarios, test:touch, test:restarts,
+test:browser, test:camera, todo en Chromium sin pantalla. **NO probado**: una persona jugando estos ataques y el
+entrenamiento, iPhone físico (tacto de los botones durante el primer toque, rendimiento, Safari), si los ejercicios son
+divertidos o demasiado fáciles (conducción con regate sale 4/4 a mi jugador automático), y si la IA rival defiende bien
+contra una persona.

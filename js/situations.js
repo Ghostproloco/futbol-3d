@@ -40,14 +40,14 @@ export const SITUATIONS = [
 ];
 // Ejercicios del entrenamiento: situaciones simples para una sola habilidad (mismo formato)
 export const DRILLS = [
-  { id: 'conduccion', name: 'Conducción', hint: 'Lleva el balón entre los conos hasta la línea de meta sin perderlo.',
+  { id: 'conduccion', name: 'Conducción', hint: 'Conduce hasta el área rival sin que te roben: amaga y cambia de ritmo ante cada defensa.',
     a: [['MF', -20, 0]], d: [['DF', 0, -4], ['DF', 12, 5]], goal: 'llegar', target: 30 },
   { id: 'pase', name: 'Pase y recepción', hint: 'J / PASE apuntando al compañero; recibe y vuelve a pasar.',
-    a: [['MF', -10, 0], ['MF', 4, -10], ['MF', 4, 10]], d: [['MF', -2, 0]], goal: 'pases', target: 4 },
+    a: [['MF', -22, 0], ['MF', -8, -10], ['MF', -8, 10]], d: [['MF', -14, 0]], goal: 'pases', target: 4 },   // en campo propio: sin fuera de juego
   { id: 'hueco', name: 'Pase al hueco', hint: 'L / AL HUECO cuando el delantero arranca hacia la portería.',
-    a: [['MF', 8, 2], ['FW', 22, -6]], d: [['DF', 25, -4], ['DF', 25, 6]], gk: true, goal: 'recibe_delante' },
+    a: [['MF', 10, -7], ['FW', 22, -3]], d: [['DF', 25, -12], ['DF', 25, 4]], gk: true, goal: 'recibe_delante' },
   { id: 'centro', name: 'Centro y remate', hint: 'I / CENTRO desde la banda y remata con TIRO.',
-    a: [['MF', 38, -27], ['FW', 40, -2], ['FW', 36, 6]], d: [['DF', 44, 2]], gk: true, goal: 'gol' },
+    a: [['MF', 38, -27], ['FW', 40, -2]], d: [['DF', 44, 5], ['DF', 47, 9]], gk: true, goal: 'gol' },
   { id: 'tiro', name: 'Tiro', hint: 'K / TIRO: mantén para más potencia; apunta con el stick.',
     a: [['FW', 30, 0]], d: [], gk: true, goal: 'gol' },
   { id: 'defensa', name: 'Defensa y entradas', hint: 'K / ENTRADA cuando el rival se aleja el balón; I contiene.',

@@ -11,6 +11,8 @@ import { Sound } from './audio.js';
 import { Restart, RESTART_RULES, inwardAim, throwTrajectory, firstExit, offsideExempt } from './restarts.js';
 import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, cardFor, TACKLE } from './contact.js';
 import { crossing, keeperAbility, planSave, keeperContact, saveResult } from './keeper.js';
+import { DRILLS } from './situations.js';
+import { judge as trainJudge } from './training.js';
 import { moveVelocity, shapeTarget, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 
 // ---------- Constantes del campo (metros) ----------
@@ -38,7 +40,7 @@ if (!['broadcast', 'tactical', 'close'].includes(cameraMode)) cameraMode = 'broa
 let selHome = 5, selAway = 6;
 try { const h = localStorage.getItem('gl_home'), a = localStorage.getItem('gl_away'); if (h !== null) selHome = +h % CLUBS.length; if (a !== null) selAway = +a % CLUBS.length; } catch (e) {}
 if (selHome === selAway) selAway = (selHome + 1) % CLUBS.length;
-let mode = 'quick';                     // 'quick' (dos clubes) | 'my' (Mi Equipo contra un club)
+let mode = 'quick';                     // 'quick' (dos clubes) | 'my' (Mi Equipo contra un club) | 'train' (entrenamiento)
 let clubs = [CLUBS[selHome], CLUBS[selAway]];
 const shortOf = t => clubs[t].short;
 let kits = null, squads = null, benches = [[], []], subsLeft = [5, 5];
@@ -603,7 +605,12 @@ function passTo(p, t, lofted) {
     const v = clamp(d * 0.75 + 4, 8, 16);
     kick(p, dx / d * v, 2.2, dz / d * v, 0.3);
   } else {
-    const v = groundPassSpeed(d, 12.5 + st(p, 'pas') / 70);
+    let v = groundPassSpeed(d, 12.5 + st(p, 'pas') / 70);
+    // peso del pase: si el receptor necesita más tiempo para llegar al punto que el balón, se pasa más suave (hasta
+    // llegar a ~5 m/s). Antes salía siempre fuerte y, si el compañero aún estaba lejos del punto, el balón pasaba antes
+    // que él y se iba por la banda (visto en el ejercicio de pases)
+    { const tR = Math.hypot(tx - t.x, tz - t.z) / (6.8 * spd(t)), T0 = travelTime(d, v);
+      if (tR > T0 + 0.1) { const vT = (d + 0.5 * ROLL_DECEL * tR * tR) / tR; v = Math.max(groundPassSpeed(d, 5), Math.min(v, vT)); } }
     kick(p, dx / d * v, 0, dz / d * v, 0.4);
     // pase adelantado: el receptor va al punto donde se calculó que se encontraría con el balón (antes, controlado por
     // la persona con el stick suelto, dejaba su carrera para ir hacia el balón y éste le pasaba por delante a 3–4 m)
@@ -1468,6 +1475,7 @@ function celebrateAI(dt) {
   }
 }
 function update(dt) {
+  if (mode === 'train' && train && trainTick(dt)) return;
   if (state === 'intro') { introT -= dt; if (introT <= 0) endIntro(); return; }
   if (state === 'half') {
     for (const p of players) stepPlayer(p,dt);
@@ -1494,7 +1502,7 @@ function update(dt) {
   readInput();
   if (state === 'freeze' && restart) { updateRestart(dt); return; }
   if (state === 'freeze') { freeze -= dt; if (freeze <= 0) state = 'play'; }
-  else clock += dt;
+  else if (mode !== 'train') clock += dt;
   if (state === 'play') {
     const nominal = half === 1 ? MATCH_SECONDS / 2 : MATCH_SECONDS;
     if (!addShown && clock >= nominal) { addShown = true; const m = Math.round(addT[half - 1] / MATCH_SECONDS * 90); flash('+' + m + " MIN · TIEMPO AÑADIDO", 1600); }
@@ -1584,7 +1592,10 @@ function director(dt) {
 // directo al punto de intercepción del balón, que con un balón más rápido que él no existe: se quedaba a 1,5 m de la línea.
 function recvPoint(p, dt) {
   const r = p.runTo;
-  if (r && r.t > 0 && ball.target === p && Math.hypot(ball.x - p.x, ball.z - p.z) > 3.5) { r.t -= dt; return r; }
+  // (si el balón ya ha pasado el punto previsto, p. ej. llegó antes que el receptor, se deja el punto y se persigue el
+  // balón: antes el receptor seguía yendo al punto y el balón se iba por la banda a su lado)
+  if (r && (r.x - ball.x) * ball.vx + (r.z - ball.z) * ball.vz < -0.5 && Math.hypot(ball.vx, ball.vz) > 1) p.runTo = null;
+  else if (r && r.t > 0 && ball.target === p && Math.hypot(ball.x - p.x, ball.z - p.z) > 3.5) { r.t -= dt; return r; }
   return chasePoint(p);
 }
 function controlUser(p, dt) {
@@ -2048,7 +2059,7 @@ function showGoalInfo(team, p, min) {
 function updateScore() { $('sc').textContent = score[0] + ' - ' + score[1]; }
 
 // ---------- Flujo de pantallas ----------
-const SCREENS = ['home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'namem', 'clubed', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
+const SCREENS = ['trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'namem', 'clubed', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
 function go(id) {
   if (id === 'mym') { openMyTab('club'); return; }
   for (const s of SCREENS) $(s).classList.toggle('hide', s !== id);
@@ -2084,6 +2095,46 @@ function endIntro() {
 }
 $('intro').addEventListener('pointerdown', endIntro);
 const quickMatch = () => { mode = 'quick'; startMatch(); };
+// ---------- Entrenamiento: ejercicios cortos con el motor del partido (situations.js → DRILLS, training.js juzga) ----------
+let train = null;   // { i, ok, ko, S, t, out, wait, sc }
+function startTraining(i) {
+  Sound.init(); restart = null; clearInput(); autoplay = false; accumulator = 0; mode = 'train';
+  score = [0, 0]; clock = 30; half = 1; flip = 1; replayDone = false; recCount = 0; shootHeld = false; passHeld = false; firstTime = null;
+  stats = { poss: [0, 0], shots: [0, 0], goals: [] }; addT = [0, 0]; addShown = true;
+  makeTeams(); setHomes(); updateScore(); setScoreboard();
+  for (const l of squads) for (const q of l) q.ms = { g: 0, s: 0, p: 0, pc: 0, t: 0, sv: 0 };
+  for (const s of SCREENS) $(s).classList.add('hide');
+  document.body.classList.add('playing', 'training'); Music.setMatch(false);
+  $('intro').classList.add('hide'); $('hud').classList.remove('hide'); $('trainbar').classList.remove('hide');
+  train = { i, ok: 0, ko: 0 }; trainReset();
+}
+function trainReset() {
+  const dr = DRILLS[train.i];
+  clearInput(); firstTime = null; score = [0, 0]; updateScore(); celebrant = null; $('goalinfo').classList.remove('on'); $('banner').classList.remove('on');
+  train.S = setupSituation(dr); train.t = 0; train.out = null; train.wait = 0; train.sc = 0; train.memo = {};
+  $('tr-name').textContent = dr.name; $('tr-hint').textContent = dr.hint; trainScore('');
+}
+function trainScore(extra) { $('tr-score').textContent = '✓ ' + train.ok + '  ✗ ' + train.ko + (extra ? '  · ' + extra : ''); }
+function trainTick(dt) {
+  if (state === 'pause' || state === 'menu') return false;
+  if (train.out) {                              // resultado mostrado: el juego sigue un momento y se repite solo
+    train.wait -= dt; if (train.wait <= 0) { trainReset(); return true; }
+    return false;
+  }
+  train.t += dt;
+  const dr = DRILLS[train.i], goal = score[0] + score[1] > train.sc ? (score[0] > 0 ? 0 : 1) : null;
+  const r = trainJudge(dr, { ball, att: train.S.att, def: train.S.def, events, d: dirOf(0), t: train.t, restart, goal, memo: train.memo });
+  if (r && r.res) {
+    train.out = r; train.wait = r.res === 'ok' ? 1.6 : r.res === 'rep' ? 0.9 : 1.3; if (r.res !== 'rep') train[r.res]++;
+    logEvent('drill', { id: dr.id, res: r.res, why: r.why });
+    flash(r.res === 'ok' ? '✓ ' + r.why.toUpperCase() : r.why.toUpperCase(), 1200); trainScore('');
+    if (r.res === 'ok') Sound.whistle(1);
+  } else if (r && r.progress) trainScore(r.progress);
+  return false;
+}
+function renderTrain() {
+  $('trlist').innerHTML = DRILLS.map((dr, i) => `<button class="drill" data-dr="${i}"><b>${esc(dr.name)}</b><small>${esc(dr.hint)}</small></button>`).join('');
+}
 function myMatch() { mode = 'my'; startMatch(); }
 // Valoraciones 0-10 como en las retransmisiones
 function rating(info, t) {
@@ -2135,8 +2186,9 @@ $('restart-next').onclick=cycleRestartReceiver;
 $('pause').onclick = pauseGame;
 $('resume').onclick = () => { state = prevState; $('pausem').classList.add('hide'); $('subm').classList.add('hide'); };
 const toMenu = () => {
-  clearInput(); restart=null; autoplay=false; state = 'menu'; ['hud', 'htm', 'intro'].forEach(id => $(id).classList.add('hide'));
-  document.body.classList.remove('playing'); Music.setMatch(false); placeAll(0); state = 'menu'; go('home');
+  clearInput(); restart=null; autoplay=false; state = 'menu'; ['hud', 'htm', 'intro', 'trainbar'].forEach(id => $(id).classList.add('hide'));
+  if (mode === 'train') { mode = 'quick'; train = null; }
+  document.body.classList.remove('playing', 'training'); Music.setMatch(false); placeAll(0); state = 'menu'; go('home');
 };
 $('quit').onclick = toMenu; $('tomenu').onclick = toMenu;
 $('again').onclick = () => (mode === 'my' ? myMatch() : quickMatch());
@@ -2153,6 +2205,11 @@ function renderHome() {
 $('t-quick').onclick = () => { renderPick(); go('menu'); };
 $('h-set').onclick = () => go('setm');
 $('t-music').onclick = () => go('musm');
+$('t-train').onclick = () => { renderTrain(); go('trainm'); };
+$('trlist').addEventListener('click', e => { const b = e.target.closest('[data-dr]'); if (b) startTraining(+b.dataset.dr); });
+$('tr-again').onclick = () => { if (train) trainReset(); };
+$('tr-list').onclick = () => { toMenu(); renderTrain(); go('trainm'); };
+addEventListener('keydown', e => { if (train && (e.key === 'r' || e.key === 'R') && (state === 'play' || state === 'freeze' || state === 'goal')) trainReset(); });
 $('t-names').onclick = () => go('namem');
 const openMyTab = tab => { go(null); openMy(() => { renderClubGrid('rv'); go('rivalm'); }, () => { renderPick(); if ($('mym').classList.contains('hide')) go('home'); }, tab); };
 $('mybtn').onclick = () => openMyTab('club');
@@ -2422,7 +2479,7 @@ window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*6
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, support(v) { supportOn = !!v; }, stick: setStick, action,
+      clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },

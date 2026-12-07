@@ -57,6 +57,11 @@ npm run test:restarts
 npm run test:scenarios   # situaciones forzadas con el motor real (REPORT_ONLY=1 sólo informa)
 npm run test:touch       # joystick y botones en un iPhone emulado
 npm run test:camera      # balón, jugador y opción de pase visibles y no tapados por el HUD (bandas, esquinas, áreas)
+npm run test:attack      # 13 situaciones de ataque jugadas bien y mal con los controles de una persona
+npm run test:reception   # recepción: stick, receptor apuntado, sin cambios en vuelo, envíos largos, primeras
+npm run test:training    # modo entrenamiento: menú, ejercicios con el motor del partido, repetición
+node tools/jugadas.cjs 4 240 salida.json   # diagnóstico de posesiones IA contra IA (no sustituye a una persona)
+node tools/perdidas.cjs 4 240              # por qué se pierden los pases (línea elegida vs ejecución)
 node tools/playtest.cjs teclado 300 carpeta   # juega un partido EN TIEMPO REAL con teclado (o 'tactil') e informa
 node tools/modelshots.cjs carpeta             # fotos de cerca de los futbolistas en cada pose
 ```
@@ -74,6 +79,9 @@ liberación de texturas al reconstruir equipos. Genera capturas en una carpeta t
 repetido, dificultad, cambio con el stick, expulsión, portero con el balón en las manos, amago al humano) usando
 `__game.lab`, una API de pruebas que no cambia el juego normal.
 `tests/camera.test.js` comprueba el encuadre (`js/camera.js`) sin navegador; `tests/camera.cjs` lo comprueba en pantalla.
+
+Entrenamiento: menú → Entrenamiento. Seis ejercicios (`DRILLS` en `js/situations.js`) que usan el mismo motor que el
+partido; `js/training.js` sólo decide si el intento salió bien. ↻ o R repiten.
 
 Módulos: `main.js` (partido, IA, reglas, render), `engine.js` (tácticas, pases, intercepción), `contact.js` (toques y
 entradas), `keeper.js` (portero), `restarts.js` (balón parado), `camera.js` (encuadre), `input.js` (teclado, joystick

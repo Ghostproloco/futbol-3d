@@ -40,6 +40,7 @@ const PORT = 8781;
         const w = L.options().list.filter(x => x.L <= 45).map(x => ({ ...x, p: mates.find(m => m.name === x.name) })).filter(x => x.p && sep(x.p)).sort((a, b) => a.lane - b.lane)[0];
         return w ? w.p : null; };
       // Ejecución de cada situación: devuelve true si sale bien. bien=false juega la versión mala.
+      let contained = false;   // la defensa respondió sin tocar el balón (cerrando el camino)
       const PLAN = {
         salida_portero: (S, bien) => { const g = mate(S, 0); run(0.6); aim(g, bien ? mate(S, 1) : mate(S, 6));   /* mal: raso largo al delantero a través de la presión */ tap('pass'); return settle(4) === 'nuestro'; },
         centro: (S, bien) => { // mal: conduce hacia los dos mediocentros en vez de soltarla
@@ -56,10 +57,15 @@ const PORT = 8781;
             if (settle(2) !== 'nuestro') return false; run(0.1); return settle(3.5) === 'nuestro' && ahead() > 22; }
           aim(a, b); tap('pass'); if (settle(2) !== 'nuestro') return false; L.stick(0, 0);
           run(1.5); aim(G.ctrl, a); tap('pass');
-          return settle(3) === 'nuestro' && ahead() > 22; },
+          const r = settle(3) === 'nuestro' && ahead() > 22;
+          // (respuesta de la defensa sin robar: el defensor ha vuelto y está entre el balón y la portería)
+          if (!r && G.ball.owner && G.ball.owner.team === 0 && S.def.some(q => q.role === 'DF' && q.x * d() > G.ball.owner.x * d() && Math.abs(q.z - G.ball.owner.z) < 6)) contained = true;
+          return r; },
         hueco: (S, bien) => { const a = mate(S, 0); run(bien ? 0.5 : 0.05); aim(a, bien ? W(34, -6) : W(30, 1)); if (bien) { hold('long', true); run(0.05); hold('long', false); } else tap('pass');
           return settle(3.5) === 'nuestro' && ahead() > 25; },
-        cambio: (S, bien) => { const a = mate(S, 0); /* mal: raso al delantero rodeado de centrales */ aim(a, bien ? mate(S, 2) : mate(S, 3)); tap('pass', bien ? 0.6 : 0.05); return settle(4) === 'nuestro'; },
+        cambio: (S, bien) => { const a = mate(S, 0); /* mal: raso al delantero rodeado de centrales */ aim(a, bien ? mate(S, 2) : mate(S, 3)); tap('pass', bien ? 0.6 : 0.05);
+          // el cambio sirve si el receptor queda con espacio (ningún defensor a menos de 3 m), no sólo si la conserva
+          if (settle(4) !== 'nuestro') return false; const o = G.ball.owner; return Math.min(...S.def.map(q => Math.hypot(q.x - o.x, q.z - o.z))) > 3; },
         dos_contra_uno: (S, bien) => { const a = mate(S, 0), b = mate(S, 1); L.stick(d(), 0.1);
           if (bien) { for (let i = 0; i < 90; i++) { G.step(1 / 60); const df = S.def[0]; if (Math.hypot(df.x - a.x, df.z - a.z) < 4.5) break; } aim(a, b); tap('pass'); }
           else { run(2.0); }
@@ -106,11 +112,11 @@ const PORT = 8781;
           // (en la transición el poseedor rival no se mueve: lo que varía es el resto de la defensa)
           const S = L.situation({ ...sit, d: sit.d.map(([ro, x, z], i) => sit.defOwns && i === 0 ? [ro, x, z] : [ro, x + j * 0.6, z + j]) });
           L.stick(0, 0); L.clear();
-          let ok = false; try { ok = PLAN[sit.id](S, bien); } catch (e) { r.err = String(e); }
+          contained = false; let ok = false; try { ok = PLAN[sit.id](S, bien); } catch (e) { r.err = String(e); }
           L.stick(0, 0);
           if (bien) { r.n++; if (ok) r.bien++; } else if (ok) r.mal++;
           // (si la jugada empieza con el balón en el rival, también responde la defensa cuando conserva el balón: entrada fallada)
-          if ((sit.defOwns && !ok && G.ball.owner && G.ball.owner.team === 1) || evs().some(e => (e.type === 'intercept' || e.type === 'steal' || e.type === 'save' || e.type === 'claim' || e.type === 'control' || e.type === 'deflect') && L.teams[1].some(p => p.name === e.by || p.name === e.who))) r.defensa++;
+          if (contained || (sit.defOwns && !ok && G.ball.owner && G.ball.owner.team === 1) || evs().some(e => (e.type === 'intercept' || e.type === 'steal' || e.type === 'save' || e.type === 'claim' || e.type === 'control' || e.type === 'deflect') && L.teams[1].some(p => p.name === e.by || p.name === e.who))) r.defensa++;
           if (ONLY) (r.trazas = r.trazas || []).push((bien ? 'BIEN ' : 'MAL ') + ok + (DBGF ? ' [' + G.state + ' own ' + (G.ball.owner && G.ball.owner.name) + ' ball ' + (G.ball.x*d()).toFixed(1) + '|' + G.ball.z.toFixed(1) + ' v' + Math.hypot(G.ball.vx, G.ball.vz).toFixed(1) + ' ctrl ' + G.ctrl.name + ' ' + (G.ctrl.x*d()).toFixed(1) + '|' + G.ctrl.z.toFixed(1) + ']' : '') + ': ' + evs().map(e => e.type + ':' + (e.who || e.by || '') + (e.to ? '>' + e.to : '') + (e.kind ? '(' + e.kind + ')' : '')).join(' '));
         }
         out[sit.id] = r;
