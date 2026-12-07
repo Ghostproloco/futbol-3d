@@ -357,6 +357,8 @@ function action(kind, on) {
   // deja preparado y sale al controlar, sin pararse (pared, combinaciones rápidas). Dirección: el stick al controlar.
   const incoming = !ball.owner && ball.target === ctrl && ball.last === ctrl.team;
   if (incoming && (kind === 'passDown' || (kind === 'long' && on))) { firstTime = { p: ctrl, kind: kind === 'long' ? 'through' : 'pass', t: 1.6 }; return; }
+  if (incoming && kind === 'shootDown') { firstTime = { p: ctrl, kind: 'shot', t: 1.6, held: 0 }; return; }   // remate de primeras (antes: entrada a un balón de un compañero)
+  if (kind === 'shootUp' && firstTime && firstTime.kind === 'shot') { firstTime.pow = Math.max(0.3, Math.min(1, 0.3 + firstTime.held * 1.25)); return; }
   if (kind === 'passUp' && firstTime) return;
   if (kind === 'passDown') {
     // toque = pase corto; mantener = pase largo (más lejos cuanto más tiempo)
@@ -498,8 +500,14 @@ function bestReceiver(p, dir, lofted, want = 0) {
     let open = 99;
     for (const o of teams[1 - p.team]) open = Math.min(open, Math.hypot(o.x - t.x, o.z - t.z));
     if (!offsideExempt(setPiece) && offsideMark(p, t)) continue;
-    let s = clamp(laneClear(p.team,p.x,p.z,t.x,t.z,lofted),-3,3) * 0.6 + Math.min(open, 8) * 0.25 - d * 0.03 + (dx * dirOf(p.team)) * 0.03 - (want ? Math.abs(d - (12 + want * 40)) * 0.06 : 0);
-    if (dir) { const dot = (dx * dir.x + dz * dir.z) / d; if (dot < 0.3) continue; s += dot * 4; }
+    // en un envío alto la línea importa menos (el balón va por encima) y un rematador marcado es el destino normal de
+    // un centro: antes el centro al delantero acababa en el centrocampista libre de atrás.
+    // Raso, entre dos compañeros casi en línea gana el más cercano (un toque es un pase corto)
+    let s = clamp(laneClear(p.team,p.x,p.z,t.x,t.z,lofted),-3,3) * (lofted ? 0.25 : 0.6) + Math.min(open, 8) * (lofted ? 0.12 : 0.25) - d * (lofted ? 0.03 : 0.05) + (dx * dirOf(p.team)) * 0.03 - (want ? Math.abs(d - (12 + want * 40)) * 0.06 : 0);
+    // el ángulo apuntado manda: 9 puntos por radián de desvío (antes dot*4: con 30º de desvío la holgura de otra línea
+    // pesaba más y el pase iba a un compañero distinto del apuntado; ahora sólo corrige desvíos de ~10–20º).
+    // Nadie a menos de 45º de donde se apunta → el pase va al espacio apuntado (antes hasta 72º: salía hacia otro lado)
+    if (dir) { const dot = (dx * dir.x + dz * dir.z) / (d * (Math.hypot(dir.x, dir.z) || 1)); if (dot < 0.7) continue; s += 4 - Math.acos(Math.min(1, dot)) * 9; }
     if (s > bs) { bs = s; best = t; }
   }
   return best;
@@ -538,19 +546,38 @@ function passTo(p, t, lofted) {
   const distance = Math.hypot(t.x-ball.x,t.z-ball.z);
   // anticipación = tiempo real de vuelo (alto: T = 0,9 + d/32 como en el golpeo de abajo; antes 0,8 s fijos y el
   // balón caía por detrás del receptor en los envíos largos)
-  const lead = lofted ? Math.min(2.2, 0.9 + distance / 32) : Math.min(1.4, travelTime(distance,groundPassSpeed(distance)));
+  // centro en juego (desde la banda, cerca del área): tenso, ~1,4 s para 30 m. Antes salía tan bombeado como un
+  // envío largo (~2 s) y el central llegaba siempre antes al punto de caída.
+  const isCross = lofted && !setPiece && Math.abs(p.z) > 16 && p.x * dirOf(p.team) > HL - 25;
+  const airT = dd => isCross ? 0.55 + dd / 40 : 0.9 + dd / 32;
+  const lead = lofted ? Math.min(2.2, airT(distance)) : Math.min(1.4, travelTime(distance,groundPassSpeed(distance)));
   // dónde estará el receptor: sigue su carrera, pero si va a un hueco de apoyo se para en él (antes el pase se
   // adelantaba con su velocidad del instante y pasaba 4–5 m por delante de un compañero que ya estaba frenando)
   let ex = t.x + t.vx * lead, ez = t.z + t.vz * lead;
+  // en envíos largos no se adivinan más de 6 m de carrera (con 2 s de vuelo un cambio de ritmo lo mandaba a la banda)
+  if (lofted) { const mx = ex - t.x, mz = ez - t.z, mm = Math.hypot(mx, mz); if (mm > 6) { ex = t.x + mx / mm * 6; ez = t.z + mz / mm * 6; } }
   const job = supportPlan[t.team].map.get(t);
   if (job) { const run = Math.hypot(ex - t.x, ez - t.z), toJob = Math.hypot(job.x - t.x, job.z - t.z); if (run > toJob) { ex = job.x; ez = job.z; } }
-  const tx = clamp(ex + (lofted ? dirOf(p.team) * 3 : 0), -HL + 1, HL - 1);
+  const tx = clamp(ex + (lofted && !isCross ? dirOf(p.team) * 3 : 0), -HL + 1, HL - 1);   // el centro, al rematador (no 3 m por delante: ahí está el central)
   const tz = clamp(ez, -HW + 1, HW - 1);
   let dx = tx - ball.x, dz = tz - ball.z; const d = Math.hypot(dx, dz) || 1;
   { const err = (Math.random() * 2 - 1) * (100 - st(p, 'pas')) / 100 * (lofted ? 0.16 : 0.1), c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c]; }
   if (lofted) {
-    const T = 0.9 + d / 32, h = Math.max(d / T, 7);
+    let T = airT(d);
+    if (isCross) {
+      // el centrador elige la trayectoria: tensa si nadie la corta; si hay un jugador (de cualquier equipo) debajo de la
+      // línea a menos de 2,5 m de altura, más bombeada para pasarle por encima (antes chocaba con el compañero del 1er palo)
+      const clear = TT => { const vy0 = G * TT / 2; return players.every(q => { if (q === p || q === t || q.sentOff) return true;
+        const [dd, u] = segDist(q.x, q.z, ball.x, ball.z, ball.x + dx, ball.z + dz); if (dd > 1.1 || u > 0.92) return true;
+        const tt = u * TT; return vy0 * tt - G * tt * tt / 2 > 2.5; }); };
+      for (const TT of [T, T + 0.35, T + 0.7, 0.9 + d / 32]) if (clear(TT)) { T = TT; break; }
+    }
+    // el aire frena el balón (×e^(−0,08·t), ver ballPhysics): el golpeo lo compensa para que caiga donde se apunta.
+    // Antes h = d/T y un envío de 50 m caía ~5 m corto, por delante del receptor y a merced del rival.
+    const h = Math.max(d * 0.08 / (1 - Math.exp(-0.08 * T)), 7);
     kick(p, dx / d * h, G * T / 2, dz / d * h, 0.7);
+    // el receptor ataca el punto de caída (como en las jugadas a balón parado), no la trayectoria por arriba
+    t.runTo = { x: tx, z: tz, t: T + 0.3 };
     const dd = dirOf(p.team);
     if (Math.abs(p.z) > 18 && t.x * dd > HL - 20 && Math.abs(t.z) < 16) Sound.say('cross', 1);
     else if (d > 32) Sound.say('longball', 1);
@@ -567,7 +594,7 @@ function passTo(p, t, lofted) {
     // El control pasa al receptor, pero el stick sigue apretado hacia donde se apuntó el pase: sin esto el
     // receptor salía corriendo en esa dirección, lejos del balón, y el rival llegaba antes (visto jugando).
     // La asistencia dura lo que tarda el balón en llegar (+0,5 s), no 1,6 s fijos: en los pases largos se apagaba en vuelo.
-    const fl = lofted ? 0.9 + d / 32 : travelTime(d, Math.hypot(ball.vx, ball.vz) || 12);
+    const fl = lofted ? airT(d) : travelTime(d, Math.hypot(ball.vx, ball.vz) || 12);
     readInput(); ctrl = t; t.recvAssist = Math.min(3.5, fl + 0.5); t.recvStick = { x: input.x, z: input.z };
   }
 }
@@ -1309,6 +1336,13 @@ function planSupport(team, dt) {
     const got = assignSlots(att, spots, (p, sp) => Math.hypot(p.x * d - sp.x, p.z - sp.z) + (p.role === 'FW' && sp.k === 'frontal' ? 12 : 0));
     for (const [p, sp] of got) P.map.set(p, { ...W(sp.x, sp.z), v: 6.8, why: sp.k });
   }
+  // 1b) amplitud: con el balón en una banda, el atacante más abierto del lado contrario se queda abierto (para el
+  // cambio de orientación). Antes acudía también a apoyar y el envío largo caía en el centro, entre rivales.
+  if (Math.abs(bz) > 10) {
+    const far = -Math.sign(bz);
+    const wide = free.filter(p => !P.map.has(p) && p.role !== 'DF' && p.z * far > 8).sort((a, b) => b.z * far - a.z * far)[0];
+    if (wide) P.map.set(wide, { ...W(cap(clamp(wide.x * d, ax - 4, ax + 14)), far * (HW - 4)), v: 5.4, why: 'amplitud' });
+  }
   // 2) apoyos alrededor del poseedor
   const rest = free.filter(p => !P.map.has(p));
   const slots = supportSlots({ ax, z: bz, ol }).map(sp => ({ ...sp, x: cap(sp.x) }));
@@ -1447,8 +1481,8 @@ function update(dt) {
   }
 
   if (firstTime) {
-    const f = firstTime; f.t -= dt;
-    if (ball.owner === f.p && f.p === ctrl && state === 'play') { firstTime = null; logEvent('first_time', { by: f.p.name, kind: f.kind }); if (f.kind === 'through') doThrough(f.p, inputDir(f.p)); else doPass(f.p, inputDir(f.p), false); }
+    const f = firstTime; f.t -= dt; if (f.kind === 'shot' && f.pow == null) f.held += dt;
+    if (ball.owner === f.p && f.p === ctrl && state === 'play') { firstTime = null; logEvent('first_time', { by: f.p.name, kind: f.kind }); if (f.kind === 'through') doThrough(f.p, inputDir(f.p)); else if (f.kind === 'shot') { readInput(); doShot(f.p, f.pow ?? Math.min(1, 0.3 + f.held * 1.25), input.z); } else doPass(f.p, inputDir(f.p), false); }
     else if (f.t <= 0 || f.p !== ctrl || ball.owner || ball.target !== f.p) firstTime = null;
   }
   if (shootHeld) { shootPow = Math.min(1, shootPow + dt * 1.25); }
@@ -1714,7 +1748,9 @@ function ballContacts(a) {
   const prepared = (p === ball.target || speed < 9) && !o;
   const cap = controlCapacity({ dri: st(p, 'dri'), zone: c.zone, facing, pressure, prepared, balance: 0.75 + 0.25 * p.sta });
   // un tiro sólo se controla si llega flojo; un rival que corta un pase lo hace con el mismo criterio que un receptor
-  const rel = Math.hypot(ball.vx - p.vx, ball.vz - p.vz, ball.vy), felt = Math.min(speed, rel);
+  // la caída de un balón largo la amortigua un receptor preparado (pecho, muslo, empeine): la componente vertical
+  // cuenta la mitad. Antes un cambio de orientación bien dado llegaba a ~21 m/s "sentidos" y siempre era mal control.
+  const rel = Math.hypot(ball.vx - p.vx, ball.vz - p.vz, ball.vy * (prepared ? 0.5 : 1)), felt = Math.min(speed, rel);
   const out = touchOutcome(o ? felt + 4 : felt, cap);
   ball.x = cx; ball.z = cz; ball.y = cy;
   if (out.kind === 'control') { if (o) { o.touchT = 0; logEvent('intercept', { by: p.name, team: p.team }); } takeBall(p, c.zone === 'foot' ? 'foot' : 'chest'); return; }
