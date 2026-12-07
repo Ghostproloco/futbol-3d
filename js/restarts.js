@@ -9,10 +9,11 @@ export const RESTART_RULES = {
   pen: { label:'PENALTI', setup:0.9, windup:0.22, distance:0 },
 };
 export class Restart {
-  constructor(kind, team, taker, spot) {
+  constructor(kind, team, taker, spot, presentation = {}) {
     this.kind=kind;this.team=team;this.taker=taker;this.spot={...spot};
     this.rules=RESTART_RULES[kind] || RESTART_RULES.fk;
-    this.phase='setup';this.elapsed=0;this.windup=0;this.pending=null;this.selection=null;
+    this.stoppage=presentation.stoppage||0;this.formation=presentation.formation||0;this.presentationElapsed=0;
+    this.phase=this.stoppage+this.formation>0?'stoppage':'setup';this.elapsed=0;this.windup=0;this.pending=null;this.selection=null;
     this.manualSelection=false;this.supports=[];this.released=false;
   }
   request(action,power=0.5) {
@@ -23,6 +24,11 @@ export class Restart {
   startWindup() { this.phase='windup';this.windup=this.rules.windup; }
   tick(dt) {
     if(this.released) return null;
+    if(this.phase==='stoppage'||this.phase==='formation') {
+      this.presentationElapsed+=dt;
+      this.phase=this.presentationElapsed<this.stoppage?'stoppage':this.presentationElapsed<this.stoppage+this.formation?'formation':'setup';
+      return null;
+    }
     this.elapsed+=dt;
     if(this.phase==='setup' && this.elapsed>=this.rules.setup) {
       this.phase='ready';if(this.pending)this.startWindup();

@@ -18,14 +18,14 @@ try {
    const spot={x:g.restart.spot.x,z:g.restart.spot.z};
    const min=Math.min(...g.players.filter(q=>q.team!==team).map(q=>Math.hypot(q.x-spot.x,q.z-spot.z)));
    if(team===0) {
-    if(!early)g.step(1);
+    if(!early)g.step(3);
     g.action(long?'shootDown':'passDown');g.action(long?'shootUp':'passUp');
     g.step(0.1);
     const held=g.ball.owner===taker&&g.state==='freeze';
-    g.step(early?1.1:0.35);
+    g.step(early?3.05:0.35);
     return {held,min,origin:g.ball.restartOrigin?.kind,phase:g.restart?.phase,state:g.state,inside:Math.abs(g.ball.z)<34,vy:g.ball.vy,offside:g.ball.offside===null};
    }
-   g.step(2);
+   g.step(4);
    return {min,state:g.state,phase:g.restart?.phase,held:g.ball.owner===taker&&taker.holdThrow};
   },{team,side,long,early});
  }
@@ -34,7 +34,7 @@ try {
   const r=await throwSetup(0,side,long,early);assert.ok(r.min>=2);assert.equal(r.held,true);assert.equal(r.state,'play');assert.equal(r.phase,undefined);assert.equal(r.origin,'throw');assert.equal(r.offside,true);assert.equal(r.inside,true);results.push(r);
  }
  for(const side of [-1,1]) {const r=await throwSetup(1,side);assert.equal(r.state,'play');assert.equal(r.held,false);results.push(r);}
- await p.evaluate(()=>{const q=__game.players.find(p=>p.team===0&&p.role==='MF');__game.restartWith(q,8,34,'SAQUE DE BANDA',{kind:'throw'});__game.step(1)});
+ await p.evaluate(()=>{const q=__game.players.find(p=>p.team===0&&p.role==='MF');__game.restartWith(q,8,34,'SAQUE DE BANDA',{kind:'throw'});__game.step(3)});
  await p.waitForTimeout(1200);
  const selected=await p.evaluate(()=>__game.restart.selection.idx);
  await p.click('#restart-next');assert.notEqual(await p.evaluate(()=>__game.restart.selection.idx),selected);
@@ -49,7 +49,7 @@ try {
   g.step(1/60);return{owner:g.ball.owner===target,header:target.headT>0,controlled:target.controlT>0};
  });
  assert.equal(chest.owner,true);assert.equal(chest.header,false);assert.equal(chest.controlled,true);
- await p.evaluate(()=>{const q=__game.players.find(p=>p.team===0&&p.role==='MF');__game.restartWith(q,8,34,'',{kind:'throw'});__game.step(1)});
+ await p.evaluate(()=>{const q=__game.players.find(p=>p.team===0&&p.role==='MF');__game.restartWith(q,8,34,'',{kind:'throw'});__game.step(3)});
  // The taker cannot retouch his own throw before another player, including after noPick expires.
  const double=await p.evaluate(()=>{
   const g=__game,q=g.restart.taker;g.action('passDown');g.action('passUp');g.step(0.4);
@@ -61,7 +61,7 @@ try {
   const r=await p.evaluate(own=>{
    const g=__game,t=g.players.find(p=>p.team===0&&p.role==='MF');
    const before=g.score.slice();
-   g.restartWith(t,8,34,'',{kind:'throw'});g.step(1);g.action('passDown');g.action('passUp');g.step(0.4);
+   g.restartWith(t,8,34,'',{kind:'throw'});g.step(3);g.action('passDown');g.action('passUp');g.step(0.4);
    const s=(g.t.flip)*(own?-1:1);
    Object.assign(g.ball,{owner:null,x:s*53,z:0,y:0.18,vx:s*12,vz:0,vy:0,restartOrigin:{kind:'throw',taker:t,team:0},last:0});
    g.checkBounds({x:s*52,y:0.18,z:0});return {before,after:g.score.slice(),kind:g.restart?.kind};
@@ -72,7 +72,7 @@ try {
  for(const kind of ['ko','gk','corner','fk','pen']) {
   const r=await p.evaluate(kind=>{
    const g=__game,q=g.players.find(p=>p.team===1&&p.role===(kind==='gk'?'GK':'MF'));
-   g.restartWith(q,kind==='pen'?-41.5:-10,kind==='corner'?33.5:0,'',{kind});g.step(3);
+   g.restartWith(q,kind==='pen'?-41.5:-10,kind==='corner'?33.5:0,'',{kind});g.step(5.5);
    return {state:g.state,pending:g.restart?.kind,finite:g.players.every(q=>Number.isFinite(q.x)&&Number.isFinite(q.z))};
   },kind);
   assert.equal(r.finite,true);assert.notEqual(r.pending,kind,kind+' released');

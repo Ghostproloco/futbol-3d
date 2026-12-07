@@ -10,7 +10,7 @@ const PORT = 8776;
   let browser, failed = 0;
   try {
     await new Promise(r => setTimeout(r, 500));
-    browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
     for (const vp of [{ width: 844, height: 390 }, { width: 1280, height: 720 }]) {
     console.log('— pantalla ' + vp.width + 'x' + vp.height);
     const page = await browser.newPage({ viewport: vp });

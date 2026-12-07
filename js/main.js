@@ -8,6 +8,7 @@ import { airContest, passLane, passThreat, passOptions, passMargin, summarize, s
 import { input, readInput, setupControls, resetControls, setStick } from './input.js';
 import { buildPlayer, animate, stepRate, KICK_FOLLOW, PASS_FOLLOW, setDetail, releasePlayer, modelResources, SKIN_TONES, HAIR_COLORS, HAIR_NAMES, BEARD_NAMES } from './models.js';
 import { Sound } from './audio.js';
+import { receptionPoint, receivingOverride, pressurePoint } from './assistance.js';
 import { Restart, RESTART_RULES, inwardAim, throwTrajectory, firstExit, offsideExempt } from './restarts.js';
 import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, cardFor, TACKLE } from './contact.js';
 import { crossing, keeperAbility, planSave, keeperContact, saveResult } from './keeper.js';
@@ -297,13 +298,13 @@ scene.add(restartPath,receiverRing);restartPath.visible=receiverRing.visible=fal
 function drawRestart() {
   const visible=!!restart&&state==='freeze';
   $('restart-panel').classList.toggle('hide',!visible);
-  restartPath.visible=receiverRing.visible=visible&&restart.team===0&&!autoplay;
+  restartPath.visible=receiverRing.visible=visible&&restart.placed&&restart.phase!=='formation'&&restart.team===0&&!autoplay;
   if(!visible)return;
   const ctx=restart;
   $('restart-label').textContent=ctx.rules.label;
-  $('restart-help').textContent=ctx.team===0&&!autoplay ? (ctx.phase==='setup'?'Preparando el saque…':ctx.phase==='windup'?'Lanzando…':ctx.kind==='throw'?'PASE corto · TIRO / CENTRO largo':'Elige dirección · PASE o TIRO') : 'Saca el rival';
+  $('restart-help').textContent=ctx.phase==='stoppage'?'Juego detenido':ctx.phase==='formation'?'Recolocando los equipos…':ctx.team!==0||autoplay?'Saca el rival':ctx.phase==='setup'?'Preparando el saque…':ctx.phase==='windup'?'Lanzando…':ctx.kind==='throw'?'PASE corto · TIRO / CENTRO largo':'Elige dirección · PASE o TIRO';
   $('restart-receiver').textContent=ctx.selection?ctx.selection.name:'';
-  $('restart-next').classList.toggle('hide',ctx.team!==0||ctx.phase==='windup');
+  $('restart-next').classList.toggle('hide',ctx.team!==0||!ctx.placed||ctx.phase==='formation'||ctx.phase==='windup');
   if(!restartPath.visible)return;
   const p=ctx.taker,side=Math.sign(ctx.spot.z)||1;
   const from={x:p.x,y:ctx.kind==='throw'?2.05:0.2,z:ctx.kind==='throw'?side*(HW-0.08):p.z};
@@ -354,12 +355,12 @@ function action(kind, on) {
   if (!ctrl || (state !== 'play' && state !== 'freeze')) return;
   if (restart && state==='freeze') { restartInput(kind,on); return; }
   const attacking = ball.owner === ctrl;
-  if(kind==='shootDown'&&!attacking&&!ball.owner&&ball.y>1.35&&Math.hypot(ball.x-ctrl.x,ball.z-ctrl.z)<5) {ctrl.wantHeader=0.7;return;}
+  if(kind==='shootDown'&&!attacking&&!ball.owner&&ball.target!==ctrl&&ball.y>1.35&&Math.hypot(ball.x-ctrl.x,ball.z-ctrl.z)<5) {ctrl.wantHeader=0.7;return;}
   // Primer toque: si el balón viene hacia el jugador controlado (pase de un compañero), pulsar PASE o AL HUECO lo
   // deja preparado y sale al controlar, sin pararse (pared, combinaciones rápidas). Dirección: el stick al controlar.
   const incoming = !ball.owner && ball.target === ctrl && ball.last === ctrl.team;
   if (incoming && (kind === 'passDown' || (kind === 'long' && on))) { readInput(); firstTime = { p: ctrl, kind: kind === 'long' ? 'through' : 'pass', t: 1.6, dir: Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : null }; return; }
-  if (incoming && kind === 'shootDown') { firstTime = { p: ctrl, kind: 'shot', t: 1.6, held: 0 }; return; }   // remate de primeras (antes: entrada a un balón de un compañero)
+  if (incoming && kind === 'shootDown') { firstTime = { p: ctrl, kind: 'shot', t: 1.6, held: 0 }; if(ball.y>1.65)ctrl.wantHeader=.7; return; }   // remate de primeras (antes: entrada a un balón de un compañero)
   if (kind === 'shootUp' && firstTime && firstTime.kind === 'shot') { firstTime.pow = Math.max(0.3, Math.min(1, 0.3 + firstTime.held * 1.25)); return; }
   if (kind === 'passUp' && firstTime) return;
   if (kind === 'passDown') {
@@ -368,7 +369,7 @@ function action(kind, on) {
     else if (!ball.owner || ball.owner.team === 1) switchPlayer();
   } else if (kind === 'passUp') {
     if (passHeld && ball.owner === ctrl && (state === 'play' || freeze < 0.6)) {
-      if (passPow < 0.2) doPass(ctrl, inputDir(ctrl), false); else doPass(ctrl, inputDir(ctrl), true, passPow);
+      if (passPow < 0.42) doPass(ctrl, inputDir(ctrl), false); else doPass(ctrl, inputDir(ctrl), true, passPow);
     }
     passHeld = false; passPow = 0;
   } else if (kind === 'long') {
@@ -634,13 +635,26 @@ function passTo(p, t, lofted) {
   }
   ball.aerialIntent=lofted&&Math.abs(p.z)>16&&p.x*dirOf(p.team)>HL-25?'cross':'pass';
   ball.target = t; ball.offside = exempt ? null : offsideMark(p, t);
-  if (t.team === 0 && t.role !== 'GK') {
-    // El control pasa al receptor, pero el stick sigue apretado hacia donde se apuntó el pase: sin esto el
-    // receptor salía corriendo en esa dirección, lejos del balón, y el rival llegaba antes (visto jugando).
-    // La asistencia dura lo que tarda el balón en llegar (+0,5 s), no 1,6 s fijos: en los pases largos se apagaba en vuelo.
-    const fl = lofted ? airT(d) : travelTime(d, Math.hypot(ball.vx, ball.vz) || 12);
-    readInput(); ctrl = t; t.recvAssist = Math.min(3.5, fl + 0.5); t.recvStick = { x: input.x, z: input.z };
+  const flightTime=lofted?airT(d):travelTime(d,Math.hypot(ball.vx,ball.vz)||12);
+  prepareReceiver(t,flightTime);t.recvLimit=!lofted;
+
+}
+function prepareReceiver(p,flightTime=2) {
+  p.recvAssist=clamp((Number.isFinite(flightTime)?flightTime:3)+1,2,6);
+  readInput();p.recvStick={x:input.x,z:input.z};p.recvCancel=0;p.recvManual=false;p.recvOrigin={x:p.x,z:p.z};const L=Math.hypot(p.x-ball.x,p.z-ball.z)||1;p.recvDir={x:(p.x-ball.x)/L,z:(p.z-ball.z)/L};p.recvLimit=false;
+  if(p.team===0 && p.role!=='GK'&&!autoplay)ctrl=p;
+}
+function steerReceiver(p,dt) {
+  let target=recvPoint(p,dt);
+  // Show for a pass at the feet, but keep forward runs and lateral movement available.
+  if(p.recvLimit&&p.recvOrigin&&p.recvDir) {
+    const o=p.recvOrigin,d=p.recvDir,back=(target.x-o.x)*d.x+(target.z-o.z)*d.z;
+    if(back < -4 && (o.x-ball.x)*ball.vx+(o.z-ball.z)*ball.vz>0)
+      target={x:target.x+d.x*(-4-back),z:target.z+d.z*(-4-back)};
   }
+  const dx=target.x-p.x,dz=target.z-p.z,L=Math.hypot(dx,dz);
+  const pace=7.8*spd(p)*Math.min(1,L/.8);
+  accel(p,L>.12?dx/L*pace:0,L>.12?dz/L*pace:0,dt);
 }
 // Pase al hueco: al espacio por delante del compañero que corre
 // Punto de encuentro del pase al hueco al compañero best (doThrough lo usa al golpear y aiDecide para valorar la opción).
@@ -694,9 +708,9 @@ function doThrough(p, dir, forced = null) {
   { const err = (Math.random() * 2 - 1) * (100 - st(p, 'pas')) / 100 * 0.12, c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c]; }
   const v = groundPassSpeed(dist, ARR);
   kick(p, dx / dist * v, 0, dz / dist * v, 0.45);
-  ball.target = best; ball.offside = exempt ? null : offsideMark(p, best);
+  ball.target = best; ball.aerialIntent='through'; ball.offside = exempt ? null : offsideMark(p, best);
   best.runTo = { x: tx, z: tz, t: 2.5 };
-  if (best.team === 0) { readInput(); ctrl = best; best.recvAssist = Math.min(3.5, travelTime(dist, v) + 0.5); best.recvStick = { x: input.x, z: input.z }; }   // asistencia también al hueco
+  prepareReceiver(best,travelTime(dist,v));
   Sound.say('through', 1);
 }
 function doShot(p, power, aimZ) {
@@ -743,7 +757,7 @@ function restartWith(p, x, z, msg, opts = {}) {
   const kind=opts.kind || 'fk';
   for(const q of players) {
     q.vx=q.vz=q.stun=q.tackleT=q.slideT=q.pokeT=q.recoverT=q.diveT=q.getUpT=q.skillT=q.kickT=q.passT=q.headT=0;q.dive=null;q.tackleRead=0;
-    q.holdThrow=q.holdBall=false;q.runTo=null;q.gkReady=false;q.touchT=q.controlT=0;
+    q.holdThrow=q.holdBall=false;q.runTo=null;q.recvAssist=0;q.recvManual=false;q.gkReady=false;q.touchT=q.controlT=0;
   }
   p.x=x;p.z=kind==='throw' ? Math.sign(z)*(HW+0.12) : z;
   ball.x=x;ball.z=z;ball.y=R;ball.vx=ball.vy=ball.vz=0;
@@ -752,7 +766,6 @@ function restartWith(p, x, z, msg, opts = {}) {
   setPiece=kind;p.face=Math.atan2(-z,dirOf(p.team)*20);
   if(kind==='throw') {p.holdThrow=true;p.face=Math.atan2(-Math.sign(z),0);}
   if(kind==='gk') p.face=Math.atan2(0,dirOf(p.team));
-  arrangeSetPiece(p,x,z);
   if(p.team===0) ctrl=p;
   beginRestart(kind,p.team,p,{x,z});
   if(msg) flash(msg,1000);
@@ -760,8 +773,26 @@ function restartWith(p, x, z, msg, opts = {}) {
 function beginRestart(kind,team,taker,spot) {
   logEvent('restart', { kind, team, x: +(spot?.x ?? 0).toFixed(1), z: +(spot?.z ?? 0).toFixed(1) });
   clearInput();
-  restart=new Restart(kind,team,taker,spot);state='freeze';freeze=restart.rules.setup;
+  const presentation=['throw','corner','gk'].includes(kind)?{stoppage:.6,formation:1.25}:kind==='fk'?{stoppage:.3,formation:.65}:{};
+  restart=new Restart(kind,team,taker,spot,presentation);state='freeze';freeze=restart.rules.setup;
+  for(const p of players){p.vx=p.vz=0;p.recvAssist=0;p.recvCancel=0;p.recvManual=false;p.recvStick=null;p.runTo=null;p.pressRead=0;}
+  supportPlan[0].map.clear();supportPlan[1].map.clear();supportPlan[0].t=supportPlan[1].t=0;
   if(team===0&&!autoplay)ctrl=taker;
+  enforceRestartDistance();
+  if(restart.phase==='setup')positionRestartTeams();
+}
+function positionRestartTeams() {
+  const {kind,team,taker,spot}=restart;
+  if(kind!=='ko'&&kind!=='pen') {
+    for(const q of players) {
+      if(q===taker)continue;
+      const d=dirOf(q.team),own=q.team===team;
+      if(q.role==='GK'){q.x=-d*(HL-2.2);q.z=clamp(spot.z*.08,-3,3);continue;}
+      const shape=shapeTarget(q.role,q.idx,spot.x*d,spot.z*d,own,clamp(spot.x*d+15,-10,HL-2),q.team===0?tactic:'balanced');
+      q.x=clamp(shape.x*d,-HL+1.5,HL-1.5);q.z=clamp(shape.z*d,-HW+1.5,HW-1.5);q.face=Math.atan2(spot.z-q.z,spot.x-q.x);
+    }
+    arrangeSetPiece(taker,spot.x,spot.z);
+  }
   if(kind==='throw') {
     const side=Math.sign(spot.z),d=dirOf(team);
     const support=teams[team].filter(q=>q!==taker&&q.role!=='GK').sort((a,b)=>Math.hypot(a.x-spot.x,a.z-spot.z)-Math.hypot(b.x-spot.x,b.z-spot.z)).slice(0,3);
@@ -787,6 +818,13 @@ function beginRestart(kind,team,taker,spot) {
   }
   for(const q of players) {q.vx=q.vz=q.touchT=q.controlT=q.diveT=q.getUpT=q.slideT=q.pokeT=q.tackleT=q.recoverT=q.skillT=q.kickT=q.passT=q.headT=0;q.dive=null;q.restartWindup=0;q.think=0.5;}
   enforceRestartDistance();
+  for(let n=0;n<3;n++)for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
+    const a=players[i],b=players[j];if(a===taker||b===taker)continue;
+    let dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);if(L>=1.15)continue;
+    if(L<.01){dx=1;dz=(i%2?.2:-.2);L=Math.hypot(dx,dz);}
+    const push=(1.15-L)/2;a.x=clamp(a.x-dx/L*push,-HL+1,HL-1);a.z=clamp(a.z-dz/L*push,-HW+1,HW-1);b.x=clamp(b.x+dx/L*push,-HL+1,HL-1);b.z=clamp(b.z+dz/L*push,-HW+1,HW-1);
+  }
+  enforceRestartDistance();restart.placed=true;
 }
 function enforceRestartDistance() {
   if(!restart)return;
@@ -827,7 +865,7 @@ function restartInput(kind,on) {
   if(kind==='passDown'){passHeld=true;passPow=0;return;}
   if(kind==='shootDown'){if(restart.kind==='throw'){passHeld=true;passPow=0;}else{shootHeld=true;shootPow=0;}return;}
   if(kind==='passUp'||(kind==='shootUp'&&restart.kind==='throw')) {
-    if(passHeld)restart.request(passPow>0.22||kind==='shootUp'?'long':'pass',passPow);
+    if(passHeld)restart.request(passPow>0.42||kind==='shootUp'?'long':'pass',passPow);
     passHeld=false;passPow=0;return;
   }
   if(kind==='shootUp'){if(shootHeld)restart.request('shot',Math.max(0.25,shootPow));shootHeld=false;shootPow=0;return;}
@@ -861,6 +899,7 @@ function updateRestart(dt) {
     ctx.request(ctx.kind==='pen'||(ctx.kind==='fk'&&near)?'shot':ctx.kind==='corner'?'long':'pass',0.65);
   }
   const release=ctx.tick(dt);
+  if(!ctx.placed&&(ctx.phase==='formation'||ctx.phase==='setup'))positionRestartTeams();
   ctx.taker.restartWindup=ctx.phase==='windup'?1-ctx.windup/(ctx.rules.windup||1):0;
   ballPhysics(dt);
   if(release) releaseRestart(ctx,release);
@@ -886,7 +925,7 @@ function launchThrow(p,target,long=false,aim) {
   kick(p,flight.vx,flight.vy,flight.vz,0.3);
   ball.delivery='throw';ball.aerialIntent='pass';ball.offside=null;ball.target=target||null;
   passCount++;msOf(p).p++;
-  if(target) {target.runTo={x:flight.x,z:flight.z,t:flight.time+0.8};if(target.team===0&&!autoplay)ctrl=target;}
+  if(target) {target.runTo={x:flight.x,z:flight.z,t:flight.time+0.8};prepareReceiver(target,flight.time);}
 }
 function touchRestart(p) {if(ball.restartOrigin && p!==ball.restartOrigin.taker)ball.restartOrigin=null;}
 function secondTouch(p) {
@@ -1036,10 +1075,11 @@ function stepPlayer(p, dt) {
   const sp = Math.hypot(p.vx, p.vz), o = ball.owner;
   const jockey = o && o.team !== p.team && p.role !== 'GK' && Math.hypot(o.x-p.x,o.z-p.z)<7 && sp<6.8;
   const watch = p.role === 'GK' && p.gkReady && o !== p;
-  if ((sp > 0.3 || jockey || watch) && p.stun <= 0 && p.diveT <= 0 && !(p.getUpT > 0) && !(p.tackleT > 0)) {
-    const a = watch ? Math.atan2(ball.z-p.z,ball.x-p.x) : jockey ? Math.atan2(o.z-p.z,o.x-p.x) : Math.atan2(p.vz,p.vx);
+  const receiving=!o&&ball.target===p&&!p.recvManual&&Math.hypot(p.x-ball.x,p.z-ball.z)<3.5;
+  if ((sp > 0.3 || jockey || watch || receiving) && p.stun <= 0 && p.diveT <= 0 && !(p.getUpT > 0) && !(p.tackleT > 0)) {
+    const a = (watch || receiving) ? Math.atan2(ball.z-p.z,ball.x-p.x) : jockey ? Math.atan2(o.z-p.z,o.x-p.x) : Math.atan2(p.vz,p.vx);
     const delta = Math.atan2(Math.sin(a-p.face), Math.cos(a-p.face));
-    p.face += delta * (1-Math.exp(-dt*(watch || jockey ? 10 : o===p ? 11 : 13)));
+    p.face += delta * (1-Math.exp(-dt*(watch || jockey || receiving ? 12 : o===p ? 11 : 13)));
   }
   // Phase follows distance travelled: planted feet no longer keep running while stationary.
   if (sp > 0.15) p.phase += dt * sp * stepRate(sp);
@@ -1314,6 +1354,8 @@ function takeBall(p, how = 'foot') {
   if(aerial&&p.role!=='GK')p.controlT=Math.max(0.26,p.controlT);
   p.touchT = p.controlT;
   if (p.role !== 'GK') { const cushion=clamp(0.28-st(p,'dri')/500,0.08,0.2); ball.vx=ivx*cushion; ball.vz=ivz*cushion; }
+  p.recvAssist=0;p.recvCancel=0;p.recvManual=false;p.recvStick=null;
+  if(p===ctrl)input.press=false;
   p.think = rnd(0.4, 0.65); p.runTo = null;
   if (p.team === 0 && p.role !== 'GK' && !autoplay) ctrl = p;
   return true;
@@ -1374,7 +1416,7 @@ function aiSlide(p, o, dt, bd) {
 function fieldAI(p, dt, ch) {
   const d = dirOf(p.team), o = ball.owner, poss = o ? o.team : -1;
   const sm = spd(p);
-  if (ball.target === p && !o) { const l = chasePoint(p); steer(p, l.x, l.z, 7.8 * sm, dt); return; }
+  if (ball.target === p && !o) { steerReceiver(p,dt); return; }
   if (o && o.holdBall && o.team !== p.team) {      // deja sacar al portero: se aparta a 6 m
     const ax = p.x - o.x, az = p.z - o.z, L = Math.hypot(ax, az) || 1;
     if (L < 6) { steer(p, o.x + ax / L * 7, o.z + az / L * 7, 5 * sm, dt); return; }
@@ -1659,7 +1701,8 @@ function update(dt) {
   tackles(dt);
   const previousBall={x:ball.x,y:ball.y,z:ball.z};
   ballPhysics(dt);
-  if (state === 'play') { ballContacts(previousBall); keeperContacts(previousBall); }
+  const exit=firstExit(previousBall,ball,HL,HW,R),contactLimit=exit?exit.t:1;
+  if (state === 'play') { ballContacts(previousBall,contactLimit); keeperContacts(previousBall,contactLimit); }
   if (state === 'play') checkBounds(previousBall);
   autoSwitch();
 }
@@ -1686,33 +1729,56 @@ function director(dt) {
 // Hacia dónde va el receptor de la persona: en un pase al hueco (o un envío con punto de caída) corre primero al punto
 // de encuentro calculado al pasar, como un compañero de la IA; cuando el balón ya está cerca va a por él. Antes iba
 // directo al punto de intercepción del balón, que con un balón más rápido que él no existe: se quedaba a 1,5 m de la línea.
-function recvPoint(p, dt) {
-  const r = p.runTo;
-  // (si el balón ya ha pasado el punto previsto, p. ej. llegó antes que el receptor, se deja el punto y se persigue el
-  // balón: antes el receptor seguía yendo al punto y el balón se iba por la banda a su lado)
-  if (r && (r.x - ball.x) * ball.vx + (r.z - ball.z) * ball.vz < -0.5 && Math.hypot(ball.vx, ball.vz) > 1) p.runTo = null;
-  else if (r && r.t > 0 && ball.target === p && Math.hypot(ball.x - p.x, ball.z - p.z) > 3.5) { r.t -= dt; return r; }
-  return chasePoint(p);
+function recvPoint(p,dt) {
+  if(p.runTo) {p.runTo.t-=dt;if(p.runTo.t<=0)p.runTo=null;}
+  // Meet a driven cross at its landing spot, rather than charging into its chest-high flight at full speed.
+  if(p.runTo) {
+    const r=p.runTo,passed=(r.x-ball.x)*ball.vx+(r.z-ball.z)*ball.vz<-.5;
+    if(passed&&Math.hypot(ball.vx,ball.vz)>1)p.runTo=null;
+    else if((ball.aerialIntent==='cross'&&ball.y>.65)||Math.hypot(ball.x-p.x,ball.z-p.z)>3.5)return r;
+  }
+  return receptionPoint(ball,p,7.8*spd(p),HL,HW);
+}
+// Held pressure approaches the ball and attempts a standing tackle only when its path is clear.
+// Shielding, recovery and a goalkeeper holding the ball still prevent an automatic steal.
+function pressureUser(p,o,dt) {
+  if(o.holdBall||o.holdThrow) {
+    const dx=p.x-o.x,dz=p.z-o.z,L=Math.hypot(dx,dz)||1;
+    if(L<6)steer(p,o.x+dx/L*6.2,o.z+dz/L*6.2,4.5*spd(p),dt);else accel(p,0,0,dt);
+    p.pressRead=0;return;
+  }
+  const target=pressurePoint(p,o,ball),bd=Math.hypot(ball.x-p.x,ball.z-p.z);
+  const speed=(bd>2.2?7.4:bd>1.3?5:3.5)*spd(p);
+  const angle=Math.atan2(ball.z-p.z,ball.x-p.x);
+  const probe={x:p.x,z:p.z,face:angle};
+  const contact=tackleContact({kind:'poke',foot:footPoint(probe,'poke',.2),tackler:probe,ball,victim:o});
+  p.pressRead=contact.hit==='ball'&&(o.immune||0)<=0?(p.pressRead||0)+dt:0;
+  if(p.pressRead>=.14 && p.recoverT<=0 && p.stun<=0 && (p.pressCooldown||0)<=0) {
+    p.face=angle;
+    if(startTackle(p,'poke')) {p.pressRead=0;p.pressCooldown=.6;return;}
+  }
+  const dx=target.x-p.x,dz=target.z-p.z,L=Math.hypot(dx,dz),v=speed*Math.min(1,L/.8);
+  accel(p,L>.1?dx/L*v:0,L>.1?dz/L*v:0,dt);
 }
 function controlUser(p, dt) {
   if (state === 'freeze' && ball.owner === p) { accel(p, 0, 0, dt); if (p.holdThrow) { if (Math.hypot(input.x, input.z) > 0.2) p.face = Math.atan2(input.z, input.x); return; } if (Math.hypot(input.x, input.z) > 0.2) p.face = Math.atan2(input.z, input.x); return; }
-  const m = Math.hypot(input.x, input.z);
-  const o = ball.owner;
-  if (m < 0.1) {
-    if (input.press && o && o.team !== p.team) { steer(p, o.x + o.vx * 0.3, o.z + o.vz * 0.3, 7.4 * spd(p), dt); return; }
-    // a por el balón a la misma velocidad que un compañero de la IA (antes 7 frente a 7,8: con un pase adelantado no llegaba nunca)
-    if (!o && (ball.target === p || Math.hypot(ball.x - p.x, ball.z - p.z) < 3)) { const l = recvPoint(p, dt); steer(p, l.x, l.z, 7.8 * spd(p), dt); }
-    else accel(p, 0, 0, dt);
-    return;
+  const m=Math.hypot(input.x,input.z),o=ball.owner;
+  if(input.press && o && o.team!==p.team) {pressureUser(p,o,dt);return;}
+  p.pressRead=0;
+  if(!o && ball.target===p) {
+    const queued=(firstTime&&firstTime.p===p)||p.wantHeader>0;
+    if(queued) {steerReceiver(p,dt);return;}
+    if(!p.recvManual && p.recvAssist>0) {
+      const change=receivingOverride(p.recvStick,{x:input.x,z:input.z},p.recvCancel||0,dt);
+      p.recvCancel=change.time;
+      if(!change.cancel) {steerReceiver(p,dt);return;}
+      p.recvManual=true;p.recvAssist=0;p.runTo=null;
+    }
   }
-  // Asistencia de recepción: mientras el pase viene hacia él, el receptor va a por el balón salvo que la persona
-  // mueva el stick claramente hacia otro lado (más de ~45º respecto a cómo lo tenía al pasar).
-  // con un pase de primeras preparado el stick apunta ese pase: el receptor sigue yendo al balón
-  if (!o && ball.target === p && firstTime && firstTime.p === p) { const l = recvPoint(p, dt); steer(p, l.x, l.z, 7.8 * spd(p), dt); return; }
-  if (!o && ball.target === p && p.recvAssist > 0) {
-    const r = p.recvStick, same = r && Math.hypot(r.x, r.z) > 0.2 && (input.x * r.x + input.z * r.z) / (m * Math.hypot(r.x, r.z)) > 0.7;
-    if (same) { const l = recvPoint(p, dt); steer(p, l.x, l.z, 7.8 * spd(p), dt); return; }
-    p.recvAssist = 0;
+  if(m<.1) {
+    if(!o && (ball.target===p || Math.hypot(ball.x-p.x,ball.z-p.z)<3))steerReceiver(p,dt);
+    else accel(p,0,0,dt);
+    return;
   }
   const has = o === p;
   const sp = ((has ? 5.6 : 6.2) + (input.sprint && p.sta > 0.18 ? (has ? 1.9 : 2.0) * (0.6 + 0.4 * p.sta) : 0)) * spd(p);
@@ -1846,7 +1912,7 @@ function doHeader(p) {
 }
 // Contactos del recorrido del balón en este paso con los jugadores de campo (barrido entre pasos: un balón
 // rápido no atraviesa a nadie). El primero que toca decide: control, control largo, cabezazo o desvío.
-function ballContacts(a) {
+function ballContacts(a,maxT=1) {
   if (state !== 'play') return;
   const o = ball.owner, b = { x: ball.x, y: ball.y, z: ball.z };
   // Conducción: entre toques el balón va suelto y un rival puede meter el pie en el recorrido
@@ -1863,7 +1929,7 @@ function ballContacts(a) {
     // un compañero que no es el destino deja pasar un balón aéreo de su equipo con el cuerpo (se aparta); de cabeza
     // sí puede rematar un centro. Antes el delantero del primer palo desviaba el centro dirigido al del segundo.
     if (c && !o && c.zone !== 'head' && ball.y > 0.5 && ball.last === p.team && ball.target && ball.target !== p && ball.target.team === p.team) continue;
-    if (c && (!first || c.t < first.c.t)) first = { p, c };
+    if (c && c.t<=maxT && (!first || c.t < first.c.t)) first = { p, c };
   }
   if (!first) return;
   const { p, c } = first;
@@ -1911,7 +1977,7 @@ function ballContacts(a) {
   ball.target = null; ball.shot = false; Sound.kick(0.25);
 }
 // Porteros: las manos o el cuerpo tienen que cruzarse con el recorrido del balón.
-function keeperContacts(a) {
+function keeperContacts(a,maxT=1) {
   if (ball.owner || state !== 'play') return;
   const b = { x: ball.x, y: ball.y, z: ball.z };
   for (const p of players) {
@@ -1919,7 +1985,7 @@ function keeperContacts(a) {
     const d = dirOf(p.team), ab = keeperAbility(st(p, 'gk'));
     const dive = p.diveT > 0 && p.dive ? p.dive : null;
     const c = keeperContact(p, a, b, ab, dive, dive ? dive.el : 0);
-    if (!c) continue;
+    if (!c || c.k>maxT) continue;
     const speed = Math.hypot(ball.vx, ball.vy, ball.vz);
     const inBox = p.x * d < -HL + 16.5 && Math.abs(p.z) < 20.16;
     // cesión: un pase con el pie o una banda de un compañero no se puede coger con las manos
@@ -2048,6 +2114,7 @@ addEventListener('pointerdown', () => { if (state === 'replay') endReplay(); }, 
 function tickTimers(p, dt) {
   p.getUpT -= dt; p.kickT -= dt; p.diveT -= dt; p.passT -= dt; p.skillT -= dt; p.headT -= dt; p.throwT -= dt; p.gkThrowT -= dt; p.catchT -= dt;
   p.slideT -= dt; p.pokeT = (p.pokeT || 0) - dt; p.balanceT = (p.balanceT || 0) - dt;
+  p.pressCooldown=Math.max(0,(p.pressCooldown||0)-dt);
   p.wantHeader=Math.max(0,(p.wantHeader||0)-dt);
   p.touchT = Math.max(0,(p.touchT || 0)-dt);
   p.controlT = Math.max(0,(p.controlT || 0)-dt);
@@ -2128,7 +2195,7 @@ function drawHUD() {
   $('sw').style.height = Math.round((ctrl ? ctrl.sta : 1) * 100) + '%';
   $('ppw').style.height = (passHeld ? passPow * 100 : 0) + '%';
   const att = ball.owner === ctrl, thr = att && setPiece === 'throw' && state === 'freeze';
-  setTxt('b-pass', thr ? 'SACAR' : att ? 'PASE' : 'CAMBIO');
+  setTxt('b-pass', thr ? 'SACAR' : att ? (passHeld&&passPow>=.42?'PASE LARGO':'PASE') : 'CAMBIO');
   setTxt('b-shoot', thr ? 'LARGO' : att ? 'TIRO' : 'ENTRADA');
   setTxt('b-long', att ? 'AL HUECO' : 'PRESIÓN');
   setTxt('b-cross',att ? 'CENTRO' : 'CONTENER');

@@ -44,9 +44,15 @@ Abre `http://localhost:8765`. En móvil, juega en horizontal. El audio requiere 
 | Shift | Mantener para sprint; toque para regate | Sprint |
 | Escape / P | Pausa | Pausa |
 
+El receptor se acerca al punto alcanzable del pase y orienta el cuerpo hacia el balón. Un cambio claro y sostenido del stick cancela la ayuda; una desviación breve del pulgar no. PASE se mantiene raso con un toque de hasta unos 320 ms; al mantener más aparece PASE LARGO.
+
+PRESIÓN acompaña al rival por el lado del balón e intenta una entrada de pie cuando hay contacto limpio posible. No garantiza el robo ni sustituye ENTRADA. Al salir el balón, se detiene el juego y el reloj: ambos equipos se recolocan antes de preparar el saque.
+
 Los cinco botones táctiles ofrecen las mismas acciones. Pausar o salir de la pestaña cancela las entradas mantenidas.
 
 ## Comprobar
+
+`npm run test:controls` reproduce recepción, cancelación manual, toque corto, presión mediante el botón y detención/recolocación de los 22 jugadores.
 
 ```sh
 npm ci
