@@ -1,0 +1,154 @@
+// Escenarios forzados del partido con el motor real (sin atajos): contacto, robos, faltas, portero, cambio de
+// jugador, dificultad y expulsiones. Cada escenario imprime métricas y comprueba el comportamiento esperado.
+// npm run test:scenarios   (REPORT_ONLY=1 sólo imprime, sin fallar)
+const { chromium } = require('playwright');
+const { spawn } = require('node:child_process');
+const path = require('node:path');
+const PORT = 8771;
+(async () => {
+  const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: path.join(__dirname, '..'), stdio: 'ignore' });
+  let browser, failed = 0;
+  const report = {};
+  const check = (name, ok, info) => { report[name] = { ok, ...info }; if (!ok) failed++; console.log((ok ? 'OK   ' : 'FALLA') + ' ' + name + ' ' + JSON.stringify(info)); };
+  try {
+    await new Promise(r => setTimeout(r, 500));
+    browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+    const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
+    await page.click('#t-quick'); await page.click('#play'); await page.click('#kickoff'); await page.click('#intro');
+    await page.evaluate(() => __game.step(1.5));
+    // Utilidades dentro de la página
+    await page.evaluate(() => {
+      const L = __game.lab;
+      window.S = {
+        L,
+        park(except) { // aparta y congela a todos menos a los indicados
+          const all = [...L.teams[0], ...L.teams[1]];
+          all.forEach((p, i) => { if (except.includes(p)) return; L.place(p, (i % 2 ? 40 : -40), -30 + i * 2.5); p.stun = 999; });
+        },
+        reset(dd) { L.play(); L.setAutoplay(dd ?? true); L.clear(); const b = __game.ball; b.owner = null; b.vx = b.vy = b.vz = 0; b.y = 0.18; b.target = null; b.noPick = null; b.shot = false; b.offside = null; b.restartOrigin = null; },
+        fw(t) { return L.teams[t].find(p => p.role === 'FW'); }, df(t) { return L.teams[t].find(p => p.role === 'DF'); }, gk(t) { return L.teams[t].find(p => p.role === 'GK'); },
+      };
+    });
+
+    // 1. Balón raso muy rápido que pasa por un rival: no debe quedar controlado a 26 m/s como si nada
+    const fast = await page.evaluate(() => {
+      const r = { clean: 0, deflect: 0, through: 0, n: 0 };
+      for (let k = 0; k < 20; k++) {
+        S.reset(); const a = S.fw(0), b = S.df(1); S.park([a, b]);
+        S.L.place(a, -5, 0, 0); S.L.place(b, 8, 0.25 * (k % 3 - 1), Math.PI);
+        const ball = __game.ball; ball.x = -4.5; ball.z = 0; ball.y = 0.18; ball.vx = 26; ball.vz = 0; ball.vy = 0; ball.last = 0; ball.lastP = a; ball.noPick = a; ball.noPickT = 0.3;
+        __game.step(0.6); r.n++;
+        const ev = S.L.events.find(e => e.who === b.name || e.by === b.name);
+        if (ev && ev.type === 'control' && ev.speed > 20) r.clean++; else if (ev) r.deflect++; else r.through++;
+      }
+      return r;
+    });
+    check('balon_rapido_no_se_controla_limpio', fast.clean === 0 && fast.through === 0, fast);
+
+    // 2. Poseedor quieto protegiendo el balón y defensor CPU de frente durante 12 s: ni faltas sin contacto ni robos a distancia
+    const shield = await page.evaluate(() => {
+      const r = { fouls: 0, steals: 0, farSteals: 0, maxBallD: 0 };
+      for (let k = 0; k < 4; k++) {
+        S.reset(false); const a = S.fw(0), b = S.df(1); S.park([a, b]);
+        S.L.place(a, 0, 0, Math.PI); S.L.place(b, -4, 0.5, 0); S.L.setCtrl(a); __game.input.x = __game.input.z = 0;
+        S.L.takeBall(a); a.immune = 0;
+        let prev = __game.ball.owner;
+        for (let i = 0; i < 600; i++) {
+          __game.step(1 / 60); const o = __game.ball.owner;
+          if (o !== prev && o) { r.changes = (r.changes || 0) + 1; const ok = S.L.events.some(e => (e.who === o.name || e.by === o.name) && e.t >= -1); if (!ok) r.silent = (r.silent || 0) + 1; }
+          prev = o; if (__game.state !== 'play') break;
+        }
+        for (const e of S.L.events) { if (e.type === 'foul') { r.fouls++; if (!e.contact) r.noContactFouls = (r.noContactFouls || 0) + 1; } if (e.type === 'steal') { r.steals++; r.maxBallD = Math.max(r.maxBallD, e.ballD); if (e.ballD > 1.0) r.farSteals++; } }
+      }
+      return r;
+    });
+    check('sin_faltas_ni_robos_a_distancia', shield.farSteals === 0 && !shield.silent && !shield.noContactFouls, shield);
+
+    // 3. Plancha del usuario desde detrás del poseedor con el balón por delante: debe ser falta, no un robo al azar
+    const slide = await page.evaluate(() => {
+      const r = { steal: 0, foul: 0, none: 0 };
+      for (let k = 0; k < 20; k++) {
+        S.reset(false); const a = S.fw(1), u = S.df(0); S.park([a, u]);
+        S.L.place(a, 0, 0, 0); S.L.takeBall(a); a.immune = 0; a.controlT = a.touchT = 0;
+        __game.ball.x = 0.6; __game.ball.z = 0;
+        S.L.place(u, -1.5, 0, 0); S.L.setCtrl(u); a.stun = 999; // el poseedor quieto
+        S.L.startTackle(u); __game.step(0.7); a.stun = 0;
+        const ev = S.L.events; if (ev.some(e => e.type === 'foul')) r.foul++; else if (ev.some(e => e.type === 'steal')) r.steal++; else r.none++;
+      }
+      return r;
+    });
+    check('plancha_por_detras_es_falta', slide.steal === 0 && slide.foul >= 18, slide);
+
+    // 4. El mismo tiro repetido contra el mismo portero: el resultado no debe ser una lotería
+    const keeper = await page.evaluate(() => {
+      const out = {};
+      for (const [name, z, y] of [['centro', 0.4, 0.6], ['media', 2.0, 1.0], ['escuadra', 3.3, 2.1]]) {
+        const r = { save: 0, goal: 0, other: 0 };
+        for (let k = 0; k < 16; k++) {
+          S.reset(); const g = S.gk(1), a = S.fw(0), d = __game.t.flip; S.park([g, a]);
+          g.stun = 0; S.L.place(g, d * 51.7, 0, d > 0 ? Math.PI : 0); g.react = 0; g.saveCd = 0; g.gkReady = true;
+          S.L.place(a, d * 34, 0, d > 0 ? 0 : Math.PI);
+          const ball = __game.ball, T = 0.75, tx = d * 52.5; ball.x = d * 34.5; ball.z = 0; ball.y = 0.18;
+          ball.vx = (tx - ball.x) / T; ball.vz = z / T; ball.vy = (y - 0.18 + 4.9 * T * T) / T; ball.shot = true; ball.last = 0; ball.lastP = a; ball.noPick = a; ball.noPickT = 0.3;
+          const s0 = __game.score[0]; __game.step(1.3);
+          if (__game.score[0] > s0) { r.goal++; __game.score[0] = s0; } else if (S.L.events.some(e => e.type === 'save')) r.save++; else r.other++;
+          if (__game.state !== 'play') S.L.play();
+        }
+        out[name] = r;
+      }
+      return out;
+    });
+    const consistent = Object.values(keeper).every(r => Math.max(r.save, r.goal, r.other) >= 14);
+    check('portero_consistente_mismo_tiro', consistent, keeper);
+    check('portero_para_tiro_a_media_altura_cerca', keeper.media.save >= 14 && keeper.centro.save >= 15, keeper);
+
+    // 5. Dificultad: el mismo jugador de la CPU no debe correr más en Difícil que en Normal
+    const speeds = await page.evaluate(() => {
+      const out = [];
+      for (const di of [1, 2]) {
+        S.reset(); S.L.setDiff(di); const a = S.fw(1); S.park([a]); a.stun = 0; a.sta = 1;
+        S.L.place(a, 0, 0, 0); __game.ball.x = 48; __game.ball.z = 0; let m = 0;
+        for (let i = 0; i < 180; i++) { __game.step(1 / 60); m = Math.max(m, Math.hypot(a.vx, a.vz)); }
+        out.push(+m.toFixed(2));
+      }
+      S.L.setDiff(1); return out;
+    });
+    check('dificultad_sin_ventaja_fisica', Math.abs(speeds[0] - speeds[1]) < 0.05, { normal: speeds[0], dificil: speeds[1] });
+
+    // 6. Cambio de jugador hacia donde apunta el stick
+    const sw = await page.evaluate(() => {
+      S.reset(false); const L = S.L, t0 = L.teams[0], a = S.fw(1);
+      const field = t0.filter(p => p.role !== 'GK');
+      field.forEach((p, i) => L.place(p, -10 + (i % 3) * 4, -25 + i * 5));
+      L.place(a, 0, 0, Math.PI); L.takeBall(a);
+      const cur = field[5]; L.place(cur, -2, 2); L.setCtrl(cur);
+      const left = field[0]; L.place(left, -6, -24);             // lejos pero exactamente hacia donde apunta el stick
+      L.place(field[1], 1.5, 3);                                 // el más cercano al balón está al lado contrario
+      __game.input.x = 0; __game.input.z = -1;
+      L.switchPlayer(); const got = __game.ctrl; __game.input.z = 0;
+      const dz = got.z - cur.z, dx = got.x - cur.x;
+      return { from: cur.name, to: got.name, dir: +(Math.atan2(dz, dx) * 180 / Math.PI).toFixed(0) };
+    });
+    check('cambio_sigue_el_stick', sw.dir < -45 && sw.dir > -135, sw);
+
+    // 7. Expulsión de un defensa: la línea defensiva se recompone con cuatro
+    const red = await page.evaluate(() => {
+      S.reset(); const L = S.L, t1 = L.teams[1];
+      const dfs = t1.filter(p => p.role === 'DF'); L.sendOff(dfs[1]);
+      __game.step(0.1); L.play(); __game.ball.owner = null;
+      const own = S.fw(0); L.takeBall(own); __game.step(4);
+      const d = -__game.t.flip;   // dirección de ataque del equipo 1
+      const backs = L.teams[1].filter(p => p.role !== 'GK').sort((a, b) => a.x * d - b.x * d).slice(0, 4);
+      const spread = Math.max(...backs.map(p => p.z)) - Math.min(...backs.map(p => p.z));
+      return { n: L.teams[1].length, roles: L.teams[1].map(p => p.role).join(''), backZSpread: +spread.toFixed(1), defenders: L.teams[1].filter(p => p.role === 'DF').length };
+    });
+    check('expulsion_recompone_defensa', red.defenders >= 4, red);
+
+    check('sin_errores_js', errors.length === 0, { errors: errors.slice(0, 3) });
+  } catch (e) { console.error(e); failed++; }
+  finally { if (browser) await browser.close(); server.kill(); }
+  console.log(JSON.stringify({ failed }, null, 0));
+  process.exit(failed && !process.env.REPORT_ONLY ? 1 : 0);
+})();

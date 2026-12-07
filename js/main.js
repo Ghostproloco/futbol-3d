@@ -329,6 +329,9 @@ let saveCount = 0, passCount = 0, kickoffLock = -1, half = 1, setPiece = null, c
 let restartAct = null, restart = null;
 let stats = { poss: [0, 0], shots: [0, 0], goals: [] };   // función a ejecutar cuando termina la congelación
 let shake = 0;
+// Registro de eventos del partido (contactos, robos, faltas, paradas): lo usan las estadísticas y las pruebas
+const events = [];
+function logEvent(type, data = {}) { events.push({ type, t: +clock.toFixed(2), ...data }); if (events.length > 600) events.shift(); }
 
 // ---------- Entrada ----------
 const input = { x: 0, z: 0, sprint: false, press: false };
@@ -818,6 +821,7 @@ function sendOff(p) {
   if (ball.owner === p) ball.owner = null;
 }
 function foul(offender, victim, sev) {
+  logEvent('foul', { by: offender.name, team: offender.team, d: +Math.hypot(offender.x - victim.x, offender.z - victim.z).toFixed(2), ballD: +Math.hypot(offender.x - ball.x, offender.z - ball.z).toFixed(2) });
   Sound.whistle(1);
   let card = null, txt = 'FALTA';
   if (offender.role !== 'GK') { const r = Math.random(); card = r < sev * 0.12 ? 'red' : r < sev ? 'yellow' : null; }
@@ -1080,7 +1084,7 @@ function keeperAI(p, dt) {
       const skill = (p.team === 1 ? diff.gk : 0.95) * (0.7 + gkS / 300);
       const chance = clamp((0.5 + margin * 0.9) * skill - Math.max(0, spd - 22) / 60, 0.08, 0.97);
       if (Math.random() < chance) {
-        if (ball.shot) { Sound.say('save', 2); saveCount++; msOf(p).sv++; }
+        if (ball.shot) { Sound.say('save', 2); saveCount++; msOf(p).sv++; logEvent('save', { by: p.name, team: p.team }); }
         const hold = spd < 22 + gkS / 7 && margin > 0.1 && Math.random() < 0.35 + gkS / 200 - (p.diveT > 0 ? 0.2 : 0) - Math.max(0, spd - 25) / 40;
         if (hold) { takeBall(p); p.catchT = 0.35; flash('¡PARADA!', 700); if (!ball.shot) Sound.say('catch', 1); }
         else {
@@ -1335,7 +1339,7 @@ function tackles(dt) {
         ctrl.tackled = true;
         const behind = (dx * Math.cos(o.face) + dz * Math.sin(o.face)) / (d || 1) > 0.55;
         const pr = clamp(0.5 + st(ctrl, 'def') / 220 - st(o, 'pac') / 600 - (behind ? 0.3 : 0) - (o.immune > 0 ? 0.35 : 0) - (o.holdBall ? 1 : 0), 0.05, 0.92);
-        if (Math.random() < pr) { o.stun = 0.8; takeBall(ctrl); Sound.kick(0.35); Sound.say('tackle', 1); }
+        if (Math.random() < pr) { logEvent('steal', { by: ctrl.name, team: ctrl.team, ballD: +Math.hypot(ctrl.x - ball.x, ctrl.z - ball.z).toFixed(2), slide: 1 }); o.stun = 0.8; takeBall(ctrl); Sound.kick(0.35); Sound.say('tackle', 1); }
         else if (Math.random() < (behind ? 0.65 : 0.15)) { foul(ctrl, o, behind ? 0.55 : 0.2); return; }
       }
     } else if (!o && ball.y < 0.9 && Math.hypot(ball.x - ctrl.x, ball.z - ctrl.z) < 1.4) { ctrl.tackled = true; takeBall(ctrl); }
@@ -1354,6 +1358,7 @@ function tackles(dt) {
       const rate = base * st(p, 'def') / 75 * (1.3 - st(o, 'dri') / 250) * (0.8 + 0.2 * p.sta) * shield * (front < -0.4 ? 0.35 : 1);
       if (Math.random() < rate * dt) {
         if (Math.random() < (front < -0.4 ? 0.4 : 0.05)) { foul(p, o, front < -0.4 ? 0.45 : 0.25); return; }
+        logEvent('steal', { by: p.name, team: p.team, ballD: +Math.hypot(p.x - ball.x, p.z - ball.z).toFixed(2), front: +front.toFixed(2) });
         o.stun = 0.45; ball.owner = null; ball.last = p.team;
         ball.vx = (p.x - o.x) * 2 + rnd(-2, 2); ball.vz = (p.z - o.z) * 2 + rnd(-2, 2); ball.vy = 0;
         ball.noPick = o; ball.noPickT = 0.5; Sound.kick(0.2);
@@ -1487,7 +1492,7 @@ function checkPickup() {
     const d = Math.hypot(p.x - ball.x, p.z - ball.z);
     if (d < r && d < bd) { bd = d; best = p; }
   }
-  if (best) takeBall(best);
+  if (best) { logEvent('control', { who: best.name, team: best.team, speed: +Math.hypot(ball.vx, ball.vy, ball.vz).toFixed(1), y: +ball.y.toFixed(2) }); takeBall(best); }
 }
 
 function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
@@ -2064,4 +2069,8 @@ window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*6
         r[res]++; score[0] = sc0;
       }
       state = 'play'; return r; },
+    lab: { get teams() { return teams; }, get events() { return events; }, get diff() { return diff; }, setDiff(i) { diff = DIFFS[i]; }, takeBall, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
+      play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; clock = Math.max(clock, 20); },
+      place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
+      clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; } },
     startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input };
