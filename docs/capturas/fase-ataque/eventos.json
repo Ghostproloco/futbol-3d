@@ -1,0 +1,9 @@
+{
+ "recepcion": "pass(raso)",
+ "tiro": "shot dive",
+ "entrada": "tackle_start(poke) steal(poke)",
+ "parada": "shot dive",
+ "portero_estirada": "shot save(catch)(stand) control",
+ "portero_blocaje": "shot",
+ "portero_salida": "tackle_start(slide) steal(slide) claim(catch) control"
+}

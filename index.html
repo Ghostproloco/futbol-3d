@@ -24,6 +24,7 @@
     <button id="b-sprint" class="b gray"><span>SPRINT</span><i id="sw"></i></button>
   </div>
   <div id="restart-panel" class="hide"><div><b id="restart-label"></b><small id="restart-help"></small></div><span id="restart-receiver"></span><button id="restart-next" aria-label="Cambiar receptor">↻ Receptor</button></div>
+  <div id="trainbar" class="hide"><div><b id="tr-name"></b><small id="tr-hint"></small></div><span id="tr-score"></span><button id="tr-again" aria-label="Repetir ejercicio (R)">↻ Repetir</button><button id="tr-list">Ejercicios</button></div>
   <div id="banner"></div>
   <div id="goalinfo"></div>
 </div>
@@ -47,6 +48,7 @@
     <div class="section-label"><span>TU FÚTBOL, A TU MANERA</span><span>EXPLORA LOS MODOS ↘</span></div>
     <section class="mode-grid" aria-label="Modos de juego">
       <button class="mode-card club-mode" id="mybtn"><span class="mode-icon">◈</span><small>CONSTRUYE TU LEGADO</small><b>Mi Equipo <span class="arrow-icon" aria-hidden="true"></span></b><i id="t-my-sub"></i></button>
+      <button class="mode-card train-mode" id="t-train"><span class="mode-icon">◎</span><small>PRACTICA CADA GESTO</small><b>Entrenamiento <span class="arrow-icon" aria-hidden="true"></span></b><i>Ejercicios cortos, repetición rápida</i></button>
       <button class="mode-card" id="t-packs"><span class="mode-icon">▱</span><small>EL PRÓXIMO FICHAJE</small><b>Sobres <span class="arrow-icon" aria-hidden="true"></span></b><i>Descubre tu próxima estrella</i></button>
       <button class="mode-card" id="t-market"><span class="mode-icon">⇄</span><small>REFUERZA TU ONCE</small><b>Mercado <span class="arrow-icon" aria-hidden="true"></span></b><i>El talento marca la diferencia</i></button>
       <button class="mode-card" id="t-names"><span class="mode-icon">☷</span><small>DALE TU IDENTIDAD</small><b>Plantillas <span class="arrow-icon" aria-hidden="true"></span></b><i>Clubes, jugadores y apariencia</i></button>
@@ -54,6 +56,12 @@
     </section>
   </main>
   <footer class="homefooter"><span><i></i> JUEGA A TU MANERA</span><span>GOLAZO LIGA <b> / </b> MATCHDAY EDITION</span></footer>
+</div>
+
+<div id="trainm" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Entrenamiento</div><div></div></header>
+  <p class="trhelp">El mismo partido, con menos jugadores: cada intento se repite solo al acabar. Repite cuando quieras con ↻ o la tecla R.</p>
+  <div id="trlist" class="trlist"></div>
 </div>
 
 <div id="menu" class="screen menu2 hide">

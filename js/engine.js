@@ -65,7 +65,9 @@ export function interceptPoint(ball, p, vmax, g = 9.8, react = 0.15, reach = 0.6
   };
   const tEnd = tAir + hs / ROLL_DECEL;
   for (let t = 0; t <= Math.min(tEnd, 5); t += 1 / 30) {
-    if (t < tAir - 0.25) continue;                      // en el aire: espera a que baje a una altura jugable
+    // en el aire: espera a que baje a una altura jugable (pecho, 1,5 m). Antes bastaba con faltar 0,25 s para caer,
+    // y en un envío largo el balón aún pasaba a 2 m: el receptor esperaba debajo y se le escapaba por encima
+    if (t < tAir && ball.y + ball.vy * t - g * t * t / 2 > 1.5) continue;
     const q = at(t);
     if (Math.hypot(q.x - p.x, q.z - p.z) - reach <= vmax * Math.max(0, t - react)) return { ...q, t };
   }
