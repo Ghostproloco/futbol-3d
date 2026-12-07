@@ -1,9 +1,11 @@
 // Shared match mathematics. Metres, seconds; independent from Three.js and rendering.
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const TACTICS = {
-  balanced: { name: 'Equilibrado', width: 1, depth: 0, support: 11, tempo: 1 },
-  possession: { name: 'Posesión', width: 1.12, depth: 4, support: 8, tempo: 0.9 },
-  counter: { name: 'Contraataque', width: 0.9, depth: -6, support: 14, tempo: 1.08 },
+  // width/depth/support: forma con balón · block: altura del bloque sin balón · outlet: delanteros arriba al defender
+  // prog/safe/through/carry/back: pesos de decisión del poseedor · tempo: tiempo de decisión · press: presión arriba
+  balanced: { name: 'Equilibrado', width: 1, depth: 0, support: 11, tempo: 1, block: 0, outlet: 0, prog: 1, safe: 1, through: 0, carry: 0, back: 1, press: 1 },
+  possession: { name: 'Posesión', width: 1.15, depth: 4, support: 8, tempo: 0.95, block: 5, outlet: 0, prog: 0.85, safe: 1.3, through: -0.7, carry: 0, back: 0.75, press: 1 },
+  counter: { name: 'Contraataque', width: 0.9, depth: -2, support: 14, tempo: 0.7, block: -9, outlet: 7, prog: 2.2, safe: 0.7, through: 2, carry: 0.9, back: 2, press: 0 },
 };
 export const ROLL_DECEL = 1.65;
 export function groundPassSpeed(distance, arrival = 7) {
@@ -43,12 +45,29 @@ export function shapeTarget(role, index, bx, bz, possession, offsideLine, tactic
     x += t.depth;
     x = Math.min(x, Math.max(offsideLine, bx, 0) - 1.5);
   } else {
-    const line = clamp(bx - 15 + t.depth * 0.6, -43, -9);
-    x = line + (role === 'DF' ? 0 : role === 'MF' ? 12 : 25);
+    const line = clamp(bx - 15 + t.block, -43, -9);
+    x = line + (role === 'DF' ? 0 : role === 'MF' ? 12 : 25 + t.outlet);
     // Two banks with staggered midfielders instead of eleven players chasing the ball.
     if (role === 'MF' && (index === 6 || index === 7)) x -= 2;
   }
   const width = possession ? t.width : 0.78;
   const z = lanes[index] * width + clamp(bz * (possession ? 0.14 : 0.28), -8, 8);
   return { x: clamp(x, -46, 47), z: clamp(z, -30.5, 30.5) };
+}
+// Punto donde un jugador puede llegar antes al balón: avanza el vuelo (parábola) y luego la rodada con
+// deceleración constante, y devuelve el primer punto al que llega corriendo a vmax tras su reacción.
+export function interceptPoint(ball, p, vmax, g = 9.8, react = 0.15, reach = 0.6) {
+  const hs = Math.hypot(ball.vx, ball.vz), ux = hs > 0.01 ? ball.vx / hs : 0, uz = hs > 0.01 ? ball.vz / hs : 0;
+  const tAir = ball.y > 0.3 || ball.vy > 0.5 ? Math.max(0, (ball.vy + Math.sqrt(Math.max(0, ball.vy * ball.vy + 2 * g * (ball.y - 0.3)))) / g) : 0;
+  const at = t => {
+    const s = t <= tAir ? hs * t : hs * tAir + groundTravel(hs * (tAir > 0 ? 0.75 : 1), t - tAir);
+    return { x: ball.x + ux * s, z: ball.z + uz * s };
+  };
+  const tEnd = tAir + hs / ROLL_DECEL;
+  for (let t = 0; t <= Math.min(tEnd, 5); t += 1 / 30) {
+    if (t < tAir - 0.25) continue;                      // en el aire: espera a que baje a una altura jugable
+    const q = at(t);
+    if (Math.hypot(q.x - p.x, q.z - p.z) - reach <= vmax * Math.max(0, t - react)) return { ...q, t };
+  }
+  const q = at(Math.min(tEnd, 5)); return { ...q, t: Math.min(tEnd, 5) };
 }

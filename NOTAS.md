@@ -188,3 +188,41 @@ juegos de fútbol para móvil: 11 contra 11, joystick + botones. Nombre, equipos
   navegación, pausa, descanso, final, guardado de recompensa, estabilidad de recursos y 4 simulaciones completas sin atascos
   ni errores JavaScript. Pendiente: pruebas táctiles en iPhone real y equilibrio jugando una persona.
 - Hoja de ruta y prompt para continuar con Claude: `docs/CLAUDE_MATCH_ENGINE_BRIEF.md`.
+
+## Motor de contacto, entradas, portero y tácticas (rama claude/motor-contacto)
+
+Método: reproducir cada fallo con un escenario (`npm run test:scenarios`), corregir, repetir todas las pruebas y medir
+partidos completos (4–6 por configuración) comparando con la versión anterior.
+
+- **Fallos reproducidos antes de tocar nada**: balón a 26 m/s controlado limpio 20/20; plancha por detrás que robaba al azar
+  (10 robos / 6 faltas); portero que paraba 1 de 16 tiros a media altura y el mismo tiro daba resultados distintos;
+  la CPU en Difícil corría más (8,13 frente a 7,43 m/s); el cambio de jugador ignoraba el stick; una roja dejaba 3 defensas.
+- **Ahora**: el balón rápido se desvía 20/20; plancha por detrás = falta 20/20; mismo tiro = mismo resultado (centro y media
+  altura parados 16/16, escuadra gol 16/16); misma velocidad en todas las dificultades; cambio según el stick; 4 defensas tras roja.
+- `js/contact.js` y `js/keeper.js`: funciones puras sin azar (zonas de contacto, capacidad de control, ventana y rayo de la
+  entrada, tarjeta, alcance y plan del portero). `ballContacts`/`keeperContacts` sustituyen las recogidas por radio.
+- Entradas de la CPU: leen la jugada en la ventana de contacto (~0,13 s); el error de lectura se decide una vez por
+  acercamiento (antes se tiraba cada 0,18 s y acababa siempre en falta).
+- `engine.interceptPoint`: los perseguidores corren adonde estará el balón. El control usa la velocidad relativa cuando se
+  persigue el balón. El autopase es un toque largo que sigue siendo del jugador (antes salía a 13 m/s y lo perdía siempre).
+- Bucle encontrado jugando partidos simulados: un rival plantado delante del portero bloqueaba cada saque con la mano y el
+  portero lo volvía a coger (balón parado 24 s). Regla 12: no se presiona ni se tapa al portero con el balón en las manos y
+  despeja hacia donde no hay rival. Prueba `portero_saca_sin_bucle` (falla con el código anterior).
+- Al jugar con botones se vio que un amago de la CPU **congelaba al defensor humano** y el botón ENTRADA no hacía nada.
+  Ahora pierde el equilibrio (inercia al lado equivocado, menos fuerza 0,35 s) pero responde; una entrada pulsada en un
+  tropiezo se ejecuta al recuperarse. Prueba `amago_no_congela_al_humano` (falla con el código anterior).
+- Tácticas: `TACTICS` incluye bloque sin balón, delantero de salida, pesos de progresión/seguridad/pase al hueco/conducción,
+  ritmo y presión. Medido (6 partidos cada una, equipo local): Posesión 47,7 pases, 53,4 % posesión, 6,6 m por pase;
+  Equilibrado 30,7 / 48,4 % / 11,9 m; Contraataque 30,7 / 47,6 % / 12 m con la línea defensiva en −26,5 m frente a −19,2 m.
+  Contraataque **no** llega antes al tiro (empieza más atrás); sólo cambia la forma y la verticalidad.
+- Partido completo (Normal, Equilibrado, media de 4): ~11 tiros, ~2 goles, 6 paradas, 74 pases, 5 faltas, ~20 robos,
+  0 balones atascados. En tiros aislados el portero encaja ~27 % (igual que antes), pero ahora blocajes y despejes.
+- Animación nueva de entrada de pie. `__game.lab` (API de pruebas) con `hold` para capturas sin simular.
+- Pruebas: `npm test` (18), `test:scenarios` (12), `test:browser`, `test:restarts`, `test:touch` (5, iPhone emulado).
+  Jugado con teclado real en tiempo real (~3 min): mover, pasar, tirar (potencia según lo que se mantiene), entrar y
+  cambiar; sin errores JS y sin controlar nunca a un expulsado.
+- **NO probado**: iPhone real (tacto, rendimiento), sensaciones de una persona jugando partidos enteros, equilibrio de la
+  dificultad con humanos. Una vez, jugando con teclado, un tiro mantenido con dirección no salió; no lo he podido repetir
+  (3 de 3 bien después).
+- Pendiente: la reestructura completa de `main.js` en módulos (sólo se han separado contacto, portero e intercepción);
+  modelos con esqueleto y animaciones capturadas; cámara/estadio; rendimiento medido en móvil.

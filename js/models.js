@@ -321,6 +321,13 @@ export function animate(p, t, dt = 1 / 60) {
     hr.rotation.z = 1.35; kr.rotation.z = -0.05; fr.rotation.z = -0.4; hl.rotation.z = 0.9; kl.rotation.z = -1.3;
     al.rotation.z = -0.6; ar.rotation.z = 0.4; el.rotation.z = er.rotation.z = 0.2; curl = 0.1;
   }
+  if (p.pokeT > 0 && !(p.slideT > 0)) {     // entrada de pie: estira la pierna al balón y flexiona la de apoyo
+    const k = 1 - p.pokeT / 0.3, reach = Math.sin(Math.min(1, k * 1.6) * Math.PI * 0.5) * (k > 0.75 ? 1 - (k - 0.75) * 2 : 1);
+    hr.rotation.z = 1.25 * reach; kr.rotation.z = -0.15 - 0.6 * (1 - reach); fr.rotation.z = -0.25; fr.rotation.y = -0.5 * reach;
+    hl.rotation.z = -0.35 * reach; kl.rotation.z = -0.75 * reach; b.position.y = -0.14 * reach;
+    sn.rotation.z = -0.22 * reach; u.rotation.z = -0.1 * reach; pv.rotation.y = -0.3 * reach;
+    al.rotation.z = 0.5; al.rotation.x = -0.9 * reach; ar.rotation.z = -0.3; ar.rotation.x = 0.6 * reach; el.rotation.z = er.rotation.z = 0.35; curl = 0.25;
+  }
   if (p.diveT > 0) {                        // estirada: impulso con una pierna, cuerpo de lado, brazos al balón
     const el2 = 0.75 - p.diveT, k = clampN(el2 / 0.22, 0, 1), land = clampN((el2 - 0.4) / 0.3, 0, 1);
     const hi = p.diveHigh ? 1.55 : 1, dd = p.diveDir || 1;
@@ -358,7 +365,7 @@ export function animate(p, t, dt = 1 / 60) {
 const JOINTS = p => [p.body, p.pelvis, p.spine, p.upper, p.neck, ...p.legs, ...p.knees, ...p.feet, ...p.toes, ...p.arms, ...p.elbows, ...p.wrists];
 function blendPose(p,dt) {
   const js = p._joints || (p._joints = JOINTS(p)), n = js.length * 3;
-  const fast = p.kickT > 0 || p.passT > 0 || p.diveT > 0 || p.headT > 0 || p.slideT > 0 || p.gkThrowT > 0 || p.throwT > 0 || p.skillT > 0;
+  const fast = p.kickT > 0 || p.passT > 0 || p.diveT > 0 || p.headT > 0 || p.slideT > 0 || p.pokeT > 0 || p.gkThrowT > 0 || p.throwT > 0 || p.skillT > 0;
   const a = 1-Math.exp(-dt*(fast ? 45 : 23));
   if (!p._pv || p._pv.length !== n + 1) {
     p._pv = new Float32Array(n + 1);

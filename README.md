@@ -22,6 +22,17 @@ Abre `http://localhost:8765`. En móvil, juega en horizontal. El audio requiere 
 - Dos líneas defensivas, amplitud, apoyos y ocupación del área. Planes Equilibrado, Posesión y Contraataque.
 - Cámaras Retransmisión, Táctica y Cercana desde la previa.
 - Descanso, cambios, tarjetas, faltas, penaltis, fuera de juego, tiempo añadido y repeticiones.
+- Contacto geométrico (`js/contact.js`): la posesión sólo cambia por un control real del balón (pie, pecho o manos),
+  según velocidad relativa, altura, orientación, presión y regate. Un balón rápido se desvía o queda largo.
+- Entradas de pie y en plancha con ventana de contacto: si el pie llega antes al balón es robo; si llega antes al
+  cuerpo es falta. Tarjetas sin azar (tipo de entrada, por detrás, velocidad, último hombre, reincidencia).
+- Porteros (`js/keeper.js`): reacción, desplazamiento, estirada y alcance según POR; bloca o despeja según la velocidad
+  y la parte del cuerpo; cesión: sólo con el pie. Mismo tiro, mismo resultado. Nadie le tapa el saque con las manos.
+- Regates sin azar (REG contra DEF, distancia e inercia del rival). Los perseguidores van al punto de intercepción.
+- La dificultad cambia reacción, decisiones y errores de la CPU, no la velocidad de sus jugadores.
+- Cambio de jugador hacia donde apunta el stick. Con una expulsión el equipo recompone la defensa.
+- Tácticas con efecto medible (6 partidos por táctica, equipo local): Posesión ≈ 48 pases, 53 % de posesión, 6,6 m
+  ganados por pase; Equilibrado ≈ 31 pases, 48 %, 12 m; Contraataque defiende ~7 m más atrás y deja un delantero arriba.
 
 | Tecla | Con balón | En defensa |
 | --- | --- | --- |
@@ -43,12 +54,18 @@ npm test
 npx playwright install chromium
 npm run test:browser
 npm run test:restarts
+npm run test:scenarios   # situaciones forzadas con el motor real (REPORT_ONLY=1 sólo informa)
+npm run test:touch       # joystick y botones en un iPhone emulado
 ```
 
 `tests/engine.test.js` comprueba la distancia de pase, colisiones entre pasos, aceleración y colocación táctica.
 `tests/browser.cjs` comprueba navegación móvil, sobres, recepción, pausa, descanso y final, simulaciones completas y
 liberación de texturas al reconstruir equipos. Genera capturas en una carpeta temporal; `ARTIFACT_DIR` permite elegirla.
 `CHROMIUM_PATH` permite utilizar un navegador ya instalado.
+`tests/contact.test.js` comprueba control, desvío, geometría de entradas y paradas sin azar.
+`tests/scenarios.cjs` monta jugadas concretas (balón muy rápido, defensor de frente, plancha por detrás, mismo tiro
+repetido, dificultad, cambio con el stick, expulsión, portero con el balón en las manos, amago al humano) usando
+`__game.lab`, una API de pruebas que no cambia el juego normal.
 
 ## Alcance actual
 
