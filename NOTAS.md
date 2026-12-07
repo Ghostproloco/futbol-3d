@@ -169,3 +169,22 @@ juegos de fútbol para móvil: 11 contra 11, joystick + botones. Nombre, equipos
   transiciones de animación según el tiempo transcurrido. Se evita dibujar rasgos faciales durante la cámara lejana.
 - Liberación de materiales y texturas exclusivos de cada jugador al cambiar equipos o suplentes.
 - Comprobaciones reproducibles y comandos en README.md. Pendiente: iPhone real, sensibilidad y equilibrio con jugadores humanos.
+
+## Reinicios de partido y recepciones aéreas
+
+- Nuevo `js/restarts.js`: preparación, orden pendiente, armado y liberación. La CPU utiliza el mismo flujo y no puede
+  convertir un saque en conducción con el balón en las manos al agotarse una cuenta atrás. Las órdenes tempranas se guardan.
+- Banda: sacador en la línea, apoyos cercanos, rivales separados, dirección hacia el interior, trayectoria específica
+  de lanzamiento por encima de la cabeza, opción corta/larga, receptor seleccionable, guía visible y cámara centrada en la jugada.
+- Centro con receptor de apoyo por detrás; córner con selección hacia el área en vez de buscar solamente por delante del sacador;
+  salida corta del portero y restricciones de colocación para reinicios. Penaltis ya no dependen de una congelación de 1e9 s.
+- Las salidas diagonales se resuelven por la primera línea que cruza todo el balón. Se comprueba la salida antes de recogerlo.
+- Doble toque de un sacador: libre indirecto; sin gol directo desde banda; las excepciones de fuera de juego se limitan a
+  banda, córner y saque de puerta. El portero usa el pie cuando recibe un pase deliberado o una banda de su compañero.
+  Estas son coberturas concretas de reglas; no se ha implementado todo el reglamento IFAB.
+- Los receptores pueden amortiguar pases elevados o de banda con el pecho; el cabezazo automático se limita a ocasiones
+  de remate o despeje. El usuario puede solicitarlo con TIRO antes de un balón aéreo cercano.
+- Validación: 9 pruebas de cálculos/transiciones; 20 escenarios integrados de reinicios, selección y control aéreo;
+  navegación, pausa, descanso, final, guardado de recompensa, estabilidad de recursos y 4 simulaciones completas sin atascos
+  ni errores JavaScript. Pendiente: pruebas táctiles en iPhone real y equilibrio jugando una persona.
+- Hoja de ruta y prompt para continuar con Claude: `docs/CLAUDE_MATCH_ENGINE_BRIEF.md`.

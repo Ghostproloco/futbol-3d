@@ -51,7 +51,7 @@ const path = require('node:path');
     const reception=await page.evaluate(()=>{
       const p=__game.ctrl; for(const q of __game.players) if(q!==p){q.x=-40;q.z=25;}
       p.x=0;p.z=0;p.vx=p.vz=0;p.face=0;
-      Object.assign(__game.ball,{owner:null,x:-0.8,z:0,y:0.18,vx:12,vz:0,vy:0,noPick:null,noPickT:0,offside:null,target:p,shot:false});
+      Object.assign(__game.ball,{owner:null,x:-0.8,z:0,y:0.18,vx:12,vz:0,vy:0,noPick:null,noPickT:0,offside:null,target:p,shot:false,restartOrigin:null});
       __game.step(1/60);
       return {owner:__game.ball.owner===p,velocity:Math.hypot(__game.ball.vx,__game.ball.vz),control:p.controlT};
     });
