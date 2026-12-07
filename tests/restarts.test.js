@@ -31,3 +31,15 @@ test('offside exemption only applies directly from throw, corner or goal kick',(
  for(const k of ['throw','corner','gk'])assert.equal(offsideExempt(k),true);
  for(const k of ['fk','ko','pen',null])assert.equal(offsideExempt(k),false);
 });
+
+test('stoppage and formation finish before setup or an early release can advance',()=>{
+ const s=new Restart('throw',0,{}, {x:0,z:34},{stoppage:.6,formation:1.25});s.request('pass',.5);
+ for(let i=0;i<30;i++)assert.equal(s.tick(1/60),null);
+ assert.equal(s.phase,'stoppage');assert.equal(s.elapsed,0);
+ for(let i=0;i<60;i++)assert.equal(s.tick(1/60),null);
+ assert.equal(s.phase,'formation');assert.equal(s.elapsed,0);
+ for(let i=0;i<24;i++)assert.equal(s.tick(1/60),null);
+ assert.equal(s.phase,'setup');assert.ok(s.elapsed<.1);
+ let releases=0;for(let i=0;i<150;i++)if(s.tick(1/60))releases++;
+ assert.equal(releases,1);
+});

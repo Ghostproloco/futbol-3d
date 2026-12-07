@@ -432,3 +432,20 @@ Probado: `npm test` (23), test:attack (con semilla; antes y después con la semi
 - si la IA rival con plancha es injusta o divertida contra una persona.
 
 Capturas: las de `docs/capturas` pasan de PNG (29 MB) a JPEG (2,8 MB). El historial de git conserva las PNG antiguas. Nueva: `docs/capturas/entrenamiento/explicacion-intento.jpg`.
+
+
+## Recepción, presión y juego detenido (8 diciembre 2026)
+
+Petición: el receptor no viene al pase, PRESIÓN no disputa el balón y los saques se reanudan sin tiempo para colocar los equipos.
+
+- Recepción compartida por persona e IA: predicción del punto alcanzable, frenada cerca del balón y orientación hacia él. Se corta la predicción al salir del campo. Se conservan los puntos de encuentro al espacio, el punto de caída de los centros y los remates de primeras. En un pase al pie se ofrecen hasta 4 m sin abandonar la zona; si el balón pasa de largo, vuelven a perseguirlo. Pase al hueco y banda reinician toda la asistencia del receptor.
+- Un cambio claro del stick durante 140 ms cancela la asistencia. Una desviación breve no la pierde. El toque de PASE puede durar unos 320 ms sin convertirse en elevado; el botón avisa con PASE LARGO al superar el umbral.
+- PRESIÓN busca el lado del balón y prueba una entrada de pie cuando la geometría permite tocarlo antes que el cuerpo. Respeta protección, recuperación, inmunidad y portero con balón en las manos. No asegura cada robo.
+- Banda, córner y puerta: 0,6 s de detención, 1,25 s de recolocación y preparación del saque. Se detienen balón, jugadores y reloj; se recompone la forma de ambos equipos y se mantienen distancias. La recolocación es un cambio de posiciones, no una animación de caminar. La entrada temprana queda guardada sin saltarse las fases. Faltas con pausa más corta.
+- Los contactos posteriores al primer cruce de la línea no pueden anular el fuera ni cambiar quién saca.
+
+Regresión nueva: `npm run test:controls`, ocho pases en cuatro direcciones con/sin desviación breve del stick, cancelación manual, toque de 250 ms, botón PRESIÓN, 22 jugadores al salir, reloj parado, orden del saque y tres saques de CPU. `tests/assistance.test.js` y nueva prueba de fases de `Restart`.
+
+Validación: Chromium de escritorio y controles con tamaño de iPhone emulado. No probado en Safari/iPhone físico ni por una persona jugando partidos completos.
+
+Comprobaciones finales: 28 unitarias; navegador, saques, escenarios, táctil, cámara (30 posiciones), recepción, controles, ataque y entrenamiento. Todas pasan en Chromium. Captura: `docs/capturas/controles/recolocacion-banda.jpg`.

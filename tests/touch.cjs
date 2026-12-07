@@ -10,7 +10,7 @@ const PORT = 8775;
   const check = (name, ok, info) => { if (!ok) failed++; console.log((ok ? 'OK   ' : 'FALLA') + ' ' + name + ' ' + JSON.stringify(info)); };
   try {
     await new Promise(r => setTimeout(r, 500));
-    browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
     const ctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));

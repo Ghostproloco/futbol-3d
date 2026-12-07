@@ -12,7 +12,8 @@
     "test:camera": "node tests/camera.cjs",
     "test:attack": "node tests/attack.cjs",
     "test:reception": "node tests/reception.cjs",
-    "test:training": "node tests/training.cjs"
+    "test:training": "node tests/training.cjs",
+    "test:controls": "node tests/controls-flow.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"
