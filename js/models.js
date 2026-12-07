@@ -254,7 +254,8 @@ export function animate(p, t, dt = 1 / 60) {
 
   // Cushion an incoming pass with the inside of the receiving foot.
   if(p.controlT > 0 && !(p.kickT>0) && !(p.passT>0) && !p.holdBall) {
-    hr.rotation.z=0.25; kr.rotation.z=-0.65; fr.rotation.y=-0.7;
+    if(p.controlKind==='chest') {u.rotation.z=0.17;sn.rotation.z=-0.08;al.rotation.x=-0.45;ar.rotation.x=0.45;kl.rotation.z=kr.rotation.z=-0.3;}
+    else {hr.rotation.z=0.25; kr.rotation.z=-0.65; fr.rotation.y=-0.7;}
     kl.rotation.z=-0.3; sn.rotation.z=-0.06; el.rotation.z=er.rotation.z=0.5;
   }
   // Acciones
@@ -298,7 +299,7 @@ export function animate(p, t, dt = 1 / 60) {
     al.rotation.z = ar.rotation.z = 1.3; al.rotation.x = -0.8; ar.rotation.x = 0.8; curl = 0.2;
   }
   if (p.throwT > 0 || p.holdThrow) {        // saque de banda: balón sobre la cabeza
-    const k = p.holdThrow ? 0 : 1 - p.throwT / 0.45;
+    const k = p.holdThrow ? (p.restartWindup||0)*0.4 : 0.4+(1-p.throwT/0.45)*0.6;
     al.rotation.z = ar.rotation.z = 3.0 - k * 1.8; el.rotation.z = er.rotation.z = 1.2 - k * 1.0;
     al.rotation.x = -0.2; ar.rotation.x = 0.2; sn.rotation.z = 0.2 - k * 0.4; u.rotation.z = 0.15 - k * 0.3; hl.rotation.z = -0.15; hr.rotation.z = 0.35;
     wl.rotation.z = wr.rotation.z = -0.6; curl = 0.25;

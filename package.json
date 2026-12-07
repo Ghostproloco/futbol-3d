@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/engine.test.js",
+    "test": "node --test tests/*.test.js",
     "serve": "python3 -m http.server 8765",
-    "test:browser": "node tests/browser.cjs"
+    "test:browser": "node tests/browser.cjs",
+    "test:restarts": "node tests/restarts-browser.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

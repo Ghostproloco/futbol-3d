@@ -42,6 +42,7 @@ npm ci
 npm test
 npx playwright install chromium
 npm run test:browser
+npm run test:restarts
 ```
 
 `tests/engine.test.js` comprueba la distancia de pase, colisiones entre pasos, aceleración y colocación táctica.
@@ -57,3 +58,12 @@ en Safari de un iPhone real. La dificultad y las nuevas tácticas necesitan prue
 
 Mi Equipo y sus monedas se guardan en el navegador; la música personal se guarda en IndexedDB. No hay cuentas ni economía
 validada por servidor. Este cambio no añade multijugador ni convierte la progresión local en un sistema competitivo seguro.
+
+## Reinicios y siguiente fase
+
+`js/restarts.js` controla preparación, orden pendiente, armado y liberación. Los saques de banda ofrecen receptor y
+trayectoria, apoyos cercanos y lanzamiento por encima de la cabeza. No se convierte la pausa de preparación en
+posesión activa al expirar un temporizador. Las salidas diagonales se clasifican por la primera línea cruzada.
+
+El plan detallado para continuar la evolución completa del motor está en
+[CLAUDE_MATCH_ENGINE_BRIEF.md](docs/CLAUDE_MATCH_ENGINE_BRIEF.md).
