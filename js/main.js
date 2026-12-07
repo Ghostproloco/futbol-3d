@@ -558,6 +558,17 @@ function passTo(p, t, lofted) {
   if (lofted) { const mx = ex - t.x, mz = ez - t.z, mm = Math.hypot(mx, mz); if (mm > 6) { ex = t.x + mx / mm * 6; ez = t.z + mz / mm * 6; } }
   const job = supportPlan[t.team].map.get(t);
   if (job) { const run = Math.hypot(ex - t.x, ez - t.z), toJob = Math.hypot(job.x - t.x, job.z - t.z); if (run > toJob) { ex = job.x; ez = job.z; } }
+  // raso: el pasador elige entre adelantarlo del todo, a medias o al pie, según qué línea deja menos opción al rival
+  // (misma medida de holgura en tiempo que usa la IA). Antes siempre adelantado: a veces directo a un central.
+  if (!lofted && !throwIn) {
+    let bm = -1e9, bx = ex, bz = ez;
+    for (const f of [1, 0.5, 0.15]) {
+      const cx = t.x + (ex - t.x) * f, cz = t.z + (ez - t.z) * f;
+      const m = passMargin(ball.x, ball.z, cx, cz, teams[1 - p.team]) + f * 0.15;    // a igualdad, mejor adelantado
+      if (m > bm) { bm = m; bx = cx; bz = cz; }
+    }
+    ex = bx; ez = bz;
+  }
   const tx = clamp(ex + (lofted && !isCross ? dirOf(p.team) * 3 : 0), -HL + 1, HL - 1);   // el centro, al rematador (no 3 m por delante: ahí está el central)
   const tz = clamp(ez, -HW + 1, HW - 1);
   let dx = tx - ball.x, dz = tz - ball.z; const d = Math.hypot(dx, dz) || 1;
@@ -567,9 +578,14 @@ function passTo(p, t, lofted) {
     if (isCross) {
       // el centrador elige la trayectoria: tensa si nadie la corta; si hay un jugador (de cualquier equipo) debajo de la
       // línea a menos de 2,5 m de altura, más bombeada para pasarle por encima (antes chocaba con el compañero del 1er palo)
+      // (cada jugador donde estará cuando pase el balón, siguiendo su carrera: el del primer palo se mete en la línea)
       const clear = TT => { const vy0 = G * TT / 2; return players.every(q => { if (q === p || q === t || q.sentOff) return true;
-        const [dd, u] = segDist(q.x, q.z, ball.x, ball.z, ball.x + dx, ball.z + dz); if (dd > 1.1 || u > 0.92) return true;
-        const tt = u * TT; return vy0 * tt - G * tt * tt / 2 > 2.5; }); };
+        for (const k of [0, 0.5, 1]) {
+          const qx = q.x + q.vx * TT * k * 0.8, qz = q.z + q.vz * TT * k * 0.8;
+          const [dd, u] = segDist(qx, qz, ball.x, ball.z, ball.x + dx, ball.z + dz); if (dd > 1.1 || u > 0.92) continue;
+          const tt = u * TT; if (Math.abs(tt - TT * k) < TT * 0.35 && vy0 * tt - G * tt * tt / 2 < 2.5) return false;
+        }
+        return true; }); };
       for (const TT of [T, T + 0.35, T + 0.7, 0.9 + d / 32]) if (clear(TT)) { T = TT; break; }
     }
     // el aire frena el balón (×e^(−0,08·t), ver ballPhysics): el golpeo lo compensa para que caiga donde se apunta.
@@ -587,6 +603,9 @@ function passTo(p, t, lofted) {
   } else {
     const v = groundPassSpeed(d, 12.5 + st(p, 'pas') / 70);
     kick(p, dx / d * v, 0, dz / d * v, 0.4);
+    // pase adelantado: el receptor va al punto donde se calculó que se encontraría con el balón (antes, controlado por
+    // la persona con el stick suelto, dejaba su carrera para ir hacia el balón y éste le pasaba por delante a 3–4 m)
+    if (Math.hypot(tx - t.x, tz - t.z) > 2 || Math.hypot(t.vx, t.vz) > 1.5) t.runTo = { x: tx, z: tz, t: travelTime(d, v) + 0.3 };   // (al pie de uno que corre: frena y viene)
   }
   ball.aerialIntent=lofted&&Math.abs(p.z)>16&&p.x*dirOf(p.team)>HL-25?'cross':'pass';
   ball.target = t; ball.offside = exempt ? null : offsideMark(p, t);
@@ -1620,6 +1639,9 @@ function tackles(dt) {
       if (kind === 'poke') { const bx = p.x - foot.x, bz = p.z - foot.z, L = Math.hypot(bx, bz) || 1; dirx = bx / L; dirz = bz / L; }
       ball.vx = dirx * v + (o ? o.vx * 0.2 : 0); ball.vz = dirz * v + (o ? o.vz * 0.2 : 0); ball.vy = 0.3;
       ball.noPick = o; ball.noPickT = kind === 'poke' ? 0.5 : 0.3; ball.target = null; ball.shot = false;
+      // a quien le roban queda desequilibrado un momento: antes podía meter el pie al instante y recuperarla en el mismo
+      // segundo (visto en la transición: robo, contrarrobo y robo sin que nadie pudiera salir)
+      if (o) { o.recoverT = Math.max(o.recoverT || 0, 0.6); o.stun = Math.max(o.stun || 0, 0.35); }   // y trastabilla 0,35 s
       logEvent('steal', { by: p.name, team: p.team, kind, footD: +r.dBall.toFixed(2), contact: 'ball', ballD: +Math.hypot(p.x - ball.x, p.z - ball.z).toFixed(2) });
       Sound.kick(0.35); if (p === ctrl || Math.random() < 0.4) Sound.say('tackle', 1);
       if (p.role === 'GK' && Math.hypot(ball.x - p.x, ball.z - p.z) < 1.6) { ball.vx *= 0.2; ball.vz *= 0.2; }

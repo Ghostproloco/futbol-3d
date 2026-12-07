@@ -17,7 +17,7 @@ export const SITUATIONS = [
     a: [['MF', 0, 26], ['DF', -10, 22], ['MF', 6, 12], ['FW', 18, 18], ['FW', 20, -2]],
     d: [['MF', 6, 24], ['DF', 20, 24], ['DF', 22, 10], ['MF', 10, 8], ['DF', 22, -4]], opt: { kind: 'raso' } },
   { id: 'pared', name: 'Pared', hint: 'Conduce hacia el defensor, pasa al compañero y pulsa AL HUECO mientras le llega: te la devuelve de primeras a la espalda.',
-    a: [['MF', 9, -4], ['FW', 20, 4]], d: [['DF', 18, -4], ['DF', 27, 6], ['DF', 30, -7]], gk: true, opt: { kind: 'raso', to: 1 } },
+    a: [['MF', 9, -4], ['FW', 20, 4]], d: [['DF', 18, -4], ['DF', 27, 7.5], ['DF', 30, -7]], gk: true, opt: { kind: 'raso', to: 1 } },
   { id: 'hueco', name: 'Pase al hueco', hint: 'L / AL HUECO cuando el delantero arranca.',
     a: [['MF', 10, -7], ['FW', 22, -3], ['FW', 22, 11]], d: [['DF', 25, -15], ['DF', 25, 2], ['DF', 25, 11], ['MF', 14, 6]], gk: true, opt: { kind: 'hueco' } },
   { id: 'cambio', name: 'Cambio de orientación', hint: 'Mantén PASE hacia la banda contraria: balón largo al extremo libre.',
