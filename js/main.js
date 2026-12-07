@@ -1177,7 +1177,7 @@ function checkBounds() {
       let gk = 'goal';
       if (Math.random() < 0.65) gk = clock > MATCH_SECONDS * 0.86 ? 'goal_late' : diffG === 0 ? 'goal_tie' : diffG === 1 ? 'goal_lead' : diffG >= 2 ? 'goal_extend' : 'goal';
       const ti = clubs[scorer].mine ? 40 : CLUBS.indexOf(clubs[scorer]);
-      Sound.say(gk, 3, clubs[scorer].renamed ? undefined : ['team', ti]);
+      Sound.say(gk, 3, clubs[scorer].renamed || clubs[scorer].real ? undefined : ['team', ti]);
       addT[half - 1] += MATCH_SECONDS * 0.006;
       if (celebrant && celebrant.team === scorer) msOf(celebrant).g++;
       if (celebrant) celebrant.celeType = (Math.random() * 4) | 0;

@@ -110,7 +110,13 @@ juegos de fútbol para móvil: 11 contra 11, joystick + botones. Nombre, equipos
 - NO probado: iPhone real (Safari: elegir archivos de música, que suene tras el primer toque, rendimiento), las canciones
   reales del usuario dentro del juego (sólo se leyeron sus etiquetas), equilibrio de la IA jugando una persona.
 
-## Pendiente
+## Modo prueba con nombres reales (tanda 5b)
+- `js/real.js`: nombres reales de los 40 clubes (LaLiga y Premier League) y sus 18 jugadores con media aproximada
+  (plantillas 2025-26 escritas de memoria: puede haber fichajes desfasados). `data.js` los aplica encima de los inventados.
+  El comentarista no dice el nombre del club cuando es real (las frases grabadas usan los inventados).
+- **Antes de subir a Google Play**: `REAL_ON = false` en `js/real.js` (vuelven los nombres inventados) o borrar el archivo.
+- Las canciones del usuario NO van en el repo (es público) ni en la página publicada: se añaden en Mi música.
+
 - Modo carrera: liga con calendario y clasificación, mejorar jugadores, estadio.
 - Elegir a mano a quién va el córner / la falta (ahora la IA o el pase normal).
 - Multijugador (posible reutilizar el servidor Colyseus de Legend Court).

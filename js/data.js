@@ -47,9 +47,13 @@ const EN = [
   ['Lancashire Clarete', 'LCL', 73, '#6c1d45', '#99d6ea', '#f6f6f6', '#6c1d45', 'sleeves', ['#99d6ea', '#6c1d45', '#99d6ea', '#99d6ea', 'solid'], '#f2c94c'],
   ['Wearside Rojiblanco', 'WEA', 73, '#eb172b', '#ffffff', '#111111', '#111111', 'stripes', ['#111111', '#eb172b', '#111111', '#111111', 'solid'], '#2ecc71'],
 ];
+import { REAL, REAL_ON, realSquad } from './real.js';
 const mk = (a, lg) => ({ name: a[0], short: a[1], rating: a[2], c1: a[3], c2: a[4], shorts: a[5], socks: a[6], pattern: a[7],
   away: { c1: a[8][0], c2: a[8][1], shorts: a[8][2], socks: a[8][3], pattern: a[8][4] }, gk: a[9], league: lg });
 export const CLUBS = [...ES.map(a => mk(a, 0)), ...EN.map(a => mk(a, 1))];
+// Modo prueba con nombres reales (js/real.js): se quita antes de publicar en tiendas
+if (REAL_ON) CLUBS.forEach((c, i) => { const R = REAL[i], q = realSquad(i); if (!R) return; c.name = R[0]; c.short = R[1]; c.real = true;
+  if (q) c.rating = Math.round(q.slice(0, 11).reduce((a, p) => a + p.ovr, 0) / 11); });
 // Nombres de club cambiados por la persona en su móvil (no se guardan en el repo)
 let clubNames = {};
 try { clubNames = JSON.parse(localStorage.getItem('gl_clubs') || '{}'); } catch (e) {}
@@ -69,7 +73,8 @@ export function importNames(ci, text) {
   cache.delete(ci);
   return n;
 }
-export const LEAGUES = [{ name: 'Liga Ibérica', from: 0, to: 20 }, { name: 'Liga Inglesa', from: 20, to: 40 }];
+export const LEAGUES = REAL_ON ? [{ name: 'LaLiga', from: 0, to: 20 }, { name: 'Premier League', from: 20, to: 40 }]
+  : [{ name: 'Liga Ibérica', from: 0, to: 20 }, { name: 'Liga Inglesa', from: 20, to: 40 }];
 
 // Nombres inventados por estilo/nacionalidad
 const NAT = {
@@ -143,6 +148,9 @@ export function squad(ci) {
   });
   for (const pos of SUBS) list.push(makePlayer(r, pos, c.rating - 7 + ((r() * 5) | 0), used, mix));
   const nums = [1, 3, 4, 5, 2, 11, 8, 6, 7, 9, 10, 13, 15, 12, 16, 14, 19, 18];
+  const rq = realSquad(ci);
+  if (rq) list.forEach((p, i) => { const q = rq[i]; if (!q) return; const d = q.ovr - p.ovr; p.name = q.name; p.ovr = q.ovr;
+    for (const k of ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk']) p[k] = cl(p[k] + d); });
   list.forEach((p, i) => { p.num = nums[i]; p.id = ci * 100 + i; p.club = ci; if (names[p.id]) p.name = names[p.id]; });
   cache.set(ci, list);
   return list;
