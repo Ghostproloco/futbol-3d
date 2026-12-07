@@ -23,7 +23,12 @@ export function passMargin(ax, az, bx, bz, opps, arrival = PASS_ARRIVAL) {
   for (const o of opps) {
     for (let i = 1; i <= 24; i++) {
       const s = L * i / 24; if (s > L - 0.8) break;
-      const td = 0.4 + Math.max(0, Math.hypot(ax + ux * s - o.x, az + uz * s - o.z) - 0.6) / 6;
+      const dd = Math.hypot(ax + ux * s - o.x, az + uz * s - o.z);
+      // a menos de 0,7 m de un rival la línea está tapada: el cuerpo o la pierna la cortan sin tener que reaccionar.
+      // Antes se le daban 0,4 s de reacción también a él y un pase pegado al que presiona salía "abierto" (+0,3 s)
+      // cuando el motor lo cortaba 4 de cada 4 veces (calibración ampliada, NOTAS.md).
+      if (dd < 0.7) { m = Math.min(m, -0.5); continue; }
+      const td = 0.4 + Math.max(0, dd - 0.6) / 6;
       m = Math.min(m, td - travelTime(s, v));
     }
   }

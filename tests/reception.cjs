@@ -56,7 +56,7 @@ const PORT = 8782;
       { const S = sit([['MF', 0, -20], ['MF', 0, 24]], [['DF', 30, 0]]);
         const r = S.att[1]; r.x = r.z = 0; r.x = 0; r.z = 24; aim(S.att[0], r); L.action('passDown'); run(0.6); L.action('passUp'); L.stick(0, 0);
         const tgt = r.runTo ? { x: r.runTo.x, z: r.runTo.z } : null; let land = null;
-        let high = false; for (let i = 0; i < 240; i++) { G.step(1 / 60); if (G.ball.y > 1) high = true; if (high && G.ball.y <= 0.35) { land = { x: G.ball.x, z: G.ball.z }; break; } if (G.ball.owner) break; }
+        let high = false; for (let i = 0; i < 240; i++) { G.step(1 / 60); if (G.ball.y > 1) high = true; if (high && G.ball.y <= 0.35) { land = { x: G.ball.x, z: G.ball.z }; break; } if (G.ball.owner) { if (high) land = { x: G.ball.x, z: G.ball.z }; break; } }   // controlado antes de botar (pecho/muslo): cuenta dónde lo para
         const err = tgt && land ? Math.hypot(land.x - tgt.x, land.z - tgt.z) : null;
         out.envio_largo_cae_donde_apunta = { ok: err != null && err < 2.5, err: err && +err.toFixed(2), tgt: !!tgt, land: !!land, ev: L.events.map(e => e.type + ':' + (e.to || e.who || '')).join(' ') }; }
 

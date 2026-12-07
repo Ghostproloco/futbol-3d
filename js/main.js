@@ -571,6 +571,8 @@ function passTo(p, t, lofted) {
   }
   const tx = clamp(ex + (lofted && !isCross ? dirOf(p.team) * 3 : 0), -HL + 1, HL - 1);   // el centro, al rematador (no 3 m por delante: ahí está el central)
   const tz = clamp(ez, -HW + 1, HW - 1);
+  if (window.__passLog) window.__passLog.push({ t: clock, by: p.name, team: p.team, to: t.name, ai: p !== ctrl || autoplay, lofted: !!lofted, d: +Math.hypot(tx - ball.x, tz - ball.z).toFixed(1),
+    m: lofted ? null : +passMargin(ball.x, ball.z, tx, tz, teams[1 - p.team]).toFixed(2), feet: lofted ? null : +passMargin(ball.x, ball.z, t.x, t.z, teams[1 - p.team]).toFixed(2), pressed: +nearestOpp(p)[1].toFixed(1), ox: ball.x, oz: ball.z });   // diagnóstico (tools/perdidas.cjs)
   let dx = tx - ball.x, dz = tz - ball.z; const d = Math.hypot(dx, dz) || 1;
   { const err = (Math.random() * 2 - 1) * (100 - st(p, 'pas')) / 100 * (lofted ? 0.16 : 0.1), c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c]; }
   if (lofted) {

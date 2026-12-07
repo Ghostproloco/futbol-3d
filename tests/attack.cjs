@@ -109,7 +109,8 @@ const PORT = 8781;
           let ok = false; try { ok = PLAN[sit.id](S, bien); } catch (e) { r.err = String(e); }
           L.stick(0, 0);
           if (bien) { r.n++; if (ok) r.bien++; } else if (ok) r.mal++;
-          if (evs().some(e => (e.type === 'intercept' || e.type === 'steal' || e.type === 'save' || e.type === 'claim' || e.type === 'control' || e.type === 'deflect') && L.teams[1].some(p => p.name === e.by || p.name === e.who))) r.defensa++;
+          // (si la jugada empieza con el balón en el rival, también responde la defensa cuando conserva el balón: entrada fallada)
+          if ((sit.defOwns && !ok && G.ball.owner && G.ball.owner.team === 1) || evs().some(e => (e.type === 'intercept' || e.type === 'steal' || e.type === 'save' || e.type === 'claim' || e.type === 'control' || e.type === 'deflect') && L.teams[1].some(p => p.name === e.by || p.name === e.who))) r.defensa++;
           if (ONLY) (r.trazas = r.trazas || []).push((bien ? 'BIEN ' : 'MAL ') + ok + (DBGF ? ' [' + G.state + ' own ' + (G.ball.owner && G.ball.owner.name) + ' ball ' + (G.ball.x*d()).toFixed(1) + '|' + G.ball.z.toFixed(1) + ' v' + Math.hypot(G.ball.vx, G.ball.vz).toFixed(1) + ' ctrl ' + G.ctrl.name + ' ' + (G.ctrl.x*d()).toFixed(1) + '|' + G.ctrl.z.toFixed(1) + ']' : '') + ': ' + evs().map(e => e.type + ':' + (e.who || e.by || '') + (e.to ? '>' + e.to : '') + (e.kind ? '(' + e.kind + ')' : '')).join(' '));
         }
         out[sit.id] = r;
