@@ -1,9 +1,11 @@
 // Shared match mathematics. Metres, seconds; independent from Three.js and rendering.
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const TACTICS = {
-  balanced: { name: 'Equilibrado', width: 1, depth: 0, support: 11, tempo: 1 },
-  possession: { name: 'Posesión', width: 1.12, depth: 4, support: 8, tempo: 0.9 },
-  counter: { name: 'Contraataque', width: 0.9, depth: -6, support: 14, tempo: 1.08 },
+  // width/depth/support: forma con balón · block: altura del bloque sin balón · outlet: delanteros arriba al defender
+  // prog/safe/through/carry/back: pesos de decisión del poseedor · tempo: tiempo de decisión · press: presión arriba
+  balanced: { name: 'Equilibrado', width: 1, depth: 0, support: 11, tempo: 1, block: 0, outlet: 0, prog: 1, safe: 1, through: 0, carry: 0, back: 1, press: 1 },
+  possession: { name: 'Posesión', width: 1.15, depth: 4, support: 8, tempo: 0.95, block: 5, outlet: 0, prog: 0.85, safe: 1.3, through: -0.7, carry: 0, back: 0.75, press: 1 },
+  counter: { name: 'Contraataque', width: 0.9, depth: -2, support: 14, tempo: 0.7, block: -9, outlet: 7, prog: 2.2, safe: 0.7, through: 2, carry: 0.9, back: 2, press: 0 },
 };
 export const ROLL_DECEL = 1.65;
 export function groundPassSpeed(distance, arrival = 7) {
@@ -43,8 +45,8 @@ export function shapeTarget(role, index, bx, bz, possession, offsideLine, tactic
     x += t.depth;
     x = Math.min(x, Math.max(offsideLine, bx, 0) - 1.5);
   } else {
-    const line = clamp(bx - 15 + t.depth * 0.6, -43, -9);
-    x = line + (role === 'DF' ? 0 : role === 'MF' ? 12 : 25);
+    const line = clamp(bx - 15 + t.block, -43, -9);
+    x = line + (role === 'DF' ? 0 : role === 'MF' ? 12 : 25 + t.outlet);
     // Two banks with staggered midfielders instead of eleven players chasing the ball.
     if (role === 'MF' && (index === 6 || index === 7)) x -= 2;
   }

@@ -991,8 +991,9 @@ function goalAngle(p) {
   const d = dirOf(p.team), dx = Math.max(0.5, (d * HL - p.x) * d);
   return Math.abs(Math.atan2(GOAL_W - p.z * d, dx) - Math.atan2(-GOAL_W - p.z * d, dx));
 }
+function teamTactic(team) { return TACTICS[team === 0 ? tactic : 'balanced'] || TACTICS.balanced; }
 function aiDecide(p) {
-  const d = dirOf(p.team), gx = d * HL, x = p.x * d, ol = offLine(p.team);
+  const d = dirOf(p.team), gx = d * HL, x = p.x * d, ol = offLine(p.team), T = teamTactic(p.team);
   const [opp, od] = nearestOpp(p), press = clamp((4 - od) / 3, 0, 1);
   const cpu = p.team === 1, noise = () => rnd(0, cpu ? 1.6 - diff.cpuShot : 0.6);
   let best = { s: -1e9 };
@@ -1014,7 +1015,8 @@ function aiDecide(p) {
     const lofted = L > 38 || (Math.abs(p.z) > 17 && x > HL - 24 && Math.abs(t.z) < 14);
     const clr = laneClear(p.team, p.x, p.z, t.x, t.z, lofted), op = openness(t);
     if (clr < -1.5) continue;
-    let sc = (prog > 0 ? prog * 0.17 : prog * 0.3) + Math.min(op, 7) * 0.2 + clamp(clr, -1.5, 2.5) * 0.9 - L * 0.025 - (lofted ? 1.0 : 0) + press * 1.5 - 0.6;
+    let sc = (prog > 0 ? prog * 0.17 * T.prog : prog * 0.3 * T.back) + Math.min(op, 7) * 0.2 * T.safe + clamp(clr, -1.5, 2.5) * 0.9 * T.safe - L * 0.025 * T.safe - (lofted ? 1.0 * T.safe : 0) + press * 1.5 - 0.6;
+    sc += Math.min(0, clr) * (T.safe - 1) * 4;                    // posesión: no arriesga una línea tapada
     if (t === p.lastFrom) sc -= 1.8;                              // evitar la devolución inmediata
     if (t.role === 'GK') sc -= 4;
     if (tx > HL - 18 && Math.abs(t.z) < 16) sc += 1.4;            // compañero en el área
@@ -1024,7 +1026,7 @@ function aiDecide(p) {
     if ((t.role === 'FW' || t.role === 'MF') && tx > x + 4 && tx > ol - 4 && tx < ol + 0.3) {
       const lx = clamp(t.x + d * 7, -HL + 3, HL - 3), lz = clamp(t.z * 0.85, -HW + 3, HW - 3);
       const c2 = laneClear(p.team, p.x, p.z, lx, lz, false);
-      if (c2 > 0) consider(1.6 + Math.min(c2, 3) * 0.6 + prog * 0.08 + (st(p, 'pas') - 70) * 0.03, () => { p.face = Math.atan2(lz - p.z, lx - p.x); doThrough(p, { x: (lx - p.x), z: (lz - p.z) }); });
+      if (c2 > 0) consider(1.6 + T.through + Math.min(c2, 3) * 0.6 + prog * 0.08 + (st(p, 'pas') - 70) * 0.03, () => { p.face = Math.atan2(lz - p.z, lx - p.x); doThrough(p, { x: (lx - p.x), z: (lz - p.z) }); });
     }
   }
   // conducir hacia el espacio
@@ -1033,7 +1035,7 @@ function aiDecide(p) {
     const ox = (o.x - p.x) * d, oz = o.z - p.z, dd = Math.hypot(ox, oz);
     if (ox > -1 && Math.abs(Math.atan2(oz, ox)) < 0.9) space = Math.min(space, dd);
   }
-  consider(Math.min(space, 15) * 0.22 + (st(p, 'dri') - 70) * 0.04 - press * 2.2 + (x < HL - 16 ? 0.8 : -0.5) + (p.role === 'DF' && x > -10 ? -0.8 : 0), () => { p.carry = 0.9; });
+  consider(Math.min(space, 15) * 0.22 + T.carry + (st(p, 'dri') - 70) * 0.04 - press * 2.2 + (x < HL - 16 ? 0.8 : -0.5) + (p.role === 'DF' && x > -10 ? -0.8 : 0), () => { p.carry = 0.9; });
   // regate ante la presión
   if (od < 2.6 && p.skillCd <= 0 && st(p, 'dri') > 70) consider((st(p, 'dri') - 70) * 0.12 + 0.5, () => startSkill(p));
   if (best.f) best.f();
@@ -1061,7 +1063,7 @@ function ownerAI(p, dt) {
     }
     return;
   }
-  if (p.think <= 0) { p.think = rnd(0.25, 0.45) * (p.carry > 0 ? 1.4 : 1); aiDecide(p); if (ball.owner !== p) return; }
+  if (p.think <= 0) { p.think = rnd(0.25, 0.45) * (p.carry > 0 ? 1.4 : 1) * teamTactic(p.team).tempo; aiDecide(p); if (ball.owner !== p) return; }
   // conducción: hacia la portería, esquivando rivales que tiene delante
   let tx = gx, tz = p.z * 0.55;
   if (Math.abs(p.z) > 14 && p.x * d < HL - 22) tz = p.z;           // por la banda, hacia arriba
@@ -1281,7 +1283,9 @@ function pickChasers(team) {
     if (!human || input.press || !ctrl || Math.hypot(ctrl.x - ball.x, ctrl.z - ball.z) > (cand[0]?.[1] ?? Infinity) + 2) res.press = cand[0] && cand[0][0];
     return res;
   }
-  if (!human || input.press) res.press = cand[0] && cand[0][0];
+  // contraataque: espera en su campo; sólo presiona cuando el rival entra en él
+  const highBall = ball.x * dirOf(team) > 6;
+  if ((!human || input.press) && !(teamTactic(team).press === 0 && highBall && !input.press)) res.press = cand[0] && cand[0][0];
   const coverC = cand.filter(a => a[0] !== res.press);
   const inOwnHalf = ball.x * dirOf(team) < 8;
   if (coverC[0] && (inOwnHalf || !human)) res.cover = coverC[0][0];

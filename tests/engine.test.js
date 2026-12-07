@@ -44,3 +44,12 @@ test('interception: a chaser runs to where the ball will be, not behind it', () 
   const l = interceptPoint({ x: 0, y: 0.11, z: 0, vx: 12, vy: 8, vz: 0 }, { x: 18, z: 0 }, 7);
   assert.ok(l.x > 12, JSON.stringify(l));
 });
+
+test('tactics: counter sits deeper and leaves forwards up; possession is wider with the ball', () => {
+  const b = shapeTarget('DF', 2, 0, 0, false, 0, 'balanced'), c = shapeTarget('DF', 2, 0, 0, false, 0, 'counter'), p = shapeTarget('DF', 2, 0, 0, false, 0, 'possession');
+  assert.ok(c.x < b.x - 5 && p.x > b.x, JSON.stringify({ b, c, p }));
+  const fb = shapeTarget('FW', 9, 0, 0, false, 0, 'balanced'), fc = shapeTarget('FW', 9, 0, 0, false, 0, 'counter');
+  assert.ok(fc.x - c.x > fb.x - b.x + 5, 'counter keeps an outlet further from its own line');
+  const wb = shapeTarget('MF', 5, 10, 0, true, 30, 'balanced'), wp = shapeTarget('MF', 5, 10, 0, true, 30, 'possession');
+  assert.ok(Math.abs(wp.z) > Math.abs(wb.z));
+});
