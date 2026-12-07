@@ -78,8 +78,39 @@ juegos de fútbol para móvil: 11 contra 11, joystick + botones. Nombre, equipos
 - NO probado: iPhone real (rendimiento, tamaño de botones nuevos), cómo suenan las 501 frases (no las he escuchado una a una),
   equilibrio de dificultad en partidos completos.
 
+## Tanda 5 (menú tipo consola, IA nueva, música propia)
+- **Menú nuevo** (`index.html` + CSS al final de `css/style.css`): inicio con fichas (Partido rápido, Mi Equipo, Sobres,
+  Mercado, Plantillas y nombres, Mi música, ajustes ⚙). Partido rápido → elegir clubes (estrellas, media, líneas) →
+  **Previa** (alineaciones de los dos, dificultad, duración 3/4/6/8 min) → **presentación** con cámara girando y escudos
+  (toca para saltar) → partido. Mi Equipo → «Jugar partido» → **elegir rival** de cualquier club (por liga) o aleatorio → previa.
+  Navegación con `data-go` y `go(id)` en `js/main.js`.
+- **Partido**: tiempo añadido («45+2'», aviso en pantalla; los goles suman), **descanso con estadísticas** (5 s),
+  final con posesión, tiros, pases, pases buenos, robos, paradas, goleadores, **notas 0-10** de tus jugadores y
+  **jugador del partido**. Estadísticas por jugador en `info.ms` (g, s, p, pc, t, sv).
+- **IA nueva** (`aiDecide`, `fieldAI`, `pickChasers`): puntúa tiro (xG), pase (avance, hueco, línea de pase libre, fuera
+  de juego), pase al hueco, conducción y regate; presión de 1 + cobertura de 1, bloque compacto, laterales que suben,
+  apoyos a los lados, delanteros en la línea del último defensa. Robos sólo de frente (por detrás = falta 40%).
+  Saque inicial: cada equipo en su campo y el rival a 9,15 m hasta que se saca. Córners y faltas cercanas con jugadores
+  colocados en el área y barrera. Tiros bloqueados por defensas en la línea. Simulación IA vs IA (Normal): 3-3, 3-1, 4-3,
+  56-70 pases, sin atascos (`__game.sim(seg, dificultad)`).
+- **Movimiento**: giro más lento a toda velocidad y con balón, defensa encarando al rival (jockey), paso lateral y hacia
+  atrás, mezcla suave entre poses (`blendPose` en `js/models.js`), toques de balón más largos al correr.
+- **Mi música** (`js/music.js`): el usuario elige sus canciones desde la app Archivos; se guardan en IndexedDB del móvil
+  (no se suben a ningún sitio ni al repo). Al empezar cada una sale «♪ título · artista» 6 s (sin letras). Lee etiquetas
+  ID3 y limpia el nombre del archivo («Lyrics», «Official Video»…); ⇄ intercambia título/artista, ✎ edita, ✕ quita.
+  Ajustes: música en menús y durante el partido (baja de volumen). Las canciones del usuario NO están en el repositorio
+  (tienen derechos de autor y el repo es público).
+- **Plantillas y nombres**: renombrar cualquier club (nombre y siglas) y pegar una lista de nombres (uno por línea, se
+  quitan los dorsales) para poner los nombres que quiera el usuario. Se guarda sólo en su móvil (`gl_clubs`, `gl_names`).
+  Los nombres reales de jugadores NO se ponen en el repositorio público.
+- Si un club está renombrado, el comentarista no dice el nombre inventado del club.
+- Probado en Chromium sin pantalla (844x390): todo el flujo de menús, añadir una canción de prueba (WAV generado) y ver
+  el aviso con título y artista, renombrar club y pegar lista, previa con duración, presentación, tiempo añadido,
+  descanso, final con notas, Mi Equipo contra club elegido, 60 s jugando con teclado. Sin errores de consola.
+- NO probado: iPhone real (Safari: elegir archivos de música, que suene tras el primer toque, rendimiento), las canciones
+  reales del usuario dentro del juego (sólo se leyeron sus etiquetas), equilibrio de la IA jugando una persona.
+
 ## Pendiente
-- Tiros libres con barrera, saques de esquina con centro dirigido, porteros que se lanzan.
 - Modo carrera: liga con calendario y clasificación, mejorar jugadores, estadio.
-- Tiros libres con barrera y córners dirigidos.
+- Elegir a mano a quién va el córner / la falta (ahora la IA o el pase normal).
 - Multijugador (posible reutilizar el servidor Colyseus de Legend Court).

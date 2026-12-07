@@ -131,8 +131,8 @@ export function cardHTML(p, extra = '') {
 }
 
 let view = 'club', selSlot = null, onPlay = null, onChange = null;
-export function openMy(play, change) {
-  onPlay = play; onChange = change;
+export function openMy(play, change, tab) {
+  onPlay = play; onChange = change; if (tab) view = tab;
   $('mym').classList.remove('hide'); render();
 }
 function head() {

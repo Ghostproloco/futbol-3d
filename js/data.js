@@ -50,6 +50,25 @@ const EN = [
 const mk = (a, lg) => ({ name: a[0], short: a[1], rating: a[2], c1: a[3], c2: a[4], shorts: a[5], socks: a[6], pattern: a[7],
   away: { c1: a[8][0], c2: a[8][1], shorts: a[8][2], socks: a[8][3], pattern: a[8][4] }, gk: a[9], league: lg });
 export const CLUBS = [...ES.map(a => mk(a, 0)), ...EN.map(a => mk(a, 1))];
+// Nombres de club cambiados por la persona en su móvil (no se guardan en el repo)
+let clubNames = {};
+try { clubNames = JSON.parse(localStorage.getItem('gl_clubs') || '{}'); } catch (e) {}
+CLUBS.forEach((c, i) => { c.orig = c.name; c.origShort = c.short; if (clubNames[i]) { c.name = clubNames[i].name || c.name; c.short = clubNames[i].short || c.short; c.renamed = true; } });
+export function renameClub(ci, name, short) {
+  const c = CLUBS[ci]; name = String(name || '').trim().slice(0, 28); short = String(short || '').trim().toUpperCase().slice(0, 3);
+  if (!name && !short) { delete clubNames[ci]; c.name = c.orig; c.short = c.origShort; c.renamed = false; }
+  else { clubNames[ci] = { name: name || c.orig, short: short || c.origShort }; c.name = clubNames[ci].name; c.short = clubNames[ci].short; c.renamed = true; }
+  try { localStorage.setItem('gl_clubs', JSON.stringify(clubNames)); } catch (e) {}
+}
+// Pegar una lista de nombres (uno por línea, en el orden de la plantilla)
+export function importNames(ci, text) {
+  const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/^\s*\d+[.)\-\s]+/, '').trim());
+  let n = 0;
+  lines.slice(0, 18).forEach((l, i) => { if (l) { names[ci * 100 + i] = l.slice(0, 22); n++; } });
+  try { localStorage.setItem('gl_names', JSON.stringify(names)); } catch (e) {}
+  cache.delete(ci);
+  return n;
+}
 export const LEAGUES = [{ name: 'Liga Ibérica', from: 0, to: 20 }, { name: 'Liga Inglesa', from: 20, to: 40 }];
 
 // Nombres inventados por estilo/nacionalidad

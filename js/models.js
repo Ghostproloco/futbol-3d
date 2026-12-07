@@ -113,7 +113,10 @@ const ease = (k) => k * k * (3 - 2 * k);
 // Reinicia la pose cada frame y aplica capas: locomoción -> acciones -> estados especiales.
 export function animate(p, t) {
   const sp = Math.hypot(p.vx, p.vz), amp = Math.min(1, sp / 7.5), sprint = Math.max(0, (sp - 6.5) / 3);
-  const s = Math.sin(p.phase), c = Math.cos(p.phase);
+  // dirección del movimiento respecto a donde mira: hacia atrás (repliegue) y de lado (jockey)
+  const fx = Math.cos(p.face), fz = Math.sin(p.face), fwd = sp > 0.3 ? (p.vx * fx + p.vz * fz) / sp : 1, lat = sp > 0.3 ? (p.vz * fx - p.vx * fz) / sp : 0;
+  const back = fwd < -0.35;
+  const s = Math.sin(p.phase) * (back ? -1 : 1), c = Math.cos(p.phase);
   const [hl, hr] = p.legs, [kl, kr] = p.knees, [fl, fr] = p.feet, [al, ar] = p.arms, [el, er] = p.elbows;
   const b = p.body, u = p.upper;
   b.rotation.set(0, 0, 0); b.position.set(0, 0, 0);
@@ -130,6 +133,8 @@ export function animate(p, t) {
     al.rotation.z = -s * (0.6 + sprint * 0.35) * amp; ar.rotation.z = s * (0.6 + sprint * 0.35) * amp;
     el.rotation.z = er.rotation.z = 0.3 + amp * 1.0;
     u.rotation.y = s * 0.12 * amp;                                  // el tronco contrarrota
+    if (Math.abs(lat) > 0.5 && !back) { b.rotation.y = -lat * 0.45; u.rotation.y -= -lat * 0.35; }   // paso lateral
+    if (back) { u.rotation.z += 0.22; b.position.y *= 0.6; }                                         // repliegue: tronco erguido
   } else {
     const br = Math.sin(t * 2.2 + p.phase) * 0.015;
     u.rotation.z = -0.03 + br; el.rotation.z = er.rotation.z = 0.25; al.rotation.x = -0.18; ar.rotation.x = 0.18;
@@ -209,5 +214,20 @@ export function animate(p, t) {
     b.rotation.z = 1.35; b.position.y = -0.62;
     hl.rotation.z = hr.rotation.z = 0.2; kl.rotation.z = kr.rotation.z = -0.2;
   }
+  blendPose(p);
+}
+// Transiciones suaves: cada articulación se acerca a la pose nueva en vez de saltar
+const JOINTS = p => [p.body, p.upper, ...p.legs, ...p.knees, ...p.feet, ...p.arms, ...p.elbows];
+function blendPose(p) {
+  const js = p._joints || (p._joints = JOINTS(p));
+  const fast = p.kickT > 0 || p.passT > 0 || p.diveT > 0 || p.headT > 0 || p.slideT > 0 || p.gkThrowT > 0 || p.throwT > 0;
+  const a = fast ? 0.6 : 0.3;
+  if (!p._pv || p._pv.length !== js.length * 3 + 1) { p._pv = new Float32Array(js.length * 3 + 1); js.forEach((j, i) => { p._pv[i * 3] = j.rotation.x; p._pv[i * 3 + 1] = j.rotation.y; p._pv[i * 3 + 2] = j.rotation.z; }); p._pv[js.length * 3] = p.body.position.y; return; }
+  const v = p._pv;
+  js.forEach((j, i) => {
+    const r = j.rotation;
+    r.x = v[i * 3] += (r.x - v[i * 3]) * a; r.y = v[i * 3 + 1] += (r.y - v[i * 3 + 1]) * a; r.z = v[i * 3 + 2] += (r.z - v[i * 3 + 2]) * a;
+  });
+  const k = js.length * 3; p.body.position.y = v[k] += (p.body.position.y - v[k]) * (fast ? 0.6 : 0.35);
 }
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));

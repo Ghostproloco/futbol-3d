@@ -26,37 +26,109 @@
   <div id="goalinfo"></div>
 </div>
 
-<div id="menu" class="screen">
-  <div class="card wide">
-    <h1>Golazo <span>Liga</span></h1>
-    <div class="pick">
-      <div class="team" id="pk0">
-        <small class="who">Tu equipo</small>
-        <div class="trow"><button class="arr" data-t="0" data-d="-1" aria-label="Anterior">‹</button>
-          <img alt=""><button class="arr" data-t="0" data-d="1" aria-label="Siguiente">›</button></div>
-        <b></b><div><span class="ovr"></span> <span class="lines"></span></div>
-        <button class="link lg" data-t="0"></button><button class="link" id="sq0">Ver plantilla</button>
-      </div>
-      <div class="vs">VS</div>
-      <div class="team" id="pk1">
-        <small class="who">Rival</small>
-        <div class="trow"><button class="arr" data-t="1" data-d="-1" aria-label="Anterior">‹</button>
-          <img alt=""><button class="arr" data-t="1" data-d="1" aria-label="Siguiente">›</button></div>
-        <b></b><div><span class="ovr"></span> <span class="lines"></span></div>
-        <button class="link lg" data-t="1"></button><button class="link" id="sq1">Ver plantilla</button>
-      </div>
+<div id="home" class="screen menu2">
+  <header class="topbar"><div class="logo">Golazo <span>Liga</span></div>
+    <div class="tbr"><span class="coins" id="mycoinsm"></span><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div></header>
+  <div class="tiles">
+    <button class="tile hero" id="t-quick"><small>JUGAR</small><b>Partido rápido</b><i>40 clubes · Liga Ibérica y Liga Inglesa</i></button>
+    <button class="tile mine" id="mybtn"><small>MODO</small><b>Mi Equipo</b><i id="t-my-sub"></i></button>
+    <button class="tile t-packs" id="t-packs"><small>ABRIR</small><b>Sobres</b></button>
+    <button class="tile t-market" id="t-market"><small>FICHAJES</small><b>Mercado</b></button>
+    <button class="tile" id="t-names"><small>EDITAR</small><b>Plantillas y nombres</b></button>
+    <button class="tile" id="t-music"><small>SONIDO</small><b>Mi música</b><i id="t-mus-sub"></i></button>
+  </div>
+  <p class="foot">Toca la pantalla para que suene la música. Clubes y jugadores sin licencia: puedes renombrarlos en tu móvil.</p>
+</div>
+
+<div id="menu" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Partido rápido</div><div></div></header>
+  <div class="pick">
+    <div class="team" id="pk0">
+      <small class="who">LOCAL · TÚ</small>
+      <button class="link lg" data-t="0"></button>
+      <div class="trow"><button class="arr" data-t="0" data-d="-1" aria-label="Anterior">‹</button>
+        <img alt=""><button class="arr" data-t="0" data-d="1" aria-label="Siguiente">›</button></div>
+      <b></b><div class="stars"></div><div><span class="ovr"></span> <span class="lines"></span></div>
+      <button class="link" id="sq0">Ver plantilla</button>
     </div>
-    <div class="opts">
+    <div class="vs">VS</div>
+    <div class="team" id="pk1">
+      <small class="who">VISITANTE · CPU</small>
+      <button class="link lg" data-t="1"></button>
+      <div class="trow"><button class="arr" data-t="1" data-d="-1" aria-label="Anterior">‹</button>
+        <img alt=""><button class="arr" data-t="1" data-d="1" aria-label="Siguiente">›</button></div>
+      <b></b><div class="stars"></div><div><span class="ovr"></span> <span class="lines"></span></div>
+      <button class="link" id="sq1">Ver plantilla</button>
+    </div>
+  </div>
+  <button id="play" class="cta">Siguiente ›</button>
+</div>
+
+<div id="rivalm" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="mym">‹</button><div class="logo sm">Elige rival</div><button id="rv-rand" class="mini">Aleatorio</button></header>
+  <div class="tabs" id="rvtabs"></div>
+  <div id="rvgrid" class="clubgrid"></div>
+</div>
+
+<div id="prem" class="screen menu2 hide">
+  <header class="topbar"><button class="back" id="pm-back">‹</button><div class="logo sm">Previa del partido</div><div></div></header>
+  <div class="prem">
+    <div class="lineup" id="lu0"></div>
+    <div class="pmid">
+      <div class="pmvs" id="pmvs"></div>
+      <small>Dificultad</small>
       <div class="diff" id="diff"><button data-d="0">Fácil</button><button data-d="1" class="on">Normal</button><button data-d="2">Difícil</button></div>
-      <div class="diff"><button id="o-snd" class="on">Sonido</button><button id="o-voice" class="on">Comentarista</button></div>
+      <small>Duración</small>
+      <div class="diff" id="dur"><button data-m="3">3 min</button><button data-m="4" class="on">4 min</button><button data-m="6">6 min</button><button data-m="8">8 min</button></div>
+      <button id="kickoff" class="cta">¡A jugar!</button>
+      <p class="help">PASE: toque corto, mantén = largo · AL HUECO · TIRO: mantén para cargar · SPRINT: toque = regate</p>
     </div>
-    <div class="modes"><button id="play" class="cta">Partido rápido</button><button id="mybtn" class="cta gold">Mi Equipo <small id="mycoinsm"></small></button></div>
-    <p class="help">PASE: toca = pase corto · mantén = pase largo (más lejos cuanto más tiempo). AL HUECO: pase al espacio. TIRO: mantén para cargar.
-    SPRINT: mantén para correr · toque rápido con balón = regate (sale mejor con REG alto). Defensa: CAMBIO, ENTRADA y PRESIÓN.
-    Cambios desde la pausa. Teclado: flechas · J pase · K tiro · L hueco · Shift sprint (toque = regate).</p>
-    <p class="help">Clubes, escudos y jugadores inventados.</p>
+    <div class="lineup" id="lu1"></div>
   </div>
 </div>
+
+<div id="setm" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Ajustes</div><div></div></header>
+  <div class="card">
+    <div class="setrow"><span>Efectos y público</span><button id="o-snd" class="tog"></button></div>
+    <div class="setrow"><span>Comentarista</span><button id="o-voice" class="tog"></button></div>
+    <div class="setrow"><span>Música en los menús</span><button id="o-mus" class="tog"></button></div>
+    <div class="setrow"><span>Música durante el partido</span><button id="o-musm" class="tog"></button></div>
+    <p class="help">Controles: PASE (toque corto, mantener = largo) · AL HUECO · TIRO (mantener para cargar) · SPRINT (mantener; toque con balón = regate).
+    En defensa: CAMBIO, ENTRADA y PRESIÓN. Cambios desde la pausa. Teclado: flechas · J pase · K tiro · L hueco · Shift sprint.</p>
+  </div>
+</div>
+
+<div id="musm" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Mi música</div><label class="mini addmus">+ Añadir canciones<input type="file" id="musfile" accept="audio/*,.mp3,.m4a" multiple hidden></label></header>
+  <div class="card wide">
+    <p class="help">Elige canciones de tu iPhone (app Archivos). Se guardan sólo en este móvil y suenan en los menús con su título y artista.
+    Si el título y el artista salen al revés, toca ⇄.</p>
+    <div class="tblwrap"><table id="mustable"></table></div>
+    <div class="musctl"><button id="mus-next" class="mini">⏭ Siguiente</button></div>
+  </div>
+</div>
+
+<div id="namem" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Plantillas y nombres</div><div></div></header>
+  <div class="tabs" id="nmtabs"></div>
+  <div id="nmgrid" class="clubgrid"></div>
+</div>
+
+<div id="clubed" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="namem">‹</button><div class="logo sm" id="cetitle"></div><div></div></header>
+  <div class="card wide">
+    <div class="cerow"><img id="cecrest" alt=""><input id="cename" maxlength="28" aria-label="Nombre del club"><input id="ceshort" maxlength="3" aria-label="Siglas"><button id="cesave" class="mini">Guardar</button><button id="cereset" class="mini">Original</button></div>
+    <p class="help">Toca ✎ para cambiar un nombre, o pega la lista entera (un nombre por línea, en este orden). Sólo se guarda en este móvil.</p>
+    <div class="tblwrap"><table id="cetable"></table></div>
+    <textarea id="cepaste" rows="5" placeholder="Pega aquí 18 nombres, uno por línea"></textarea>
+    <button id="ceimport" class="cta ghost">Aplicar lista</button>
+  </div>
+</div>
+
+<div id="np"><span>♪</span><div><b></b><i></i></div></div>
+<div id="htm" class="hide"><div class="htcard"><h3 id="httitle">DESCANSO</h3><p id="htscore"></p><table id="htstats"></table></div></div>
+<div id="intro" class="hide"><div class="introbar"><img id="in0" alt=""><div><small id="inleague"></small><b id="invs"></b><i>Toca para empezar</i></div><img id="in1" alt=""></div></div>
 
 <div id="squadm" class="screen hide"><div class="card wide">
   <h2 id="sqtitle"></h2>
@@ -71,12 +143,13 @@
   <button id="quit" class="cta ghost">Salir al menú</button>
 </div></div>
 
-<div id="endm" class="screen hide"><div class="card">
+<div id="endm" class="screen hide"><div class="card wide">
   <h2>Final del partido</h2>
   <p id="final" class="final"></p>
   <p id="result" class="result"></p>
   <p id="reward" class="reward"></p>
   <table id="stats"></table>
+  <div id="mvp" class="mvp"></div>
   <button id="again" class="cta">Otra vez</button>
   <button id="tomenu" class="cta ghost">Menú</button>
 </div></div>
