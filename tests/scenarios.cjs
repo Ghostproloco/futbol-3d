@@ -311,6 +311,36 @@ const PORT = 8771;
       return r;
     });
     check('pases_especiales_y_regate_con_gesto', passes.driven.v > passes.normal.v + 2 && passes.lobThrough.maxY > 2 && passes.through.maxY < 1 && passes.gesture.t > 0 && passes.gesture.type === 'croq', passes);
+    // Gestos en 8 direcciones: trallazo y trivela, pared, cambio de juego, tacón y los 5 regates de SPRINT arrastrado
+    const g8 = await page.evaluate(() => {
+      const r = {}, d = Math.sign(S.gk(1).home.x) || 1, F = d > 0 ? 0 : Math.PI;
+      const shot = style => { S.reset(false); const a = S.fw(0); S.park([a, S.gk(1)]); S.L.place(a, d * 32, 4, F); S.L.takeBall(a); a.controlT = a.touchT = 0; S.L.setCtrl(a); S.L.clear();
+        __game.action('shootDown'); __game.step(0.3); __game.action('shootUp', false, style); const b = __game.ball; const v = Math.hypot(b.vx, b.vz);
+        const e = S.L.events.find(x => x.type === 'shot'); return { kind: e && e.kind, v: +v.toFixed(1) }; };
+      r.power = shot('dup'); r.trivela = shot('ddown'); r.normal = shot(null);
+      // pared: pase a un compañero cerca, se la devuelve de primeras al pasador
+      { S.reset(false); const a = S.fw(0), m = S.L.teams[0].find(p => p.role === 'MF'); S.park([a, m]);
+        S.L.place(a, 0, 0, F); S.L.place(m, d * 10, 6, F + Math.PI); S.L.takeBall(a); a.controlT = a.touchT = 0; S.L.setCtrl(a); S.L.stick(d, 0.6); __game.step(1 / 60); S.L.clear();
+        __game.action('passDown'); __game.step(0.05); __game.action('passUp', false, 'side'); S.L.stick(0, 0);
+        for (let i = 0; i < 240 && !(__game.ball.target === a); i++) __game.step(1 / 60);
+        r.wall = { back: __game.ball.target === a, ev: S.L.events.filter(e => ['pass', 'pass_style', 'first_time', 'control'].includes(e.type)).map(e => e.type + (e.style ? ':' + e.style : '') + (e.kind ? ':' + e.kind : '')) }; }
+      // cambio de juego
+      { S.reset(false); const a = S.L.teams[0].find(p => p.role === 'MF'); S.park([a]); S.L.place(a, 0, -14, F); S.L.takeBall(a); a.controlT = a.touchT = 0; S.L.setCtrl(a); S.L.clear();
+        __game.action('passDown'); __game.step(0.05); __game.action('passUp', false, 'dup'); const t = __game.ball.target; let maxY = 0; for (let i = 0; i < 40; i++) { __game.step(1 / 60); maxY = Math.max(maxY, __game.ball.y); }
+        r.sw = { to: t && +t.z.toFixed(0), maxY: +maxY.toFixed(1) }; }
+      // tacón
+      { S.reset(false); const a = S.fw(0), m = S.L.teams[0].find(p => p.role === 'MF'); S.park([a, m]); S.L.place(a, 0, 0, F); S.L.place(m, -d * 8, 1, F); S.L.takeBall(a); a.controlT = a.touchT = 0; S.L.setCtrl(a); S.L.clear();
+        __game.action('passDown'); __game.step(0.05); __game.action('passUp', false, 'ddown'); r.heel = { to: __game.ball.target === m, anim: a.heelT > 0 }; }
+      // regates de SPRINT arrastrado con un rival delante a 2 m
+      r.moves = {};
+      for (const mv of ['up', 'down', 'side', 'dup', 'ddown']) { S.reset(false); const a = S.fw(0), o = S.df(1); S.park([a, o]);
+        S.L.place(a, d * 20, 0, F); S.L.place(o, d * 22, 0, F + Math.PI); S.L.takeBall(a); a.controlT = a.touchT = 0; a.skillCd = 0; S.L.setCtrl(a); S.L.clear();
+        __game.action('skill', true, { move: mv, x: 0, z: 0 }); const type = a.skillType, t = a.skillT; for (let i = 0; i < 70; i++) __game.step(1 / 60);
+        const ev = S.L.events.find(e => e.type === 'skill'); r.moves[mv] = { type, t: +t.toFixed(2), ok: ev && ev.ok, owner: __game.ball.owner ? __game.ball.owner.team : null }; }
+      return r;
+    });
+    check('gestos_8_direcciones', g8.power.kind === 'power' && g8.power.v > g8.normal.v && g8.trivela.kind === 'trivela' && g8.wall.back && Math.abs(g8.sw.to) > 8 && g8.sw.maxY > 2 && g8.heel.to && g8.heel.anim
+      && ['rainbow', 'fake', 'roulette', 'elastico', 'nutmeg'].every((t, i) => g8.moves[['up', 'down', 'side', 'dup', 'ddown'][i]].type === t), g8);
     check('sin_errores_js', errors.length === 0, { errors: errors.slice(0, 3) });
   } catch (e) { console.error(e); failed++; }
   finally { if (browser) await browser.close(); server.kill(); }

@@ -110,6 +110,7 @@ function refreshMarket() {
 
 export const My = {
   get coins() { return load().coins; },
+  addCoins(n) { const s = load(); s.coins += Math.max(0, Math.round(n) || 0); save(); return s.coins; },
   get data() { return load(); },
   club() {
     const s = load(), light = /^#f/i.test(s.c1);

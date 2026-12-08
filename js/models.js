@@ -371,8 +371,17 @@ export function animate(p, t, dt = 1 / 60) {
     fr.rotation.y = -1.0; fr.rotation.z = 0.15; al.rotation.x = -0.6; ar.rotation.x = 0.3; pv.rotation.y = -0.25 * Math.sin(k * Math.PI);
     kl.rotation.z = -0.25; hl.rotation.z = 0.1; b.position.y = -0.03;
   }
+  if (p.heelT > 0) {                       // pase de tacón: la pierna golpea hacia atrás con el talón
+    const k = Math.sin((1 - p.heelT / 0.4) * Math.PI);
+    hr.rotation.z = -0.55 * k; kr.rotation.z = -1.2 * k; fr.rotation.z = 0.3 * k; sn.rotation.z = 0.08 * k; al.rotation.x = -0.4; ar.rotation.x = 0.4;
+  }
+  if (p.blockT > 0 && !(p.skillT > 0)) {   // se tira a tapar el tiro que no llega: pierna estirada y cuerpo de lado
+    const k = Math.sin((1 - p.blockT / 0.4) * Math.PI);
+    hl.rotation.z = 0.9 * k; kl.rotation.z = -0.1; hr.rotation.z = -0.2 * k; kr.rotation.z = -0.8 * k; b.position.y -= 0.12 * k;
+    sn.rotation.z += 0.2 * k; al.rotation.z = ar.rotation.z = 0.9 * k;
+  }
   if (p.skillT > 0) {                       // regates: bicicleta, croqueta, cola de vaca/arrastre, autopase
-    const k = 1 - p.skillT / 0.5, sd = p.skillDir || 1, ty = p.skillType || 'step';
+    const k = clampN(1 - p.skillT / (p.skillDur || 0.5), 0, 1), sd = p.skillDir || 1, ty = p.skillType || 'step';
     const leg = sd > 0 ? hr : hl, knee = sd > 0 ? kr : kl, ft = sd > 0 ? fr : fl, other = sd > 0 ? hl : hr;
     if (ty === 'step') {                    // bicicleta: la pierna rodea el balón por encima
       leg.rotation.x = sd * 0.8 * Math.sin(k * Math.PI * 2); leg.rotation.z = 0.45 * Math.sin(k * Math.PI); knee.rotation.z = -0.8;
@@ -383,6 +392,24 @@ export function animate(p, t, dt = 1 / 60) {
     } else if (ty === 'drag') {             // arrastre: suela sobre el balón y giro de cadera
       leg.rotation.z = 0.5 - k * 0.9; knee.rotation.z = -0.4 - k * 0.6; ft.rotation.z = 0.5; other.rotation.z = -0.1;
       pv.rotation.y = sd * 0.9 * ease(k); u.rotation.y = sd * 0.3; sn.rotation.z = 0.12;
+    } else if (ty === 'roulette') {         // ruleta: pisa con un pie, gira de espaldas 360º y la arrastra con el otro
+      b.rotation.y = sd * Math.PI * 2 * ease(k); leg.rotation.z = 0.55 * Math.sin(k * Math.PI * 2); ft.rotation.z = 0.5;
+      other.rotation.z = 0.4 * Math.sin(Math.max(0, k - 0.5) * Math.PI * 2); knee.rotation.z = -0.5; b.position.y -= 0.05; sn.rotation.z = -0.1;
+    } else if (ty === 'elastico') {         // elástica: el exterior empuja fuera y el interior la trae de vuelta, sin soltarla
+      const w = k < 0.45 ? k / 0.45 : 1 - (k - 0.45) / 0.55;
+      leg.rotation.x = -sd * 0.7 * w + sd * 0.5 * Math.max(0, k - 0.45); ft.rotation.y = sd * (k < 0.45 ? 0.7 : -0.7);
+      knee.rotation.z = -0.35; u.rotation.y = -sd * 0.35 * w; pv.rotation.y = sd * 0.3 * (1 - w); b.rotation.x = -sd * 0.15 * w;
+    } else if (ty === 'rainbow') {          // sombrero: pisa, la sube por la espalda con el talón de un pie y la pasa por encima
+      const up = Math.sin(Math.min(1, k * 1.6) * Math.PI);
+      hr.rotation.z = -0.4 * up; kr.rotation.z = -1.9 * up; fr.rotation.z = -0.6 * up; hl.rotation.z = 0.25 * up;
+      kl.rotation.z = -0.6 * up; b.position.y += 0.1 * up; sn.rotation.z = 0.15 * up; u.rotation.z = 0.1 * up;
+    } else if (ty === 'nutmeg') {           // caño: toque corto con el interior entre las piernas del rival y arranca
+      leg.rotation.x = sd * 0.5 * Math.sin(k * Math.PI); leg.rotation.z = 0.5 * Math.sin(k * Math.PI); ft.rotation.y = -sd * 0.8;
+      knee.rotation.z = -0.4; sn.rotation.z = -0.22; u.rotation.z = -0.12;
+    } else if (ty === 'fake') {             // amago de tiro: arma la pierna como para chutar y la pasa por encima
+      const w = Math.sin(Math.min(1, k * 1.4) * Math.PI);
+      hr.rotation.z = -1.0 * w + 0.5 * Math.max(0, k - 0.5); kr.rotation.z = -1.6 * w; fr.rotation.z = -0.5 * w; hl.rotation.z = 0.15;
+      kl.rotation.z = -0.4 * w; al.rotation.z = -0.4 * w; ar.rotation.z = 0.7 * w; pv.rotation.y = 0.35 * w - sd * 0.4 * Math.max(0, k - 0.5);
     } else {                                // autopase: toque largo y arrancada
       leg.rotation.z = 0.9 * Math.sin(k * Math.PI); knee.rotation.z = -0.3; sn.rotation.z = -0.3; u.rotation.z = -0.15;
     }

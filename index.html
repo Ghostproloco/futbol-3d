@@ -43,8 +43,7 @@
       <div class="hero-copy"><span class="eyebrow"><i></i> MATCHDAY / TEMPORADA 26–27</span><h1>EL PARTIDO<br>ES <em>TUYO.</em></h1>
         <p>Encuentra el espacio. Crea la jugada.<br>Haz que cada toque cuente.</p>
         <div class="playrow"><button id="t-quick" class="playnow">Jugar partido <span class="arrow-icon" aria-hidden="true"></span></button>
-          <button id="t-league" class="playalt"><b>▤ Liga</b><small>7 jornadas</small></button>
-          <button id="t-cup" class="playalt"><b>🏆 Copa</b><small>con penaltis</small></button></div>
+          <button id="t-modes" class="playalt"><b>🏆 Modos de juego</b><small>Liga · Copa · Campeones · Eventos</small></button></div>
         <div class="hero-meta"><b>96</b> clubes <span></span><b>5</b> ligas <span></span><b>11v11</b></div>
       </div>
       <div class="hero-art" aria-hidden="true"><div class="orbit"></div><span class="outline-year">26</span><span class="art-label">PASIÓN POR EL JUEGO.</span></div>
@@ -117,8 +116,23 @@
   </div>
 </div>
 
+<div id="modesm" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Modos de juego</div><div></div></header>
+  <div class="modehub">
+    <button class="hubcard" id="t-league"><span>▤</span><b>Liga</b><small>8 equipos de tu liga · 7 jornadas con tabla</small><i id="hs-league"></i></button>
+    <button class="hubcard" id="t-cup"><span>🏆</span><b>Copa</b><small>Eliminatorias · empate = penaltis</small><i id="hs-cup"></i></button>
+    <button class="hubcard gold" id="t-champ"><span>★</span><b>Copa de Campeones</b><small>Los 16 mejores de 5 ligas · grupos y eliminatorias</small><i id="hs-champ"></i></button>
+    <button class="hubcard ev" id="t-events"><span>⚑</span><b>Eventos</b><small>Retos con premio, nuevos cada semana</small><i id="hs-events"></i></button>
+  </div>
+</div>
+
+<div id="evm" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="modesm">‹</button><div class="logo sm">Eventos</div><div></div></header>
+  <div class="card" id="evview"></div>
+</div>
+
 <div id="compm" class="screen menu2 hide">
-  <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm" id="comp-title">Liga</div><div></div></header>
+  <header class="topbar"><button class="back" data-go="modesm">‹</button><div class="logo sm" id="comp-title">Liga</div><div></div></header>
   <div class="card" id="compview"></div>
 </div>
 
@@ -133,7 +147,13 @@
     <div class="setrow"><span>Calidad gráfica</span><button id="o-q" class="tog on"></button></div>
     <div class="setrow"><span>Vibración (Android; el iPhone no la permite en la web)</span><button id="o-vib" class="tog"></button></div>
     <p class="help">Controles: PASE (toque corto, mantener = largo) · AL HUECO · TIRO (mantener para cargar) · SPRINT (mantener; toque con balón = regate).
-    En defensa: CAMBIO, ENTRADA y PRESIÓN. Cambios desde la pausa. Teclado: flechas o WASD · J pase/cambio · K tiro/entrada · L hueco/presión · I centro/contener · Shift sprint. Al soltar J, K o L con Q pulsada = vaselina/bombeado, con F = raso, con E = rosca.<br>Tiros y pases especiales en el móvil: desliza el dedo al soltar el botón (TIRO ↑ vaselina, ↓ raso, ↔ rosca · PASE ↑ bombeado, ↓ raso fuerte · AL HUECO ↑ por arriba). Regate: desliza rápido por el campo.</p>
+    En defensa: CAMBIO, ENTRADA y PRESIÓN. Cambios desde la pausa. Teclado: flechas o WASD · J pase/cambio · K tiro/entrada · L hueco/presión · I centro/contener · Shift sprint. Al soltar J, K, L o un toque de Shift: Q = arriba, F = abajo, E = lado, R = diagonal arriba, V = diagonal abajo.<br>
+<b>Arrastra el botón al soltarlo</b> (↑ arriba, ↓ abajo, ↔ lado, ↗ diagonal arriba, ↘ diagonal abajo):<br>
+· TIRO: ↑ vaselina · ↓ raso · ↔ rosca · ↗ trallazo · ↘ trivela<br>
+· PASE: ↑ bombeado · ↓ raso fuerte · ↔ pared (te la devuelve) · ↗ cambio de juego · ↘ de tacón<br>
+· AL HUECO: ↑ por arriba · ↓ raso fuerte<br>
+· SPRINT: ↑ sombrero · ↓ amago de tiro · ↔ ruleta · ↗ elástica · ↘ caño (sombrero y caño, con el rival delante y cerca)<br>
+Regate rápido: desliza por el campo o toca SPRINT.</p>
   </div>
 </div>
 

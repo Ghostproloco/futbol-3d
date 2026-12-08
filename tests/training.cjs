@@ -6,6 +6,8 @@
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
+const { SEEDED } = require('../tools/decisiones.cjs');
+const SEED = +(process.env.SEED || 1);   // azar con semilla: el resultado no depende de la suerte de cada ejecución
 const PORT = 8783;
 (async () => {
   const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: path.join(__dirname, '..'), stdio: 'ignore' });
@@ -28,6 +30,7 @@ const PORT = 8783;
         players: L.teams[0].length + L.teams[1].length, clock: +(G.t.clock - c0).toFixed(2), score: getComputedStyle(document.getElementById('score')).display }; });
     check('empieza_con_motor', st.state === 'play' && st.bar && st.hud && st.players === 3 && st.clock === 0 && st.score === 'none', st);
 
+    await page.evaluate(() => __game.lab.hold(true)); await page.evaluate(SEEDED(SEED));
     const res = await page.evaluate(async () => {
       const G = __game, L = G.lab, d = () => G.t.flip, W = (ax, z) => ({ x: ax * d(), z });
       const run = s => { for (let i = 0; i < Math.round(s * 60); i++) G.step(1 / 60); };
