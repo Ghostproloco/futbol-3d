@@ -1,3 +1,4 @@
+import {SPECIAL_CARDS} from './special-cards.js';
 // Club and squad data. REAL_ON selects the named squads in real.js; appearance.js supplies stable visual IDs.
 
 // [nombre, corto, media, color1, color2, pantalón, medias, dibujo, [2ª: color1, color2, pantalón, medias, dibujo], portero, nacionalidad base]
@@ -207,7 +208,8 @@ export function squad(ci) {
   cache.set(ci, list);
   return list;
 }
-export const card = (id) => ({ ...squad(Math.floor(id / 100))[id % 100] });
+export const card = (id) => ({ ...(SPECIAL_CARDS[id] || squad(Math.floor(id / 100))[id % 100]) });
+export const cardClub = p => p.historicalClub || CLUBS[p.club];
 export const teamOvr = (sq) => Math.round(sq.slice(0, 11).reduce((a, p) => a + p.ovr, 0) / 11);
 export function lineRatings(sq) {
   const avg = (ids) => Math.round(ids.reduce((a, i) => a + sq[i].ovr, 0) / ids.length);

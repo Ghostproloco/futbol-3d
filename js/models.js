@@ -81,6 +81,7 @@ function kitTexture(kit, num, gk) {
   if (pat === 'stripes') for (let x = 0; x < W; x += 32) g.fillRect(x + 9, 0, 14, H);
   else if (pat === 'hoops') for (let y = 8; y < H; y += 30) g.fillRect(0, y, W, 13);
   else if (pat === 'halves') g.fillRect(64, 0, 128, H);
+  else if (pat === 'centre') for(const cx of [W/4,W*3/4])g.fillRect(cx-24,0,48,H);
   else if (pat === 'band') g.fillRect(0, 46, W, 22);
   else if (pat === 'sash') for (const cx of [64, 192]) { g.beginPath(); g.moveTo(cx - 70, 0); g.lineTo(cx - 40, 0); g.lineTo(cx + 70, H); g.lineTo(cx + 40, H); g.fill(); }
   g.fillStyle = c2; g.fillRect(0, 0, W, 6); g.fillRect(0, H - 5, W, 5);
@@ -185,7 +186,7 @@ export function buildPlayer(info) {
   add(G.ear, skin, -0.005, 0, -0.103, head); add(G.ear, skin, -0.005, 0, 0.103, head);
   // ojos, cejas y boca van pintados en la cara (faceMaterial)
   // pelo
-  const hs = Math.max(0, Math.min(15, info.hair ?? 0));
+  const hs = Math.max(0, Math.min(16, info.hair ?? 0));
   const cap = (geo, y = 0.045, material = hair) => { const o = add(geo, material, -0.022, y + 0.006, 0, head); o.rotation.z = 0.42; return o; };   // inclinado atrás: deja ver la frente y las cejas
   if (hs === 0) cap(G.hairShort);
   if (hs === 1) cap(G.hairBuzz, 0.04);
@@ -216,6 +217,13 @@ export function buildPlayer(info) {
   if (hs === 15) {
     cap(G.hairShort,.008);const tail=add(G.hairLong,hair,-.075,-.025,0,head);tail.scale.set(.7,.75,.9);tail.rotation.y=Math.PI/2;
     add(G.quiff,hair,.075,.025,0,head).scale.set(.65,.5,1.3);
+  }
+
+  // Messi's 2012 medium brown cut: swept fringe, covered sides and short nape.
+  if(hs===16){
+    cap(G.hairShort,.008).scale.set(1.02,1.08,1.06);
+    const fringe=add(G.quiff,hair,.065,.065,-.02,head);fringe.scale.set(.95,.55,1.2);fringe.rotation.x=.25;
+    const nape=add(G.hairLong,hair,-.075,-.025,0,head);nape.rotation.y=Math.PI/2;nape.scale.set(.72,.45,.85);
   }
 
   // barba

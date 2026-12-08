@@ -1,14 +1,15 @@
+import {isSpecialCardId,SPECIAL_CARD_COUNT} from './special-cards.js';
 // The working save stays compatible with existing game modules. Account backups are kept separately.
 export const PROGRESS_KEYS=Object.freeze(['gl_my','gl_comp2','gl_career','gl_ach','gl_events','gl_tut_done']);
 export const MAX_SAVE_BYTES=400000;
 export const ACTIVE_KEY='gl_cloud_active';
-const validId=n=>Number.isInteger(n)&&n>=0&&Math.floor(n/100)<96&&n%100<18;
+const validId=n=>Number.isInteger(n)&&(isSpecialCardId(n)||(n>=0&&Math.floor(n/100)<96&&n%100<18));
 export function validateSnapshot(input) {
  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!PROGRESS_KEYS.includes(k)))throw Error('invalid-save');
  const s=JSON.stringify(input);if(new TextEncoder().encode(s).length>MAX_SAVE_BYTES)throw Error('save-too-large');
  let count=0;function walk(o,depth=0){if(++count>70000||depth>32)throw Error('invalid-save');if(typeof o==='number'&&!Number.isFinite(o))throw Error('invalid-save');if(o&&typeof o==='object')for(const k of Object.keys(o)){if(['__proto__','constructor','prototype'].includes(k))throw Error('invalid-save');walk(o[k],depth+1);}}
  walk(input);
- if(input.gl_my){const m=input.gl_my;if(m.gems!==undefined&&(!Number.isSafeInteger(m.gems)||m.gems<0))throw Error('invalid-save');if(!Number.isSafeInteger(m.coins)||m.coins<0||!Array.isArray(m.cards)||m.cards.length<11||m.cards.length>1728||!m.cards.every(validId)||!Array.isArray(m.xi)||m.xi.length!==11||!m.xi.every(id=>m.cards.includes(id)))throw Error('invalid-save');}
+ if(input.gl_my){const m=input.gl_my;if(m.gems!==undefined&&(!Number.isSafeInteger(m.gems)||m.gems<0))throw Error('invalid-save');if(!Number.isSafeInteger(m.coins)||m.coins<0||!Array.isArray(m.cards)||m.cards.length<11||m.cards.length>1728+SPECIAL_CARD_COUNT||!m.cards.every(validId)||!Array.isArray(m.xi)||m.xi.length!==11||!m.xi.every(id=>m.cards.includes(id)))throw Error('invalid-save');}
  for(const k of ['gl_comp2','gl_career','gl_ach','gl_events'])if(input[k]!=null&&(typeof input[k]!=='object'||Array.isArray(input[k])))throw Error('invalid-save');
  if(input.gl_tut_done!=null&&input.gl_tut_done!=='1')throw Error('invalid-save');
  return JSON.parse(s);

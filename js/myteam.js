@@ -1,8 +1,9 @@
+import {redeemPromo} from './promo-codes.js';
 import {START_GEMS,TRAINING_MAX,GEM_OFFERS,migrateWallet,trainingCost,trainingLimit,trainPlayer,exchangeGems,matchGems} from './economy.js';
 import {money} from './ui-art.js';
 import {writeProgress} from './progress-store.js';
 // Mi Equipo: plantilla propia con monedas, sobres, mercado y once titular (se guarda en este móvil).
-import { CLUBS, POS, ALL_IDS, card, crestURL } from './data.js';
+import { CLUBS, POS, ALL_IDS, card, cardClub, crestURL } from './data.js';
 import { fillFaces, faceKey } from './portrait.js';
 import { FORMS, FORM_NAMES, fit } from './formations.js';
 import { pitchHTML, miniCard } from './lineup.js';
@@ -37,6 +38,7 @@ function fresh() {
 // partidas guardadas de antes de estas funciones: se completan sin perder nada
 function upgrade(s) {
   migrateWallet(s);
+  if(!s.redeemedCodes||typeof s.redeemedCodes!=='object'||Array.isArray(s.redeemedCodes))s.redeemedCodes={};
   if (!s.form || !FORMS[s.form]) s.form = '4-4-2';
   if (!s.up) s.up = {}; if (!s.div) s.div = 10; if (!s.best) s.best = s.div;
   if (!s.season) s.season = { p: 0, pts: 0, w: 0, d: 0, l: 0 };
@@ -52,8 +54,8 @@ export function chemistry(s) {
   const F = FORMS[s.form] || FORMS['4-4-2'], xi = s.xi.map(id => card(id));
   const per = xi.map((p, i) => {
     let c = fit(p.pos, F.pos[i]) === 2 ? 1 : fit(p.pos, F.pos[i]) === 1 ? 0.5 : 0;
-    const sameClub = xi.filter((q, j) => j !== i && q.club === p.club).length;
-    const sameLeague = xi.filter((q, j) => j !== i && CLUBS[q.club].league === CLUBS[p.club].league).length;
+    const sameClub = xi.filter((q, j) => j !== i && (q.clubKey||q.club)===(p.clubKey||p.club)).length;
+    const sameLeague = xi.filter((q, j) => j !== i && cardClub(q).league === cardClub(p).league).length;
     c += sameClub >= 2 ? 1 : sameClub === 1 ? 0.5 : 0;
     c += sameLeague >= 4 ? 1 : sameLeague >= 2 ? 0.5 : 0;
     return Math.round(c * 2) / 2;
@@ -64,7 +66,7 @@ export function chemistry(s) {
 export const UP_MAX=TRAINING_MAX;
 export const upCost=(id,lv)=>trainingCost(card(id).ovr,lv);
 const STATS = ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk'];
-function withUp(p, n) { if (!n) return p; const q = { ...p, ovr: Math.min(99, p.ovr + n), up: n }; for (const k of STATS) q[k] = Math.min(99, p[k] + n); return q; }
+function withUp(p, n) { if (!n || p.ovr>=99) return p; const q = { ...p, ovr: Math.min(99, p.ovr + n), up: n }; for (const k of STATS) q[k] = Math.min(99, p[k] + n); return q; }
 export const cardOf = id => withUp(card(id), (load().up || {})[id] || 0);
 // ---------- Objetivos del día: 3 por día, iguales para todo el día (dependen de la fecha) ----------
 const OBJ = [
@@ -114,6 +116,14 @@ function refreshMarket() {
 export const My = {
   get coins() { return load().coins; },
   get gems(){return load().gems;},
+  async redeemCode(code){
+    const run=()=>{
+      let current=load();try{const disk=JSON.parse(localStorage.getItem(KEY)||'null');if(disk&&Array.isArray(disk.cards))current=upgrade(disk);}catch(_){}
+      const result=redeemPromo(current,code);if(!result.ok){S=current;return result;}
+      try{writeProgress(KEY,result.next);S=result.next;const {next,...reward}=result;return reward;}catch(_){return {ok:false,reason:'storage'};}
+    };
+    return typeof navigator!=='undefined'&&navigator.locks? navigator.locks.request('golazo-promo-'+(localStorage.getItem('gl_cloud_active')||'guest'),run):run();
+  },
   exchangeGems(id){const next=structuredClone(load());if(!exchangeGems(next,id))return false;try{writeProgress(KEY,next);S=next;return true;}catch(_){return false;}},
   addCoins(n) { const s = load(); s.coins += Math.max(0, Math.round(n) || 0); save(); return s.coins; },
   get data() { return load(); },
@@ -229,15 +239,15 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function cardHTML(p, extra = '') {
   const stats = p.pos === 'POR' ? [['POR', p.gk], ['REF', p.def], ['VEL', p.pac], ['PAS', p.pas]] : [['VEL', p.pac], ['TIR', p.sho], ['PAS', p.pas], ['REG', p.dri], ['DEF', p.def], ['FIS', p.sta]];
-  return `<div class="pc ${tier(p.ovr)}"><div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(CLUBS[p.club], 32)}" alt=""></div>
+  return `<div class="pc ${tier(p.ovr)}${p.special?' historic':''}"><div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt=""></div>
     <img class="face" data-face="${faceKey(p)}" alt="">
-    <div class="pn">${esc(p.name)}</div>
+    <div class="pn">${esc(p.name)}</div>${p.edition?`<div class="edition">${esc(p.edition)}</div>`:''}
     <div class="ps">${stats.map(([k, v]) => `<span><b>${v}</b> ${k}</span>`).join('')}</div>${extra}</div>`;
 }
 const byKey = k => card(+k.split(':')[0]);
 export const faces = root => fillFaces(root, byKey);
 
-let trainId=null,notice='',trainLock=0;
+let trainId=null,notice='',trainLock=0,codeDraft='',redeeming=false,lastRedemption=null;
 let view = 'club', selSlot = null, selId = null, onPlay = null, onChange = null;
 export function openMy(play, change, tab) {
   onPlay = play; onChange = change; if (tab) view = tab;
@@ -256,7 +266,7 @@ function academyHTML(s){
   const base=card(trainId),p=cardOf(trainId),lv=s.up[trainId]||0,max=trainingLimit(base.ovr),cost=upCost(trainId,lv),full=lv>=max,missing=Math.max(0,cost-s.gems);
   const stats=p.pos==='POR'?[['Portería','gk'],['Reflejos','def'],['Velocidad','pac'],['Pase','pas']]:[['Velocidad','pac'],['Tiro','sho'],['Pase','pas'],['Regate','dri'],['Defensa','def'],['Físico','sta']];
   return `<div class="academy-header"><div><small class="overline">CENTRO DE RENDIMIENTO</small><h2>El talento se entrena.</h2><p>Elige un jugador. Cada sesión añade +1 al overall y a sus atributos, hasta +5 y un máximo de 99.</p></div><button class="mini gem-link" data-view="wallet">Conseguir gemas →</button></div>
-   <div class="academy-layout"><div class="academy-roster"><h3>Tu plantilla <span>${s.cards.length}</span></h3>${s.cards.map(id=>{const c=cardOf(id);return `<button class="academy-option${id===trainId?' selected':''}" data-train-player="${id}" aria-pressed="${id===trainId}"><img data-face="${faceKey(c)}" alt=""><span><b>${esc(c.name)}</b><small>${c.pos} · ${esc(CLUBS[c.club].short)}</small></span><strong>${c.ovr}</strong></button>`;}).join('')}</div>
+   <div class="academy-layout"><div class="academy-roster"><h3>Tu plantilla <span>${s.cards.length}</span></h3>${s.cards.map(id=>{const c=cardOf(id);return `<button class="academy-option${id===trainId?' selected':''}" data-train-player="${id}" aria-pressed="${id===trainId}"><img data-face="${faceKey(c)}" alt=""><span><b>${esc(c.name)}</b><small>${c.pos} · ${esc(cardClub(c).short)}</small></span><strong>${c.ovr}</strong></button>`;}).join('')}</div>
     <div class="academy-stage">${cardHTML(p)}<div class="training-level"><small>DESARROLLO ${lv}/${max}</small><div>${Array.from({length:TRAINING_MAX},(_,i)=>`<i class="${i<lv?'complete':i>=max?'capped':''}"></i>`).join('')}</div></div></div>
     <div class="training-panel"><small class="overline">SESIÓN INDIVIDUAL</small><div class="overall-change"><div><small>OVR ACTUAL</small><b>${p.ovr}</b></div><span>→</span><div class="next"><small>${full?'MÁXIMO':'TRAS ENTRENAR'}</small><b>${full?p.ovr:p.ovr+1}</b></div></div>
      <div class="training-stats">${stats.map(([name,key])=>`<div><span>${name}</span><b>${p[key]} <em>${full?'MAX':'→ '+Math.min(99,p[key]+1)}</em></b><i><i style="width:${p[key]}%"></i></i></div>`).join('')}</div>
@@ -265,6 +275,14 @@ function academyHTML(s){
      <p class="training-help">${full?'Este jugador ha alcanzado su límite de desarrollo.':missing?'Te faltan '+missing+' gemas. Gánalas en la liga o canjea monedas.':'La sesión consume '+cost+' gemas. Tus monedas se conservan.'}</p>
      <p class="training-notice" role="status" aria-live="polite">${esc(notice)}</p>
     </div></div>`;
+}
+function codesHTML(s){
+ const errors={empty:'Escribe un código para canjearlo.',invalid:'Ese código no existe o ya no está disponible.',used:'Ya has canjeado este código en esta partida.',storage:'No se pudo guardar. No se ha cobrado el código; vuelve a intentarlo.'};
+ const reward=lastRedemption?.ok?lastRedemption:null;
+ return `<section class="redeem-hero"><div><small class="overline">REGALOS PARA TU CLUB</small><h2>Un código. Una nueva estrella.</h2><p>Canjea los códigos que publiquemos para conseguir jugadores, monedas o gemas.</p></div><img src="assets/ui/player-pack.webp" alt="" width="100" height="150"></section>
+ <form id="redeem-form" class="redeem-form"><label for="redeem-code">Tu código</label><div><input id="redeem-code" name="code" value="${esc(codeDraft)}" maxlength="40" placeholder="Introduce el código" autocomplete="off" autocapitalize="characters" spellcheck="false" required aria-describedby="redeem-status"><button class="cta gem-cta" type="submit" ${redeeming?'disabled':''}>${redeeming?'Guardando…':'Canjear regalo'}</button></div><p id="redeem-status" role="status" aria-live="polite">${lastRedemption&&!lastRedemption.ok?errors[lastRedemption.reason]||errors.invalid:reward?'¡Recompensa guardada en tu club!':''}</p></form>
+ ${reward?`<section class="redeem-result"><small class="overline">${esc(reward.title)}</small><div class="redeem-cards">${reward.players.map(id=>cardHTML(cardOf(id))).join('')}</div><div class="redeem-money">${reward.coins?money(reward.coins):''}${reward.gems?money(reward.gems,'gem'):''}</div><button class="mini" data-view="xi">Ver mi plantilla →</button></section>`:''}
+ <section class="redeem-history"><h3>Tus códigos canjeados</h3>${Object.values(s.redeemedCodes).length?Object.values(s.redeemedCodes).map(r=>`<div><b>${esc(r.title)}</b><span>✓ Canjeado</span></div>`).join(''):'<p>Aún no has canjeado ningún regalo.</p>'}</section><p class="help">Cada código se canjea una vez por partida guardada. Los jugadores llegan a tu plantilla; tú eliges el once. Las gemas también se llaman diamantes.</p>`;
 }
 function walletHTML(s){return `<div class="wallet-hero"><div><small class="overline">TU CLUB, TU PROGRESO</small><h2>Un equipo que crece contigo.</h2><p>Monedas para fichajes y sobres. Gemas para entrenar a tus jugadores.</p><div class="wallet-totals">${money(s.coins)}${money(s.gems,'gem')}</div></div><img src="assets/ui/gem.webp" alt="" width="150" height="150"></div>
  <div class="gem-earn"><b>Gana gemas en la liga de Mi Equipo</b><span>Victoria <strong>+12</strong></span><span>Empate <strong>+7</strong></span><span>Derrota <strong>+4</strong></span><small>+3 por objetivo diario · +15 por ascenso · +20 por ganar la División 1</small></div>
@@ -302,6 +320,7 @@ function render() {
       ${pitch}
       <aside class="subs"><h4>SUPLENTES <small>${rest.length}</small></h4><div class="subsgrid">${rest.map(id => miniCard(cardOf(id), { lv: up[id] || 0, sel: id === selId })).join('')}</div></aside></div>`;
   } else if(view==='training'){v.innerHTML=academyHTML(s);
+  } else if(view==='codes'){v.innerHTML=codesHTML(s);
   } else if(view==='wallet'){v.innerHTML=walletHTML(s);
   } else if (view === 'packs') {
     v.innerHTML = `<div class="packs">${PACKS.map(p => `<button class="pack ${p.cls}" data-pack="${p.id}" ${s.coins < p.price ? 'disabled' : ''}>
@@ -330,6 +349,14 @@ function openPackAnim(id) {
 
 function bind() {
   $('mytabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; view=b.dataset.v;notice='';selSlot = null; selId = null; render(); });
+  $('myview').addEventListener('input',e=>{if(e.target.id==='redeem-code')codeDraft=e.target.value;});
+  $('myview').addEventListener('submit',async e=>{
+    if(e.target.id!=='redeem-form')return;e.preventDefault();if(redeeming)return;
+    codeDraft=$('redeem-code').value;redeeming=true;render();
+    try{lastRedemption=await My.redeemCode(codeDraft);if(lastRedemption.ok){codeDraft='';onChange&&onChange();}}
+    catch(_){lastRedemption={ok:false,reason:'storage'};}
+    finally{redeeming=false;render();}
+  });
   $('club-gems').onclick=()=>{view='wallet';notice='';render();};
   $('myclose').onclick = () => { $('mym').classList.add('hide'); onChange && onChange(); };
   $('packclose').onclick = () => $('packo').classList.add('hide');
