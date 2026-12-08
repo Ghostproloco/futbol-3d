@@ -1,3 +1,4 @@
+import {setControlGuideContext} from './gesture-guide.js';
 import {actionIcon,money as walletMoney} from './ui-art.js';
 import {createPitchTexture} from './pitch.js';
 import {strikeDuration,strikeMotion,angleDelta,receivingVelocity} from './motion.js';
@@ -482,7 +483,9 @@ const SHOT_STYLE = { up: 'chip', down: 'low', side: 'finesse', dup: 'power', ddo
 // SPRINT arrastrado: regate especial según la dirección
 const SPRINT_MOVE = { up: 'rainbow', down: 'fake', side: 'roulette', dup: 'elastico', ddown: 'nutmeg' };
 // teclado, joystick y botones táctiles viven en input.js; aquí sólo se reciben las acciones
-setupControls({ action, pause: () => pauseGame(), active: () => state === 'play' || state === 'freeze', touch: () => Sound.init() });
+setupControls({ action, cancel:cancelControl, pause: () => pauseGame(), active: () => state === 'play' || state === 'freeze', touch: () => Sound.init() });
+
+function cancelControl(id){if(id==='b-pass'){passHeld=false;passPow=0;}if(id==='b-shoot'){shootHeld=false;shootPow=0;passHeld=false;passPow=0;}if(id==='b-long'){longHeld=false;input.press=false;}if(id==='b-cross')input.jockey=false;if(id==='b-sprint')input.sprintBtn=false;firstTime=null;}
 
 // style (gesto al soltar el botón o tecla modificadora): 'up' | 'down' | 'side' | null
 //  TIRO: arriba = vaselina, abajo = raso, lado = con rosca · PASE: arriba = bombeado, abajo = raso fuerte · AL HUECO: arriba = bombeado
@@ -2630,6 +2633,8 @@ function drawHUD() {
   $('sw').style.height = Math.round((ctrl ? ctrl.sta : 1) * 100) + '%';
   $('ppw').style.height = (passHeld ? passPow * 100 : 0) + '%';
   const att = ball.owner === ctrl, thr = att && setPiece === 'throw' && state === 'freeze';
+  const guideBall=new THREE.Vector3(ball.x,ball.y,ball.z).project(camera);
+  setControlGuideContext({attacking:att,incoming:!ball.owner&&ball.target===ctrl&&ball.last===ctrl?.team,restart:!!restart&&state==='freeze',throwing:thr,keeper:!!ctrl?.holdBall,passLong:passHeld&&passPow>=.42,ball:guideBall.z<1?{x:(guideBall.x+1)*innerWidth/2,y:(1-guideBall.y)*innerHeight/2}:null});
   setTxt('b-pass', thr ? 'SACAR' : att ? (passHeld&&passPow>=.42?'PASE LARGO':'PASE') : 'CAMBIO');
   setTxt('b-shoot', thr ? 'LARGO' : att ? 'TIRO' : 'ENTRADA');
   setTxt('b-long', att ? 'AL HUECO' : 'PRESIÓN');
@@ -2676,12 +2681,11 @@ function updateScore() {
 }
 
 // ---------- Flujo de pantallas ----------
-const SCREENS = ['achm', 'carm', 'sqvm', 'modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
+const SCREENS = ['achm', 'carm', 'sqvm', 'modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
 function go(id) {
   if (id === 'mym') { openMyTab('club'); return; }
   for (const s of SCREENS) $(s).classList.toggle('hide', s !== id);
   if (id === 'home') renderHome();
-  if (id === 'musm') renderMusic();
   if (id === 'setm') syncOpts();
   if (id === 'modesm') renderModes();
   if (id === 'carm') renderCareer();
@@ -2914,9 +2918,8 @@ function renderHome() {
   const st = starOfDay(), img = $('home-star');
   img.dataset.face = faceKey(st); $('home-star-name').textContent = st.name; $('home-star-pos').textContent = st.pos + ' · ' + CLUBS[st.club].short + ' · ' + st.ovr;
   faces($('t-squads'));
-  const n = Music.tracks.length, c = Music.current;
-  $('t-mus-sub').textContent = n ? (Music.playing && c ? '♪ ' + c.title : n + (n === 1 ? ' canción' : ' canciones')) : 'Añade tus canciones';
-  $('t-music').title = 'Mi música · ' + $('t-mus-sub').textContent;
+  $('t-music').title=Music.error||('Rise to Glory · '+(Music.enabled?'Silenciar':'Activar música'));
+  $('t-music').setAttribute('aria-label',$('t-music').title);$('t-music').setAttribute('aria-pressed',String(Music.enabled));$('t-music').dataset.muted=String(!Music.enabled);
 }
 let starPool = null;
 function starOfDay() {
@@ -3098,7 +3101,7 @@ $('evview').addEventListener('click', e => {
   selHome = +$('ev-club').value; selAway = Events.rival(ev, selHome); openPrem('evm');
 });
 $('h-set').onclick = () => go('setm');
-$('t-music').onclick = () => go('musm');
+$('t-music').onclick=()=>Music.toggle();
 $('t-train').onclick = () => { renderTrain(); go('trainm'); };
 $('trlist').addEventListener('click', e => { const b = e.target.closest('[data-dr]'); if (b) startTraining(+b.dataset.dr); });
 $('tr-again').onclick = () => { if (train) trainReset(); };
@@ -3211,7 +3214,8 @@ function syncOpts() {
   const T = (id, on, txt) => { $(id).textContent = txt; $(id).classList.toggle('on', on); };
   T('o-snd', Sound.on, Sound.on ? 'Sí' : 'No');
   T('o-voice', Sound.voice !== 'off', VOICES[Sound.voice]);
-  T('o-mus', Music.opts.vol > 0, Music.opts.vol > 0 ? 'Sí' : 'No');
+  T('o-mus',Music.enabled,Music.enabled?'Sí':'No');
+  $('o-musvol').value=Math.round(Music.opts.vol*100);$('o-mus-volume').textContent=Math.round(Music.opts.vol*100)+'%';
   T('o-musm', !!Music.opts.match, Music.opts.match ? 'Sí' : 'No');
   T('o-vib', vibOn, vibOn ? 'Sí' : 'No');
   T('o-q', true, QNAME[quality]);
@@ -3228,33 +3232,12 @@ $('o-q').onclick = () => { setQuality(QUALS[(QUALS.indexOf(quality) + 1) % QUALS
 $('o-lay').onclick = () => { $('setm').classList.add('hide'); openLayoutEditor(() => go('setm')); };
 setupLayout();
 $('o-vib').onclick = () => { vibOn = !vibOn; try { localStorage.setItem('gl_vib', vibOn ? '1' : '0'); } catch (_) {} buzz(30); syncOpts(); };
-$('o-mus').onclick = () => { Music.setOpt('vol', Music.opts.vol > 0 ? 0 : 0.8); syncOpts(); };
+$('o-mus').onclick=()=>{Music.toggle();syncOpts();};
+$('o-musvol').oninput=e=>{Music.start();Music.setOpt('vol',+e.target.value/100);syncOpts();};
 $('o-musm').onclick = () => { Music.setOpt('match', !Music.opts.match); syncOpts(); };
 
-// --- Mi música (canciones del propio usuario, guardadas sólo en el móvil) ---
-function renderMusic() {
-  const c = Music.current, list = Music.tracks;
-  $('mustable').innerHTML = list.length ? list.map(t => `<tr data-id="${esc(t.id)}" class="${c && c.id === t.id && Music.playing ? 'cur' : ''}">
-    <td>${c && c.id === t.id && Music.playing ? '♪' : ''}</td><td><b class="mt">${esc(t.title || 'Sin título')}</b><br><small class="ma">${esc(t.artist || 'Artista desconocido')}</small></td>
-    <td><button class="mini" data-a="ed" aria-label="Editar">✎</button> <button class="mini" data-a="sw" aria-label="Cambiar título y artista">⇄</button> <button class="mini" data-a="rm" aria-label="Quitar">✕</button></td></tr>`).join('')
-    : '<tr><td>Aún no hay canciones. Toca «+ Añadir canciones».</td></tr>';
-  if (!$('home').classList.contains('hide')) renderHome();
-}
-$('musfile').addEventListener('change', async e => { Music.start(); const n = await Music.add([...e.target.files]); e.target.value = ''; if (!n) flashMenu('No se pudo leer ese archivo'); });
-$('mus-next').onclick = () => { Music.start(); Music.next(); };
-$('mustable').addEventListener('click', e => {
-  const b = e.target.closest('[data-a]'); if (!b) return;
-  const id = b.closest('tr').dataset.id, t = Music.tracks.find(x => x.id === id); if (!t) return;
-  if (b.dataset.a === 'rm') Music.remove(id);
-  else if (b.dataset.a === 'sw') Music.swap(id);
-  else {
-    const title = prompt('Título de la canción', t.title); if (title === null) return;
-    const artist = prompt('Artista', t.artist); if (artist === null) return;
-    Music.edit(id, title.trim(), artist.trim());
-  }
-});
-function flashMenu(t) { const el = $('np'); el.querySelector('b').textContent = t; el.querySelector('i').textContent = ''; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 2500); }
-Music.init(() => { if (!$('musm').classList.contains('hide')) renderMusic(); renderHome(); }).catch(() => {});
+// Banda sonora original fija; solo se ajustan volumen, silencio y música en partido.
+Music.init(()=>{renderHome();if(!$('setm').classList.contains('hide'))syncOpts();}).catch(()=>{});
 // iOS sólo deja sonar audio tras un toque
 addEventListener('pointerdown', () => { if (state === 'menu') Music.start(); }, { once: false, passive: true });
 

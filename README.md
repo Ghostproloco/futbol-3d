@@ -3,7 +3,7 @@
 Juego de fútbol 3D para navegador, con 96 clubes, cinco ligas y un modo Mi Equipo.
 Se ejecuta con archivos estáticos y Three.js incluido en el repositorio; no requiere compilación ni CDN.
 
-![Menú Matchday](docs/screenshots/home-desktop.webp)
+![Menú ilustrado](docs/capturas/menu-guia/menu-movil.jpg)
 
 ## Apariencias
 
@@ -57,6 +57,14 @@ El receptor se acerca al punto alcanzable del pase y orienta el cuerpo hacia el 
 PRESIÓN acompaña al rival por el lado del balón e intenta una entrada de pie cuando hay contacto limpio posible. No garantiza el robo ni sustituye ENTRADA. Al salir el balón, se detiene el juego y el reloj: ambos equipos se recolocan antes de preparar el saque.
 
 Los cinco botones táctiles ofrecen las mismas acciones. Pausar o salir de la pestaña cancela las entradas mantenidas.
+
+## Menú, gestos y banda sonora
+
+Las tarjetas del menú llevan cuatro ilustraciones originales en WebP: túnel, partido, trofeo y entrenamiento. Al mantener un botón táctil aparece una guía junto al control, con flechas y el nombre de cada gesto. La opción elegida se ilumina al deslizar; soltar ejecuta la acción. PASE distingue toque raso y carga larga. La guía cambia en defensa, recepciones y saques para mostrar las acciones disponibles. Pausar o cancelar el contacto elimina tanto la guía como la acción pendiente.
+
+La banda sonora fija es **Rise to Glory**, aportada por el creador (3:12,84). Sustituye la pantalla de subir canciones. Empieza tras el primer toque, se repite en bucle y se pausa al ocultar la pestaña. El icono musical permite silenciar; Ajustes guarda el volumen y la opción de escucharla también durante el partido (desactivada por defecto). El MP3 se conserva sin recodificar. No requiere acceso a archivos del dispositivo.
+
+`npm run test:menu-guide` comprueba imágenes cargadas, reproducción real del MP3, silencio y volumen, gestos de pase/tiro/regate, cancelación, pausa, defensa y encuadre en tres tamaños. Pruebas en Chromium; pendiente iPhone físico y Safari.
 
 ## Comprobar
 

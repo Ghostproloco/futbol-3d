@@ -837,3 +837,13 @@ Las mejoras de Mi Equipo solo consumen gemas; la antigua API de mejora aplica es
 Reglas y límites en docs/GEMAS_Y_ENTRENAMIENTO.md. Pendiente iPhone físico y equilibrio económico jugando temporadas completas.
 
 Pruebas de esta entrega: 60 unitarias; navegador general; controles táctiles; cuenta/elección de partida; integración premium (migración, entrenar, recargar, bloquear sin gemas, canjear, recompensas, almacenamiento lleno, móvil y vertical). Sin errores JavaScript en las pruebas ejecutadas. Capturas de la interfaz en docs/capturas/premium.
+
+## 2026-12-08 — Menú ilustrado, guía de gestos y Rise to Glory
+
+Siete tarjetas con cuatro imágenes originales optimizadas (~130 KB en total). Guía flotante junto al botón mantenido, flechas SVG, selección iluminada y texto raso/largo según carga. Usa la misma tabla de gestos que el control. Contextos específicos para defensa, primera intención, balón parado y portero; no anuncia gestos que el motor no ejecuta ahí. Posición acotada a pantalla, priorizando no tapar el botón pulsado y evitando balón/otros controles cuando hay espacio. No se mueve persiguiendo el balón durante la pulsación.
+
+Cancelación de pointercancel, pérdida de captura y pausa sin ejecutar una acción al soltar después. Música fija Rise to Glory, archivo original del usuario sin recodificar, bucle tras gesto inicial, silencio en cabecera, volumen persistente en Ajustes y pausa al ocultar pestaña. Retirada pantalla de subida/selección de canciones; no se borran antiguas canciones personales de IndexedDB.
+
+Validación: 67 unitarias; navegador general; controles táctiles; integración de menú/MP3/gestos (844×390, 667×375 y 1280×720). Capturas en docs/capturas/menu-guia. No probado en iPhone físico ni Safari.
+
+La primera ejecución táctil bajo carga simultánea de tres navegadores midió menos tiempo de carga de tiro del esperado (0,33 de potencia); al repetirla aislada dio 0,52 y pasó sin cambiar código ni umbrales. El test usa 450 ms de reloj real y la potencia avanza con el tiempo simulado.

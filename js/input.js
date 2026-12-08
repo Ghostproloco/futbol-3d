@@ -9,17 +9,10 @@ const keys = {};
 const keyStyle = () => keys.KeyQ ? 'up' : keys.KeyF ? 'down' : keys.KeyE ? 'side' : keys.KeyR ? 'dup' : keys.KeyV ? 'ddown' : null;
 // gesto al soltar un botón: deslizar el dedo fuera del punto donde se pulsó (> 26 px)
 // 8 direcciones agrupadas en 5: up, down, side (izq./der.), dup (diagonal arriba), ddown (diagonal abajo)
-export const GESTURE = {
-  'b-shoot': { up: 'VASELINA', down: 'RASO', side: 'ROSCA', dup: 'TRALLAZO', ddown: 'TRIVELA' },
-  'b-pass': { up: 'BOMBEADO', down: 'RASO FUERTE', side: 'PARED', dup: 'CAMBIO DE JUEGO', ddown: 'TACÓN' },
-  'b-long': { up: 'HUECO POR ARRIBA', down: 'HUECO RASO FUERTE' },
-  'b-sprint': { up: 'SOMBRERO', down: 'AMAGO DE TIRO', side: 'RULETA', dup: 'ELÁSTICA', ddown: 'CAÑO' },
-};
-// Sin texto en pantalla: el gesto en curso se guarda y el partido lo dibuja como flecha en el campo
-function showGesture(el, g) {
-  input.gesture = g ? { btn: el.id, g } : null;
-  const lb = $('glbl'); if (lb) lb.hidden = true;
-}
+export {GESTURE} from './gesture-guide.js';
+import {showControlGuide,hideControlGuide} from './gesture-guide.js';
+const heldButtons=new Map();
+function showGesture(el,g){input.gesture=g?{btn:el.id,g}:null;showControlGuide(el,g);}
 // sector de 45º del gesto: arriba / abajo / lado / diagonal arriba / diagonal abajo (+ dirección en pantalla = mundo)
 const swipeStyle = (sx, sy, e) => {
   const dx = e.clientX - sx, dy = e.clientY - sy, m = Math.hypot(dx, dy); if (m < 26) return null;
@@ -66,13 +59,23 @@ export function setupControls(cb) {
   const joyEnd = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; jbase.classList.remove('on'); };
   joyEl.addEventListener('lostpointercapture', joyEnd);
   joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
-  const bindBtn = (id, down, up) => {
-    const el = $(id); let sx = 0, sy = 0, last = null;
-    el.addEventListener('pointerdown', e => { e.preventDefault(); cb.touch(); sx = e.clientX; sy = e.clientY; last = e; el.classList.add('down'); try { el.setPointerCapture(e.pointerId); } catch (_) {} down && down(); });
-    el.addEventListener('pointermove', e => { if (el.classList.contains('down')) { last = e; showGesture(el, swipeStyle(sx, sy, e)); } });
-    const end = e => { if (!el.classList.contains('down')) return; el.classList.remove('down'); showGesture(el, null); up && up(swipeStyle(sx, sy, e && e.clientX != null ? e : last)); };
-    el.addEventListener('lostpointercapture', end);
-    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  const bindBtn=(id,down,up)=>{
+    const el=$(id);let sx=0,sy=0,last=null,pointer=null;
+    function finish(e,cancel=false){
+      if(pointer===null||(e&&e.pointerId!==pointer))return;
+      pointer=null;heldButtons.delete(id);el.classList.remove('down');input.gesture=null;hideControlGuide(id);
+      if(cancel){cb.cancel?.(id);return;}
+      up&&up(swipeStyle(sx,sy,e&&e.clientX!=null?e:last));
+    }
+    el.addEventListener('pointerdown',e=>{
+      if(!cb.active()||pointer!==null)return;e.preventDefault();cb.touch();sx=e.clientX;sy=e.clientY;last=e;pointer=e.pointerId;
+      heldButtons.set(id,()=>finish(null,true));el.classList.add('down');try{el.setPointerCapture(e.pointerId);}catch(_){}
+      down&&down();showGesture(el,null);
+    });
+    el.addEventListener('pointermove',e=>{if(e.pointerId===pointer){last=e;showGesture(el,swipeStyle(sx,sy,e));}});
+    el.addEventListener('pointerup',e=>finish(e));
+    el.addEventListener('pointercancel',e=>finish(e,true));
+    el.addEventListener('lostpointercapture',e=>finish(e,true));
   };
   bindBtn('b-pass', () => cb.action('passDown'), g => cb.action('passUp', false, g));
   bindBtn('b-shoot', () => cb.action('shootDown'), g => cb.action('shootUp', false, g));
@@ -108,5 +111,7 @@ export function resetControls() {
   for (const k in keys) keys[k] = false;
   input.x = input.z = joy.x = joy.y = 0; input.press = input.sprint = input.sprintBtn = input.jockey = false; joy.id = null;
   if (knob) knob.style.transform = ''; if (jbase) jbase.classList.remove('on');
+  for(const cancel of [...heldButtons.values()])cancel();
+  input.gesture=null;hideControlGuide();
   document.querySelectorAll('.b.down').forEach(el => el.classList.remove('down'));
 }
