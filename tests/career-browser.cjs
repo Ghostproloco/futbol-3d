@@ -4,7 +4,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
 (async()=>{const sv=spawn('python3',['-m','http.server','8780','--bind','127.0.0.1'],{cwd:path.join(__dirname,'..'),stdio:'ignore'});await new Promise(r=>setTimeout(r,500));
 const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:844,height:390}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript(()=>{window.__noStrike=true;localStorage.removeItem('gl_career');});
-await p.goto('http://127.0.0.1:8780');await p.waitForFunction(()=>!!window.__game);
+await p.goto('http://127.0.0.1:8780');await p.waitForFunction(()=>!!window.__game);await p.evaluate(()=>document.getElementById('account-dialog')?.close());
 const shots=process.env.SHOTS, shot=async n=>{if(shots){await p.waitForTimeout(400);await p.screenshot({path:`docs/capturas/carrera/${n}.jpg`,quality:70});}};
 const R={};
 await p.click('#t-modes');await shot('0-modos');await p.click('#t-career');

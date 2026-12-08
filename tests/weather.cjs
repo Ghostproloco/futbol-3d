@@ -2,11 +2,11 @@
 const {chromium}=require('playwright');const {spawn}=require('child_process');const path=require('path');
 (async()=>{const sv=spawn('python3',['-m','http.server','8779','--bind','127.0.0.1'],{cwd:path.join(__dirname,'..'),stdio:'ignore'});await new Promise(r=>setTimeout(r,500));
 const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:844,height:390}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
-await p.goto('http://127.0.0.1:8779');await p.waitForFunction(()=>!!window.__game);
+await p.goto('http://127.0.0.1:8779');await p.waitForFunction(()=>!!window.__game);await p.evaluate(()=>document.getElementById('account-dialog')?.close());
 const shots=process.env.SHOTS;const res={};
 for(const w of ['dia','lluvia','noche']){
   await p.evaluate(w=>{localStorage.setItem('gl_clima',w);},w);
-  await p.reload();await p.waitForFunction(()=>!!window.__game);
+  await p.reload();await p.waitForFunction(()=>!!window.__game);await p.evaluate(()=>document.getElementById('account-dialog')?.close());
   await p.click('#t-quick');await p.click('#play');await p.click('#kickoff');await p.click('#intro');
   await p.evaluate(()=>{__game.step(2);});await p.waitForTimeout(600);
   // bote: suelta el balón desde 4 m con algo de avance y mide la altura del primer rebote
