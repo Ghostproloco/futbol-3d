@@ -1,6 +1,7 @@
 // Modelos de jugador low-poly con esqueleto completo: pelvis, columna (2 tramos), cuello, cabeza, hombros, codos,
 // muñecas, dedos (2 falanges + pulgar), caderas, rodillas, tobillos y punta del pie. Cada jugador tiene su propio
 // aspecto (piel, pelo, color de pelo, barba, altura y complexión). Animaciones procedurales por capas.
+import {legPose,STRIKE_FOLLOW} from './motion.js';
 import * as THREE from '../lib/three.module.min.js';
 
 const L = c => new THREE.MeshStandardMaterial({ color: c,roughness:0.92,metalness:0 });
@@ -254,7 +255,7 @@ export function buildPlayer(info) {
 }
 
 const ease = (k) => k * k * (3 - 2 * k);
-export const KICK_FOLLOW = 0.3, PASS_FOLLOW = 0.22;   // s de animación tras el contacto
+export const KICK_FOLLOW=STRIKE_FOLLOW.shot,PASS_FOLLOW=STRIKE_FOLLOW.pass;   // s de animación tras el contacto
 const LEG = 0.9;                                    // cadera al suelo (m) con escala 1
 // Radianes de fase por metro recorrido: pasos cortos y rápidos al andar, zancada larga al esprintar
 // (~2.6 pasos/s trotando a 4.5 m/s, ~4.5 pasos/s a 8.5 m/s). main.js avanza p.phase con esto.
@@ -380,30 +381,33 @@ export function animate(p, t, dt = 1 / 60) {
     hr.rotation.z = -1.0 * w; kr.rotation.z = -1.7 * w; fr.rotation.z = -0.55 * w; hl.rotation.z = 0.15; kl.rotation.z = -0.35 * w;
     al.rotation.z = -0.4 * w; al.rotation.x = -1.0 * w; ar.rotation.z = 0.7 * w; pv.rotation.y = 0.35 * w; sn.rotation.z = -0.1;
   }
-  const shotSwing = swing && p.strikeKind === 'shot';
-  if (p.kickT > 0 || shotSwing) {           // chut: armado (k 0→0,38), golpeo con el empeine (k=0,62, pierna vertical) y seguimiento (→1)
-    const k = shotSwing ? 0.38 * (p.strikeW0 || 0) + (0.62 - 0.38 * (p.strikeW0 || 0)) * swing : 0.62 + 0.38 * (1 - p.kickT / KICK_FOLLOW);
-    hr.rotation.z = k < 0.38 ? -1.0 * ease(k / 0.38) : -1.0 + 2.6 * ease((k - 0.38) / 0.62);
-    kr.rotation.z = k < 0.38 ? -1.7 * ease(k / 0.38) : -1.7 + 1.7 * ease(Math.min(1, (k - 0.38) / 0.3));
-    fr.rotation.z = -0.55; tr.rotation.z = -0.2; hl.rotation.z = 0.15; kl.rotation.z = -0.35; fl.rotation.z = 0.1; tl.rotation.z = 0;
-    al.rotation.z = -0.4; al.rotation.x = -1.0; ar.rotation.z = 0.7; ar.rotation.x = 0.4; el.rotation.z = er.rotation.z = 0.4;
-    pv.rotation.y = 0.35 - k * 0.7; u.rotation.y = -0.2 + k * 0.3; sn.rotation.z = k > 0.4 ? 0.12 : -0.1; b.position.y = -0.04;
-    b.rotation.x = 0; curl = 0.3;
-    const ks = p.kickStyle;                 // vaselina: cuerpo atrás y pie por debajo; rosca: interior y cadera abierta; raso: encima del balón
-    if (ks === 'chip') { sn.rotation.z += 0.25; u.rotation.z += 0.15; fr.rotation.z = -0.9; hr.rotation.z *= 0.75; }
-    else if (ks === 'finesse') { fr.rotation.y = -0.8; hr.rotation.x = 0.35; pv.rotation.y -= 0.3; u.rotation.y += 0.2; }
-    else if (ks === 'low') { sn.rotation.z -= 0.18; u.rotation.z -= 0.1; hr.rotation.z *= 0.85; }
-  }
-  if (swing && p.strikeKind === 'pass' && swing < 0.4) {   // pase: la pierna va atrás abriendo el interior del pie
-    const a = ease(swing / 0.4);
-    hr.rotation.z = -0.55 * a; kr.rotation.z = -0.7 * a; fr.rotation.y = -1.0 * a; fr.rotation.z = 0.15 * a; al.rotation.x = -0.6 * a; ar.rotation.x = 0.3 * a;
-    kl.rotation.z = -0.25 * a; hl.rotation.z = 0.1 * a; b.position.y = -0.03 * a;
-  }
-  if (p.passT > 0 || (swing && p.strikeKind === 'pass' && swing >= 0.4)) {   // pase con el interior: pierna hacia dentro, tobillo bloqueado
-    const k = p.passT > 0 ? 0.45 + 0.55 * (1 - p.passT / PASS_FOLLOW) : 0.45 * (swing - 0.4) / 0.6;   // armado → contacto con el interior → seguimiento
-    hr.rotation.x = 0.6 * Math.sin(k * Math.PI); hr.rotation.z = -0.55 + 1.45 * k; kr.rotation.z = -0.6 * (1 - k) - 0.1;
-    fr.rotation.y = -1.0; fr.rotation.z = 0.15; al.rotation.x = -0.6; ar.rotation.x = 0.3; pv.rotation.y = -0.25 * Math.sin(k * Math.PI);
-    kl.rotation.z = -0.25; hl.rotation.z = 0.1; b.position.y = -0.03;
+  const shooting=p.kickT>0||swing&&p.strikeKind==='shot',passing=p.passT>0||swing&&p.strikeKind==='pass';
+  if(shooting||passing){
+    const follow=shooting?p.kickT:p.passT,total=shooting?KICK_FOLLOW:PASS_FOLLOW;
+    const progress=follow>0?1+(1-follow/total):swing;
+    const side=p.kickingFoot===0?0:1,sign=side?1:-1;
+    const leg=p.legs[side],knee=p.knees[side],foot=p.feet[side],toe=p.toes[side];
+    const support=p.legs[1-side],supportKnee=p.knees[1-side],supportFoot=p.feet[1-side];
+    const contact=p.strikeContact||{x:.46,y:.18,z:sign*.1};
+    const cx=clampN(contact.x-.09,-.25,.68),cy=clampN(contact.y-.88,-.80,-.48);
+    let x,y;
+    if(progress<.38){const charged=clampN(p.strikeW0||0,0,1),w=charged+(1-charged)*ease(progress/.38);x=-.27*w;y=-.79+.2*w;}
+    else if(progress<=1){const w=ease((progress-.38)/.62);x=-.27+(cx+.27)*w;y=-.59+(cy+.59)*w;}
+    else{const w=ease(Math.min(1,progress-1));x=cx+(shooting?.45:.24)*w;y=cy+(shooting?.33:.13)*w;}
+    const pose=legPose(x,y),plant=legPose(-.04,-.83);
+    // The support foot stays under the centre of mass; the other foot reaches the actual ball.
+    b.position.y=-.04;b.rotation.x=0;pv.rotation.set(0,0,0);
+    support.rotation.set(0,0,plant.hip);supportKnee.rotation.z=plant.knee;
+    supportFoot.rotation.set(0,0,-plant.hip-plant.knee);
+    leg.rotation.set(-clampN((contact.z-sign*.1)/.75,-.4,.4)*Math.sin(Math.min(1,progress)*Math.PI/2),0,pose.hip);
+    knee.rotation.z=pose.knee;foot.rotation.set(0,passing?-sign*.85:0,-pose.hip-pose.knee+(shooting?-.12:.05));toe.rotation.z=0;
+    sn.rotation.z=shooting?-.08:-.04;u.rotation.z=shooting?-.06:0;
+    u.rotation.y=sign*(.22-.38*Math.min(1,progress));
+    al.rotation.x=-.7;ar.rotation.x=.7;al.rotation.z=-sign*.35;ar.rotation.z=sign*.45;
+    el.rotation.z=er.rotation.z=.45;curl=.3;
+    if(p.kickStyle==='chip'){sn.rotation.z=.1;u.rotation.z=.08;}
+    else if(p.kickStyle==='finesse'||p.kickStyle==='trivela')foot.rotation.y=-sign*.75;
+    else if(p.kickStyle==='low')sn.rotation.z=-.2;
   }
   if (p.heelT > 0) {                       // pase de tacón: la pierna golpea hacia atrás con el talón
     const k = Math.sin((1 - p.heelT / 0.4) * Math.PI);
@@ -580,7 +584,7 @@ const JOINTS = p => [p.body, p.pelvis, p.spine, p.upper, p.neck, ...p.legs, ...p
 function blendPose(p,dt) {
   const js = p._joints || (p._joints = JOINTS(p)), n = js.length * 3;
   const fast = p.kickT > 0 || p.passT > 0 || p.swingK > 0 || p.diveT > 0 || p.headT > 0 || p.slideT > 0 || p.pokeT > 0 || p.gkThrowT > 0 || p.throwT > 0 || p.skillT > 0 || p.punchT > 0 || p.catchT > 0;
-  const a = 1-Math.exp(-dt*(fast ? 45 : 23));
+  const a=(p.swingK>0||p.kickT>0||p.passT>0)?1:1-Math.exp(-dt*(fast?45:23));
   if (!p._pv || p._pv.length !== n + 1) {
     p._pv = new Float32Array(n + 1);
     js.forEach((j, i) => { p._pv[i * 3] = j.rotation.x; p._pv[i * 3 + 1] = j.rotation.y; p._pv[i * 3 + 2] = j.rotation.z; });

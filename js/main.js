@@ -1,3 +1,5 @@
+import {createPitchTexture} from './pitch.js';
+import {strikeDuration,strikeMotion,angleDelta,receivingVelocity} from './motion.js';
 import {mountAccount} from './account-ui.js';
 import {writeProgress} from './progress-store.js';
 // Golazo Liga · prototipo de fútbol arcade 3D (Three.js, sin build)
@@ -163,39 +165,12 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-// Césped con líneas dibujadas en un canvas
-function pitchTexture() {
-  const s = 18, W = 105 * s, H = 68 * s;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
-  for (let i = 0; i < 14; i++) { g.fillStyle = i % 2 ? '#326b47' : '#39764f'; g.fillRect(i * W / 14, 0, W / 14 + 1, H); }
-  for (let i = 0; i < 12000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.025)'; g.fillRect(Math.random() * W, Math.random() * H, 1, 2); }
-  g.strokeStyle = '#f4f4f4'; g.lineWidth = 0.13 * s; g.fillStyle = '#f4f4f4';
-  const X = x => (x + HL) * s, Z = z => (z + HW) * s;
-  g.strokeRect(X(-HL), Z(-HW), 105 * s, 68 * s);
-  g.beginPath(); g.moveTo(X(0), Z(-HW)); g.lineTo(X(0), Z(HW)); g.stroke();
-  g.beginPath(); g.arc(X(0), Z(0), 9.15 * s, 0, 7); g.stroke();
-  for (const d of [-1, 1]) {
-    const gx = d * HL;
-    g.strokeRect(Math.min(X(gx), X(gx - d * 16.5)), Z(-20.16), 16.5 * s, 40.32 * s);
-    g.strokeRect(Math.min(X(gx), X(gx - d * 5.5)), Z(-9.16), 5.5 * s, 18.32 * s);
-    g.beginPath(); g.arc(X(gx - d * 11), Z(0), 0.25 * s, 0, 7); g.fill();
-    g.beginPath();
-    const a = Math.acos(5.5 / 9.15);
-    if (d > 0) g.arc(X(gx - 11), Z(0), 9.15 * s, Math.PI - a, Math.PI + a);
-    else g.arc(X(gx + 11), Z(0), 9.15 * s, -a, a);
-    g.stroke();
-  }
-  g.beginPath(); g.arc(X(0), Z(0), 0.25 * s, 0, 7); g.fill();
-  const t = new THREE.CanvasTexture(cv);
-  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
+// Césped con textura determinista: detalle fino y desgaste sin añadir geometría.
+
 {
   const around = new THREE.Mesh(new THREE.PlaneGeometry(140, 100), new THREE.MeshLambertMaterial({ color: 0x2d6543 }));
   around.rotation.x = -Math.PI / 2; around.position.y = -0.02; scene.add(around);
-  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), new THREE.MeshLambertMaterial({ map: pitchTexture() }));
+  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), new THREE.MeshLambertMaterial({ map: createPitchTexture(renderer) }));
   pitch.rotation.x = -Math.PI / 2; scene.add(pitch);
 }
 
@@ -354,7 +329,7 @@ function setHomes() { for (const p of roster) p.home = { x: forms[p.team][p.idx]
 function resetRoster() {
   players.length = 0; players.push(...roster);
   teams = [roster.filter(p => p.team === 0), roster.filter(p => p.team === 1)];
-  for (const p of roster) { p.g.visible = true; p.shadow.visible = true; p.yellow = 0; p.fouls = 0; p.strikeT = p.swingK = 0; p.strikeFn = null; p.idx = p.idx0; p.role = p.role0; }
+  for (const p of roster) { p.g.visible = true; p.shadow.visible = true; p.yellow = 0; p.fouls = 0; p.strikeT = p.swingK = 0; p.strikeFn=null;p.strikeAim=null;p.strikeFacing=null;p.strikeContact=null;p.strikeRecover=0; p.idx = p.idx0; p.role = p.role0; }
   setHomes();
 }
 
@@ -690,6 +665,7 @@ function inputDir(p) {
   // stick leído en el momento del botón: si se movía en el mismo fotograma que el botón, antes se usaba la dirección
   // del fotograma anterior (pase al compañero equivocado y la asistencia de recepción se anulaba al instante)
   readInput();
+  if(p.strikeAim)return p.strikeAim;
   if (Math.hypot(input.x, input.z) > 0.25) return { x: input.x, z: input.z };
   return { x: Math.cos(p.face), z: Math.sin(p.face) };
 }
@@ -697,6 +673,8 @@ function inputDir(p) {
 // ---------- Acciones con balón ----------
 function kick(p, vx, vy, vz, power) {
   const sourceKind=setPiece;
+  if(!p.holdBall&&!p.holdThrow){const dx=ball.x-p.x,dz=ball.z-p.z,sc=p.g.scale.x;p.strikeContact={x:(dx*Math.cos(p.face)+dz*Math.sin(p.face))/sc,z:(-dx*Math.sin(p.face)+dz*Math.cos(p.face))/sc,y:ball.y/sc};}
+
   ball.restartOrigin=sourceKind ? {kind:sourceKind,taker:p,team:p.team} : null;
   ball.delivery='foot';ball.aerialIntent=null; restart=null;
   // fuera de juego: se fija en el momento del golpeo (salvo banda, córner y saque de puerta)
@@ -717,18 +695,23 @@ function kick(p, vx, vy, vz, power) {
 // Golpeo con armado: la pierna va atrás y viene al balón ANTES de que salga (antes el balón salía al instante y sólo se
 // veía el final del gesto, 0,2 s: con un toque rápido parecía que nadie chutaba). Sólo con el balón en los pies y en juego;
 // a balón parado, de primeras, de cabeza o con las manos sigue siendo inmediato. Si le quitan el balón mientras arma, no sale.
-const STRIKE_T = { shot: 0.17, pass: 0.11 };
-function strike(p, kind, fn, hands = false) {
+function strike(p, kind, fn, hands = false, aim = null) {
   if (ball.owner !== p || (p.holdBall && !hands) || p.holdThrow || setPiece || state !== 'play' || window.__noStrike) { fn(); return; }
   if (p.strikeT > 0) return;
-  p.strikeT = p.strikeDur = STRIKE_T[kind]; p.strikeKind = kind; p.strikeFn = fn; p.strikeW0 = p.windup || 0;
+  const dir=aim||(kind==='shot'?{x:dirOf(p.team)*HL-p.x,z:-p.z}:p===ctrl?inputDir(p):{x:Math.cos(p.face),z:Math.sin(p.face)});
+  p.strikeAim={x:dir.x,z:dir.z};p.strikeFacing=Math.atan2(dir.z,dir.x);
+  p.strikeT=p.strikeDur=strikeDuration(kind,Math.hypot(p.vx,p.vz),angleDelta(p.face,p.strikeFacing),p.windup||0);
+  p.kickingFoot=(-Math.sin(p.face)*(ball.x-p.x)+Math.cos(p.face)*(ball.z-p.z))<-.04?0:1;
+  p.strikeKind=kind;p.strikeFn=fn;p.strikeW0=p.windup||0;p.strikeRecover=0;p.touchT=0;p.kickT=p.passT=0;
+  logEvent('strike_prepare',{by:p.name,team:p.team,kind,duration:+p.strikeDur.toFixed(3)});
 }
 function strikeTick(p, dt) {
   if (!(p.strikeT > 0)) return false;
-  if (ball.owner !== p || state !== 'play' || p.stun > 0 || p.tackleT > 0) { p.strikeT = 0; p.strikeFn = null; p.swingK = 0; return false; }
+  if (ball.owner !== p || state !== 'play' || p.stun > 0 || p.tackleT > 0) { p.strikeT = 0; p.strikeFn = null; p.swingK = 0;p.strikeAim=null;p.strikeFacing=null; return false; }
   p.strikeT -= dt; p.swingK = 1 - Math.max(0, p.strikeT) / p.strikeDur;
-  const k = Math.min(1, dt * 10); p.vx -= p.vx * k * 0.6; p.vz -= p.vz * k * 0.6;     // frena para golpear
-  if (p.strikeT <= 0) { const f = p.strikeFn; p.strikeFn = null; p.strikeT = 0; p.swingK = 0; if (f) f(); }
+  strikeMotion(p,dt); // adjustment step, plant and orient before contact
+  if(p.strikeT<=0&&!p.holdBall&&Math.hypot(ball.x-p.x,ball.z-p.z)>1.25){p.strikeFn=null;p.strikeAim=null;p.strikeFacing=null;p.swingK=0;ball.owner=null;ball.noPick=p;ball.noPickT=.15;logEvent('strike_cancel',{by:p.name,reason:'ball_out_of_reach'});return true;}
+  if (p.strikeT <= 0) { const f = p.strikeFn; p.strikeFn = null; p.strikeT = 0; p.swingK = 0; if (f) f();p.strikeAim=null;p.strikeRecover=p.strikeKind==='shot'?.12:.045; }
   return true;
 }
 function bestReceiver(p, dir, lofted, want = 0) {
@@ -868,25 +851,18 @@ function passTo(p, t, lofted) {
   ball.aerialIntent=lofted&&Math.abs(p.z)>16&&p.x*dirOf(p.team)>HL-25?'cross':'pass';
   ball.target = t; ball.offside = exempt ? null : offsideMark(p, t);
   const flightTime=lofted?airT(d):travelTime(d,Math.hypot(ball.vx,ball.vz)||12);
-  prepareReceiver(t,flightTime);t.recvLimit=!lofted;
+  prepareReceiver(t,flightTime);
 
 }
 function prepareReceiver(p,flightTime=2) {
   p.recvAssist=clamp((Number.isFinite(flightTime)?flightTime:3)+1,2,6);
-  readInput();p.recvStick={x:input.x,z:input.z};p.recvCancel=0;p.recvManual=false;p.recvOrigin={x:p.x,z:p.z};const L=Math.hypot(p.x-ball.x,p.z-ball.z)||1;p.recvDir={x:(p.x-ball.x)/L,z:(p.z-ball.z)/L};p.recvLimit=false;
+  readInput();p.recvStick={x:input.x,z:input.z};p.recvCancel=0;p.recvManual=false;
   if(p.team===0 && p.role!=='GK'&&!autoplay)ctrl=p;
 }
 function steerReceiver(p,dt) {
-  let target=recvPoint(p,dt);
-  // Show for a pass at the feet, but keep forward runs and lateral movement available.
-  if(p.recvLimit&&p.recvOrigin&&p.recvDir) {
-    const o=p.recvOrigin,d=p.recvDir,back=(target.x-o.x)*d.x+(target.z-o.z)*d.z;
-    if(back < -4 && (o.x-ball.x)*ball.vx+(o.z-ball.z)*ball.vz>0)
-      target={x:target.x+d.x*(-4-back),z:target.z+d.z*(-4-back)};
-  }
-  const dx=target.x-p.x,dz=target.z-p.z,L=Math.hypot(dx,dz);
-  const pace=7.8*spd(p)*Math.min(1,L/.8);
-  accel(p,L>.12?dx/L*pace:0,L>.12?dz/L*pace:0,dt);
+  const target=recvPoint(p,dt);
+  const v=receivingVelocity(p,target,7.8*spd(p));
+  accel(p,v.x,v.z,dt);
 }
 // Pase al hueco: al espacio por delante del compañero que corre
 // Punto de encuentro del pase al hueco al compañero best (doThrough lo usa al golpear y aiDecide para valorar la opción).
@@ -1053,7 +1029,7 @@ function restartWith(p, x, z, msg, opts = {}) {
   if(!p) return;
   const kind=opts.kind || 'fk';
   for(const q of players) {
-    q.vx=q.vz=q.stun=q.tackleT=q.slideT=q.pokeT=q.recoverT=q.diveT=q.getUpT=q.skillT=q.kickT=q.passT=q.headT=0;q.strikeT=q.swingK=0;q.strikeFn=null;q.dive=null;q.tackleRead=0;
+    q.vx=q.vz=q.stun=q.tackleT=q.slideT=q.pokeT=q.recoverT=q.diveT=q.getUpT=q.skillT=q.kickT=q.passT=q.headT=0;q.strikeT=q.swingK=0;q.strikeFn=null;q.strikeAim=null;q.strikeFacing=null;q.strikeRecover=0;q.strikeContact=null;q.dive=null;q.tackleRead=0;
     q.holdThrow=q.holdBall=false;q.runTo=null;q.recvAssist=0;q.recvManual=false;q.gkReady=false;q.touchT=q.controlT=0;
   }
   p.x=x;p.z=kind==='throw' ? Math.sign(z)*(HW+0.12) : z;
@@ -1113,7 +1089,7 @@ function positionRestartTeams() {
     restart.selection=bestReceiver(taker,{x:dx/L,z:dz/L},kind==='corner');
     if(!restart.selection)restart.selection=teams[team].filter(q=>q!==taker&&q.role!=='GK').sort((a,b)=>Math.hypot(a.x-taker.x,a.z-taker.z)-Math.hypot(b.x-taker.x,b.z-taker.z))[0]||null;
   }
-  for(const q of players) {q.vx=q.vz=q.touchT=q.controlT=q.diveT=q.getUpT=q.slideT=q.pokeT=q.tackleT=q.recoverT=q.skillT=q.kickT=q.passT=q.headT=0;q.strikeT=q.swingK=0;q.strikeFn=null;q.dive=null;q.restartWindup=0;q.think=0.5;}
+  for(const q of players) {q.vx=q.vz=q.touchT=q.controlT=q.diveT=q.getUpT=q.slideT=q.pokeT=q.tackleT=q.recoverT=q.skillT=q.kickT=q.passT=q.headT=0;q.strikeT=q.swingK=0;q.strikeFn=null;q.strikeAim=null;q.strikeFacing=null;q.strikeRecover=0;q.strikeContact=null;q.dive=null;q.restartWindup=0;q.think=0.5;}
   enforceRestartDistance();
   for(let n=0;n<3;n++)for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
     const a=players[i],b=players[j];if(a===taker||b===taker)continue;
@@ -1395,7 +1371,7 @@ function stepPlayer(p, dt) {
   const jockey = o && o.team !== p.team && p.role !== 'GK' && Math.hypot(o.x-p.x,o.z-p.z)<7 && sp<6.8;
   const watch = p.role === 'GK' && p.gkReady && o !== p;
   const receiving=!o&&ball.target===p&&!p.recvManual&&Math.hypot(p.x-ball.x,p.z-ball.z)<3.5;
-  if ((sp > 0.3 || jockey || watch || receiving) && p.stun <= 0 && p.diveT <= 0 && !(p.getUpT > 0) && !(p.tackleT > 0)) {
+  if (!(p.strikeT>0)&&!(p.strikeRecover>0)&&(sp > 0.3 || jockey || watch || receiving) && p.stun <= 0 && p.diveT <= 0 && !(p.getUpT > 0) && !(p.tackleT > 0)) {
     const a = (watch || receiving) ? Math.atan2(ball.z-p.z,ball.x-p.x) : jockey ? Math.atan2(o.z-p.z,o.x-p.x) : Math.atan2(p.vz,p.vx);
     const delta = Math.atan2(Math.sin(a-p.face), Math.cos(a-p.face));
     p.face += delta * (1-Math.exp(-dt*(watch || jockey || receiving ? 12 : o===p ? 11 : 13)));
@@ -1542,7 +1518,7 @@ function aiDecide(p) {
   if (best.f) {
     const k = best.info && best.info.k, shot = k === 'tiro' || k === 'despejar';
     if (['conducir', 'esperar', 'proteger', 'regate', 'tackle'].includes(k)) best.f();
-    else strike(p, shot ? 'shot' : 'pass', best.f);
+    else {const receiver=teams[p.team].find(q=>q.name===best.info?.to);strike(p,shot?'shot':'pass',best.f,false,receiver?{x:receiver.x-p.x,z:receiver.z-p.z}:null);}
   }
 }
 function ownerAI(p, dt) {
@@ -1696,6 +1672,7 @@ function takeBall(p, how = 'foot') {
   ball.offside = null; ball.shot = false; ball.flightFrom = null;
   ball.owner = p; ball.target = null; ball.curl = 0; ball.last = p.team; ball.vx = ball.vy = ball.vz = 0;
   p.lastFrom = prevLast === p.team && ball.lastP !== p ? ball.lastP : null;
+  p.strikeAim=null;p.strikeFacing=null;p.strikeRecover=0;p.strikeContact=null;
   p.gotAt = simT; p._bdTick = -9;      // dirección del balón: se recalcula al recibir
   p.controlT = p.role === 'GK' ? 0 : clamp(0.12 + incoming / 110 - st(p,'dri')/900,0.08,0.34);
   p.controlKind=aerial?'chest':'foot';
@@ -1932,7 +1909,7 @@ function setupSituation(sit) {
   players.length = 0; players.push(...roster.filter(p => used.has(p)));
   teams = [players.filter(p => p.team === 0), players.filter(p => p.team === 1)];
   for (const q of players) { q.vx = q.vz = 0; q.stun = q.tackleT = q.slideT = q.pokeT = q.recoverT = q.diveT = q.getUpT = q.skillT = q.strikeT = q.swingK = q.kickT = q.passT = q.headT = q.controlT = q.touchT = 0;
-    q.dive = null; q.runT = q.runCd = 0; q.recvAssist = 0; q.holdBall = q.holdThrow = false; q.immune = 0; q.sta = 1; q.tackleRead = 0; q.runTo = null; }
+    q.strikeFn=null;q.strikeAim=null;q.strikeFacing=null;q.strikeContact=null;q.strikeRecover=0;q.dive = null; q.runT = q.runCd = 0; q.recvAssist = 0; q.holdBall = q.holdThrow = false; q.immune = 0; q.sta = 1; q.tackleRead = 0; q.runTo = null; }
   restart = null; state = "play"; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30;   // sin descanso ni final a mitad de ejercicio
   supportPlan[0].map.clear(); supportPlan[1].map.clear(); supportPlan[0].t = supportPlan[1].t = 0;
   const owner = sit.defOwns ? def[0] : att[0];
@@ -2077,6 +2054,7 @@ function update(dt) {
       p.sta = clamp(p.sta - dr * dt, 0.12, 1);
     }
     if (strikeTick(p, dt)) continue;
+    if(p.strikeRecover>0){p.strikeRecover=Math.max(0,p.strikeRecover-dt);accel(p,0,0,dt);continue;}
     if (p.stun > 0) { accel(p, 0, 0, dt * 0.5); }
     else if (p.tackleT > 0) tackleMove(p, dt);
     else if (p.skillT > 0.12 && p.skillV && (ball.owner === p || ['knock', 'rainbow', 'nutmeg'].includes(p.skillType))) { const k = Math.min(1, dt * 14); p.vx += (p.skillV.x - p.vx) * k; p.vz += (p.skillV.z - p.vz) * k; }
@@ -2129,16 +2107,14 @@ function director(dt) {
   Sound.say(key, 1);
 }
 
-// Hacia dónde va el receptor de la persona: en un pase al hueco (o un envío con punto de caída) corre primero al punto
-// de encuentro calculado al pasar, como un compañero de la IA; cuando el balón ya está cerca va a por él. Antes iba
-// directo al punto de intercepción del balón, que con un balón más rápido que él no existe: se quedaba a 1,5 m de la línea.
+// Recepción: seguir la trayectoria actual de un raso; reservar el punto de caída para un balón alto.
 function recvPoint(p,dt) {
   if(p.runTo) {p.runTo.t-=dt;if(p.runTo.t<=0)p.runTo=null;}
   // Meet a driven cross at its landing spot, rather than charging into its chest-high flight at full speed.
-  if(p.runTo) {
+  if(p.runTo && ball.y>.65 && ball.aerialIntent!=='through') {
     const r=p.runTo,passed=(r.x-ball.x)*ball.vx+(r.z-ball.z)*ball.vz<-.5;
-    if(passed&&Math.hypot(ball.vx,ball.vz)>1)p.runTo=null;
-    else if((ball.aerialIntent==='cross'&&ball.y>.65)||Math.hypot(ball.x-p.x,ball.z-p.z)>3.5)return r;
+    if(!passed)return r;
+    p.runTo=null;
   }
   return receptionPoint(ball,p,7.8*spd(p),HL,HW);
 }
@@ -2257,18 +2233,19 @@ function ballPhysics(dt) {
       ball.owner = null; ball.noPick=o; ball.noPickT=0.15; ball.target=null;
     } else {
       if ((o.touchT || 0) <= 0 && ball.y<R+0.25 && state === 'play') {
-        const sprinting = speed > 7, tight = 1.25 - control * 0.45, lead = o.shield > 0 ? 0.55 : speed < 0.4 ? 0.46 : 0.5 + speed*(sprinting ? 0.085 : 0.042) * tight;
+        const sprinting = speed > 7, tight = 1.25 - control * 0.45, lead = o.shield > 0 ? 0.55 : o.strikeT>0?.46:speed < 0.4 ? 0.46 : 0.5 + speed*(sprinting ? 0.085 : 0.042) * tight;
         const angle = o.shield > 0 ? o.face : o.ballDir;   // protegiendo: el balón al otro lado del cuerpo
         const tx=o.x+Math.cos(angle)*lead, tz=o.z+Math.sin(angle)*lead;
-        const interval = speed < 0.4 || o.shield > 0 ? 0.12 : sprinting ? 0.3 : 0.2;
-        ball.vx=o.vx+(tx-ball.x)* (speed < 0.4 ? 9 : 5.5+control*2);
-        ball.vz=o.vz+(tz-ball.z)* (speed < 0.4 ? 9 : 5.5+control*2);
+        const interval=o.strikeT>0?.045:speed<.4||o.shield>0?.12:sprinting?.3:.2;
+        ball.vx=o.vx+(tx-ball.x)* (o.strikeT>0&&distance<1.2?18:speed<.4?9:5.5+control*2);
+        ball.vz=o.vz+(tz-ball.z)* (o.strikeT>0&&distance<1.2?18:speed<.4?9:5.5+control*2);
         o.touchT=interval; ball.vy=sprinting ? 0.35 : 0; o.tapT = 0.16; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1;
       }
       if (state === 'freeze') { ball.x=o.x+Math.cos(o.face)*0.45; ball.z=o.z+Math.sin(o.face)*0.45; ball.vx=ball.vz=0; }
       else { ball.x+=ball.vx*dt; ball.z+=ball.vz*dt; const drag=Math.exp(-1.6*dt); ball.vx*=drag; ball.vz*=drag; }
       ball.y=Math.max(R,ball.y+ball.vy*dt); ball.vy=ball.y>R ? ball.vy-G*dt : 0;
     }
+    if(o.strikeT>0){const dx=ball.x-o.x,dz=ball.z-o.z,sc=o.g.scale.x;o.strikeContact={x:(dx*Math.cos(o.face)+dz*Math.sin(o.face))/sc,z:(-dx*Math.sin(o.face)+dz*Math.cos(o.face))/sc,y:ball.y/sc};}
   } else {
     const px = ball.x;
     if (ball.curl) {                         // efecto (tiro con rosca): aceleración perpendicular a la marcha, se apaga sola

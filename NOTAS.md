@@ -819,3 +819,11 @@ Añadido acceso con Google al iniciar y desde el menú, con opción de invitado.
 No se ha probado aún el acceso con Google de una persona en un iPhone físico. No se convierte la economía en un servidor antitrampas ni se guardan partidos en curso. Procedimiento y pruebas en docs/FIREBASE.md.
 
 Validación de esta entrega: 48/48 unitarias; interfaz de cuenta (invitado y elección de partida); regresión de navegador sin errores JavaScript; adaptador con SDK real y Auth/Firestore emulados (recuperación en segundo dispositivo, revisión concurrente y acceso anónimo denegado). Google configurado abre su página oficial de acceso con el cliente OAuth del proyecto; no se ha completado una sesión personal en el navegador de pruebas.
+
+## 2026-12-08 — Recepción y realismo del golpeo
+
+El receptor recalcula la trayectoria real de pases rasos y frena al acercarse. La intercepción cuenta la dirección de su velocidad. El tirador frena, se orienta, acomoda el balón, golpea y termina el gesto; el reloj y los demás jugadores siguen. Pierna de golpeo con geometría de dos articulaciones hacia el balón y continuidad entre preparación/contacto/seguimiento. Se cancela si pierde el balón o este se aleja del pie. Nuevo césped con detalle y desgaste, sin geometría adicional.
+
+Comparación contra main anterior 18737dc: pase con destino antiguo, antes perdido y ahora recibido; seis recepciones desde estados distintos, 5 antes y 6 ahora; tiro desde carrera, 2,02 m/s al golpear antes y 0 m/s ahora (preparación de 183 a 283 ms en ese caso). Son escenarios, no una valoración de partidos humanos. Documentación, datos y capturas en docs/REALISMO.md. Modelos aún procedurales; falta iPhone físico y juego humano. Balón parado y remates de primeras conservan sus propios tiempos.
+
+Validación: 52 unitarias; recepción; escenarios; navegador general; controles táctiles en iPhone emulado; nueva integración de realismo. En el caso medido, la punta de la bota en el contacto queda a 3,4 cm del punto del balón. Es una medición de ese gesto, no una garantía de todas las poses. Sin errores JavaScript en las pruebas ejecutadas.

@@ -1,0 +1,138 @@
+{
+  "antes": {
+    "destino_antiguo": {
+      "approached": false,
+      "received": false
+    },
+    "recepciones": [
+      {
+        "z": -5,
+        "velocity": [
+          0,
+          0
+        ],
+        "received": true
+      },
+      {
+        "z": -5,
+        "velocity": [
+          0,
+          5
+        ],
+        "received": false
+      },
+      {
+        "z": -5,
+        "velocity": [
+          5,
+          0
+        ],
+        "received": true
+      },
+      {
+        "z": 5,
+        "velocity": [
+          0,
+          0
+        ],
+        "received": true
+      },
+      {
+        "z": 5,
+        "velocity": [
+          0,
+          5
+        ],
+        "received": true
+      },
+      {
+        "z": 5,
+        "velocity": [
+          5,
+          0
+        ],
+        "received": true
+      }
+    ],
+    "tiro": {
+      "before": {
+        "speed": 2.2441387517020286,
+        "owns": true
+      },
+      "after": {
+        "speed": 2.019724876531826,
+        "elapsed": 0.1833333333333229,
+        "otherMoved": true
+      },
+      "count": 1
+    }
+  },
+  "despues": {
+    "destino_antiguo": {
+      "approached": true,
+      "received": true
+    },
+    "recepciones": [
+      {
+        "z": -5,
+        "velocity": [
+          0,
+          0
+        ],
+        "received": true
+      },
+      {
+        "z": -5,
+        "velocity": [
+          0,
+          5
+        ],
+        "received": true
+      },
+      {
+        "z": -5,
+        "velocity": [
+          5,
+          0
+        ],
+        "received": true
+      },
+      {
+        "z": 5,
+        "velocity": [
+          0,
+          0
+        ],
+        "received": true
+      },
+      {
+        "z": 5,
+        "velocity": [
+          0,
+          5
+        ],
+        "received": true
+      },
+      {
+        "z": 5,
+        "velocity": [
+          5,
+          0
+        ],
+        "received": true
+      }
+    ],
+    "tiro": {
+      "before": {
+        "speed": 0,
+        "owns": true
+      },
+      "after": {
+        "speed": 0,
+        "elapsed": 0.2833333333333172,
+        "otherMoved": true
+      },
+      "count": 1
+    }
+  }
+}
