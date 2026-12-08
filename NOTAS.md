@@ -449,3 +449,44 @@ Regresión nueva: `npm run test:controls`, ocho pases en cuatro direcciones con/
 Validación: Chromium de escritorio y controles con tamaño de iPhone emulado. No probado en Safari/iPhone físico ni por una persona jugando partidos completos.
 
 Comprobaciones finales: 28 unitarias; navegador, saques, escenarios, táctil, cámara (30 posiciones), recepción, controles, ataque y entrenamiento. Todas pasan en Chromium. Captura: `docs/capturas/controles/recolocacion-banda.jpg`.
+
+## Control del balón, regate, tiro y Mi Equipo (cartas con jugador)
+Rama `claude/control-balon`. Lo pidió la persona tras jugar: el defensor "se caía" con cada regate y el regate era
+demasiado eficaz; el balón seguía al jugador al girar como pegado; no se veía quién llevaba el balón; tiros cercanos
+poco fiables; Mi Equipo "feo".
+- **Regate:**
+  - Antes, un amago bueno dejaba a la IA con `stun` 0,3–0,6 s; con más de 0,25 s se dibuja derribada, por eso "se caía". Además, el regateador era intocable 0,55 s.
+  - Ahora nadie cae: el defensor sale hacia el lado equivocado y queda desequilibrado 0,2–0,45 s (`balanceT`). El regateador es intocable solo 0,25 s.
+  - `skillQuality`: el amago gana al defensor que se lanza, no al que espera de cara (CONTENER) a la distancia justa. Pegado (menos de 1,2 m) o lejos (más de 4,5 m) no sirve.
+  - Un amago leído deja al regateador a contrapié.
+  - Regresión `regate_sin_caidas_y_segun_el_defensor`: regateador 78 frente a defensor 75 parado, falla; lanzado, sale. El crack de 95 sale incluso contra el parado. Nadie supera 0,25 s de `stun`.
+- **Giro con balón:**
+  - La dirección en que se lleva el balón (`ballDir`) gira hacia donde corre el jugador a un ritmo limitado. Va más rápido con buen regate y parado, y cuesta más esprintando.
+  - Si el jugador quiere ir más de 70º lejos del balón, primero frena y gira sobre él.
+  - Media vuelta con balón: de 0,62 a 0,77 s (regate 70), con el balón expuesto durante el giro.
+- **Quién lleva el balón:**
+  - aro azul (tu equipo) o rojo (rival) bajo el poseedor;
+  - si lo llevas tú, el aro amarillo se rellena.
+- **Tiro:**
+  - Mientras se carga TIRO, una franja en la portería marca adónde irá y cuánto puede desviarse; el color indica la potencia. Además, una línea discontinua va del balón a ese punto (`shotAim`, la misma cuenta que el tiro).
+  - Con el stick suelto y a menos de 16 m, va al palo contrario al portero. Antes iba al centro con ±2 m al azar.
+- **Mi Equipo:**
+  - Las cartas llevan el retrato del modelo 3D del jugador, con su piel, pelo, barba y la camiseta de su club (`js/portrait.js`). Se dibuja en un lienzo WebGL aparte, uno por fotograma, y se guarda en memoria.
+  - Diseño nuevo de las cartas: media, posición, escudo, nombre y estadísticas, con brillo.
+  - Sobre: se ve el sobre, estalla y salen las cartas de una en una; la mejor, la última, más grande y con destello.
+  - Botón 👤 en la Plantilla para cambiar el aspecto con vista previa.
+  - **No asigno la apariencia de personas reales** (piel, rasgos) adivinando por su nombre: cada uno puede ponerla en 👤.
+- **Capturas:** `docs/capturas/mi-equipo/*.jpg` y `docs/capturas/control/apuntado-tiro.jpg` (en total, menos de 200 KB).
+
+Probado:
+- `npm test` (28), test:attack, test:reception, test:training, test:scenarios, test:touch, test:restarts, test:browser y test:camera, todo en Chromium sin pantalla.
+- `test:browser` ahora exige que las cartas del sobre tengan retrato.
+
+**NO probado:**
+- una persona jugando;
+- iPhone físico: tacto del giro con balón, si la franja de tiro se ve con la cámara lejana y si generar los retratos va fluido en el iPhone (un segundo contexto WebGL).
+
+**Pendiente:**
+- Modelos de jugador más realistas (piernas, proporciones, cara). Siguen siendo de piezas simples; es un trabajo grande aparte.
+- Animación específica del giro con la suela.
+- Pantalla "Club" de Mi Equipo.
