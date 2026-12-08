@@ -786,3 +786,28 @@ Probado:
   - Todas las suites.
 - **No probado**: en iPhone real.
 - La app instalable (PWA) se hizo en la Tanda H1.
+
+## Tanda H5a: clima (noche, tarde, lluvia)
+- **Qué**: en la previa del partido hay un selector **Clima** (Noche / Tarde / Lluvia / Al azar), guardado en `gl_clima`.
+  - Noche: lo de siempre (focos con halo).
+  - Tarde: cielo azul, sol más fuerte, sin halos.
+  - Lluvia: cielo gris, niebla más cerca, luz floja, gotas (líneas que caen alrededor de la cámara, la mitad en calidad baja) y **césped mojado**: el balón bota menos (0,38 en vez de 0,5) y patina más al botar (conserva el 90 % en vez del 80 %).
+- **Por qué no cambia el rodar**: la desaceleración al rodar (`ROLL_DECEL`) la usan las predicciones de pase y del portero; cambiarla en lluvia las descuadraría.
+- El entrenamiento y el menú vuelven siempre a noche.
+- **Código**: `applyWeather` / `rainTick` en `js/main.js`; `__game.weather()` para pruebas.
+- **Prueba**: `npm run test:weather` (aplica los tres climas y comprueba que el primer bote es más bajo con lluvia: 0,7 m frente a 1,1 m). Capturas en `docs/capturas/clima/`.
+- **No probado**: en iPhone real (rendimiento de las gotas).
+
+## Tanda H5b: modo carrera, comentarista de competiciones, logros, previa en el campo, celebraciones
+- **Modo carrera** (`js/career.js`, guardado en `gl_career`; Modos de juego → Carrera):
+  - Eliges club. Cada temporada: liga de 8 (7 jornadas) y copa de 8 (cuartos, semis, final) intercaladas (`L L C L L C L C L`). Si caes de la copa, sigue la liga.
+  - Directiva: objetivo según el puesto del club por media entre los 8 (ganar la liga / top 3 / top 4 / 6º o mejor). Confianza 0-100 %: sube y baja con cada resultado (pesa según el rival); al final ±15/20 según el objetivo. Con 0 % te despiden y la carrera acaba.
+  - Plantilla propia: edad (estable por jugador, 18-34), partidos y goles por temporada. Al acabar la temporada: ≤21 años +3, ≤24 +2, ≤28 +1, 29-30 =, 31-32 −1, 33+ −3 (±1 por jugar mucho o nada y algo de azar). Con 35 se retiran y sube un juvenil de 17 años.
+  - Mercado: 8 ofertas por temporada de jugadores de otros clubes cerca de tu nivel; precio según media y edad; el que sale se vende al 80 %. Los porteros sólo por porteros.
+  - Pestañas: Temporada (próximo partido, tabla con la zona del objetivo, copa), Plantilla (campo con cartas: toca dos para cambiarlos), Mercado, Historial. Resumen de fin de temporada con quién mejora, quién baja y quién se retira.
+- **Comentarista de competiciones**: 8 frases nuevas grabadas con ElevenLabs (`tools/comentarista.py`, claves `k_*`): presentación de liga, copa, final, Copa de Campeones, lluvia, campeón, eliminado y tanda de penaltis. Se dicen al empezar el partido (antes del "¡rueda el balón!"), al empezar la tanda y al ganar o perder el título.
+- **Logros** (`js/achievements.js`, `gl_ach`; Modos de juego → Logros): 16 retos permanentes (primer gol, portería a cero, goleada, hat-trick, remontada, ganar en Difícil, con lluvia, en penaltis, 10 y 50 partidos, liga, copa, Copa de Campeones, temporada de carrera, doblete, tutorial). Cada uno da sus monedas de Mi Equipo una vez; se avisan en la pantalla final.
+- **Previa**: las dos alineaciones se ven en el campo con cartas y caras (antes era una lista), con la media del once. Cambiar la formación en la previa redibuja tu campo.
+- **Celebraciones**: los compañeros que llegan al goleador celebran con los brazos arriba; los rivales se quedan con las manos en la cintura y la cabeza baja.
+- **Pruebas**: `tests/career.test.js` (temporada completa, despido, fichajes), `tests/achievements.test.js`, `npm run test:career` (navegador: empezar, cambiar titular, fichar, jugar un partido, volver a la carrera). Capturas en `docs/capturas/carrera/`, `docs/capturas/logros.jpg`, `docs/capturas/previa-alineaciones.jpg`, `docs/capturas/celebracion.jpg`.
+- **No probado**: en iPhone real; una carrera larga de varias temporadas jugadas a mano (sólo simulada en la prueba); que las voces nuevas suenen en el momento justo con el sonido encendido (Playwright no reproduce audio).

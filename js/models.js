@@ -547,6 +547,13 @@ export function animate(p, t, dt = 1 / 60) {
       kr.rotation.z = -1.3; hr.rotation.z = 0.7; b.position.y = Math.abs(Math.sin(t * 4)) * 0.25; sn.rotation.z = -0.15; curl = 1;
     }
   }
+  else if (p.celeMate) {                   // compañero que llega: brazos arriba y saltitos, cada uno a su ritmo
+    const w = Math.sin(t * 8 + (p.phase || 0));
+    al.rotation.z = 2.3 + w * 0.3; ar.rotation.z = 2.3 - w * 0.3; el.rotation.z = er.rotation.z = 0.4; b.position.y = Math.max(0, w) * 0.18; curl = 1;
+  } else if (p.dejected) {                 // ha encajado: manos a la cintura y cabeza baja
+    al.rotation.z = ar.rotation.z = 0.55; al.rotation.x = -0.5; ar.rotation.x = 0.5; el.rotation.z = er.rotation.z = 1.9;
+    p.head.rotation.z = -0.38; sn.rotation.z = -0.08; curl = 1;
+  }
   if (p.stun > 0.25 && !(p.slideT > 0) && !(p.diveT > 0)) {   // derribado
     b.rotation.set(0, 0, 1.35); b.position.y = -0.62;
     hl.rotation.z = hr.rotation.z = 0.2; kl.rotation.z = kr.rotation.z = -0.2; curl = 0.2;

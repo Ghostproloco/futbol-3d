@@ -50,12 +50,23 @@ L = {
  'end': [E+'¡Final del partido!', E+'¡Pita el final el árbitro!', E+'¡Se acabó! ¡Final!'],
  'sub': ['Cambio en el equipo.', 'Movimiento en el banquillo, hay cambio.', 'Entra un jugador de refresco.'],
 }
+# frases de competición (tanda H5): presentación del partido, lluvia, título, eliminación, penaltis
+L.update({
+ 'k_league': [E+'¡Nueva jornada de liga! Tres puntos en juego.', 'Jornada de liga. Cada punto cuenta en la clasificación.', E+'¡Vamos con la liga! Hay que sumar.', 'Partido de liga, y la tabla está muy apretada.'],
+ 'k_cup': [E+'¡Noche de copa! Eliminatoria a partido único.', E+'¡Es la copa! Aquí no hay mañana.', 'Partido de copa: el que pierda, se va a casa.', E+'¡Eliminatoria de copa! Si hay empate, habrá penaltis.'],
+ 'k_final': [S+'¡Es la gran final! ¡Noventa minutos para la gloria!', S+'¡Final! ¡El trofeo espera al campeón!', E+'¡Llegó el día! ¡Partido final!'],
+ 'k_champ': [E+'¡Noche de Copa de Campeones! ¡Aquí están los mejores!', E+'¡Copa de Campeones! ¡Ambiente de las grandes noches!', 'Copa de Campeones... aquí sólo juegan los grandes.'],
+ 'k_rain': ['Llueve con ganas. El balón corre mucho sobre el césped mojado.', 'Partido pasado por agua, cuidado con los resbalones.', 'Lluvia intensa en el estadio. Terreno rápido.'],
+ 'k_champion': [S+'¡Campeones! ¡Levantan el trofeo!', S+'¡Son campeones! ¡Qué temporada histórica!', S+'¡El título es suyo! ¡Campeones!'],
+ 'k_out': ['Se acabó el sueño. Eliminados.', 'Eliminados. Hoy no pudo ser.', 'Adiós a la competición.'],
+ 'k_pens': [E+'¡Penaltis! ¡Se decide desde los once metros!', E+'¡Tanda de penaltis! ¡Nervios de acero!'],
+})
 TEAMS = ['el Madrid Blanco', 'el Barcelona Azulgrana', 'el Madrid Rojiblanco', 'el Bilbao Rojiblanco', 'el Villarreal Amarillo', 'el Sevilla Verdiblanco', 'el Donostia Blanquiazul', 'el Valencia Blanquinegro', 'el Sevilla Blanco', 'el Girona Rojiblanco', 'el Vigo Celeste', 'el Vallecas', 'el Pamplona Rojillo', 'el Getafe Azul', 'el Barcelona Blanquiazul', 'el Palma Bermellón', 'el Vitoria Albiazul', 'el Elche Franjiverde', 'el Valencia Azulgrana', 'el Oviedo Azul',
          'el Manchester Celeste', 'el North London Rojo', 'el Merseyside Rojo', 'el West London Azul', 'el Tyneside', 'el Manchester Rojo', 'el Midlands Burdeos', 'el North London Blanco', 'el Sussex', 'el East London Burdeos', 'el South London', 'el Trent Rojo', 'el Merseyside Azul', 'el Dorset', 'el West London Rojiblanco', 'el Thames Blanco', 'el Midlands Oro', 'el Yorkshire Blanco', 'el Lancashire', 'el Wearside', 'tu equipo']
 L['team'] = [S + '¡Gol ' + ('del ' + t[3:] if t.startswith('el ') else 'de ' + t) + '!' for t in TEAMS]
 B_KEYS = {k: (len(v) + 1) // 2 for k, v in L.items()}   # la voz Épico tiene la mitad de variantes
 B_KEYS['team'] = len(TEAMS)
-CALM = {'build', 'foul', 'yellow', 'offside', 'corner', 'half', 'throwin', 'goalkick', 'catch', 'sub', 'filler', 'draw0'}
+CALM = {'k_league', 'k_rain', 'k_out', 'build', 'foul', 'yellow', 'offside', 'corner', 'half', 'throwin', 'goalkick', 'catch', 'sub', 'filler', 'draw0'}
 
 def gen(vk, key, i, text):
   f = f'{OUT}/{vk}/{key}{i}.mp3'

@@ -20,7 +20,7 @@ async function loadVoice() {
   if (!allLines) { try { allLines = await (await fetch('assets/voz/lines.json')).json(); } catch (e) { allLines = {}; } }
   lines = allLines[voice] || {};
   // primero lo importante (goles, árbitro), luego el resto, de 6 en 6 para no saturar el móvil
-  const keys = Object.keys(lines).sort((a, b) => (/goal|team|save|kickoff/.test(b) ? 1 : 0) - (/goal|team|save|kickoff/.test(a) ? 1 : 0));
+  const keys = Object.keys(lines).sort((a, b) => (/goal|team|save|kickoff|^k_/.test(b) ? 1 : 0) - (/goal|team|save|kickoff|^k_/.test(a) ? 1 : 0));
   const list = []; for (const k of keys) for (let i = 0; i < lines[k]; i++) list.push([`${voice}/${k}${i}`, `assets/voz/${voice}/${k}${i}.mp3`]);
   for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(([n, u]) => load(n, u)));
 }

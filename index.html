@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Golazo">
 <title>Golazo Liga</title>
-<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/style.css?v=28">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -103,7 +103,7 @@
       <div class="pmvs" id="pmvs"></div>
       <small>Dificultad</small>
       <div class="diff" id="diff"><button data-d="0">Fácil</button><button data-d="1" class="on">Normal</button><button data-d="2">Difícil</button></div>
-      <div class="match-options"><label>Plan de juego<select id="tactic"><option value="balanced">Equilibrado</option><option value="possession">Posesión</option><option value="counter">Contraataque</option></select></label><label>Formación<select id="form-sel"></select></label><label>Cámara<select id="camera-mode"><option value="broadcast">Retransmisión</option><option value="tactical">Táctica</option><option value="close">Cercana</option></select></label></div>
+      <div class="match-options"><label>Plan de juego<select id="tactic"><option value="balanced">Equilibrado</option><option value="possession">Posesión</option><option value="counter">Contraataque</option></select></label><label>Formación<select id="form-sel"></select></label><label>Cámara<select id="camera-mode"><option value="broadcast">Retransmisión</option><option value="tactical">Táctica</option><option value="close">Cercana</option></select></label><label>Clima<select id="clima"><option value="noche">Noche</option><option value="dia">Tarde</option><option value="lluvia">Lluvia</option><option value="azar">Al azar</option></select></label></div>
       <small>Duración</small>
       <div class="diff" id="dur"><button data-m="3">3 min</button><button data-m="4" class="on">4 min</button><button data-m="6">6 min</button><button data-m="8">8 min</button></div>
       <button id="kickoff" class="cta">Entrar al estadio ↗</button>
@@ -121,16 +121,28 @@
 <div id="modesm" class="screen menu2 hide">
   <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Modos de juego</div><div></div></header>
   <div class="modehub">
+    <button class="hubcard car" id="t-career"><span>👔</span><b>Carrera</b><small>Temporadas, directiva, fichajes y cantera</small><i id="hs-career"></i></button>
     <button class="hubcard" id="t-league"><span>▤</span><b>Liga</b><small>8 equipos de tu liga · 7 jornadas con tabla</small><i id="hs-league"></i></button>
     <button class="hubcard" id="t-cup"><span>🏆</span><b>Copa</b><small>Eliminatorias · empate = penaltis</small><i id="hs-cup"></i></button>
     <button class="hubcard gold" id="t-champ"><span>★</span><b>Copa de Campeones</b><small>Los 16 mejores de 5 ligas · grupos y eliminatorias</small><i id="hs-champ"></i></button>
     <button class="hubcard ev" id="t-events"><span>⚑</span><b>Eventos</b><small>Retos con premio, nuevos cada semana</small><i id="hs-events"></i></button>
+    <button class="hubcard achc" id="t-ach"><span>🏅</span><b>Logros</b><small>Retos permanentes con monedas</small><i id="hs-ach"></i></button>
   </div>
 </div>
 
 <div id="evm" class="screen menu2 hide">
   <header class="topbar"><button class="back" data-go="modesm">‹</button><div class="logo sm">Eventos</div><div></div></header>
   <div class="card" id="evview"></div>
+</div>
+
+<div id="achm" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="modesm">‹</button><div class="logo sm">Logros</div><div></div></header>
+  <div class="card" id="achview"></div>
+</div>
+
+<div id="carm" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="modesm">‹</button><div class="logo sm">Carrera</div><div></div></header>
+  <div class="card" id="carview"></div>
 </div>
 
 <div id="compm" class="screen menu2 hide">
@@ -220,6 +232,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 
 <div id="rotate"><div>Gira el teléfono<br><small>Se juega en horizontal</small></div></div>
 
-<script type="module" src="js/main.js?v=26"></script>
+<script type="module" src="js/main.js?v=28"></script>
 </body>
 </html>
