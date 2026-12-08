@@ -576,3 +576,18 @@ button.tile h3::after{float:none;flex:none;margin-left:auto}
   background:#d5ff5f;color:#0b1626;border-radius:10px;padding:6px 8px 6px 12px;font:700 12px/1.2 system-ui,sans-serif;box-shadow:0 6px 18px #0008;max-width:94vw}
 #pwatip[hidden]{display:none}#pwatip button{border:0;background:#0b162622;color:#0b1626;border-radius:50%;width:24px;height:24px;font-weight:900}
 body.playing #pwatip{display:none}
+/* Descanso: Continuar / Cambios */
+.htbtns{display:flex;gap:10px;justify-content:center;margin-top:10px;pointer-events:auto}.htbtns .cta{min-width:120px;padding:9px 14px}
+#htm .htcard{pointer-events:auto}
+/* Cambios en el campo con cartas */
+.subhead{display:flex;align-items:center;gap:12px;margin-bottom:6px}.subhead h2{margin:0}.subhead p{margin:0;flex:1}.subhead .cta{padding:7px 16px}
+.xiwrap.subx{grid-template-columns:1fr 200px}
+#subm .card.wide{width:min(1000px,100%)}
+#subm .pitch{height:calc(100dvh - 110px);aspect-ratio:1.25;max-height:none;margin:0 auto;width:auto;max-width:100%}
+#subm .subs{max-height:calc(100dvh - 110px)}
+.mc .msta{display:block;height:4px;margin:2px 4px 3px;background:#0005;border-radius:2px;overflow:hidden}.mc .msta i{display:block;height:100%}
+@media(max-height:500px){#subm .card.wide{padding:8px 10px}.subhead h2{font-size:16px}.subhead p{font-size:10px}#subm .pitch{height:calc(100dvh - 64px);aspect-ratio:1.35}#subm .subs{max-height:calc(100dvh - 64px)}.xiwrap.subx{grid-template-columns:1fr 160px}}
+@media(max-height:340px) and (orientation:landscape){#subm .pitch{height:330px}#subm .subs{max-height:330px}#subm{align-items:flex-start}}
+.subhead .cta{width:auto;flex:none;margin:0}.subhead p{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.htbtns .cta{white-space:nowrap;width:auto;margin:0}
+#subm .card.wide{display:flex;flex-direction:column;max-height:100dvh;box-sizing:border-box}

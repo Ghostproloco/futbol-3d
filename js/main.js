@@ -63,6 +63,7 @@ const spd = p => (0.86 + (st(p, 'pac') - 60) * 0.0055) * (0.84 + 0.16 * (p.sta ?
 let userForm = '4-4-2';
 try { userForm = localStorage.getItem('gl_form') || userForm; } catch (_) {}
 const forms = [FORMS['4-4-2'].slots, FORMS['4-4-2'].slots];
+let formName0 = '4-4-2', htWait = false;   // htWait: en el descanso se espera a que la persona pulse Continuar
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -1932,7 +1933,8 @@ function update(dt) {
     for (const p of players) stepPlayer(p,dt);
     celebrate -= dt; ballPhysics(dt);
     for (const p of players) { accel(p, 0, 0, dt); p.x += p.vx * dt; p.z += p.vz * dt; }
-    if (celebrate <= 0) {
+    if (celebrate <= 0 && !htWait) {
+      $('subm').classList.add('hide');
       for (const p of roster) p.sta = Math.min(1, p.sta + 0.2);       // recuperan en el descanso
       aiSubs(1); if (mode === 'quick' && false) aiSubs(0);
       $('htm').classList.add('hide'); addShown = false;
@@ -2627,7 +2629,8 @@ function startMatch() {
   lastTurnover = -99; talkT = 3; lastZone = ''; addShown = false;
   addT = [MATCH_SECONDS * (0.006 + Math.random() * 0.01), MATCH_SECONDS * (0.012 + Math.random() * 0.016)];
   stats = { poss: [0, 0], shots: [0, 0], goals: [] };
-  forms[0] = (FORMS[mode === 'my' ? My.form : userForm] || FORMS['4-4-2']).slots; forms[1] = FORMS['4-4-2'].slots;
+  formName0 = FORMS[mode === 'my' ? My.form : userForm] ? (mode === 'my' ? My.form : userForm) : '4-4-2';
+  forms[0] = FORMS[formName0].slots; forms[1] = FORMS['4-4-2'].slots;
   makeTeams(); setHomes(); updateScore(); setScoreboard();
   for (const l of squads) for (const i of l) { i.ms = { g: 0, s: 0, p: 0, pc: 0, t: 0, sv: 0 }; i.played = false; }
   for (const p of roster) p.info.played = true;
@@ -2664,7 +2667,7 @@ function startTraining(i) {
   Sound.init(); restart = null; clearInput(); autoplay = false; accumulator = 0; mode = 'train';
   score = [0, 0]; clock = 30; half = 1; flip = 1; replayDone = false; recCount = 0; shootHeld = false; passHeld = false; firstTime = null;
   stats = { poss: [0, 0], shots: [0, 0], goals: [] }; addT = [0, 0]; addShown = true;
-  forms[0] = forms[1] = FORMS['4-4-2'].slots;   // los ejercicios están pensados para 4-4-2
+  formName0 = '4-4-2'; forms[0] = forms[1] = FORMS['4-4-2'].slots;   // los ejercicios están pensados para 4-4-2
   makeTeams(); setHomes(); updateScore(); setScoreboard();
   for (const l of squads) for (const q of l) q.ms = { g: 0, s: 0, p: 0, pc: 0, t: 0, sv: 0 };
   for (const s of SCREENS) $(s).classList.add('hide');
@@ -2719,8 +2722,10 @@ function showHT() {
   if (autoplay) return;
   $('htscore').textContent = clubs[0].short + ' ' + score[0] + ' - ' + score[1] + ' ' + clubs[1].short;
   $('htstats').innerHTML = rowsHTML(statRows().slice(0, 5));
-  $('htm').classList.remove('hide');
+  $('htm').classList.remove('hide'); htWait = true;   // no sigue solo: Continuar o Cambios
 }
+$('ht-go').onclick = () => { htWait = false; celebrate = Math.min(celebrate, 0.4); $('subm').classList.add('hide'); };
+$('ht-subs').onclick = () => { subSel = null; renderSubs(); $('htm').classList.add('hide'); $('subm').classList.remove('hide'); };
 const isComp = m => m === 'league' || m === 'cup' || m === 'champ';
 function endMatch() {
   if (isComp(mode)) Comp.use(mode);
@@ -2974,19 +2979,34 @@ $('dur').addEventListener('click', e => {
 });
 // Cambios desde la pausa
 let subSel = null;
+// Cambios en el campo con cartas (como Mi Equipo): toca un titular y luego un suplente para cambiarlos;
+// dos titulares intercambian su puesto. La barra bajo cada carta es la energía que le queda.
 function renderSubs() {
-  const t = 0, onf = teams[t], b = benches[t];
-  $('subinfo').textContent = `Cambios restantes: ${subsLeft[t]}` + (subSel ? ` · Sale ${subSel.name}: elige quién entra` : ' · Toca quién sale');
-  const bar = v => `<i class="stb"><i style="width:${Math.round(v * 100)}%;background:${v > 0.6 ? '#3ddc84' : v > 0.35 ? '#ffd23c' : '#ff4b4b'}"></i></i>`;
-  $('subon').innerHTML = onf.map((p, i) => `<tr data-i="${i}" class="${p === subSel ? 'sel' : ''}"><td>${p.info.pos}</td><td class="l">${p.num} · ${esc(p.name)}</td><td><b>${p.ovr}</b></td><td>${bar(p.sta)}</td></tr>`).join('');
-  $('subbench').innerHTML = b.length ? b.map((p, i) => `<tr data-b="${i}"><td>${p.pos}</td><td class="l">${p.num} · ${esc(p.name)}</td><td><b>${p.ovr}</b></td></tr>`).join('') : '<tr><td>Sin suplentes</td></tr>';
+  const t = 0, bySlot = []; for (const p of teams[t]) bySlot[p.idx] = p;
+  const info = bySlot.map(p => p && { ...p.info, ovr: p.ovr, name: p.name });
+  $('subinfo').textContent = `Quedan ${subsLeft[t]} cambios · ` + (subSel ? (subSel.team != null ? `Sale ${subSel.name}: toca quién entra o a quién le cambias el puesto` : `Entra ${subSel.name}: toca a quién sustituye`) : 'Toca un jugador');
+  const per = (i, x) => ({ sel: subSel && bySlot[i] === subSel, sta: bySlot[i] ? bySlot[i].sta : null, warn: bySlot[i] && bySlot[i].sta < 0.35 });
+  $('subview').innerHTML = `<div class="xiwrap subx"><div>${pitchHTML(info, formName0, { per })}</div>
+    <aside class="subs"><h4>SUPLENTES <small>${benches[t].length}</small></h4><div class="subsgrid">${benches[t].map(b => miniCard(b, { sel: subSel === b, sta: 1 })).join('') || '<p class="help">Sin suplentes</p>'}</div></aside></div>`;
+  faces($('subview'));
 }
 $('subs').onclick = () => { subSel = null; renderSubs(); $('subm').classList.remove('hide'); };
-$('subclose').onclick = () => $('subm').classList.add('hide');
+$('subclose').onclick = () => { $('subm').classList.add('hide'); if (state === 'half' && htWait) $('htm').classList.remove('hide'); };
 $('subm').addEventListener('click', e => {
-  const tr = e.target.closest('tr'); if (!tr) return;
-  if (tr.dataset.i != null) subSel = teams[0][+tr.dataset.i];
-  else if (tr.dataset.b != null && subSel && subsLeft[0] > 0) { if (subSel === ctrl) ctrl = null; const inf = benches[0][+tr.dataset.b]; if (replacePlayer(subSel, inf)) inf.played = true; subSel = null; }
+  const c = e.target.closest('.mc'); if (!c) return;
+  const onPitch = c.dataset.slot != null, t = 0;
+  const pick = onPitch ? teams[t].find(p => p.idx === +c.dataset.slot) : benches[t].find(b => String(b.id) === c.dataset.id);
+  if (!pick) return;
+  if (!subSel) subSel = pick;
+  else if (subSel === pick) subSel = null;
+  else {
+    const field = [subSel, pick].find(x => x.team != null), bench = [subSel, pick].find(x => x.team == null);
+    if (field && bench) { if (subsLeft[t] > 0) { if (field === ctrl) ctrl = null; if (replacePlayer(field, bench)) bench.played = true; } else flash('SIN CAMBIOS', 900); subSel = null; }
+    else if (field && subSel.team != null && pick.team != null) {   // dos titulares: se cambian el puesto (el portero no)
+      if (subSel.role !== 'GK' && pick.role !== 'GK') { const a = subSel, b = pick; [a.idx, b.idx] = [b.idx, a.idx]; [a.role, b.role] = [b.role, a.role]; setHomes(); }
+      subSel = null;
+    } else subSel = pick;
+  }
   renderSubs();
 });
 $('diff').addEventListener('click', e => {

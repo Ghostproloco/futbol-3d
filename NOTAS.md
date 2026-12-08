@@ -752,3 +752,16 @@ Probado:
 - **IA**: 6 partidos simulados en Normal dan goles 6-6, tiros 22-17 y posesión 467-431 s. Está igualada, así que no se cambió.
 - **Probado**: todas las suites; capturas de las 8 poses.
 - **No probado**: en iPhone real.
+
+## Tanda H3: descanso con cambios en el campo
+- **El descanso ya no sigue solo** cuando juega una persona; con `autoplay` sigue como antes.
+  - Muestra el marcador, las estadísticas y dos botones: **⇄ Cambios** y **Continuar ▶** (`htWait`).
+- **Cambios en el campo con cartas**, igual que en Mi Equipo: el once en su formación (`formName0`) con caras, química y una barra de energía bajo cada carta (verde/amarilla/roja). Los suplentes van al lado.
+  - Titular y luego suplente: cambio (quedan 5).
+  - Dos titulares: se cambian el puesto (el portero no).
+  - El mismo panel se abre desde la pausa.
+- **Pruebas**:
+  - `descanso_con_cambios_en_el_campo` en `scenarios`.
+  - `browser.cjs` pulsa Continuar en el descanso.
+  - Capturas en `docs/capturas/descanso/`.
+- **No probado** en iPhone real.
