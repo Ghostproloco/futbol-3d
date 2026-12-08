@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Golazo">
 <title>Golazo Liga</title>
-<link rel="stylesheet" href="css/style.css?v=28">
+<link rel="stylesheet" href="css/style.css?v=29">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -56,6 +56,8 @@
     <button class="tile t-tr" id="t-train"><h3>ENTRENAMIENTO</h3><div class="tbig"><b>◎</b><small>6 ejercicios</small></div><p>Tutorial y ejercicios</p></button>
     <div class="tile t-shop"><h3>TIENDA</h3><button id="t-packs">▱ Sobres<small>Tu próxima estrella</small></button><button id="t-market">⇄ Mercado<small>Ficha a quien quieras</small></button></div>
   </main>
+  <div class="account-strip"><div><span class="account-dot" aria-hidden="true"></span><small id="account-status" aria-live="polite">Guardado en este dispositivo</small></div><button id="account-open">Guardar con Google</button></div>
+
 </div>
 
 <div id="trainm" class="screen menu2 hide">
@@ -232,6 +234,23 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 
 <div id="rotate"><div>Gira el teléfono<br><small>Se juega en horizontal</small></div></div>
 
-<script type="module" src="js/main.js?v=28"></script>
+<dialog id="account-dialog" class="account-dialog" aria-labelledby="account-name">
+ <button id="account-close" class="account-close" aria-label="Cerrar cuenta">✕</button>
+ <span class="account-eyebrow">GOLAZO ID</span><h2 id="account-name">Tu progreso, contigo</h2>
+ <p id="account-email">Recupera tu equipo y tus temporadas al cambiar de dispositivo.</p>
+ <p id="account-detail" role="status">Guardado en este dispositivo</p><p id="account-error" role="alert"></p>
+ <button id="account-google" class="google-signin"><b aria-hidden="true">G</b>Continuar con Google</button>
+ <div id="account-conflict" hidden><h3>Elige la partida que quieres continuar</h3><p>Se guardará la partida elegida. Conservaremos una copia de la otra en este dispositivo.</p>
+  <button id="account-use-cloud"><b>Usar partida de mi cuenta</b><small id="account-cloud-summary"></small></button>
+  <button id="account-use-local"><b>Usar partida de este dispositivo</b><small id="account-local-summary"></small></button>
+ </div>
+ <button id="account-retry" class="cta ghost" hidden>Reintentar conexión</button>
+ <button id="account-signout" class="cta ghost" hidden>Guardar y cerrar sesión</button>
+ <button id="account-offline-signout" class="cta ghost" hidden>Cerrar conservando copia local</button>
+ <button id="account-continue" class="account-guest">Jugar como invitado</button>
+ <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
+</dialog>
+
+<script type="module" src="js/main.js?v=29"></script>
 </body>
 </html>

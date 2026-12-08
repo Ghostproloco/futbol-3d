@@ -1,3 +1,4 @@
+import {writeProgress} from './progress-store.js';
 // Logros: retos permanentes que dan monedas de Mi Equipo una sola vez (se guardan en gl_ach).
 // main.js llama a Ach.check(ctx) al acabar cada partido (y en los momentos especiales) con lo que ha pasado.
 const KEY = 'gl_ach';
@@ -21,7 +22,7 @@ export const ACH = [
 ];
 let S = null;
 const load = () => { if (S) return S; try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; } return S || (S = { got: {}, played: 0 }); };
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { writeProgress(KEY, S); } catch (e) {} };
 export const Ach = {
   // ctx: { gf, ga, win, wasBehind, maxScorer, diff, weather, pens, match: true si cuenta como partido jugado, title, seasonDone, double, tutorial }
   check(ctx) {

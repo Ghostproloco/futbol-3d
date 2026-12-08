@@ -1,3 +1,4 @@
+import {writeProgress} from './progress-store.js';
 // Eventos: retos de un partido con una situación de salida (marcador, minuto, uno menos...) y un objetivo.
 // Cada reto da monedas de Mi Equipo una vez por semana (se reinicia el lunes). Se guarda en gl_events.
 import { CLUBS } from './data.js';
@@ -25,7 +26,7 @@ function load() {
   if (!s || s.week !== weekId()) s = { week: weekId(), done: [] };
   return s;
 }
-const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
+const save = s => { try { writeProgress(KEY, s); } catch (e) {} };
 export const Events = {
   list() { const s = load(); return EVENTS.map(e => ({ ...e, done: s.done.includes(e.id) })); },
   get(id) { return EVENTS.find(e => e.id === id) || null; },

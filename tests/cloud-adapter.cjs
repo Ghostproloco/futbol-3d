@@ -1,0 +1,17 @@
+// Run through firebase emulators:exec --project demo-golazo --only auth,firestore.
+const {chromium}=require('playwright');const {spawn}=require('node:child_process');const assert=require('node:assert/strict');const path=require('node:path');const fs=require('node:fs');
+(async()=>{let b;const server=spawn('python3',['-m','http.server','8797','--bind','127.0.0.1'],{cwd:path.join(__dirname,'..'),stdio:'ignore'});try{
+ await new Promise(r=>setTimeout(r,500));b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+ const config={apiKey:'demo-api-key',authDomain:'demo-golazo.firebaseapp.com',projectId:'demo-golazo',appId:'demo-app',emulators:true};
+ async function device(){const context=await b.newContext();const page=await context.newPage();page.on('console',m=>{if(m.type()==='error')console.log(m.text())});page.on('requestfailed',r=>console.log('Network failure',r.url(),r.failure()?.errorText));await page.route('**/cloud-adapter',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Cloud adapter test</title>'}));
+ if(process.env.FIREBASE_SDK_CACHE)await page.route('https://www.gstatic.com/firebasejs/13.4.0/*',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(process.env.FIREBASE_SDK_CACHE,new URL(r.request().url()).pathname.split('/').pop()))}));
+ await page.route(/http:\/\/127\.0\.0\.1:(9099|8080)\//,async r=>{try{const response=await r.fetch();await r.fulfill({response});}catch(e){if(!page.isClosed())throw e;}});
+ await page.goto('http://127.0.0.1:8797/cloud-adapter');await page.evaluate(async config=>{window.backend=await(await import('./js/firebase-backend.js')).createFirebaseBackend(config);const a=await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js');const auth=await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js');window.authSdk=auth;window.auth=auth.getAuth(a.getApp('golazo-cloud'));},config);return page;}
+ const a=await device();const uid=await a.evaluate(async()=>{const r=await authSdk.signInAnonymously(auth);await backend.write(r.user.uid,0,{gl_tut_done:'1'});return r.user.uid;});
+ const c=await device();const token=Buffer.from(JSON.stringify({alg:'none',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({aud:'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600,iss:'test',sub:'test',uid})).toString('base64url')+'.';
+ await c.evaluate(async({token,uid})=>{await authSdk.signInWithCustomToken(auth,token);window.loaded=await backend.read(uid);},{token,uid});assert.equal(await c.evaluate(()=>JSON.parse(loaded.payload).gl_tut_done),'1');
+ await a.evaluate(async()=>{await backend.write(auth.currentUser.uid,1,{gl_tut_done:'1',gl_ach:{played:2}});});
+ assert.equal(await c.evaluate(async uid=>{try{await backend.write(uid,1,{gl_tut_done:'1'});return false;}catch(e){return e.message==='save-conflict'&&e.remote.revision===2;}},uid),true);
+ await a.evaluate(()=>backend.logout());assert.equal(await a.evaluate(async uid=>{try{await backend.read(uid);return false;}catch(e){return e.code==='permission-denied';}},uid),true);
+ console.log(JSON.stringify({passed:true,realSdk:true,secondDeviceRestore:true,revisionConflict:true,unauthenticatedDenied:true}));
+}finally{if(b)await b.close();server.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});
