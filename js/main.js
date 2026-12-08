@@ -1189,7 +1189,7 @@ function aiDecide(p) {
     const L = Math.hypot(t.x - p.x, t.z - p.z); if (L < 5 || L > 48) continue;
     if (t.x * d > ol + 0.3 && t.x * d > x) continue;             // estaría en fuera de juego
     const sw = Math.abs(t.z - p.z) > 24 && L > 22 && Math.sign(t.z) !== Math.sign(p.z) && t.x * d > x - 8;   // cambio de banda
-    const lofted = L > 38 || sw || (Math.abs(p.z) > 17 && x > HL - 24 && Math.abs(t.z) < 14);
+    const lofted = L > 38 || sw || (Math.abs(p.z) > 15 && x > HL - 26 && Math.abs(t.z) < 14);
     // se evalúa el pase que de verdad saldría: desde el BALÓN (no desde el cuerpo: el que presiona está pegado al balón),
     // al punto que elegirá passTo (adelantado o al pie), con los rivales donde estarán y la presión al recibir
     const pt = passPoint(p, t, lofted), tx = pt.tx * d, prog = tx - x;
@@ -1197,21 +1197,31 @@ function aiDecide(p) {
     const air = lofted ? airContest(pt.tx, pt.tz, pt.airT(Math.hypot(pt.tx - ball.x, pt.tz - ball.z)), teams[1 - p.team], t) : 0;
     const clr = lofted ? clamp(air * 6, -9, 9) : clamp(pl.lane * 6, -9, 9), op = openness(t);
     const recv = lofted ? air : pl.recv;
-    if (clr < -1.5) continue;
+    // centro al área desde la banda: en el área siempre hay defensas, así que se admite una llegada disputada (el remate
+    // se lo juegan en el salto); cuenta cuántos compañeros atacan el área frente a cuántos defensores hay
+    const cross = lofted && Math.abs(p.z) > 15 && x > HL - 26 && tx > HL - 17 && Math.abs(pt.tz) < 11;
+    if (clr < (cross ? -4.5 : -1.5)) continue;
     // (la presión empuja a soltarla sólo si la línea está abierta: antes sumaba +1,5 también a pases tapados)
     let sc = (prog > 0 ? prog * 0.17 * T.prog : prog * 0.3 * T.back) + Math.min(op, 7) * 0.2 * T.safe + clamp(clr, -1.5, 2.5) * 0.9 * T.safe - L * 0.025 * T.safe - (lofted ? 1.0 * T.safe : 0) + press * (clr > 0 ? 1.5 : 0.3) - 0.6
       + clamp(recv, -1, 0.6) * 1.6 * T.safe;                     // el receptor podrá controlar y seguir (o le entran al recibir)
     sc += Math.min(0, clr) * (T.safe - 1) * 4;                    // posesión: no arriesga una línea tapada
-    if (t === p.lastFrom) sc -= 1.8;                              // evitar la devolución inmediata
+    const wall = t.runWhy === 'pared' && t.runT > 0 && t.x * d > x + 1;   // pared: el que acaba de pasar ya corre por delante
+    if (t === p.lastFrom && !wall) sc -= 1.8;                     // evitar la devolución inmediata (salvo la pared)
     if (t.role === 'GK') sc -= 4;
     if (tx > HL - 18 && Math.abs(t.z) < 16) sc += 1.4;            // compañero en el área
+    if (cross) {                                                  // centro: mejor cuantos más rematadores hay en el área
+      let inBox = 0, defBox = 0;
+      for (const q of teams[p.team]) if (q !== p && q.x * d > HL - 18 && Math.abs(q.z) < 12) inBox++;
+      for (const q of teams[1 - p.team]) if (q.role !== 'GK' && q.x * d > HL - 18 && Math.abs(q.z) < 12) defBox++;
+      sc += (inBox >= 2 ? 1.6 : inBox ? 0.4 : -1.5) + Math.min(inBox, 3) * 0.55 - Math.max(0, defBox - inBox) * 0.25 + (x > HL - 14 ? 0.5 : 0) - Math.min(0, clr) * 0.6 + ((st(t, 'phy') || 70) - 70) * 0.01;
+    }
     if (p.role === 'GK' || p.role === 'DF') sc += prog > 0 ? 0.3 : 0;
-    consider(sc, () => passTo(p, t, lofted), { k: sw ? 'cambio' : lofted ? (Math.abs(p.z) > 17 && x > HL - 24 ? 'centro' : 'alto') : prog < -4 ? 'atras' : 'pie', to: t.name, L: +L.toFixed(1), prog: +prog.toFixed(1), clr: +clr.toFixed(2), recv: +recv.toFixed(2), op: +op.toFixed(1), press: +press.toFixed(2) });
+    consider(sc, () => passTo(p, t, lofted), { k: sw ? 'cambio' : cross ? 'centro' : lofted ? 'alto' : prog < -4 ? 'atras' : 'pie', to: t.name, L: +L.toFixed(1), prog: +prog.toFixed(1), clr: +clr.toFixed(2), recv: +recv.toFixed(2), op: +op.toFixed(1), press: +press.toFixed(2) });
     // al espacio: el punto de encuentro que elegiría el pase al hueco (carrera del compañero contra el rival más rápido)
     if (t.role !== 'GK' && t.role !== 'DF' && t.x * d > x + 2 && t.x * d > ol - 7 && t.x * d < ol + 0.3 && L < 40) {
       const tp = throughPoint(p, t);
-      if (tp.sc > -0.1) consider(1.2 + T.through + Math.min(tp.sc, 1) * 2.5 + (tp.tx * d - x) * 0.09 + (st(p, 'pas') - 70) * 0.03 - (t.runCd > 0 ? 0 : 0.3),
-        () => doThrough(p, null, t), { k: 'hueco', to: t.name, sc: +tp.sc.toFixed(2) });
+      if (tp.sc > -0.1) consider(1.2 + T.through + Math.min(tp.sc, 1) * 2.5 + (tp.tx * d - x) * 0.09 + (st(p, 'pas') - 70) * 0.03 - (t.runCd > 0 || t.runT > 0 ? 0 : 0.3) + (t.runWhy === 'pared' && t.runT > 0 ? 0.7 : 0),
+        () => doThrough(p, null, t), { k: t.runWhy === 'pared' && t.runT > 0 ? 'pared' : 'hueco', to: t.name, sc: +tp.sc.toFixed(2) });
     }
   }
   // conducir hacia el espacio
@@ -1233,7 +1243,7 @@ function aiDecide(p) {
     consider(win ? 1.4 + (st(p, 'dri') - 70) * 0.05 + (ahead ? 0.6 : 0) + (x > HL - 30 ? 0.5 : 0) : -2, () => startSkill(p), { k: 'regate', win, cover: +cover.toFixed(2) });
   }
   // proteger: de espaldas al rival, ganando tiempo hasta que aparezca una opción
-  if (opp && od < 2.4) consider(0.5 + press * 1.3 + (st(p, 'dri') - 70) * 0.02 + (p.role === 'FW' ? 0.4 : 0) - (x > HL - 25 ? 0.6 : 0), () => { p.shield = 0.7; p.carry = 0; }, { k: 'proteger' });
+  if (opp && od < 2.4) consider(0.15 + press * 1.1 + (st(p, 'dri') - 70) * 0.02 + (p.role === 'FW' ? 0.4 : 0) - (x > HL - 25 ? 0.6 : 0), () => { p.shield = 0.7; p.carry = 0; }, { k: 'proteger' });
   // esperar el desmarque: sin presión y con un compañero arrancando hacia el espacio, aguantar un momento
   if (od > 4.5) {
     const runner = teams[p.team].some(t => t !== p && t.role !== 'GK' && t.vx * d > 4 && t.x * d > x && t.x * d < ol + 0.3);
@@ -1599,6 +1609,8 @@ function pickChasers(team) {
     let oppT = Infinity; for (const q of teams[1 - team]) if (q.role !== 'GK' && q.stun <= 0) oppT = Math.min(oppT, chasePoint(q).t * 7.4);
     const second = cand.find(a => a[0] !== res.press && a[0] !== ball.target);
     if (!(ball.target && ball.target.team !== team) && second && second[1] < 15 && second[1] < oppT + 4 && (cand[0]?.[1] ?? 0) > oppT - 4) res.press2 = second[0];
+    // rechace en el área rival (parada, poste, despeje corto): los atacantes cerca acuden también, como en un partido real
+    else if (!ball.target && second && ball.x * dirOf(team) > HL - 20 && Math.abs(ball.z) < 16 && second[1] < 12) res.press2 = second[0];
     return res;
   }
   // contraataque: espera en su campo; sólo presiona cuando el rival entra en él
