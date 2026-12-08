@@ -3,6 +3,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, kitsFor, crestURL } from './data.js';
 import { My, openMy, faces } from './myteam.js';
 import { pitchHTML, miniCard } from './lineup.js';
+import { TUT_STEPS, TUT_REWARD } from './tutorial.js';
 import { faceKey } from './portrait.js';
 import { Music } from './music.js';
 import { cameraFrame } from './camera.js';
@@ -416,7 +417,33 @@ let shake = 0;
 let replayAngle = 0, boxZoom = 0;   // repetición: 0 = lateral, 1 = detrás de la portería (cámara lenta) · zoom cercano al encarar en el área
 // Registro de eventos del partido (contactos, robos, faltas, paradas): lo usan las estadísticas y las pruebas
 const events = [];
-function logEvent(type, data = {}) { events.push({ type, t: +clock.toFixed(2), ...data }); if (events.length > 600) events.shift(); }
+function logEvent(type, data = {}) { const e = { type, t: +clock.toFixed(2), ...data }; events.push(e); if (events.length > 600) events.shift(); if (tut) tutEvent(e); }
+// ---------- Tutorial ----------
+var tut = null;   // { i, moved, done } (var: logEvent puede llamarse antes de esta línea al cargar)
+function tutShow() {
+  const st = TUT_STEPS[tut.i];
+  $('tut-n').textContent = `Paso ${tut.i + 1} de ${TUT_STEPS.length}`; $('tut-t').textContent = st.t; $('tut-d').textContent = st.d;
+  $('tut').classList.remove('hide', 'ok');
+  document.querySelectorAll('.tut-hl').forEach(x => x.classList.remove('tut-hl')); const el = $(st.el); if (el) el.classList.add('tut-hl');
+}
+function tutNext() {
+  if (!tut || tut.done) return; tut.done = true; tut.wait = 0.9; $('tut').classList.add('ok'); Sound.kick(0.2); buzz(30);
+}
+function tutEvent(e) { const st = TUT_STEPS[tut.i]; if (st && st.ok && !tut.done && st.ok(e)) tutNext(); }
+function tutTick(dt) {
+  if (!tut) return;
+  if (state === 'end' || !document.body.classList.contains('playing')) { tutEnd(false); return; }
+  if (tut.done) { tut.wait -= dt; if (tut.wait <= 0) { tut.i++; tut.done = false; tut.moved = 0; if (tut.i >= TUT_STEPS.length) tutEnd(true); else tutShow(); } return; }
+  const st = TUT_STEPS[tut.i]; if (st && st.move && (state === 'play' || state === 'freeze') && Math.hypot(input.x, input.z) > 0.5) { tut.moved += dt; if (tut.moved > 1.2) tutNext(); }
+}
+function tutEnd(completed) {
+  tut = null; $('tut').classList.add('hide'); document.querySelectorAll('.tut-hl').forEach(x => x.classList.remove('tut-hl'));
+  if (!completed) return;
+  let first = false; try { first = !localStorage.getItem('gl_tut_done'); localStorage.setItem('gl_tut_done', '1'); } catch (_) {}
+  if (first) { My.addCoins(TUT_REWARD); flash('¡TUTORIAL COMPLETADO! +' + TUT_REWARD + ' MONEDAS', 2600); } else flash('¡TUTORIAL COMPLETADO!', 2000);
+  Sound.roar();
+}
+function startTutorial() { mode = 'quick'; diff = DIFFS[0]; startMatch(); tut = { i: 0, moved: 0, done: false }; tutShow(); }
 
 // ---------- Entrada ----------
 let shootHeld = false, shootPow = 0, passHeld = false, passPow = 0, firstTime = null, longHeld = false, passStyle = null;
@@ -1927,6 +1954,7 @@ function celebrateAI(dt) {
   }
 }
 function update(dt) {
+  tutTick(dt);
   if (mode === 'train' && train && trainTick(dt)) return;
   if (state === 'intro') { introT -= dt; if (introT <= 0) endIntro(); return; }
   if (state === 'half') {
@@ -1956,7 +1984,7 @@ function update(dt) {
   readInput();
   if (state === 'freeze' && restart) { updateRestart(dt); return; }
   if (state === 'freeze') { freeze -= dt; if (freeze <= 0) state = 'play'; }
-  else if (mode !== 'train' && !shootout) clock += dt;
+  else if (mode !== 'train' && !shootout && !tut) clock += dt;   // en el tutorial el reloj no corre
   simT += dt;
   if (state === 'play') {
     const nominal = half === 1 ? MATCH_SECONDS / 2 : MATCH_SECONDS;
@@ -2623,6 +2651,7 @@ function go(id) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 let introT = 0;
 function startMatch() {
+  if (tut) tutEnd(false);
   Sound.init(); restart=null; clearInput(); autoplay=false; accumulator=0;
   score = [0, 0]; clock = 0; half = 1; flip = 1; replayDone = false; recCount = 0; shootHeld = false; passHeld = false; firstTime = null;
   shootout = null; lastPens = null; drawShootout();
@@ -3155,6 +3184,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 { const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
   if (ios && !standalone && !localStorage.getItem('gl_pwatip')) $('pwatip').hidden = false;
   $('pwatip-x').onclick = () => { $('pwatip').hidden = true; localStorage.setItem('gl_pwatip', '1'); }; }
+$('tut-start').onclick = () => startTutorial();
+$('tut-skip').onclick = () => tutEnd(false);
 window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*60));i++){update(1/60);if(state==='play'||state==='goal')record(1/60);} }, get diagnostics(){ return { models:modelResources(), drawCalls:renderer.info.render.calls, triangles:renderer.info.render.triangles, textures:renderer.info.memory.textures, cameraMode, tactic }; }, sim(sec, di) { if (di != null) diff = DIFFS[di]; passCount = 0; saveCount = 0; autoplay = true; ctrl = null; let turn = 0, lastOT = -1, lastSP = null; const tm = {}, sp = {}; const zone = [0, 0, 0]; const n = sec * 60, ev = []; let lastB = { x: 0, z: 0 }, still = 0, lastState = state, stT = 0;
     for (let i = 0; i < n; i++) { update(1 / 60); if (state === 'goal' || state === 'replay') { if (state === 'replay') endReplay(); }
       const mv = Math.hypot(ball.x - lastB.x, ball.z - lastB.z); lastB = { x: ball.x, z: ball.z }; still = mv < 0.002 ? still + 1 / 60 : 0;
@@ -3192,4 +3223,4 @@ window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*6
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },
-    get camera() { return camera; }, startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input };
+    get camera() { return camera; }, startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input, get tut() { return tut && { i: tut.i, done: tut.done }; }, startTutorial };
