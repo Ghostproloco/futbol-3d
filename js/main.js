@@ -3,8 +3,10 @@ import {actionIcon,money as walletMoney} from './ui-art.js';
 import {createPitchTexture} from './pitch.js';
 import {strikeDuration,strikeMotion,angleDelta,receivingVelocity} from './motion.js';
 import {mountAccount} from './account-ui.js';
+import { STORE } from './store-build.js';
+import { Native, NATIVE } from './native.js';
 import {writeProgress} from './progress-store.js';
-// Golazo Liga · prototipo de fútbol arcade 3D (Three.js, sin build)
+// Eleven Reign 27 (ER27) · prototipo de fútbol arcade 3D (Three.js, sin build)
 import * as THREE from '../lib/three.module.min.js';
 import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, kitsFor, crestURL } from './data.js';
 import { My, openMy, faces } from './myteam.js';
@@ -222,7 +224,7 @@ function crowdTexture() {
   stand(130, 0, -48, 0); stand(130, 0, 48, Math.PI); stand(84, -65, 0, Math.PI / 2); stand(84, 65, 0, -Math.PI / 2);
   // vallas publicitarias
   const adCv = document.createElement('canvas'); adCv.width = 1024; adCv.height = 64;
-  const ag = adCv.getContext('2d'), ads = [['GOLAZO LIGA', '#0f2d6b', '#ffd23c'], ['SUPERBOTAS', '#111', '#3ddc84'], ['NARANJAS DEL SUR', '#f08a24', '#fff'], ['RADIO GOL', '#d6262b', '#fff']];
+  const ag = adCv.getContext('2d'), ads = [['ELEVEN REIGN 27', '#0f2d6b', '#ffd23c'], ['SUPERBOTAS', '#111', '#3ddc84'], ['NARANJAS DEL SUR', '#f08a24', '#fff'], ['RADIO GOL', '#d6262b', '#fff']];
   ads.forEach(([t, b, f], i) => { ag.fillStyle = b; ag.fillRect(i * 256, 0, 256, 64); ag.fillStyle = f; ag.font = '900 italic 30px system-ui,sans-serif'; ag.textAlign = 'center'; ag.textBaseline = 'middle'; ag.fillText(t, i * 256 + 128, 34); });
   const adTex = new THREE.CanvasTexture(adCv); adTex.wrapS = THREE.RepeatWrapping; adTex.colorSpace = THREE.SRGBColorSpace;
   for (const [w, x, z, ry] of [[110, 0, -37, 0], [110, 0, 37, Math.PI], [70, -56, 0, Math.PI / 2], [70, 56, 0, -Math.PI / 2]]) {
@@ -2857,6 +2859,7 @@ function endMatch() {
     if (mode === 'my') $('reward').innerHTML = '+' + My.reward(score[0], score[1], { tackles: sum('t'), passes: sum('pc'), shots: stats.shots[0] }) + ' monedas · total ' + My.coins.toLocaleString('es-ES')
       + ' · '+walletMoney(My.lastGems,'gem')+ My.lastNotes.map(n => '<br><b>' + esc(n) + '</b>').join('') + '<br><small>Temporada: ' + My.season.pts + ' pts en ' + My.season.p + ' partidos · División ' + My.div + '</small>';
     else if (!isComp(mode) && mode !== 'event' && mode !== 'career') $('reward').innerHTML = ''; }
+  if (!tut && !autoplay) setTimeout(() => Native.maybeAsk(), 2500);   // app: permiso de notificaciones tras el primer partido
   if (!tut) {   // logros: una vez cada uno, con monedas para Mi Equipo
     const by = {}; for (const g of stats.goals) if (g.team === 0 && g.name) by[g.name] = (by[g.name] || 0) + 1;
     const got = Ach.check({ match: true, gf: score[0], ga: score[1], win: score[0] > score[1] || !!(lastPens && lastPens[0] > lastPens[1]), wasBehind, maxScorer: Math.max(0, ...Object.values(by)),
@@ -3218,6 +3221,7 @@ function syncOpts() {
   $('o-musvol').value=Math.round(Music.opts.vol*100);$('o-mus-volume').textContent=Math.round(Music.opts.vol*100)+'%';
   T('o-musm', !!Music.opts.match, Music.opts.match ? 'Sí' : 'No');
   T('o-vib', vibOn, vibOn ? 'Sí' : 'No');
+  if (NATIVE) T('o-notif', Native.on, Native.on ? 'Sí' : 'No');
   T('o-q', true, QNAME[quality]);
 }
 $('o-snd').onclick = () => { Sound.init(); Sound.setSound(!Sound.on); syncOpts(); };
@@ -3231,6 +3235,7 @@ setLowDetail(quality === 'baja');
 $('o-q').onclick = () => { setQuality(QUALS[(QUALS.indexOf(quality) + 1) % QUALS.length]); syncOpts(); };
 $('o-lay').onclick = () => { $('setm').classList.add('hide'); openLayoutEditor(() => go('setm')); };
 setupLayout();
+$('o-notif').onclick = async () => { await Native.setEnabled(!Native.on); syncOpts(); };
 $('o-vib').onclick = () => { vibOn = !vibOn; try { localStorage.setItem('gl_vib', vibOn ? '1' : '0'); } catch (_) {} buzz(30); syncOpts(); };
 $('o-mus').onclick=()=>{Music.toggle();syncOpts();};
 $('o-musvol').oninput=e=>{Music.start();Music.setOpt('vol',+e.target.value/100);syncOpts();};
@@ -3324,7 +3329,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 // App instalable: service worker (red primero; sin red usa la copia guardada) y aviso en iPhone para añadirla al inicio
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!STORE && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 { const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
   if (ios && !standalone && !localStorage.getItem('gl_pwatip')) $('pwatip').hidden = false;
   $('pwatip-x').onclick = () => { $('pwatip').hidden = true; localStorage.setItem('gl_pwatip', '1'); }; }
@@ -3369,7 +3374,25 @@ window.__game = { weather: () => weather, applyWeather, step(seconds) { for(let 
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },
     get camera() { return camera; }, startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input, get tut() { return tut && { i: tut.i, done: tut.done }; }, startTutorial };
 
-mountAccount({canSwitch:()=>state==='menu',prepare:()=>writeProgress('gl_my',My.data)});
+// app de Android: botón atrás y notificaciones (js/native.js)
+if (NATIVE) {
+  document.body.classList.add('native');
+  Native.init({
+    onBack: () => {
+      if (state === 'intro') { endIntro(); return true; }
+      if (state === 'play' || state === 'freeze') { pauseGame(); return true; }
+      if (state === 'pause') { $('resume').click(); return true; }
+      if (!$('endm').classList.contains('hide')) { $('tomenu').click(); return true; }
+      if (!$('htm').classList.contains('hide')) { $('ht-go').click(); return true; }
+      for (const id of ['subm', 'packm', 'account-dialog']) { const e = $(id); if (e && !e.classList.contains('hide') && e.offsetParent) { const b = e.querySelector('.back,[id$="close"]'); if (b) { b.click(); return true; } } }
+      const scr = SCREENS.map($).find(e => e && !e.classList.contains('hide') && e.id !== 'home');
+      if (scr) { const b = scr.querySelector('.back'); if (b) b.click(); else go('home'); return true; }
+      return false;
+    },
+    ctx: () => { const st = Career.state, nx = st && Career.next(); return { career: nx ? { label: nx.label, home: CLUBS[nx.me].name, away: CLUBS[nx.rival].name } : null }; },
+  });
+}
+if (STORE) document.body.classList.add('store'); else mountAccount({canSwitch:()=>state==='menu',prepare:()=>writeProgress('gl_my',My.data)});
 
 for(const [id,kind] of [['b-shoot','shot'],['b-pass','pass'],['b-long','through'],['b-sprint','sprint'],['b-cross','cross']]){const e=document.getElementById(id);e.insertAdjacentHTML('afterbegin',actionIcon(kind));}
 $('home-gems').onclick=()=>openMy(myMatch,renderHome,'wallet');

@@ -1,4 +1,4 @@
-// Golazo Liga · service worker
+// Eleven Reign 27 · service worker
 // Red primero, siempre preguntando al servidor si hay versión nueva (cache: 'no-cache' → 304 si no cambió):
 // así el iPhone nunca mezcla archivos nuevos con viejos. Sin red, juega con la última copia guardada.
 const CACHE = 'golazo';

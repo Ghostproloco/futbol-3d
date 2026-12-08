@@ -1,7 +1,8 @@
 // MODO PRUEBA: nombres reales de clubes y jugadores. Plantillas 2026-27 sacadas de Wikipedia en diciembre de 2026;
 // la posición exacta (lateral, central…) y la media son estimaciones. Quinto campo opcional: colores [c1, c2, pantalón, medias, diseño].
 // Para la versión de Google Play: poner REAL_ON = false o borrar este archivo y su import en data.js.
-export const REAL_ON = true;
+import { STORE } from './store-build.js';
+export const REAL_ON = !STORE;
 // Orden de cada plantilla: POR, LI, DFC, DFC, LD, MI, MC, MC, MD, DC, DC | suplentes: POR, DFC, LD, MC, MI, DC, DC
 export const REAL = [
   // ---- LaLiga 2026-27 (en el orden de ES en data.js; los huecos de los descendidos los ocupan los ascendidos) ----

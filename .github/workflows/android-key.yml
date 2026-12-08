@@ -1,0 +1,44 @@
+# Crea UNA VEZ la clave de subida de Google Play y la guarda como secretos del repositorio,
+# sin que nadie la vea (ni en el chat ni en el repositorio, que es público).
+# Necesita el secreto GH_SECRETS_TOKEN: un token de GitHub de grano fino, sólo de este repositorio,
+# con el permiso "Secrets: Read and write" (pasos en app/LEEME.md). Después puedes borrar ese token.
+name: Crear clave Android (una vez)
+on:
+  workflow_dispatch:
+    inputs:
+      reemplazar:
+        description: 'Escribe SI para sustituir una clave que ya existe (sólo si Google te la ha reseteado)'
+        required: false
+        default: 'no'
+permissions: {}
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
+      GH_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+    steps:
+      - name: Comprobar
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "::error::Falta el secreto GH_SECRETS_TOKEN (mira app/LEEME.md)"; exit 1; fi
+          if [ "$HAS_KEY" = "true" ] && [ "${{ inputs.reemplazar }}" != "SI" ]; then echo "::error::Ya hay una clave. No se toca."; exit 1; fi
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Generar y guardar
+        run: |
+          set +x
+          P=$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | head -c 32)
+          echo "::add-mask::$P"
+          keytool -genkeypair -storetype PKCS12 -keystore k.p12 -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass "$P" -keypass "$P" -dname "CN=Eleven Reign 27, O=Eleven Reign" >/dev/null 2>&1
+          base64 -w0 k.p12 | gh secret set ANDROID_KEYSTORE_B64 --repo "$GITHUB_REPOSITORY"
+          printf '%s' "$P" | gh secret set ANDROID_KEYSTORE_PASSWORD --repo "$GITHUB_REPOSITORY"
+          {
+            echo "## Clave de subida creada"
+            echo "Guardada en los secretos del repositorio. Huella SHA-256 (no es secreta):"
+            echo '```'
+            keytool -list -v -keystore k.p12 -storepass "$P" | grep -E 'SHA256'
+            echo '```'
+            echo "Ya puedes borrar el secreto GH_SECRETS_TOKEN y lanzar **App Android**."
+          } >> "$GITHUB_STEP_SUMMARY"
+          shred -u k.p12

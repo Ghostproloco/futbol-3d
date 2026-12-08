@@ -13,7 +13,7 @@ const PORT = 8777;
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
-    await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
+    await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game); await page.evaluate(() => document.getElementById('account-dialog')?.close());
     await page.evaluate(() => { for (const k of ['gl_comp2', 'gl_comp', 'gl_events', 'gl_layout']) localStorage.removeItem(k); });
     const coins = () => page.evaluate(() => __game.lab.My ? __game.lab.My.coins : null);
     // juega tu próximo partido con un marcador forzado; devuelve el texto del final
@@ -46,11 +46,11 @@ const PORT = 8777;
     const ten = await page.evaluate(() => __game.lab.teams[0].length);
     check('eventos', ev.sc === '0-2' && ev.min === "60'" && /superado/.test(ev.rew) && ten === 10, { ev, ten });
     // Editor de botones: mover TIRO, guardar, recargar y sigue movido
-    await page.evaluate(() => __game.lab.endMatch && 0); await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
+    await page.evaluate(() => __game.lab.endMatch && 0); await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game); await page.evaluate(() => document.getElementById('account-dialog')?.close());
     await page.click('#h-set'); await page.click('#o-lay');
     const bx = await page.locator('#b-shoot').boundingBox(), cx = bx.x + bx.width / 2, cy = bx.y + bx.height / 2;
     await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx - 120, cy - 50, { steps: 6 }); await page.mouse.up(); await page.click('#lay-plus'); await page.click('#lay-ok');
-    await page.reload(); await page.waitForFunction(() => !!window.__game);
+    await page.reload(); await page.waitForFunction(() => !!window.__game); await page.evaluate(() => document.getElementById('account-dialog')?.close());
     const lay = await page.evaluate(() => JSON.parse(localStorage.getItem('gl_layout') || '{}')['b-shoot']);
     check('editor_de_botones', lay && lay.dx < -100 && lay.s > 1, lay);
     // Alineación en el campo (Mi Equipo) y Plantillas: 11 cartas en el campo con cara; cambiar tocando dos cartas

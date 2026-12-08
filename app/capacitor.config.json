@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.ghostproloco.elevenreign",
+  "appName": "Eleven Reign 27",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0a1018"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_er",
+      "iconColor": "#D5FF5F"
+    }
+  }
+}

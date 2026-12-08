@@ -1,6 +1,7 @@
 import {isSpecialCardId} from './special-cards.js';
+import {STORE} from './store-build.js';
 // Add future releases here. Aliases share a redemption ID; never reuse an old ID for a new reward.
-export const PROMOS=Object.freeze([
+export const PROMOS=Object.freeze(STORE?[]:[
  Object.freeze({id:'messi-2012-launch',codes:['MESSI2012'],title:'Messi 2012',players:[990001],coins:0,gems:2000}),
  Object.freeze({id:'antony-ajax-launch',codes:['ANTONY2019','ANTONY2020','ANTONYAJAX'],title:'Antony · Ajax',players:[990002],coins:0,gems:0})
 ]);

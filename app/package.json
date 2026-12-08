@@ -1,0 +1,16 @@
+{
+  "name": "eleven-reign-27-android",
+  "private": true,
+  "description": "App de Android (Google Play) del juego. Ver app/LEEME.md",
+  "scripts": {
+    "www": "bash build-www.sh",
+    "sync": "npm run www && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/local-notifications": "^9.0.0"
+  }
+}

@@ -3,7 +3,7 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');co
 (async()=>{const sv=spawn('python3',['-m','http.server','8778','--bind','127.0.0.1'],{cwd:path.join(__dirname,'..'),stdio:'ignore'});await new Promise(r=>setTimeout(r,500));
 const b=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:844,height:390}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript(()=>{window.__noStrike=true;});
-await p.goto('http://127.0.0.1:8778');await p.waitForFunction(()=>!!window.__game);
+await p.goto('http://127.0.0.1:8778');await p.waitForFunction(()=>!!window.__game);await p.evaluate(()=>document.getElementById('account-dialog')?.close());
 await p.click('#t-train');await p.click('#tut-start');await p.click('#intro');
 const c0=await p.evaluate(()=>__game.My.coins);
 await p.evaluate(()=>{__game.lab.hold(true);__game.step(1);});
