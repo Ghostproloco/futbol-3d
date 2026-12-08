@@ -2634,7 +2634,7 @@ function drawHUD() {
   $('ppw').style.height = (passHeld ? passPow * 100 : 0) + '%';
   const att = ball.owner === ctrl, thr = att && setPiece === 'throw' && state === 'freeze';
   const guideBall=new THREE.Vector3(ball.x,ball.y,ball.z).project(camera);
-  setControlGuideContext({attacking:att,incoming:!ball.owner&&ball.target===ctrl&&ball.last===ctrl?.team,restart:!!restart&&state==='freeze',throwing:thr,keeper:!!ctrl?.holdBall,passLong:passHeld&&passPow>=.42,ball:guideBall.z<1?{x:(guideBall.x+1)*innerWidth/2,y:(1-guideBall.y)*innerHeight/2}:null});
+  setControlGuideContext({attacking:att,incoming:!ball.owner&&ball.target===ctrl&&ball.last===ctrl?.team,restart:!!restart&&state==='freeze',throwing:thr,keeper:!!ctrl?.holdBall,passLong:passHeld&&passPow>=.42,passCharge:passHeld?passPow:null,shotCharge:shootHeld?shootPow:null,ball:guideBall.z<1?{x:(guideBall.x+1)*innerWidth/2,y:(1-guideBall.y)*innerHeight/2}:null});
   setTxt('b-pass', thr ? 'SACAR' : att ? (passHeld&&passPow>=.42?'PASE LARGO':'PASE') : 'CAMBIO');
   setTxt('b-shoot', thr ? 'LARGO' : att ? 'TIRO' : 'ENTRADA');
   setTxt('b-long', att ? 'AL HUECO' : 'PRESIÓN');

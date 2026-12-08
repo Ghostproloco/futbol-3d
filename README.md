@@ -62,6 +62,8 @@ Los cinco botones táctiles ofrecen las mismas acciones. Pausar o salir de la pe
 
 Las tarjetas del menú llevan cuatro ilustraciones originales en WebP: túnel, partido, trofeo y entrenamiento. Al mantener un botón táctil aparece una guía junto al control, con flechas y el nombre de cada gesto. La opción elegida se ilumina al deslizar; soltar ejecuta la acción. PASE distingue toque raso y carga larga. La guía cambia en defensa, recepciones y saques para mostrar las acciones disponibles. Pausar o cancelar el contacto elimina tanto la guía como la acción pendiente.
 
+PASE y TIRO muestran un aro de carga y un porcentaje en la guía. Una marca al 42 % distingue el pase raso del largo; refleja el tiempo simulado de la acción. Los gestos de pase con fuerza fija ocultan ese indicador.
+
 La banda sonora fija es **Rise to Glory**, aportada por el creador (3:12,84). Sustituye la pantalla de subir canciones. Empieza tras el primer toque, se repite en bucle y se pausa al ocultar la pestaña. El icono musical permite silenciar; Ajustes guarda el volumen y la opción de escucharla también durante el partido (desactivada por defecto). El MP3 se conserva sin recodificar. No requiere acceso a archivos del dispositivo.
 
 `npm run test:menu-guide` comprueba imágenes cargadas, reproducción real del MP3, silencio y volumen, gestos de pase/tiro/regate, cancelación, pausa, defensa y encuadre en tres tamaños. Pruebas en Chromium; pendiente iPhone físico y Safari.
