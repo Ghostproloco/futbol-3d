@@ -707,3 +707,30 @@ Probado:
   - Playwright con perfil de iPhone 13 en horizontal a 667×223, 844×300 y 844×390;
   - todas las suites.
 - **No probado** en el iPhone real.
+
+## Tanda H1: chut y pase que se ven, flechas en el campo, sin textos, app instalable
+- **El chut no se veía (bug)**:
+  - Causa: el balón salía en el mismo fotograma del botón y la pierna sólo hacía el seguimiento (0,2 s). Con un toque rápido parecía que nadie chutaba.
+  - Arreglo: golpeo con armado (`strike()` en `main.js`). La pierna va atrás y viene al balón y el balón sale al llegar el pie: tiro 0,17 s, pase 0,11 s. El seguimiento dura 0,3 s en el tiro y 0,22 s en el pase. Lo usan la persona y la IA.
+  - Si te quitan el balón mientras armas, no sale.
+  - Siguen siendo inmediatos: balón parado, de primeras, cabezazos, tacón y manos.
+  - Animación en `models.js`: `p.swingK` va de 0 a 1. En el pase, el interior del pie se abre y el seguimiento es más largo.
+- **Flechas en el campo** mientras cargas el pase o el tiro, con puntos que avanzan y punta al final:
+  - blanco: pase raso;
+  - naranja: raso fuerte;
+  - azul, en arco: bombeado;
+  - verde: al hueco;
+  - amarillo: tiro (rojo con toda la fuerza; en arco si es vaselina).
+- **Sin textos**: ya no salen los nombres de los regates, de los gestos (VASELINA, TRIVELA…) ni «¡PARED!». La barra de potencia ya no pone texto.
+  - Antes decía «POR ALTO» desde 0,2 aunque el pase salía raso hasta 0,42.
+- **App instalable**:
+  - `manifest.webmanifest`, iconos en `icons/` y metas de iOS.
+  - `sw.js`: pide siempre la versión nueva al servidor y, sin red, usa la copia guardada. Así se acaba lo de los archivos viejos en Safari.
+  - En iPhone sale un aviso «Compartir → Añadir a pantalla de inicio», que se puede cerrar.
+  - `tools/version.cjs` sube el `?v=` de `style.css` y `main.js` en `index.html`. Los `import` entre módulos no llevan versión, porque duplicaba módulos en las pruebas.
+- **Pruebas**:
+  - Las que miden el pase o el tiro en el fotograma del botón usan `window.__noStrike = true`.
+  - Nueva comprobación `golpeo_con_armado_y_flechas` en `scenarios`.
+  - `modes`: la tanda tiene hasta 400 s (antes 150 s; fallaba de vez en cuando en muerte súbita).
+- **Probado**: todas las suites; capturas del armado y de las flechas (raso, bombeado, tiro).
+- **No probado**: en iPhone real, ni la instalación en la pantalla de inicio.

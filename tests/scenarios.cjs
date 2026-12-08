@@ -15,6 +15,7 @@ const PORT = 8771;
     browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => { window.__noStrike = true; });   // golpeo inmediato: estas pruebas miden el pase/tiro en el fotograma del botón (el armado se prueba en scenarios)
     await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
     await page.click('#t-quick'); await page.click('#play'); await page.click('#kickoff'); await page.click('#intro');
     await page.evaluate(() => __game.step(1.5));
@@ -341,6 +342,26 @@ const PORT = 8771;
     });
     check('gestos_8_direcciones', g8.power.kind === 'power' && g8.power.v > g8.normal.v && g8.trivela.kind === 'trivela' && g8.wall.back && Math.abs(g8.sw.to) > 8 && g8.sw.maxY > 2 && g8.heel.to && g8.heel.anim
       && ['rainbow', 'fake', 'roulette', 'elastico', 'nutmeg'].every((t, i) => g8.moves[['up', 'down', 'side', 'dup', 'ddown'][i]].type === t), g8);
+    // Golpeo con armado: el balón sale tras ver la pierna atrás y adelante (tiro ~0,17 s, pase ~0,11 s), y mientras se
+    // carga el pase o el tiro se ve la flecha del camino (raso blanco, bombeado azul, tiro amarillo)
+    const armado = await page.evaluate(() => {
+      window.__noStrike = false; const r = {};
+      const setup = () => { S.reset(false); const a = S.fw(0), m = S.L.teams[0].find(p => p.role === 'MF'); S.park([a, m]); m.stun = 0;
+        S.L.place(a, 20 * __game.t.flip, 0, 0); S.L.place(m, 32 * __game.t.flip, 0, 0); S.L.setCtrl(a); S.L.takeBall(a); a.immune = 0; __game.input.x = __game.input.z = 0; S.L.stick(__game.t.flip, 0); return a; };
+      for (const k of ['shot', 'pass']) {
+        const a = setup(), D = k === 'shot' ? 'shootDown' : 'passDown', U = k === 'shot' ? 'shootUp' : 'passUp';
+        __game.action(D, true); __game.step(0.1); S.L.drawNow(); const arrow = S.L.marks.traj, col = S.L.marks.trajCol;
+        __game.action(U, false);
+        const ev0 = S.L.events.filter(e => e.type === k).length, own0 = __game.ball.owner === a;
+        __game.step(1 / 60); __game.step(1 / 60); const swing = a.swingK;
+        __game.step(0.3); const ev1 = S.L.events.filter(e => e.type === k).length;
+        r[k] = { arrow, col, ev0, own0, swing: +(swing || 0).toFixed(2), ev1, follow: +(a.kickT || a.passT || 0).toFixed(2) };
+      }
+      window.__noStrike = true; return r;
+    });
+    check('golpeo_con_armado_y_flechas', ['shot', 'pass'].every(k => armado[k].arrow && armado[k].ev0 === 0 && armado[k].own0 && armado[k].swing > 0 && armado[k].ev1 === 1)
+      && armado.shot.col === 0xffd23c && armado.pass.col === 0xffffff, armado);
+
     check('sin_errores_js', errors.length === 0, { errors: errors.slice(0, 3) });
   } catch (e) { console.error(e); failed++; }
   finally { if (browser) await browser.close(); server.kill(); }

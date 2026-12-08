@@ -254,7 +254,7 @@ export function buildPlayer(info) {
 }
 
 const ease = (k) => k * k * (3 - 2 * k);
-export const KICK_FOLLOW = 0.2, PASS_FOLLOW = 0.15;   // s de animación tras el contacto
+export const KICK_FOLLOW = 0.3, PASS_FOLLOW = 0.22;   // s de animación tras el contacto
 const LEG = 0.9;                                    // cadera al suelo (m) con escala 1
 // Radianes de fase por metro recorrido: pasos cortos y rápidos al andar, zancada larga al esprintar
 // (~2.6 pasos/s trotando a 4.5 m/s, ~4.5 pasos/s a 8.5 m/s). main.js avanza p.phase con esto.
@@ -350,7 +350,7 @@ export function animate(p, t, dt = 1 / 60) {
   }
   // Con el balón: toque con el pie que lo lleva, giro con la suela al cambiar de sentido y cuerpo para protegerlo
   p.carryT = (p.carryT || 0) - dt; p.tapT = (p.tapT || 0) - dt;
-  const busy = p.kickT > 0 || p.passT > 0 || p.skillT > 0 || p.windup > 0 || p.controlT > 0 || p.slideT > 0 || p.stun > 0.25;
+  const busy = p.kickT > 0 || p.passT > 0 || p.swingK > 0 || p.skillT > 0 || p.windup > 0 || p.controlT > 0 || p.slideT > 0 || p.stun > 0.25;
   if (p.carryT > 0 && !busy) {
     const tk = Math.abs(p.turnK || 0), sd = (p.turnK || 0) > 0 ? 1 : -1;
     if ((p.shield || 0) > 0) {              // protección: bajo, piernas abiertas, brazos separando al rival, espalda al contrario
@@ -369,13 +369,15 @@ export function animate(p, t, dt = 1 / 60) {
     }
   }
   // Acciones
-  if (p.windup > 0 && !(p.kickT > 0) && !(p.passT > 0)) {   // cargando: pierna atrás, brazo contrario abierto
+  const swing = p.swingK > 0 && !(p.kickT > 0) && !(p.passT > 0) ? p.swingK : 0;   // armado antes del golpeo (0→1)
+  if (p.windup > 0 && !swing && !(p.kickT > 0) && !(p.passT > 0)) {   // cargando: pierna atrás, brazo contrario abierto
     const w = ease(Math.min(1, p.windup));
     hr.rotation.z = -1.0 * w; kr.rotation.z = -1.7 * w; fr.rotation.z = -0.55 * w; hl.rotation.z = 0.15; kl.rotation.z = -0.35 * w;
     al.rotation.z = -0.4 * w; al.rotation.x = -1.0 * w; ar.rotation.z = 0.7 * w; pv.rotation.y = 0.35 * w; sn.rotation.z = -0.1;
   }
-  if (p.kickT > 0) {                        // chut desde el contacto con el empeine (k=0.62, pierna vertical) hasta el seguimiento
-    const k = 0.62 + 0.38 * (1 - p.kickT / KICK_FOLLOW);
+  const shotSwing = swing && p.strikeKind === 'shot';
+  if (p.kickT > 0 || shotSwing) {           // chut: armado (k 0→0,38), golpeo con el empeine (k=0,62, pierna vertical) y seguimiento (→1)
+    const k = shotSwing ? 0.38 * (p.strikeW0 || 0) + (0.62 - 0.38 * (p.strikeW0 || 0)) * swing : 0.62 + 0.38 * (1 - p.kickT / KICK_FOLLOW);
     hr.rotation.z = k < 0.38 ? -1.0 * ease(k / 0.38) : -1.0 + 2.6 * ease((k - 0.38) / 0.62);
     kr.rotation.z = k < 0.38 ? -1.7 * ease(k / 0.38) : -1.7 + 1.7 * ease(Math.min(1, (k - 0.38) / 0.3));
     fr.rotation.z = -0.55; tr.rotation.z = -0.2; hl.rotation.z = 0.15; kl.rotation.z = -0.35; fl.rotation.z = 0.1; tl.rotation.z = 0;
@@ -387,9 +389,14 @@ export function animate(p, t, dt = 1 / 60) {
     else if (ks === 'finesse') { fr.rotation.y = -0.8; hr.rotation.x = 0.35; pv.rotation.y -= 0.3; u.rotation.y += 0.2; }
     else if (ks === 'low') { sn.rotation.z -= 0.18; u.rotation.z -= 0.1; hr.rotation.z *= 0.85; }
   }
-  if (p.passT > 0) {                        // pase con el interior: pierna hacia dentro, tobillo bloqueado
-    const k = 0.45 + 0.55 * (1 - p.passT / PASS_FOLLOW);   // desde el contacto con el interior
-    hr.rotation.x = 0.55 * Math.sin(k * Math.PI); hr.rotation.z = -0.45 + 1.0 * k; kr.rotation.z = -0.45 * (1 - k);
+  if (swing && p.strikeKind === 'pass' && swing < 0.4) {   // pase: la pierna va atrás abriendo el interior del pie
+    const a = ease(swing / 0.4);
+    hr.rotation.z = -0.55 * a; kr.rotation.z = -0.7 * a; fr.rotation.y = -1.0 * a; fr.rotation.z = 0.15 * a; al.rotation.x = -0.6 * a; ar.rotation.x = 0.3 * a;
+    kl.rotation.z = -0.25 * a; hl.rotation.z = 0.1 * a; b.position.y = -0.03 * a;
+  }
+  if (p.passT > 0 || (swing && p.strikeKind === 'pass' && swing >= 0.4)) {   // pase con el interior: pierna hacia dentro, tobillo bloqueado
+    const k = p.passT > 0 ? 0.45 + 0.55 * (1 - p.passT / PASS_FOLLOW) : 0.45 * (swing - 0.4) / 0.6;   // armado → contacto con el interior → seguimiento
+    hr.rotation.x = 0.6 * Math.sin(k * Math.PI); hr.rotation.z = -0.55 + 1.45 * k; kr.rotation.z = -0.6 * (1 - k) - 0.1;
     fr.rotation.y = -1.0; fr.rotation.z = 0.15; al.rotation.x = -0.6; ar.rotation.x = 0.3; pv.rotation.y = -0.25 * Math.sin(k * Math.PI);
     kl.rotation.z = -0.25; hl.rotation.z = 0.1; b.position.y = -0.03;
   }
@@ -525,7 +532,7 @@ export function animate(p, t, dt = 1 / 60) {
 const JOINTS = p => [p.body, p.pelvis, p.spine, p.upper, p.neck, ...p.legs, ...p.knees, ...p.feet, ...p.toes, ...p.arms, ...p.elbows, ...p.wrists];
 function blendPose(p,dt) {
   const js = p._joints || (p._joints = JOINTS(p)), n = js.length * 3;
-  const fast = p.kickT > 0 || p.passT > 0 || p.diveT > 0 || p.headT > 0 || p.slideT > 0 || p.pokeT > 0 || p.gkThrowT > 0 || p.throwT > 0 || p.skillT > 0;
+  const fast = p.kickT > 0 || p.passT > 0 || p.swingK > 0 || p.diveT > 0 || p.headT > 0 || p.slideT > 0 || p.pokeT > 0 || p.gkThrowT > 0 || p.throwT > 0 || p.skillT > 0;
   const a = 1-Math.exp(-dt*(fast ? 45 : 23));
   if (!p._pv || p._pv.length !== n + 1) {
     p._pv = new Float32Array(n + 1);

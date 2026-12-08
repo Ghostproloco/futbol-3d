@@ -297,7 +297,7 @@ function setHomes() { for (const p of roster) p.home = { x: forms[p.team][p.idx]
 function resetRoster() {
   players.length = 0; players.push(...roster);
   teams = [roster.filter(p => p.team === 0), roster.filter(p => p.team === 1)];
-  for (const p of roster) { p.g.visible = true; p.shadow.visible = true; p.yellow = 0; p.fouls = 0; p.idx = p.idx0; p.role = p.role0; }
+  for (const p of roster) { p.g.visible = true; p.shadow.visible = true; p.yellow = 0; p.fouls = 0; p.strikeT = p.swingK = 0; p.strikeFn = null; p.idx = p.idx0; p.role = p.role0; }
   setHomes();
 }
 
@@ -322,6 +322,46 @@ const aimLine = new THREE.Line(new THREE.BufferGeometry().setAttribute('position
 aimBand.renderOrder = aimDot.renderOrder = aimLine.renderOrder = 10;
 aimBand.visible = aimDot.visible = aimLine.visible = false; scene.add(aimBand, aimDot, aimLine);
 
+// Flechas del pase y del tiro que se preparan: puntos por el camino del balón y punta al final.
+// Raso = pegado al césped (blanco; naranja si es raso fuerte); bombeado / vaselina = arco por el aire (azul);
+// al hueco = verde; tiro = amarillo (rojo si va con toda la fuerza).
+const TRAJ_N = 14;
+const trajDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false }), TRAJ_N);
+const trajHead = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.3, 14), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false }));
+trajDots.renderOrder = trajHead.renderOrder = 11; trajDots.visible = trajHead.visible = false; scene.add(trajDots, trajHead);
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0), _v3 = new THREE.Vector3();
+function drawTraj(x0, z0, x1, z1, h, col, y0 = 0.15, y1 = 0.15) {
+  trajDots.visible = trajHead.visible = true; trajDots.material.color.setHex(col); trajHead.material.color.setHex(col);
+  const ph = performance.now() / 600 % 1, pt = t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + h * 4 * t * (1 - t), z0 + (z1 - z0) * t];
+  for (let i = 0; i < TRAJ_N; i++) { const t = Math.min(0.94, (i + ph) / TRAJ_N), [x, y, z] = pt(t), s = 0.7 + 0.5 * t;
+    _m4.compose(_v3.set(x, y, z), _q.identity(), new THREE.Vector3(s, s, s)); trajDots.setMatrixAt(i, _m4); }
+  trajDots.instanceMatrix.needsUpdate = true;
+  const [ax, ay, az] = pt(0.96), [bx, by, bz] = pt(1); trajHead.position.set(bx, by, bz);
+  _v3.set(bx - ax, by - ay, bz - az).normalize(); trajHead.quaternion.setFromUnitVectors(_up, _v3);
+}
+function updateTraj() {
+  const c = ctrl, own = c && ball.owner === c && state === 'play';
+  trajDots.visible = trajHead.visible = false;
+  if (!own || c.strikeT > 0) return;
+  const lg = input.gesture, st = (id) => lg && lg.btn === id ? lg.g : null;
+  const dir = Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : { x: Math.cos(c.face), z: Math.sin(c.face) };
+  if (passHeld || longHeld) {
+    const g = passHeld ? st('b-pass') : st('b-long');
+    let lofted = passHeld ? (g === 'up' || g === 'dup' || (!g && passPow >= 0.42)) : g === 'up';
+    let col = longHeld ? 0x9dff6a : lofted ? 0x7fd8ff : g === 'down' ? 0xffa64d : 0xffffff;
+    let d = dir; if (passHeld && g === 'ddown') d = { x: -Math.cos(c.face), z: -Math.sin(c.face) };
+    const t = bestReceiver(c, g === 'dup' ? null : d, lofted);
+    let tx, tz;
+    if (t) { tx = t.x + t.vx * 0.6; tz = t.z + t.vz * 0.6; if (longHeld) { const L = Math.hypot(d.x, d.z) || 1; tx += d.x / L * 6; tz += d.z / L * 6; } }
+    else { const L = Math.hypot(d.x, d.z) || 1, R0 = lofted ? 22 : 14; tx = c.x + d.x / L * R0; tz = c.z + d.z / L * R0; }
+    const dist = Math.hypot(tx - ball.x, tz - ball.z);
+    drawTraj(ball.x, ball.z, tx, tz, lofted ? Math.min(6, 1.2 + dist * 0.12) : 0, col);
+  } else if (shootHeld && setPiece !== 'throw') {
+    const g = st('b-shoot'), a = shotAim(c, input.z), gx = a.gx - Math.sign(a.gx) * 0.3, cz = clamp(a.z, -GOAL_W - 1, GOAL_W + 1);
+    const chip = g === 'up', low = g === 'down';
+    drawTraj(ball.x, ball.z, gx, cz, chip ? 3.2 : 0, shootPow > 0.95 ? 0xff4b4b : 0xffd23c, 0.15, chip ? 1.8 : low ? 0.2 : 0.4 + shootPow * 1.6);
+  }
+}
 const restartPath=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(21*3),3)),new THREE.LineDashedMaterial({color:0xd5ff5f,dashSize:0.6,gapSize:0.4,transparent:true,opacity:0.85,depthTest:false}));
 const receiverRing=new THREE.Mesh(new THREE.RingGeometry(0.65,0.78,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xd5ff5f,side:THREE.DoubleSide,transparent:true,opacity:0.7}));
 scene.add(restartPath,receiverRing);restartPath.visible=receiverRing.visible=false;
@@ -406,21 +446,22 @@ function action(kind, on, style = null) {
     else if (!ball.owner || ball.owner.team === 1) switchPlayer();
   } else if (kind === 'passUp') {
     if (passHeld && ball.owner === ctrl && (state === 'play' || freeze < 0.6)) {
-      if (style === 'up') doPass(ctrl, inputDir(ctrl), true, Math.max(0.3, passPow));          // bombeado (corto o largo según la carga)
-      else if (style === 'down') { passStyle = 'driven'; doPass(ctrl, inputDir(ctrl), false); passStyle = null; }   // raso y fuerte
-      else if (style === 'side') doWall(ctrl, inputDir(ctrl));                                // pared: la devuelve de primeras
-      else if (style === 'dup') doSwitch(ctrl);                                               // cambio de juego al otro costado
-      else if (style === 'ddown') doHeel(ctrl);                                               // de tacón, al de atrás
-      else if (passPow < 0.42) doPass(ctrl, inputDir(ctrl), false); else doPass(ctrl, inputDir(ctrl), true, passPow);
+      const c = ctrl, pw = passPow;
+      if (style === 'up') strike(c, 'pass', () => doPass(c, inputDir(c), true, Math.max(0.3, pw)));          // bombeado (corto o largo según la carga)
+      else if (style === 'down') strike(c, 'pass', () => { passStyle = 'driven'; doPass(c, inputDir(c), false); passStyle = null; });   // raso y fuerte
+      else if (style === 'side') strike(c, 'pass', () => doWall(c, inputDir(c)));                                // pared: la devuelve de primeras
+      else if (style === 'dup') strike(c, 'pass', () => doSwitch(c));                                               // cambio de juego al otro costado
+      else if (style === 'ddown') doHeel(c);                                               // de tacón, al de atrás (sin armado: es un toque)
+      else if (pw < 0.42) strike(c, 'pass', () => doPass(c, inputDir(c), false)); else strike(c, 'pass', () => doPass(c, inputDir(c), true, pw));
     }
     passHeld = false; passPow = 0;
   } else if (kind === 'long') {
     // al hueco sale al SOLTAR (así el gesto decide si va raso o bombeado)
     if (on && attacking) longHeld = true;
-    else if (!on && longHeld) { longHeld = false; if (ball.owner === ctrl && (state === 'play' || freeze < 0.6)) { if (style === 'down') passStyle = 'driven'; doThrough(ctrl, inputDir(ctrl), null, style === 'up'); passStyle = null; } }
+    else if (!on && longHeld) { longHeld = false; if (ball.owner === ctrl && (state === 'play' || freeze < 0.6)) { const c = ctrl, sd = style === 'down', su = style === 'up'; strike(c, 'pass', () => { if (sd) passStyle = 'driven'; doThrough(c, inputDir(c), null, su); passStyle = null; }); } }
     else { longHeld = false; input.press = !!on && !attacking; }
   } else if (kind === 'cross') {
-    if (on && attacking && (state === 'play' || freeze < 0.6)) doPass(ctrl,inputDir(ctrl),true,0.65);
+    if (on && attacking && (state === 'play' || freeze < 0.6)) { const c = ctrl; strike(c, 'pass', () => doPass(c, inputDir(c), true, 0.65)); }
     else input.jockey = !!on && !attacking;
   } else if (kind === 'skill') {
     if (attacking && state === 'play') {
@@ -432,7 +473,7 @@ function action(kind, on, style = null) {
     else if (attacking) { shootHeld = true; shootPow = 0; }
     else if (state === 'play' && !startTackle(ctrl)) ctrl.tackleQueued = 0.3;   // pulsado durante un tropiezo o al levantarse: entra al recuperarse
   } else if (kind === 'shootUp') {
-    if (shootHeld && ball.owner === ctrl) doShot(ctrl, Math.max(0.15, shootPow), input.z, SHOT_STYLE[style] || 'normal');
+    if (shootHeld && ball.owner === ctrl) { const c = ctrl, pw = Math.max(0.15, shootPow), az = input.z, ks = SHOT_STYLE[style] || 'normal'; strike(c, 'shot', () => doShot(c, pw, az, ks)); }
     else if (passHeld && ball.owner === ctrl) action('passUp');
     shootHeld = false; shootPow = 0;
   }
@@ -558,7 +599,7 @@ function startSkill(p, gesture = null, forced = null) {
       const k = clamp(0.25 + skillQuality(p, o, od) * 0.25, 0.2, 0.45);
       o.vx = -px * 3.5 + o.vx * 0.3; o.vz = -pz * 3.5 + o.vz * 0.3; o.balanceT = Math.max(o.balanceT || 0, k);
     }
-    if (dri >= 80 || Math.random() < 0.45) { Sound.say('skill', 1); if (p.team === 0) flash(SKILL_NAME[type], 600); }
+    if (dri >= 80 || Math.random() < 0.45) Sound.say('skill', 1);   // sin texto en pantalla: se ve en la animación
     if (Sound.ooh && dri >= 85 && Math.random() < 0.35) Sound.ooh();
   } else { p.immune = 0; p.balanceT = Math.max(p.balanceT || 0, 0.25); if (!['knock', 'rainbow', 'nutmeg'].includes(type)) { p.skillV.x *= 0.5; p.skillV.z *= 0.5; } }   // amago leído: el que regatea queda a contrapié
 }
@@ -589,6 +630,23 @@ function kick(p, vx, vy, vz, power) {
   p.windup = 0;
   Sound.kick(p.throwT > 0.3 || p.gkThrowT > 0.3 ? 0.15 : power);
   if (state === 'freeze') { state = 'play'; freeze = 0; }
+}
+// Golpeo con armado: la pierna va atrás y viene al balón ANTES de que salga (antes el balón salía al instante y sólo se
+// veía el final del gesto, 0,2 s: con un toque rápido parecía que nadie chutaba). Sólo con el balón en los pies y en juego;
+// a balón parado, de primeras, de cabeza o con las manos sigue siendo inmediato. Si le quitan el balón mientras arma, no sale.
+const STRIKE_T = { shot: 0.17, pass: 0.11 };
+function strike(p, kind, fn) {
+  if (ball.owner !== p || p.holdBall || p.holdThrow || setPiece || state !== 'play' || window.__noStrike) { fn(); return; }
+  if (p.strikeT > 0) return;
+  p.strikeT = p.strikeDur = STRIKE_T[kind]; p.strikeKind = kind; p.strikeFn = fn; p.strikeW0 = p.windup || 0;
+}
+function strikeTick(p, dt) {
+  if (!(p.strikeT > 0)) return false;
+  if (ball.owner !== p || state !== 'play' || p.stun > 0 || p.tackleT > 0) { p.strikeT = 0; p.strikeFn = null; p.swingK = 0; return false; }
+  p.strikeT -= dt; p.swingK = 1 - Math.max(0, p.strikeT) / p.strikeDur;
+  const k = Math.min(1, dt * 10); p.vx -= p.vx * k * 0.6; p.vz -= p.vz * k * 0.6;     // frena para golpear
+  if (p.strikeT <= 0) { const f = p.strikeFn; p.strikeFn = null; p.strikeT = 0; p.swingK = 0; if (f) f(); }
+  return true;
 }
 function bestReceiver(p, dir, lofted, want = 0) {
   let best = null, bs = -1e9;
@@ -912,7 +970,7 @@ function restartWith(p, x, z, msg, opts = {}) {
   if(!p) return;
   const kind=opts.kind || 'fk';
   for(const q of players) {
-    q.vx=q.vz=q.stun=q.tackleT=q.slideT=q.pokeT=q.recoverT=q.diveT=q.getUpT=q.skillT=q.kickT=q.passT=q.headT=0;q.dive=null;q.tackleRead=0;
+    q.vx=q.vz=q.stun=q.tackleT=q.slideT=q.pokeT=q.recoverT=q.diveT=q.getUpT=q.skillT=q.kickT=q.passT=q.headT=0;q.strikeT=q.swingK=0;q.strikeFn=null;q.dive=null;q.tackleRead=0;
     q.holdThrow=q.holdBall=false;q.runTo=null;q.recvAssist=0;q.recvManual=false;q.gkReady=false;q.touchT=q.controlT=0;
   }
   p.x=x;p.z=kind==='throw' ? Math.sign(z)*(HW+0.12) : z;
@@ -972,7 +1030,7 @@ function positionRestartTeams() {
     restart.selection=bestReceiver(taker,{x:dx/L,z:dz/L},kind==='corner');
     if(!restart.selection)restart.selection=teams[team].filter(q=>q!==taker&&q.role!=='GK').sort((a,b)=>Math.hypot(a.x-taker.x,a.z-taker.z)-Math.hypot(b.x-taker.x,b.z-taker.z))[0]||null;
   }
-  for(const q of players) {q.vx=q.vz=q.touchT=q.controlT=q.diveT=q.getUpT=q.slideT=q.pokeT=q.tackleT=q.recoverT=q.skillT=q.kickT=q.passT=q.headT=0;q.dive=null;q.restartWindup=0;q.think=0.5;}
+  for(const q of players) {q.vx=q.vz=q.touchT=q.controlT=q.diveT=q.getUpT=q.slideT=q.pokeT=q.tackleT=q.recoverT=q.skillT=q.kickT=q.passT=q.headT=0;q.strikeT=q.swingK=0;q.strikeFn=null;q.dive=null;q.restartWindup=0;q.think=0.5;}
   enforceRestartDistance();
   for(let n=0;n<3;n++)for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
     const a=players[i],b=players[j];if(a===taker||b===taker)continue;
@@ -1398,7 +1456,11 @@ function aiDecide(p) {
       od: +od.toFixed(1), opp: opp && opp.name, cands: dbg, pick: best.info || null, players: players.map(snap) });
     if (window.__decLog.length > 4000) window.__decLog.shift();
   }
-  if (best.f) best.f();
+  if (best.f) {
+    const k = best.info && best.info.k, shot = k === 'tiro' || k === 'despejar';
+    if (['conducir', 'esperar', 'proteger', 'regate', 'tackle'].includes(k)) best.f();
+    else strike(p, shot ? 'shot' : 'pass', best.f);
+  }
 }
 function ownerAI(p, dt) {
   const d = dirOf(p.team), gx = d * HL;
@@ -1786,7 +1848,7 @@ function setupSituation(sit) {
   for (const p of roster) { const on = used.has(p); p.g.visible = p.shadow.visible = on; }
   players.length = 0; players.push(...roster.filter(p => used.has(p)));
   teams = [players.filter(p => p.team === 0), players.filter(p => p.team === 1)];
-  for (const q of players) { q.vx = q.vz = 0; q.stun = q.tackleT = q.slideT = q.pokeT = q.recoverT = q.diveT = q.getUpT = q.skillT = q.kickT = q.passT = q.headT = q.controlT = q.touchT = 0;
+  for (const q of players) { q.vx = q.vz = 0; q.stun = q.tackleT = q.slideT = q.pokeT = q.recoverT = q.diveT = q.getUpT = q.skillT = q.strikeT = q.swingK = q.kickT = q.passT = q.headT = q.controlT = q.touchT = 0;
     q.dive = null; q.runT = q.runCd = 0; q.recvAssist = 0; q.holdBall = q.holdThrow = false; q.immune = 0; q.sta = 1; q.tackleRead = 0; q.runTo = null; }
   restart = null; state = "play"; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30;   // sin descanso ni final a mitad de ejercicio
   supportPlan[0].map.clear(); supportPlan[1].map.clear(); supportPlan[0].t = supportPlan[1].t = 0;
@@ -1903,7 +1965,7 @@ function update(dt) {
   if (firstTime) {
     const f = firstTime; f.t -= dt; if (f.kind === 'shot' && f.pow == null) f.held += dt;
     if (ball.owner === f.p && f.p === ctrl && state === 'play') { firstTime = null; logEvent('first_time', { by: f.p.name, kind: f.kind }); const fd = (readInput(), Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : f.dir || inputDir(f.p));   // stick al controlar o, si ya lo soltó, el apuntado al pulsar
-      if (f.kind === 'wall') { doThrough(f.p, null, f.back.sentOff ? null : f.back); flash('¡PARED!', 600); }
+      if (f.kind === 'wall') { doThrough(f.p, null, f.back.sentOff ? null : f.back); }
       else if (f.kind === 'through') doThrough(f.p, fd); else if (f.kind === 'shot') { readInput(); doShot(f.p, f.pow ?? Math.min(1, 0.3 + f.held * 1.25), input.z); } else doPass(f.p, fd, false); }
     else if (f.t <= 0 || f.p !== ctrl || ball.owner || ball.target !== f.p) firstTime = null;
   }
@@ -1928,6 +1990,7 @@ function update(dt) {
       const dr = v > 7 ? 0.016 * k : v > 4 ? 0.0055 * k : v > 1.5 ? 0.0015 * k : -0.004;
       p.sta = clamp(p.sta - dr * dt, 0.12, 1);
     }
+    if (strikeTick(p, dt)) continue;
     if (p.stun > 0) { accel(p, 0, 0, dt * 0.5); }
     else if (p.tackleT > 0) tackleMove(p, dt);
     else if (p.skillT > 0.12 && p.skillV && (ball.owner === p || ['knock', 'rainbow', 'nutmeg'].includes(p.skillType))) { const k = Math.min(1, dt * 14); p.vx += (p.skillV.x - p.vx) * k; p.vz += (p.skillV.z - p.vz) * k; }
@@ -2450,6 +2513,7 @@ function render(dt) {
       aimDot.position.set(x - Math.sign(a.gx) * 0.02, 0.4 + shootPow * 1.6, cz); aimDot.rotation.y = Math.PI / 2;
       const pa = aimLine.geometry.attributes.position; pa.setXYZ(0, ball.x, 0.06, ball.z); pa.setXYZ(1, x, 0.06, cz); pa.needsUpdate = true; aimLine.computeLineDistances();
     } }
+  updateTraj();
   // cámara: el encuadre lo calcula camera.js; aquí sólo se suaviza
   // zoom al encarar: con el balón en los pies dentro de los últimos 22 m, la cámara se acerca poco a poco
   { const o = ball.owner, on = state === 'play' && o && o === ctrl && o.x * dirOf(o.team) > HL - 22 && Math.abs(o.z) < 24;
@@ -2518,7 +2582,7 @@ function placeTag() {
     const kind = shootHeld ? (setPiece === 'throw' ? 'pase' : 'tiro') : 'pase';
     pb.dataset.k = kind; $('powfill').style.width = Math.round(v * 100) + '%';
     pb.dataset.z = kind === 'tiro' ? (v > 0.95 ? 'r' : v > 0.7 ? 'y' : 'g') : (v < 0.2 ? 'g' : 'b');
-    $('powlbl').textContent = kind === 'tiro' ? (v > 0.95 ? 'MUY FUERTE' : v > 0.7 ? 'FUERTE' : 'COLOCADO') : (v < 0.2 ? 'RASO' : 'POR ALTO');
+    $('powlbl').textContent = '';   // sin texto: el tipo de pase o tiro lo dice la flecha en el campo (antes ponía «POR ALTO» desde 0,2 aunque el pase salía raso hasta 0,42)
   }
   // acción preparada (se ejecuta una vez al llegar el balón o al recuperarse; se borra con pérdida, falta o saque)
   const q = firstTime && firstTime.p === ctrl ? { k: firstTime.kind, txt: 'DE PRIMERAS: ' + ({ pass: 'PASE', through: 'HUECO', shot: 'TIRO' })[firstTime.kind] }
@@ -3062,6 +3126,11 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+// App instalable: service worker (red primero; sin red usa la copia guardada) y aviso en iPhone para añadirla al inicio
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+{ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+  if (ios && !standalone && !localStorage.getItem('gl_pwatip')) $('pwatip').hidden = false;
+  $('pwatip-x').onclick = () => { $('pwatip').hidden = true; localStorage.setItem('gl_pwatip', '1'); }; }
 window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*60));i++){update(1/60);if(state==='play'||state==='goal')record(1/60);} }, get diagnostics(){ return { models:modelResources(), drawCalls:renderer.info.render.calls, triangles:renderer.info.render.triangles, textures:renderer.info.memory.textures, cameraMode, tactic }; }, sim(sec, di) { if (di != null) diff = DIFFS[di]; passCount = 0; saveCount = 0; autoplay = true; ctrl = null; let turn = 0, lastOT = -1, lastSP = null; const tm = {}, sp = {}; const zone = [0, 0, 0]; const n = sec * 60, ev = []; let lastB = { x: 0, z: 0 }, still = 0, lastState = state, stT = 0;
     for (let i = 0; i < n; i++) { update(1 / 60); if (state === 'goal' || state === 'replay') { if (state === 'replay') endReplay(); }
       const mv = Math.hypot(ball.x - lastB.x, ball.z - lastB.z); lastB = { x: ball.x, z: ball.z }; still = mv < 0.002 ? still + 1 / 60 : 0;
@@ -3095,7 +3164,7 @@ window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*6
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible }; }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },

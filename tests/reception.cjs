@@ -13,6 +13,7 @@ const PORT = 8782;
     browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
     const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => { window.__noStrike = true; });   // golpeo inmediato: estas pruebas miden el pase/tiro en el fotograma del botón (el armado se prueba en scenarios)
     await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
     await page.click('#t-quick'); await page.click('#play'); await page.click('#kickoff'); await page.click('#intro');
     const res = await page.evaluate(async () => {

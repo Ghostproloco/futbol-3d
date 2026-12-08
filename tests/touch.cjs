@@ -14,6 +14,7 @@ const PORT = 8775;
     const ctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });
     const page = await ctx.newPage();
     const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => { window.__noStrike = true; });   // golpeo inmediato: estas pruebas miden el pase/tiro en el fotograma del botón (el armado se prueba en scenarios)
     await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
     await page.tap('#t-quick'); await page.tap('#play'); await page.tap('#kickoff'); await page.tap('#intro');
     await page.waitForTimeout(600);

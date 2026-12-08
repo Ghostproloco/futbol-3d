@@ -15,10 +15,10 @@ export const GESTURE = {
   'b-long': { up: 'HUECO POR ARRIBA', down: 'HUECO RASO FUERTE' },
   'b-sprint': { up: 'SOMBRERO', down: 'AMAGO DE TIRO', side: 'RULETA', dup: 'ELÁSTICA', ddown: 'CAÑO' },
 };
+// Sin texto en pantalla: el gesto en curso se guarda y el partido lo dibuja como flecha en el campo
 function showGesture(el, g) {
-  const lb = $('glbl'), txt = g && GESTURE[el.id] && GESTURE[el.id][g];
-  if (!lb) return; lb.hidden = !txt; if (!txt) return;
-  lb.textContent = txt; lb.style.left = (el.offsetLeft + el.offsetWidth / 2) + 'px'; lb.style.top = (el.offsetTop - 6) + 'px';
+  input.gesture = g ? { btn: el.id, g } : null;
+  const lb = $('glbl'); if (lb) lb.hidden = true;
 }
 // sector de 45º del gesto: arriba / abajo / lado / diagonal arriba / diagonal abajo (+ dirección en pantalla = mundo)
 const swipeStyle = (sx, sy, e) => {
