@@ -519,3 +519,25 @@ Probado:
   - Los pases al hueco siguen siendo raros: la defensa suele estar hundida y casi nunca hay espacio a su espalda (se ve en `throughPoint`). No se forzó.
 - **Probado**: todas las suites sin fallos.
 - **No probado**: jugando una persona en iPhone.
+
+## Tanda C: tiros, pases y regates especiales; cambio de jugador
+- **Gesto al soltar** (`js/input.js`, `bindBtn`): si el dedo se desliza más de 26 px sobre el botón antes de soltar, se manda un estilo (`up`/`down`/`side`). Encima del botón sale lo que va a salir (`#glbl`).
+  - **TIRO**: ↑ vaselina, ↓ raso, ↔ rosca.
+  - **PASE**: ↑ bombeado, ↓ raso fuerte.
+  - **AL HUECO**: ↑ por encima de la defensa. Ahora sale al **soltar** (antes al pulsar) para poder leer el gesto.
+  - **Teclado**: mantener Q (arriba), F (abajo) o E (lado) al soltar J/K/L.
+- **Tiros** (`doShot(p, power, aimZ, kind)`):
+  - rosca: 80 % de fuerza, más precisa. Sale por fuera y `ball.curl` (aceleración lateral que se apaga) la mete; sin stick va al palo largo.
+  - raso: pegado al césped.
+  - vaselina: lenta y alta (~3,8 m de altura máxima).
+  - La IA elige: vaselina si el portero ha salido, rosca desde 15–25 m con buen disparo, raso de cerca; las faltas directas, con rosca a menudo.
+  - Postura del golpeo distinta según el tipo (`p.kickStyle` en `models.js`).
+- **Regate con gesto**: deslizar rápido (> 45 px, < 0,45 s) por el campo, fuera de joystick y botones, hace el regate hacia ese lado (`startSkill(p, gesto)`).
+- **Cambio de jugador sin stick**: elige al que antes llega al balón suelto (tiempo de intercepción), con ventaja para quien está entre balón y portería propia.
+- **Defensa**: PRESIÓN (compañero que presiona) y CONTENER ya existían; no se cambiaron.
+- **Pruebas nuevas** en `tests/scenarios.cjs`:
+  - `tiros_especiales`: raso, altura máxima 0,34 m; vaselina 3,8 m; rosca curva 3,8 m; normal 0,02 m.
+  - `pases_especiales_y_regate_con_gesto`.
+  - Con Playwright y eventos de puntero reales sobre los botones: vaselina, raso, rosca y regate deslizando.
+- **IA contra IA** (semillas 4,5,6): 23 tiros, 6 goles; se mantiene la proporción de goles por tiro.
+- **No probado**: en iPhone real (el gesto se probó con ratón emulado; el umbral de 26 px puede necesitar ajuste con el pulgar).

@@ -5,6 +5,16 @@
 const $ = id => document.getElementById(id);
 export const input = { x: 0, z: 0, sprint: false, press: false };
 const keys = {};
+// modificador de teclado al soltar: Q = arriba (vaselina / bombeado), F = abajo (raso / raso fuerte), E = lado (rosca)
+const keyStyle = () => keys.KeyQ ? 'up' : keys.KeyF ? 'down' : keys.KeyE ? 'side' : null;
+// gesto al soltar un botón: deslizar el dedo fuera del punto donde se pulsó (> 26 px)
+const GESTURE = { 'b-shoot': { up: 'VASELINA', down: 'RASO', side: 'ROSCA' }, 'b-pass': { up: 'BOMBEADO', down: 'RASO FUERTE' }, 'b-long': { up: 'HUECO POR ARRIBA' } };
+function showGesture(el, g) {
+  const lb = $('glbl'), txt = g && GESTURE[el.id] && GESTURE[el.id][g];
+  if (!lb) return; lb.hidden = !txt; if (!txt) return;
+  lb.textContent = txt; lb.style.left = (el.offsetLeft + el.offsetWidth / 2) + 'px'; lb.style.top = (el.offsetTop - 6) + 'px';
+}
+const swipeStyle = (sx, sy, e) => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) < 26) return null; return Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : 'side'; };
 const joy = { id: null, x: 0, y: 0 };
 let sprintAt = 0, knob, jbase;
 
@@ -22,10 +32,10 @@ export function setupControls(cb) {
   });
   addEventListener('keyup', e => {
     keys[e.code] = false;
-    if (e.code === 'KeyK') cb.action('shootUp');
-    if (e.code === 'KeyJ') cb.action('passUp');
+    if (e.code === 'KeyK') cb.action('shootUp', false, keyStyle());
+    if (e.code === 'KeyJ') cb.action('passUp', false, keyStyle());
     if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && performance.now() - sprintAt < 200) cb.action('skill');
-    if (e.code === 'KeyL') cb.action('long', false);
+    if (e.code === 'KeyL') cb.action('long', false, keyStyle());
     if (e.code === 'KeyI') cb.action('cross', false);
   });
   // joystick fijo: el desplazamiento del pulgar respecto al centro, con zona muerta del 12 %
@@ -44,16 +54,24 @@ export function setupControls(cb) {
   joyEl.addEventListener('lostpointercapture', joyEnd);
   joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
   const bindBtn = (id, down, up) => {
-    const el = $(id);
-    el.addEventListener('pointerdown', e => { e.preventDefault(); cb.touch(); el.classList.add('down'); try { el.setPointerCapture(e.pointerId); } catch (_) {} down && down(); });
-    const end = () => { if (!el.classList.contains('down')) return; el.classList.remove('down'); up && up(); };
+    const el = $(id); let sx = 0, sy = 0, last = null;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); cb.touch(); sx = e.clientX; sy = e.clientY; last = e; el.classList.add('down'); try { el.setPointerCapture(e.pointerId); } catch (_) {} down && down(); });
+    el.addEventListener('pointermove', e => { if (el.classList.contains('down')) { last = e; showGesture(el, swipeStyle(sx, sy, e)); } });
+    const end = e => { if (!el.classList.contains('down')) return; el.classList.remove('down'); showGesture(el, null); up && up(swipeStyle(sx, sy, e && e.clientX != null ? e : last)); };
     el.addEventListener('lostpointercapture', end);
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   };
-  bindBtn('b-pass', () => cb.action('passDown'), () => cb.action('passUp'));
-  bindBtn('b-shoot', () => cb.action('shootDown'), () => cb.action('shootUp'));
+  bindBtn('b-pass', () => cb.action('passDown'), g => cb.action('passUp', false, g));
+  bindBtn('b-shoot', () => cb.action('shootDown'), g => cb.action('shootUp', false, g));
   bindBtn('b-cross', () => cb.action('cross', true), () => cb.action('cross', false));
-  bindBtn('b-long', () => cb.action('long', true), () => cb.action('long', false));
+  bindBtn('b-long', () => cb.action('long', true), g => cb.action('long', false, g));
+  // regate con gesto: deslizar rápido por el campo (fuera del joystick y los botones) = regate hacia ese lado
+  let sw = null;
+  addEventListener('pointerdown', e => { if (!cb.active() || e.target.closest('#joy,#btns,button,#restart-panel,#trainbar,.panel')) return; sw = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+  addEventListener('pointerup', e => {
+    if (!sw || e.pointerId !== sw.id) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y, m = Math.hypot(dx, dy), dt = performance.now() - sw.t; sw = null;
+    if (m > 45 && dt < 450) cb.action('skill', true, { x: dx / m, z: dy / m });
+  });
   // SPRINT: mantener = correr; toque corto con balón = regate
   bindBtn('b-sprint', () => { input.sprintBtn = true; sprintAt = performance.now(); }, () => { input.sprintBtn = false; if (performance.now() - sprintAt < 200) cb.action('skill'); });
 }

@@ -22,6 +22,7 @@
     <button id="b-pass" class="b green"><span>PASE</span><i id="ppw"></i></button>
     <button id="b-shoot" class="b red"><span>TIRO</span><i id="pw"></i></button>
     <button id="b-sprint" class="b gray"><span>SPRINT</span><i id="sw"></i></button>
+    <em id="glbl" hidden></em>
   </div>
   <div id="restart-panel" class="hide"><div><b id="restart-label"></b><small id="restart-help"></small></div><span id="restart-receiver"></span><button id="restart-next" aria-label="Cambiar receptor">↻ Receptor</button></div>
   <div id="trainbar" class="hide"><div><b id="tr-name"></b><small id="tr-hint"></small></div><span id="tr-score"></span><button id="tr-again" aria-label="Repetir ejercicio (R)">↻ Repetir</button><button id="tr-list">Ejercicios</button></div>
@@ -106,7 +107,7 @@
       <small>Duración</small>
       <div class="diff" id="dur"><button data-m="3">3 min</button><button data-m="4" class="on">4 min</button><button data-m="6">6 min</button><button data-m="8">8 min</button></div>
       <button id="kickoff" class="cta">Entrar al estadio ↗</button>
-      <p class="help">CENTRO por alto · AL HUECO al espacio · TIRO: mantén para cargar · SPRINT: toque para regatear, mantén para correr.</p>
+      <p class="help">CENTRO por alto · AL HUECO al espacio · TIRO: mantén para cargar · SPRINT: toque para regatear, mantén para correr.<br>Al soltar, desliza el dedo: TIRO ↑ vaselina, ↓ raso, ↔ rosca · PASE ↑ bombeado, ↓ raso fuerte · AL HUECO ↑ por arriba. Desliza rápido por el campo para regatear hacia ese lado.</p>
     </div>
     <div class="lineup" id="lu1"></div>
   </div>
@@ -120,7 +121,7 @@
     <div class="setrow"><span>Música en los menús</span><button id="o-mus" class="tog"></button></div>
     <div class="setrow"><span>Música durante el partido</span><button id="o-musm" class="tog"></button></div>
     <p class="help">Controles: PASE (toque corto, mantener = largo) · AL HUECO · TIRO (mantener para cargar) · SPRINT (mantener; toque con balón = regate).
-    En defensa: CAMBIO, ENTRADA y PRESIÓN. Cambios desde la pausa. Teclado: flechas o WASD · J pase/cambio · K tiro/entrada · L hueco/presión · I centro/contener · Shift sprint.</p>
+    En defensa: CAMBIO, ENTRADA y PRESIÓN. Cambios desde la pausa. Teclado: flechas o WASD · J pase/cambio · K tiro/entrada · L hueco/presión · I centro/contener · Shift sprint. Al soltar J, K o L con Q pulsada = vaselina/bombeado, con F = raso, con E = rosca.<br>Tiros y pases especiales en el móvil: desliza el dedo al soltar el botón (TIRO ↑ vaselina, ↓ raso, ↔ rosca · PASE ↑ bombeado, ↓ raso fuerte · AL HUECO ↑ por arriba). Regate: desliza rápido por el campo.</p>
   </div>
 </div>
 
