@@ -385,3 +385,16 @@ body.training #score,body.training #clock{display:none}
 #score.pop b{animation:scoreflash 1.6s ease-out}
 @keyframes scorepop{0%{transform:scale(1)}12%{transform:scale(1.22)}30%{transform:scale(.97)}45%,100%{transform:scale(1)}}
 @keyframes scoreflash{0%,40%{background:var(--accent);color:var(--ink)}100%{background:#0b1528;color:#fff}}
+/* Mi Equipo: división, temporada, objetivos, formación y química */
+.divbox{display:flex;gap:12px;align-items:center;background:#ffffff0d;border:1px solid #ffffff1a;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.divn{display:flex;flex-direction:column;align-items:center;min-width:58px;background:var(--accent);color:var(--ink);border-radius:10px;padding:6px 4px}
+.divn small{font-size:10px;font-weight:800;text-transform:uppercase}.divn b{font-size:30px;line-height:1}
+.divs{display:flex;flex-direction:column;gap:3px}.divs small{opacity:.8}
+.sdots{display:flex;gap:5px;margin:2px 0}.sdots i{width:12px;height:12px;border-radius:50%;background:#ffffff26}.sdots i.on{background:var(--accent)}
+.objs{background:#ffffff0d;border-radius:12px;padding:8px 12px;margin:10px 0;display:flex;flex-direction:column;gap:5px}
+.obj{display:flex;justify-content:space-between;gap:10px;font-size:13px}.obj em{font-style:normal;opacity:.75;white-space:nowrap}.obj.done{color:#3ddc84}
+.formrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.formrow select{margin-left:6px}
+.chembar{flex:1;min-width:140px}.chembar div{height:8px;background:#ffffff1f;border-radius:5px;overflow:hidden;margin-top:3px}
+.chembar span{display:block;height:100%;background:linear-gradient(90deg,#ff6b6b,#ffd23c 45%,#3ddc84)}
+.chem{font-size:10px;letter-spacing:-1px;color:#ffd23c}.chem.c3{color:#3ddc84}.chem.c0{color:#ff6b6b}
+table.xi sup{color:#3ddc84;font-size:10px;margin-left:2px}.mini.up{color:#3ddc84}

@@ -14,6 +14,7 @@ import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint,
 import { crossing, keeperAbility, planSave, keeperContact, saveResult } from './keeper.js';
 import { DRILLS } from './situations.js';
 import { createOfficials } from './officials.js';
+import { FORMS, FORM_NAMES } from './formations.js';
 import { judge as trainJudge } from './training.js';
 import { moveVelocity, shapeTarget, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 
@@ -53,12 +54,10 @@ const st = (p, k) => (p && p.info ? p.info[k] : 70);
 // velocidad según el atributo VEL y la resistencia que le queda
 const spd = p => (0.86 + (st(p, 'pac') - 60) * 0.0055) * (0.84 + 0.16 * (p.sta ?? 1));
 // 4-4-2: x relativo (negativo = campo propio), z
-const FORM = [
-  ['GK', -50, 0],
-  ['DF', -33, -22], ['DF', -35, -7], ['DF', -35, 7], ['DF', -33, 22],
-  ['MF', -18, -22], ['MF', -20, -7], ['MF', -20, 7], ['MF', -18, 22],
-  ['FW', -9, -6], ['FW', -11, 6],
-];
+// formación de cada equipo (js/formations.js). La del rival es siempre 4-4-2; la tuya se elige (gl_form / Mi Equipo).
+let userForm = '4-4-2';
+try { userForm = localStorage.getItem('gl_form') || userForm; } catch (_) {}
+const forms = [FORMS['4-4-2'].slots, FORMS['4-4-2'].slots];
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -236,7 +235,7 @@ function makeTeams() {
   clubs = [d0.club, d1.club]; kits = kitsFor(d0.club, d1.club); squads = [d0.list, d1.list];
   benches = [d0.list.slice(11), d1.list.slice(11)]; subsLeft = [5, 5];
   for (let t = 0; t < 2; t++) {
-    FORM.forEach(([role, hx, hz], i) => {
+    forms[t].forEach(([role, hx, hz], i) => {
       const info = squads[t][i], m = meshFor(t, info, role);
       scene.add(m.g);
       const p = {
@@ -283,7 +282,7 @@ for(let i=0;i<2;i++) {
   exhibit.add(p.g); exhibitPlayers.push(p);
 }
 exhibit.visible=false;
-function setHomes() { for (const p of roster) p.home = { x: FORM[p.idx][1] * dirOf(p.team), z: FORM[p.idx][2] * dirOf(p.team) }; }
+function setHomes() { for (const p of roster) p.home = { x: forms[p.team][p.idx][1] * dirOf(p.team), z: forms[p.team][p.idx][2] * dirOf(p.team) }; }
 function resetRoster() {
   players.length = 0; players.push(...roster);
   teams = [roster.filter(p => p.team === 0), roster.filter(p => p.team === 1)];
@@ -1056,7 +1055,7 @@ function sendOff(p) {
   logEvent('sendoff', { who: p.name, team: p.team, role: p.role });
 }
 function reshape(team, gone) {
-  const t = teams[team], laneZ = q => FORM[q.idx][2];
+  const t = teams[team], FORM = forms[team], laneZ = q => FORM[q.idx][2];
   const fill = (role, from) => {
     const cands = t.filter(q => q.role === from);
     if (!cands.length) return null;
@@ -1071,7 +1070,7 @@ function reshape(team, gone) {
     const fw = t.filter(q => q.role === 'FW').sort((a, b) => Math.abs(laneZ(a)) - Math.abs(laneZ(b)))[0];
     fw.idx = hole.idx; fw.role = 'MF';
   }
-  for (const q of t) q.home = { x: FORM[q.idx][1] * dirOf(q.team), z: FORM[q.idx][2] * dirOf(q.team) };
+  for (const q of t) q.home = { x: forms[q.team][q.idx][1] * dirOf(q.team), z: forms[q.team][q.idx][2] * dirOf(q.team) };
 }
 // Falta por contacto real. La tarjeta depende del tipo de entrada, de si llega por detrás, de la velocidad y de
 // si el rival iba solo hacia la portería (simplificación de "ocasión manifiesta"), sin azar.
@@ -1553,7 +1552,7 @@ function fieldAI(p, dt, ch) {
   }
   p.job = null;
   if (!supportOn && attacking && o && ch.support.includes(p)) {     // comportamiento anterior (sólo para comparar en pruebas)
-    const side = Math.sign(FORM[p.idx][2] * d - o.z || (p.idx%2 ? -1 : 1));
+    const side = Math.sign(forms[p.team][p.idx][2] * d - o.z || (p.idx%2 ? -1 : 1));
     lx = o.x*d + (p.role === 'DF' ? -9 : p.role === 'FW' ? 8 : -3);
     lz = o.z + side * TACTICS[system].support;
   }
@@ -2409,6 +2408,7 @@ function startMatch() {
   lastTurnover = -99; talkT = 3; lastZone = ''; addShown = false;
   addT = [MATCH_SECONDS * (0.006 + Math.random() * 0.01), MATCH_SECONDS * (0.012 + Math.random() * 0.016)];
   stats = { poss: [0, 0], shots: [0, 0], goals: [] };
+  forms[0] = (FORMS[mode === 'my' ? My.form : userForm] || FORMS['4-4-2']).slots; forms[1] = FORMS['4-4-2'].slots;
   makeTeams(); setHomes(); updateScore(); setScoreboard();
   for (const l of squads) for (const i of l) { i.ms = { g: 0, s: 0, p: 0, pc: 0, t: 0, sv: 0 }; i.played = false; }
   for (const p of roster) p.info.played = true;
@@ -2434,6 +2434,7 @@ function startTraining(i) {
   Sound.init(); restart = null; clearInput(); autoplay = false; accumulator = 0; mode = 'train';
   score = [0, 0]; clock = 30; half = 1; flip = 1; replayDone = false; recCount = 0; shootHeld = false; passHeld = false; firstTime = null;
   stats = { poss: [0, 0], shots: [0, 0], goals: [] }; addT = [0, 0]; addShown = true;
+  forms[0] = forms[1] = FORMS['4-4-2'].slots;   // los ejercicios están pensados para 4-4-2
   makeTeams(); setHomes(); updateScore(); setScoreboard();
   for (const l of squads) for (const q of l) q.ms = { g: 0, s: 0, p: 0, pc: 0, t: 0, sv: 0 };
   for (const s of SCREENS) $(s).classList.add('hide');
@@ -2497,7 +2498,9 @@ function endMatch() {
   const r = score[0] > score[1] ? '¡Victoria!' : score[0] < score[1] ? 'Derrota' : 'Empate';
   $('final').innerHTML = `<img src="${crestURL(clubs[0], 56)}" alt=""> <span>${score[0]} - ${score[1]}</span> <img src="${crestURL(clubs[1], 56)}" alt="">`;
   $('result').textContent = r;
-  $('reward').textContent = mode === 'my' ? '+' + My.reward(score[0], score[1]) + ' monedas · total ' + My.coins.toLocaleString('es-ES') : '';
+  { const sum = k => squads[0].reduce((a, i) => a + ((i.ms && i.ms[k]) || 0), 0);
+    $('reward').innerHTML = mode === 'my' ? '+' + My.reward(score[0], score[1], { tackles: sum('t'), passes: sum('pc'), shots: stats.shots[0] }) + ' monedas · total ' + My.coins.toLocaleString('es-ES')
+      + My.lastNotes.map(n => '<br><b>' + esc(n) + '</b>').join('') + '<br><small>Temporada: ' + My.season.pts + ' pts en ' + My.season.p + ' partidos · División ' + My.div + '</small>' : ''; }
   const sc = t => stats.goals.filter(g => g.team === t).map(g => esc(g.name) + ' ' + g.min + "'").join('<br>') || '—';
   $('stats').innerHTML = rowsHTML(statRows()) + `<tr><td>${sc(0)}</td><th>Goles</th><td>${sc(1)}</td></tr>`;
   const all = [0, 1].flatMap(t => squads[t].filter(i => i.played).map(i => ({ i, t, r: rating(i, t) })));
@@ -2546,7 +2549,8 @@ $('tr-again').onclick = () => { if (train) trainReset(); };
 $('tr-list').onclick = () => { toMenu(); renderTrain(); go('trainm'); };
 addEventListener('keydown', e => { if (train && (e.key === 'r' || e.key === 'R') && (state === 'play' || state === 'freeze' || state === 'goal')) trainReset(); });
 $('t-names').onclick = () => go('namem');
-const openMyTab = tab => { go(null); openMy(() => { renderClubGrid('rv'); go('rivalm'); }, () => { renderPick(); if ($('mym').classList.contains('hide')) go('home'); }, tab); };
+// Jugar de Mi Equipo = partido de liga contra un rival de tu división (directo a la previa)
+const openMyTab = tab => { go(null); openMy(() => { mode = 'my'; selAway = My.rival(); openPrem('home'); }, () => { renderPick(); if ($('mym').classList.contains('hide')) go('home'); }, tab); };
 $('mybtn').onclick = () => openMyTab('club');
 $('t-packs').onclick = () => openMyTab('packs');
 $('t-market').onclick = () => openMyTab('market');
@@ -2594,6 +2598,8 @@ $('pm-back').onclick = () => go(premBack);
 $('play').onclick = () => { mode = 'quick'; openPrem('menu'); };
 $('kickoff').onclick = () => startMatch();
 $('tactic').value=tactic; $('camera-mode').value=cameraMode;
+$('form-sel').innerHTML = FORM_NAMES.map(n => `<option>${n}</option>`).join(''); $('form-sel').value = FORMS[userForm] ? userForm : '4-4-2';
+$('form-sel').onchange = e => { userForm = e.target.value; try { localStorage.setItem('gl_form', userForm); } catch (_) {} };
 $('tactic').onchange=e=>{ tactic=e.target.value; try{localStorage.setItem('gl_tactic',tactic);}catch(_){} };
 $('camera-mode').onchange=e=>{ cameraMode=e.target.value; try{localStorage.setItem('gl_camera',cameraMode);}catch(_){} };
 $('dur').addEventListener('click', e => {
