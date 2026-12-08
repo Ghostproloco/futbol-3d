@@ -12,7 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Golazo">
 <title>Golazo Liga</title>
-<link rel="stylesheet" href="css/style.css?v=29">
+<link rel="stylesheet" href="css/style.css?v=31">
+<link rel="stylesheet" href="css/premium.css?v=1">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -43,7 +44,7 @@
   <header class="topbar homebar">
     <div class="brand"><span class="brandmark">G<span class="arrow-icon" aria-hidden="true"></span></span><div class="logo">GOLAZO <span>LIGA</span><small>THE BEAUTIFUL GAME</small></div></div>
     <nav class="homenav" aria-label="Menú principal"><span class="active">Jugar</span><button data-go="mym">Mi club</button></nav>
-    <div class="tbr"><span class="coinicon" aria-hidden="true">◈</span><span class="coins" id="mycoinsm"></span><button id="t-music" class="ico" aria-label="Mi música" title="Mi música">♫<i id="t-mus-sub" hidden></i></button><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div>
+    <div class="tbr"><div class="wallet-balance" aria-label="Monedas"><img src="assets/ui/coin.webp" alt="" width="26" height="26"><span id="mycoinsm"></span></div><button id="home-gems" class="wallet-balance gems" aria-label="Ver gemas y canjes"><img src="assets/ui/gem.webp" alt="" width="26" height="26"><span id="mygemsm"></span><i>+</i></button><button id="t-music" class="ico" aria-label="Mi música" title="Mi música">♫<i id="t-mus-sub" hidden></i></button><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div>
   </header>
   <div id="pwatip" hidden><span>📲 Juega a pantalla completa: <b>Compartir</b> → <b>Añadir a pantalla de inicio</b></span><button id="pwatip-x" aria-label="Cerrar">✕</button></div>
   <main class="homebody tiles" aria-label="Menú principal">
@@ -220,8 +221,8 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 <div id="mym" class="screen hide"><div class="card wide">
   <div class="myhead"><img id="mycrest" alt="">
     <div class="myid"><b id="myname"></b><span id="myshort"></span><small id="myovr"></small></div>
-    <b id="mycoins" class="coins"></b><button id="myclose" class="x" aria-label="Cerrar">✕</button></div>
-  <div class="tabs" id="mytabs"><button data-v="club" class="on">Club</button><button data-v="xi">Plantilla</button><button data-v="packs">Sobres</button><button data-v="market">Mercado</button></div>
+    <div class="club-wallet"><span class="wallet-balance"><img src="assets/ui/coin.webp" alt="Monedas" width="25" height="25"><b id="mycoins"></b></span><button class="wallet-balance gems" id="club-gems" aria-label="Ver gemas y canjes"><img src="assets/ui/gem.webp" alt="Gemas" width="25" height="25"><b id="mygems"></b><i>+</i></button></div><button id="myclose" class="x" aria-label="Cerrar">✕</button></div>
+  <div class="tabs" id="mytabs"><button data-v="club" class="on">Club</button><button data-v="xi">Plantilla</button><button data-v="training">Entrenar</button><button data-v="packs">Sobres</button><button data-v="market">Mercado</button><button data-v="wallet">Gemas</button></div>
   <div id="myview"></div>
 </div></div>
 
@@ -251,6 +252,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=30"></script>
+<script type="module" src="js/main.js?v=31"></script>
 </body>
 </html>

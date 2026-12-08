@@ -1,3 +1,5 @@
+import {START_GEMS,TRAINING_MAX,GEM_OFFERS,migrateWallet,trainingCost,trainingLimit,trainPlayer,exchangeGems,matchGems} from './economy.js';
+import {money} from './ui-art.js';
 import {writeProgress} from './progress-store.js';
 // Mi Equipo: plantilla propia con monedas, sobres, mercado y once titular (se guarda en este móvil).
 import { CLUBS, POS, ALL_IDS, card, crestURL } from './data.js';
@@ -29,11 +31,12 @@ function fresh() {
     if (!c.length) c = P.filter(p => p.pos === pos && !used.has(p.id));
     const p = pick(c); used.add(p.id); cards.push(p.id);
   }
-  return { coins: 2000, name: 'Mi Equipo', short: 'MIE', c1: '#5b2d8e', c2: '#ffe100', pattern: 'solid', cards, xi: cards.slice(0, 11), market: null, w: 0, d: 0, l: 0,
+  return { coins: 2000, gems:START_GEMS, name: 'Mi Equipo', short: 'MIE', c1: '#5b2d8e', c2: '#ffe100', pattern: 'solid', cards, xi: cards.slice(0, 11), market: null, w: 0, d: 0, l: 0,
     form: '4-4-2', up: {}, div: 10, season: { p: 0, pts: 0, w: 0, d: 0, l: 0 }, daily: null, best: 10 };
 }
 // partidas guardadas de antes de estas funciones: se completan sin perder nada
 function upgrade(s) {
+  migrateWallet(s);
   if (!s.form || !FORMS[s.form]) s.form = '4-4-2';
   if (!s.up) s.up = {}; if (!s.div) s.div = 10; if (!s.best) s.best = s.div;
   if (!s.season) s.season = { p: 0, pts: 0, w: 0, d: 0, l: 0 };
@@ -58,8 +61,8 @@ export function chemistry(s) {
   return { per, team: Math.round(per.reduce((a, b) => a + b, 0) / 33 * 100) };
 }
 // ---------- Mejorar cartas: +1 a la media y a todas las estadísticas, hasta +5 ----------
-export const UP_MAX = 5;
-export const upCost = (id, lv) => Math.round(price(card(id).ovr) * (0.22 + lv * 0.08) / 10) * 10;
+export const UP_MAX=TRAINING_MAX;
+export const upCost=(id,lv)=>trainingCost(card(id).ovr,lv);
 const STATS = ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk'];
 function withUp(p, n) { if (!n) return p; const q = { ...p, ovr: Math.min(99, p.ovr + n), up: n }; for (const k of STATS) q[k] = Math.min(99, p[k] + n); return q; }
 export const cardOf = id => withUp(card(id), (load().up || {})[id] || 0);
@@ -110,6 +113,8 @@ function refreshMarket() {
 
 export const My = {
   get coins() { return load().coins; },
+  get gems(){return load().gems;},
+  exchangeGems(id){const next=structuredClone(load());if(!exchangeGems(next,id))return false;try{writeProgress(KEY,next);S=next;return true;}catch(_){return false;}},
   addCoins(n) { const s = load(); s.coins += Math.max(0, Math.round(n) || 0); save(); return s.coins; },
   get data() { return load(); },
   club() {
@@ -148,33 +153,30 @@ export const My = {
   // fin de partido: monedas (más en divisiones altas), temporada y objetivos. st: { tackles, passes, shots }
   reward(gf, ga, st = {}) {
     const s = load(), r = gf > ga ? 300 : gf === ga ? 150 : 80, mult = 1 + (10 - s.div) * 0.08;
-    let total = Math.round((r + 25 * gf) * mult);
+    let total=Math.round((r+25*gf)*mult),gems=matchGems(gf,ga);
     if (gf > ga) s.w++; else if (gf === ga) s.d++; else s.l++;
     const se = s.season; se.p++; se.pts += gf > ga ? 3 : gf === ga ? 1 : 0; se[gf > ga ? 'w' : gf === ga ? 'd' : 'l']++;
     const notes = [];
     if (se.p >= SEASON_N) {
       const before = s.div;
-      if (se.pts >= PROMOTE && s.div > 1) { s.div--; total += 1000; notes.push('¡ASCENSO a División ' + s.div + '! +1000'); }
-      else if (se.pts >= PROMOTE) { total += 1500; notes.push('¡Campeón de la División 1! +1500'); }
+      if (se.pts >= PROMOTE && s.div > 1) { s.div--;gems+=15; total += 1000; notes.push('¡ASCENSO a División ' + s.div + '! +1000'); }
+      else if (se.pts >= PROMOTE) { total += 1500;gems+=20; notes.push('¡Campeón de la División 1! +1500'); }
       else if (se.pts < STAY && s.div < 10) { s.div++; notes.push('Descenso a División ' + s.div); }
       else notes.push('Te mantienes en División ' + s.div);
       s.best = Math.min(s.best || 10, s.div); s.lastSeason = { div: before, pts: se.pts };
       s.season = { p: 0, pts: 0, w: 0, d: 0, l: 0 };
     }
     const d = dailyOf(s), add = { win: gf > ga ? 1 : 0, goals: gf, clean: ga === 0 ? 1 : 0, tackles: st.tackles || 0, passes: st.passes || 0, shots: st.shots || 0, played: 1 };
-    for (const o of d.list) if (!o.done) { o.have = Math.min(o.n, o.have + (add[o.k] || 0)); if (o.have >= o.n) { o.done = true; total += o.coins; notes.push('Objetivo: ' + o.txt + ' +' + o.coins); } }
-    s.coins += total; s.market = null; save();
+    for (const o of d.list) if (!o.done) { o.have = Math.min(o.n, o.have + (add[o.k] || 0)); if (o.have >= o.n) { o.done = true; total += o.coins;gems+=3; notes.push('Objetivo: ' + o.txt + ' +' + o.coins); } }
+    s.coins+=total;s.gems+=gems;this.lastGems=gems;s.market=null;save();
     this.lastNotes = notes;
     return total;
   },
-  lastNotes: [],
+  lastNotes: [],lastGems:0,
   setForm(f) { if (FORMS[f]) { load().form = f; save(); } },
-  upgradeCard(id) {
-    const s = load(), lv = s.up[id] || 0;
-    if (lv >= UP_MAX || !s.cards.includes(id)) return false;
-    const c = upCost(id, lv); if (s.coins < c) return false;
-    s.coins -= c; s.up[id] = lv + 1; save(); return true;
-  },
+  trainCard(id){if(!load().cards.includes(id))return null;const next=structuredClone(load()),result=trainPlayer(next,card(id));if(!result)return null;try{writeProgress(KEY,next);S=next;return result;}catch(_){return null;}},
+  // Kept for older callers, with the same gem-only rules as the academy.
+  upgradeCard(id){return !!this.trainCard(id);},
   openPack(id) {
     const s = load(), pk = PACKS.find(p => p.id === id);
     if (!pk || s.coins < pk.price) return null;
@@ -203,7 +205,7 @@ export const My = {
   sell(id) {
     const s = load();
     if (s.xi.includes(id) || s.cards.length <= 14) return false;
-    s.coins += this.sellValue(id); s.cards = s.cards.filter(x => x !== id); save(); return true;
+    s.coins += this.sellValue(id); s.cards=s.cards.filter(x=>x!==id);save(); return true;
   },
   // mejor once posible para la formación: puesto a puesto, el de más media que encaje (portero sólo en la portería)
   autoXI() {
@@ -235,6 +237,7 @@ export function cardHTML(p, extra = '') {
 const byKey = k => card(+k.split(':')[0]);
 export const faces = root => fillFaces(root, byKey);
 
+let trainId=null,notice='',trainLock=0;
 let view = 'club', selSlot = null, selId = null, onPlay = null, onChange = null;
 export function openMy(play, change, tab) {
   onPlay = play; onChange = change; if (tab) view = tab;
@@ -244,12 +247,30 @@ function head() {
   const s = load();
   $('mycrest').src = crestURL(My.club(), 64);
   $('myname').textContent = s.name; $('myshort').textContent = s.short;
-  $('mycoins').textContent = s.coins.toLocaleString('es-ES');
+  $('mycoins').textContent=s.coins.toLocaleString('es-ES');$('mygems').textContent=s.gems.toLocaleString('es-ES');
   $('myovr').textContent = 'Media ' + My.ovr() + ' · Química ' + My.chem + ' · División ' + s.div + ` · ${s.w}V ${s.d}E ${s.l}D`;
-  for (const b of $('mytabs').children) b.classList.toggle('on', b.dataset.v === view);
+  for(const b of $('mytabs').children){const selected=b.dataset.v===view;b.classList.toggle('on',selected);b.setAttribute('aria-pressed',String(selected));}
 }
+function academyHTML(s){
+  if(!s.cards.includes(trainId))trainId=s.xi[0]??s.cards[0];
+  const base=card(trainId),p=cardOf(trainId),lv=s.up[trainId]||0,max=trainingLimit(base.ovr),cost=upCost(trainId,lv),full=lv>=max,missing=Math.max(0,cost-s.gems);
+  const stats=p.pos==='POR'?[['Portería','gk'],['Reflejos','def'],['Velocidad','pac'],['Pase','pas']]:[['Velocidad','pac'],['Tiro','sho'],['Pase','pas'],['Regate','dri'],['Defensa','def'],['Físico','sta']];
+  return `<div class="academy-header"><div><small class="overline">CENTRO DE RENDIMIENTO</small><h2>El talento se entrena.</h2><p>Elige un jugador. Cada sesión añade +1 al overall y a sus atributos, hasta +5 y un máximo de 99.</p></div><button class="mini gem-link" data-view="wallet">Conseguir gemas →</button></div>
+   <div class="academy-layout"><div class="academy-roster"><h3>Tu plantilla <span>${s.cards.length}</span></h3>${s.cards.map(id=>{const c=cardOf(id);return `<button class="academy-option${id===trainId?' selected':''}" data-train-player="${id}" aria-pressed="${id===trainId}"><img data-face="${faceKey(c)}" alt=""><span><b>${esc(c.name)}</b><small>${c.pos} · ${esc(CLUBS[c.club].short)}</small></span><strong>${c.ovr}</strong></button>`;}).join('')}</div>
+    <div class="academy-stage">${cardHTML(p)}<div class="training-level"><small>DESARROLLO ${lv}/${max}</small><div>${Array.from({length:TRAINING_MAX},(_,i)=>`<i class="${i<lv?'complete':i>=max?'capped':''}"></i>`).join('')}</div></div></div>
+    <div class="training-panel"><small class="overline">SESIÓN INDIVIDUAL</small><div class="overall-change"><div><small>OVR ACTUAL</small><b>${p.ovr}</b></div><span>→</span><div class="next"><small>${full?'MÁXIMO':'TRAS ENTRENAR'}</small><b>${full?p.ovr:p.ovr+1}</b></div></div>
+     <div class="training-stats">${stats.map(([name,key])=>`<div><span>${name}</span><b>${p[key]} <em>${full?'MAX':'→ '+Math.min(99,p[key]+1)}</em></b><i><i style="width:${p[key]}%"></i></i></div>`).join('')}</div>
+     <div class="training-price"><span>Coste de la sesión</span>${full?'<b>Completado</b>':money(cost,'gem')}</div>
+     <button class="cta gem-cta" data-train="${trainId}" ${full||missing?'disabled':''}>${full?'Desarrollo completado':'Entrenar · +1 OVR'}</button>
+     <p class="training-help">${full?'Este jugador ha alcanzado su límite de desarrollo.':missing?'Te faltan '+missing+' gemas. Gánalas en la liga o canjea monedas.':'La sesión consume '+cost+' gemas. Tus monedas se conservan.'}</p>
+     <p class="training-notice" role="status" aria-live="polite">${esc(notice)}</p>
+    </div></div>`;
+}
+function walletHTML(s){return `<div class="wallet-hero"><div><small class="overline">TU CLUB, TU PROGRESO</small><h2>Un equipo que crece contigo.</h2><p>Monedas para fichajes y sobres. Gemas para entrenar a tus jugadores.</p><div class="wallet-totals">${money(s.coins)}${money(s.gems,'gem')}</div></div><img src="assets/ui/gem.webp" alt="" width="150" height="150"></div>
+ <div class="gem-earn"><b>Gana gemas en la liga de Mi Equipo</b><span>Victoria <strong>+12</strong></span><span>Empate <strong>+7</strong></span><span>Derrota <strong>+4</strong></span><small>+3 por objetivo diario · +15 por ascenso · +20 por ganar la División 1</small></div>
+ <h3 class="exchange-title">Canjea tus monedas por gemas</h3><div class="gem-offers">${GEM_OFFERS.map(o=>`<div class="gem-offer"><small>${o.name}</small><img src="assets/ui/gem.webp" alt="" width="72" height="72"><b>${o.gems} <span>gemas</span></b><button class="cta ghost" data-exchange="${o.id}" ${s.coins<o.coins?'disabled':''}>Canjear ${money(o.coins)}</button>${s.coins<o.coins?'<small>Te faltan '+(o.coins-s.coins).toLocaleString('es-ES')+' monedas</small>':''}</div>`).join('')}</div><p class="training-notice" role="status" aria-live="polite">${esc(notice)}</p><p class="help">Recibes 60 gemas al iniciar tu cartera. El canje usa monedas del juego. Las gemas se guardan junto a tu equipo.</p>`;}
 function render() {
-  head(); $('mym').classList.toggle('xiview', view === 'xi');
+  head();$('mym').classList.toggle('xiview',view==='xi');$('mym').classList.toggle('academyview',view==='training');$('mym').classList.toggle('walletview',view==='wallet');
   const v = $('myview'), s = load();
   if (view === 'club') {
     const se = s.season, d = My.daily, need = Math.max(0, PROMOTE - se.pts), left = SEASON_N - se.p;
@@ -259,7 +280,8 @@ function render() {
         <small>${s.div > 1 ? (need === 0 ? '¡Ascenso asegurado!' : need > left * 3 ? 'Ya no llegas al ascenso: evita bajar (' + STAY + ' pts)' : 'Ascenso con ' + PROMOTE + ' pts · te faltan ' + need) : 'División 1: ' + PROMOTE + ' pts = campeón'}</small></div></div>
       <button class="cta" id="myplay">Jugar partido de liga</button>
       <p class="help">Rivales de la División ${s.div} (media ~${divTarget(s.div)}). Victoria 300 · empate 150 · derrota 80 · +25 por gol, ×${(1 + (10 - s.div) * 0.08).toFixed(2)} en esta división.</p>
-      <div class="objs"><b>Objetivos de hoy</b>${d.list.map(o => `<div class="obj${o.done ? ' done' : ''}"><span>${o.done ? '✓' : '○'} ${o.txt}</span><em>${o.done ? 'hecho' : o.have + '/' + o.n} · ${o.coins} 🪙</em></div>`).join('')}</div>
+      <div class="objs"><b>Objetivos de hoy</b>${d.list.map(o => `<div class="obj${o.done ? ' done' : ''}"><span>${o.done ? '✓' : '○'} ${o.txt}</span><em>${o.done ? 'hecho' : o.have + '/' + o.n} · ${money(o.coins)} + ${money(3,'gem')}</em></div>`).join('')}</div>
+      <div class="academy-teaser"><div><small>CENTRO DE RENDIMIENTO</small><b>Tu próximo salto de nivel</b><p>Entrena a tus jugadores con gemas y aumenta su overall.</p></div><button class="cta gem-cta" data-view="training">Ir a entrenar →</button></div>
       <button class="link" id="myreset">Empezar de cero</button>`;
   } else if (view === 'xi') {
     const xi = s.xi, rest = s.cards.filter(id => !xi.includes(id)).sort((a, b) => cardOf(b).ovr - cardOf(a).ovr);
@@ -269,7 +291,7 @@ function render() {
     const stats = sel ? (sel.pos === 'POR' ? [['POR', sel.gk], ['REF', sel.def], ['VEL', sel.pac], ['PAS', sel.pas]] : [['VEL', sel.pac], ['TIR', sel.sho], ['PAS', sel.pas], ['REG', sel.dri], ['DEF', sel.def], ['FIS', sel.sta]]) : [];
     const info = sel ? `<div class="selp"><b>${esc(sel.name)}</b><small>${sel.pos} · ${esc(CLUBS[sel.club].short)} · ${sel.ovr}${lv ? ' (+' + lv + ')' : ''}</small>
         <div class="sst">${stats.map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('')}</div>
-        ${lv < UP_MAX ? `<button class="mini up" data-up="${selId}" ${s.coins < upCost(selId, lv) ? 'disabled' : ''}>⬆ Mejorar ${upCost(selId, lv)}</button>` : '<small>Mejora al máximo</small>'}
+        <button class="mini up academy-open" data-open-training="${selId}">${lv<trainingLimit(card(selId).ovr)?'Entrenar jugador '+money(upCost(selId,lv),'gem'):'Ver entrenamiento · Máximo'}</button>
         ${starter ? '' : `<button class="mini sell" data-sell="${selId}">Vender ${My.sellValue(selId)}</button>`}
         <small class="hint">Toca otra carta para cambiarlos</small></div>`
       : `<p class="help">Toca una carta y luego otra para cambiarlas (titular ↔ suplente o dos titulares).</p>`;
@@ -279,13 +301,15 @@ function render() {
         <button class="mini best" id="mybest">★ Mejor equipo</button>${info}</aside>
       ${pitch}
       <aside class="subs"><h4>SUPLENTES <small>${rest.length}</small></h4><div class="subsgrid">${rest.map(id => miniCard(cardOf(id), { lv: up[id] || 0, sel: id === selId })).join('')}</div></aside></div>`;
+  } else if(view==='training'){v.innerHTML=academyHTML(s);
+  } else if(view==='wallet'){v.innerHTML=walletHTML(s);
   } else if (view === 'packs') {
     v.innerHTML = `<div class="packs">${PACKS.map(p => `<button class="pack ${p.cls}" data-pack="${p.id}" ${s.coins < p.price ? 'disabled' : ''}>
-      <b>${p.name}</b><small>${p.desc}</small><span>${p.price.toLocaleString('es-ES')} 🪙</span></button>`).join('')}</div>
+      <img class="pack-art" src="assets/ui/player-pack.webp" alt="" width="160" height="240"><b>${p.name}</b><small>${p.desc}</small>${money(p.price)}<em class="pack-action">Abrir sobre →</em></button>`).join('')}</div>
       <p class="help">Si sale un jugador repetido, se convierte en monedas.</p>`;
   } else {
     const m = My.market();
-    v.innerHTML = `<div class="grid">${m.map(id => { const p = card(id), pr = price(p.ovr); return cardHTML(p, `<button class="mini buy" data-buy="${id}" ${s.coins < pr ? 'disabled' : ''}>${pr.toLocaleString('es-ES')} 🪙</button>`); }).join('')}</div>
+    v.innerHTML = `<div class="grid">${m.map(id => { const p = card(id), pr = price(p.ovr); return cardHTML(p, `<button class="mini buy" data-buy="${id}" ${s.coins < pr ? 'disabled' : ''}>${money(pr)}</button>`); }).join('')}</div>
       <p class="help">El mercado cambia después de cada partido.</p>`;
   }
   faces(v);
@@ -295,9 +319,9 @@ function openPackAnim(id) {
   const out = My.openPack(id); if (!out) return;
   out.sort((a, b) => a.p.ovr - b.p.ovr);
   const o = $('packo'), box = $('packcards'), n = out.length, best = out[n - 1].p;
-  box.innerHTML = out.map(({ p, dup }, i) => `<div class="flip${i === n - 1 ? ' top' : ''}" data-t="${tier(p.ovr)}" style="--d:${1.1 + i * 0.55 + (i === n - 1 ? 0.6 : 0)}s">${cardHTML(p, dup ? `<div class="dup">Repetido +${dup} 🪙</div>` : '<div class="new">¡NUEVO!</div>')}</div>`).join('');
+  box.innerHTML = out.map(({ p, dup }, i) => `<div class="flip${i === n - 1 ? ' top' : ''}" data-t="${tier(p.ovr)}" style="--d:${1.1 + i * 0.55 + (i === n - 1 ? 0.6 : 0)}s">${cardHTML(p, dup ? `<div class="dup">Repetido +${money(dup)}</div>` : '<div class="new">¡NUEVO!</div>')}</div>`).join('');
   o.className = 'screen ' + PACKS.find(p => p.id === id).cls;
-  $('packbag').className = 'bag ' + PACKS.find(p => p.id === id).cls; $('packbag').textContent = PACKS.find(p => p.id === id).name;
+  $('packbag').className = 'bag ' + PACKS.find(p => p.id === id).cls; $('packbag').innerHTML='<img src="assets/ui/player-pack.webp" alt="">';
   $('packbest').textContent = best.ovr >= 80 ? '¡' + best.name + ' · ' + best.ovr + '!' : '';
   o.classList.remove('hide'); o.classList.remove('go'); void o.offsetWidth; o.classList.add('go');
   o.style.setProperty('--n', n); faces(box);
@@ -305,7 +329,8 @@ function openPackAnim(id) {
 }
 
 function bind() {
-  $('mytabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; selSlot = null; selId = null; render(); });
+  $('mytabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; view=b.dataset.v;notice='';selSlot = null; selId = null; render(); });
+  $('club-gems').onclick=()=>{view='wallet';notice='';render();};
   $('myclose').onclick = () => { $('mym').classList.add('hide'); onChange && onChange(); };
   $('packclose').onclick = () => $('packo').classList.add('hide');
   $('myview').addEventListener('change', e => {
@@ -313,10 +338,15 @@ function bind() {
     if (t.id === 'myform') { My.setForm(t.value); render(); onChange && onChange(); return; }
   });
   $('myview').addEventListener('click', e => {
-    const t = e.target.closest('button') || e.target, s = load();
+    const t=e.target.closest('button')||e.target,s=load();
+    if(t.dataset.view){view=t.dataset.view;notice='';render();return;}
+    if(t.dataset.openTraining!=null){trainId=+t.dataset.openTraining;view='training';notice='';render();return;}
+    if(t.dataset.trainPlayer!=null){trainId=+t.dataset.trainPlayer;notice='';render();return;}
+    if(t.dataset.train!=null){if(performance.now()<trainLock)return;trainLock=performance.now()+500;const result=My.trainCard(+t.dataset.train);if(result){notice=card(result.id).name+' · '+result.from+' → '+result.to+' OVR';render();onChange&&onChange();}else{notice='No se ha podido guardar el entrenamiento. Revisa tu saldo y el espacio disponible.';render();}return;}
+    if(t.dataset.exchange){if(My.exchangeGems(t.dataset.exchange)){notice='Gemas añadidas a tu saldo';render();onChange&&onChange();}return;}
     if (t.id === 'mybest') { My.autoXI(); selId = null; render(); onChange && onChange(); return; }
     const mc = e.target.closest('.mc');
-    if (mc && view === 'xi' && !t.dataset.up && !t.dataset.sell) {
+    if (mc && view === 'xi' && t.dataset.openTraining==null && !t.dataset.sell) {
       const id = +mc.dataset.id;
       if (selId == null || selId === id) selId = selId === id ? null : id;
       else {
@@ -327,10 +357,9 @@ function bind() {
       render(); return;
     }
     if (t.id === 'myplay') { $('mym').classList.add('hide'); onPlay && onPlay(); return; }
-    if (t.id === 'myreset') { if (confirm('¿Seguro? Pierdes tu plantilla y tus monedas.')) { My.reset(); render(); } return; }
+    if (t.id === 'myreset') { if (confirm('¿Seguro? Pierdes tu plantilla, monedas y gemas.')) { My.reset(); render(); } return; }
     if (t.dataset.pack) { openPackAnim(t.dataset.pack); return; }
     if (t.dataset.buy) { if (My.buy(+t.dataset.buy)) render(); return; }
-    if (t.dataset.up) { if (My.upgradeCard(+t.dataset.up)) { render(); onChange && onChange(); } return; }
     if (t.dataset.sell) { if (!My.sell(+t.dataset.sell)) alert('No puedes vender a un titular ni bajar de 14 jugadores.'); render(); return; }
     const tr = t.closest('tr[data-id]');
     if (tr && view === 'xi') {

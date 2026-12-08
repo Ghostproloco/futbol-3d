@@ -1,3 +1,4 @@
+import {actionIcon,money as walletMoney} from './ui-art.js';
 import {createPitchTexture} from './pitch.js';
 import {strikeDuration,strikeMotion,angleDelta,receivingVelocity} from './motion.js';
 import {mountAccount} from './account-ui.js';
@@ -2636,7 +2637,7 @@ function drawHUD() {
   setTxt('b-sprint', att ? 'SPRINT\nregate' : 'SPRINT');
 }
 const txtCache = {};
-function setTxt(id, t) { if (txtCache[id] !== t) { txtCache[id] = t; $(id).firstChild.textContent = t; } }
+function setTxt(id, t) { if (txtCache[id] !== t) { txtCache[id] = t; $(id).querySelector('span').textContent=t; } }
 const tagV = new THREE.Vector3();
 function placeTag() {
   const el = $('tag'); if (el.classList.contains('hide')) return;
@@ -2850,7 +2851,7 @@ function endMatch() {
   }
   { const sum = k => squads[0].reduce((a, i) => a + ((i.ms && i.ms[k]) || 0), 0);
     if (mode === 'my') $('reward').innerHTML = '+' + My.reward(score[0], score[1], { tackles: sum('t'), passes: sum('pc'), shots: stats.shots[0] }) + ' monedas · total ' + My.coins.toLocaleString('es-ES')
-      + My.lastNotes.map(n => '<br><b>' + esc(n) + '</b>').join('') + '<br><small>Temporada: ' + My.season.pts + ' pts en ' + My.season.p + ' partidos · División ' + My.div + '</small>';
+      + ' · '+walletMoney(My.lastGems,'gem')+ My.lastNotes.map(n => '<br><b>' + esc(n) + '</b>').join('') + '<br><small>Temporada: ' + My.season.pts + ' pts en ' + My.season.p + ' partidos · División ' + My.div + '</small>';
     else if (!isComp(mode) && mode !== 'event' && mode !== 'career') $('reward').innerHTML = ''; }
   if (!tut) {   // logros: una vez cada uno, con monedas para Mi Equipo
     const by = {}; for (const g of stats.goals) if (g.team === 0 && g.name) by[g.name] = (by[g.name] || 0) + 1;
@@ -2892,7 +2893,7 @@ $('again').onclick = () => (mode === 'my' ? myMatch() : mode === 'career' ? (toM
 
 // --- Inicio ---
 function renderHome() {
-  $('mycoinsm').textContent = My.coins.toLocaleString('es-ES');
+  $('mycoinsm').textContent=My.coins.toLocaleString('es-ES');$('mygemsm').textContent=My.gems.toLocaleString('es-ES');
   // Mi Equipo
   const mc = My.club(), o = My.ovr(), se = My.season, dl = My.daily;
   $('home-mycrest').src = crestURL(mc, 96); $('home-myname').textContent = mc.name;
@@ -3386,3 +3387,6 @@ window.__game = { weather: () => weather, applyWeather, step(seconds) { for(let 
     get camera() { return camera; }, startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input, get tut() { return tut && { i: tut.i, done: tut.done }; }, startTutorial };
 
 mountAccount({canSwitch:()=>state==='menu',prepare:()=>writeProgress('gl_my',My.data)});
+
+for(const [id,kind] of [['b-shoot','shot'],['b-pass','pass'],['b-long','through'],['b-sprint','sprint'],['b-cross','cross']]){const e=document.getElementById(id);e.insertAdjacentHTML('afterbegin',actionIcon(kind));}
+$('home-gems').onclick=()=>openMy(myMatch,renderHome,'wallet');
