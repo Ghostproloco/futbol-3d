@@ -30,16 +30,16 @@ export function simMatch(a, b) {
   const d = (CLUBS[a].rating - CLUBS[b].rating) / 10;
   return [poisson(Math.max(0.3, 1.35 + d * 0.55)), poisson(Math.max(0.3, 1.35 - d * 0.55))];
 }
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ids = () => CLUBS.map((c, i) => i);
 // los n rivales de media más cercana (la liga de tu club; si no hay bastantes, de cualquier liga)
-function rivals(ci, n) {
+export function rivals(ci, n) {
   const same = ids().filter(i => i !== ci && CLUBS[i].league === CLUBS[ci].league);
   const pool = same.length >= n ? same : ids().filter(i => i !== ci);
   return pool.sort((a, b) => Math.abs(CLUBS[a].rating - CLUBS[ci].rating) - Math.abs(CLUBS[b].rating - CLUBS[ci].rating)).slice(0, n);
 }
 // todos contra todos (método del círculo)
-function roundRobin(t0) {
+export function roundRobin(t0) {
   const t = t0.slice(), rounds = [];
   for (let r = 0; r < t.length - 1; r++) {
     const pairs = []; for (let i = 0; i < t.length / 2; i++) pairs.push(r % 2 ? [t[t.length - 1 - i], t[i]] : [t[i], t[t.length - 1 - i]]);
@@ -47,12 +47,12 @@ function roundRobin(t0) {
   }
   return rounds;
 }
-const newTable = teams => Object.fromEntries(teams.map(t => [t, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 }]));
-function addResult(table, a, b, ga, gb) {
+export const newTable = teams => Object.fromEntries(teams.map(t => [t, { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 }]));
+export function addResult(table, a, b, ga, gb) {
   const A = table[a], B = table[b]; A.p++; B.p++; A.gf += ga; A.ga += gb; B.gf += gb; B.ga += ga;
   if (ga > gb) { A.w++; B.l++; A.pts += 3; } else if (ga < gb) { B.w++; A.l++; B.pts += 3; } else { A.d++; B.d++; A.pts++; B.pts++; }
 }
-const sortTable = table => Object.entries(table).map(([id, r]) => ({ id: +id, ...r, dg: r.gf - r.ga })).sort((a, b) => b.pts - a.pts || b.dg - a.dg || b.gf - a.gf || CLUBS[b.id].rating - CLUBS[a.id].rating);
+export const sortTable = table => Object.entries(table).map(([id, r]) => ({ id: +id, ...r, dg: r.gf - r.ga })).sort((a, b) => b.pts - a.pts || b.dg - a.dg || b.gf - a.gf || CLUBS[b.id].rating - CLUBS[a.id].rating);
 const line = (a, b, x, y, pen) => CLUBS[a].short + ' ' + x + '-' + y + ' ' + CLUBS[b].short + (pen ? ' (pen.)' : '');
 const KO_NAMES = ['Cuartos de final', 'Semifinal', 'FINAL'];
 export const GROUPS = ['A', 'B', 'C', 'D'];
@@ -65,7 +65,7 @@ function playKO(pairs, me, win, lines) {
     lines.push(line(a, b, x, y, x === y)); return w;
   });
 }
-const pairUp = w => { const n = []; for (let i = 0; i < w.length; i += 2) n.push([w[i], w[i + 1]]); return n; };
+export const pairUp = w => { const n = []; for (let i = 0; i < w.length; i += 2) n.push([w[i], w[i + 1]]); return n; };
 
 export const Comp = {
   use(k) { kind = KINDS.includes(k) ? k : 'league'; return this; },
