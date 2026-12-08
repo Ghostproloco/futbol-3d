@@ -503,3 +503,19 @@ Probado:
 - **Probado**: visor y capturas en el partido (Playwright, escritorio); `npm test` (28), attack, reception, training, scenarios, touch, restarts, browser, camera y controls sin fallos.
 - **No probado**: en iPhone real (rendimiento de la textura de cara: una por combinación de aspecto, 512×256).
 - Capturas: `docs/capturas/animaciones/`.
+
+## Tanda B: más ocasiones (centros, paredes, rechaces, menos proteger)
+- Medido con `node tools/fases.cjs 1,2,3 240` (IA contra IA). Antes: 18 tiros (11 dentro del área), 1 centro, 145 veces "proteger" con 15 robos tras proteger.
+- Cambios en `aiDecide` (`js/main.js`):
+  - **Centro**: desde la banda en los últimos 26 m se admite un centro disputado al área (en el área siempre hay defensas). Puntúa según cuántos compañeros hay en el área frente a defensores; con menos de 2 rematadores casi no se centra.
+  - **Pared**: si quien acaba de pasar corre por delante (`runWhy==='pared'`), la devolución ya no se penaliza y el pase al hueco hacia él gana puntos (decisión `pared`).
+  - **Proteger** puntúa menos (lo elegía de más y perdía el balón).
+  - **Rechace**: con el balón suelto en el área rival, acude también el segundo atacante más cercano (`press2`).
+- Después, con las mismas semillas (1,2,3): 33 tiros (23 dentro del área), 8 goles, 9 centros (5 sin compañero a menos de 5 m de la caída), proteger 71.
+- **Validación con semillas no usadas (4,5,6)**:
+  - llega al área: 16,7 % → 23,6 % de las posesiones;
+  - posesiones que acaban en tiro: 16,7 % → 17 % (casi igual);
+  - tiros más cercanos: 17,2 m → 15,4 m.
+  - Los pases al hueco siguen siendo raros: la defensa suele estar hundida y casi nunca hay espacio a su espalda (se ve en `throughPoint`). No se forzó.
+- **Probado**: todas las suites sin fallos.
+- **No probado**: jugando una persona en iPhone.
