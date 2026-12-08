@@ -490,3 +490,16 @@ Probado:
 - Modelos de jugador más realistas (piernas, proporciones, cara). Siguen siendo de piezas simples; es un trabajo grande aparte.
 - Animación específica del giro con la suela.
 - Pantalla "Club" de Mi Equipo.
+
+## Tanda A: jugadores más realistas y animaciones con balón
+- **Cuerpo** (`js/models.js`): pecho y abdomen más anchos y redondeados, hombros, cuello, brazos más gruesos, manos y pies con forma (talón, puntera), cabeza ovalada.
+- **Cara pintada** (`faceMaterial`): en vez de ojos/cejas/boca como piezas sueltas, la cara es una textura dibujada (ojos con iris y brillo, cejas del color del pelo, nariz, labios, mentón) y la barba también (sombra, perilla, barba completa, bigote). Se guarda en caché por combinación de piel/pelo/barba. El pelo ya no tapa las cejas.
+- **Con balón**: `main.js` pasa al dibujo `turnK` (cuánto le falta al balón para girar), `carryT` y `tapT/tapSide` (cada toque de conducción).
+  - Giro con la suela cuando el balón va muy detrás del sentido de la carrera.
+  - Postura de protección (`shield`): bajo, piernas abiertas, brazos separando.
+  - Toque de conducción con el pie del lado del balón.
+- **Celebraciones**: 8 en lugar de 4 (rodillas deslizando, avión, señalar al cielo, puño y salto).
+- **Visor**: `tools/modelos.html?v=caras|cuerpo|carrera|acciones` dibuja 8 jugadores para revisar el modelo sin jugar.
+- **Probado**: visor y capturas en el partido (Playwright, escritorio); `npm test` (28), attack, reception, training, scenarios, touch, restarts, browser, camera y controls sin fallos.
+- **No probado**: en iPhone real (rendimiento de la textura de cara: una por combinación de aspecto, 512×256).
+- Capturas: `docs/capturas/animaciones/`.

@@ -1890,6 +1890,7 @@ function ballPhysics(dt) {
       const want = speed > 0.5 ? Math.atan2(o.vz, o.vx) : o.face, da = Math.atan2(Math.sin(want - o.ballDir), Math.cos(want - o.ballDir));
       const rate = (3.2 + st(o, 'dri') / 22) * (speed > 7 ? 0.55 : speed > 4.5 ? 0.8 : 1);
       o.ballDir += clamp(da, -rate * dt, rate * dt);
+      o.turnK = da; o.carryT = 0.12;                    // para la animación: giro con la suela / protección
     }
     const dx = ball.x-o.x, dz=ball.z-o.z, distance = Math.hypot(dx,dz);
     if (distance > 2.7 && o.controlT <= 0 && state === 'play') {
@@ -1902,7 +1903,7 @@ function ballPhysics(dt) {
         const interval = speed < 0.4 || o.shield > 0 ? 0.12 : sprinting ? 0.3 : 0.2;
         ball.vx=o.vx+(tx-ball.x)* (speed < 0.4 ? 9 : 5.5+control*2);
         ball.vz=o.vz+(tz-ball.z)* (speed < 0.4 ? 9 : 5.5+control*2);
-        o.touchT=interval; ball.vy=sprinting ? 0.35 : 0;
+        o.touchT=interval; ball.vy=sprinting ? 0.35 : 0; o.tapT = 0.16; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1;
       }
       if (state === 'freeze') { ball.x=o.x+Math.cos(o.face)*0.45; ball.z=o.z+Math.sin(o.face)*0.45; ball.vx=ball.vz=0; }
       else { ball.x+=ball.vx*dt; ball.z+=ball.vz*dt; const drag=Math.exp(-1.6*dt); ball.vx*=drag; ball.vz*=drag; }
@@ -2089,7 +2090,7 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       Sound.say(gk, 3, clubs[scorer].renamed || clubs[scorer].real || (!clubs[scorer].mine && ti >= 40) ? undefined : ['team', ti]);
       addT[half - 1] += MATCH_SECONDS * 0.006;
       if (celebrant && celebrant.team === scorer) msOf(celebrant).g++;
-      if (celebrant) celebrant.celeType = (Math.random() * 4) | 0;
+      if (celebrant) celebrant.celeType = (Math.random() * 8) | 0;
       const min = minuteStr();
       stats.goals.push({ team: scorer, name: celebrant ? celebrant.name : '', min });
       showGoalInfo(scorer, celebrant, min);
