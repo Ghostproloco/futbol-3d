@@ -379,3 +379,9 @@ body.training #score,body.training #clock{display:none}
 /* gesto al soltar: qué saldrá (deslizar el dedo sobre el botón) */
 #glbl{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;background:#d5ff5f;color:#0b1626;font:800 12px/1 system-ui,sans-serif;
   padding:6px 9px;border-radius:9px;pointer-events:none;z-index:5;box-shadow:0 4px 14px #0005}
+
+/* marcador: destello y rebote cuando cambia el resultado */
+#score.pop{animation:scorepop 1.6s ease-out}
+#score.pop b{animation:scoreflash 1.6s ease-out}
+@keyframes scorepop{0%{transform:scale(1)}12%{transform:scale(1.22)}30%{transform:scale(.97)}45%,100%{transform:scale(1)}}
+@keyframes scoreflash{0%,40%{background:var(--accent);color:var(--ink)}100%{background:#0b1528;color:#fff}}

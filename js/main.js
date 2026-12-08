@@ -13,6 +13,7 @@ import { Restart, RESTART_RULES, inwardAim, throwTrajectory, firstExit, offsideE
 import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, cardFor, TACKLE } from './contact.js';
 import { crossing, keeperAbility, planSave, keeperContact, saveResult } from './keeper.js';
 import { DRILLS } from './situations.js';
+import { createOfficials } from './officials.js';
 import { judge as trainJudge } from './training.js';
 import { moveVelocity, shapeTarget, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 
@@ -34,7 +35,10 @@ const DIFFS = [
   { name: 'Normal', react: 0.07, gkReact: 0.03, err: 0.1, cpuShot: 0.75 },
   { name: 'Difícil',react: 0, gkReact: 0, err: 0.03, cpuShot: 0.9 },
 ];
-let tactic = 'balanced', cameraMode = 'broadcast';
+let tactic = 'balanced', cameraMode = 'broadcast', vibOn = true;
+try { vibOn = localStorage.getItem('gl_vib') !== '0'; } catch (_) {}
+// vibración (sólo donde el navegador la permite: Android; Safari en iPhone no tiene navigator.vibrate)
+function buzz(pattern) { if (vibOn && !autoplay && navigator.vibrate) try { navigator.vibrate(pattern); } catch (_) {} }
 try { tactic = localStorage.getItem('gl_tactic') || tactic; cameraMode = localStorage.getItem('gl_camera') || cameraMode; } catch (_) {}
 if (!TACTICS[tactic]) tactic = 'balanced';
 if (!['broadcast', 'tactical', 'close'].includes(cameraMode)) cameraMode = 'broadcast';
@@ -154,6 +158,7 @@ function buildGoal(d) {
 buildGoal(1); buildGoal(-1);
 
 // Gradas con público
+const stands = []; let crowdJump = 0;   // gradas: el público salta (gol, ocasión) desplazando la textura
 function crowdTexture() {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
   const g = cv.getContext('2d'); g.fillStyle = '#20252e'; g.fillRect(0, 0, 512, 128);
@@ -169,7 +174,7 @@ function crowdTexture() {
   const mk = (len, rep) => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(rep, 1); return new THREE.MeshLambertMaterial({ map: t }); };
   const stand = (w, x, z, ry) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 16), mk(w, w / 30));
-    m.position.set(x, 6, z); m.rotation.set(-0.75, ry, 0, 'YXZ'); scene.add(m);
+    m.position.set(x, 6, z); m.rotation.set(-0.75, ry, 0, 'YXZ'); scene.add(m); stands.push(m);
   };
   stand(130, 0, -48, 0); stand(130, 0, 48, Math.PI); stand(84, -65, 0, Math.PI / 2); stand(84, 65, 0, -Math.PI / 2);
   // vallas publicitarias
@@ -269,6 +274,7 @@ function aiSubs(t) {
 }
 makeTeams();
 const exhibit=new THREE.Group(); scene.add(exhibit);
+const officials = createOfficials(scene);   // árbitro y jueces de línea (sólo se dibujan)
 const exhibitPlayers=[];
 for(let i=0;i<2;i++) {
   const info={...squads[i][9],num:i?11:9}, m=meshFor(i,info,'FW');
@@ -356,6 +362,7 @@ let saveCount = 0, passCount = 0, kickoffLock = -1, half = 1, setPiece = null, c
 let restartAct = null, restart = null;
 let stats = { poss: [0, 0], shots: [0, 0], goals: [] };   // función a ejecutar cuando termina la congelación
 let shake = 0;
+let replayAngle = 0, boxZoom = 0;   // repetición: 0 = lateral, 1 = detrás de la portería (cámara lenta) · zoom cercano al encarar en el área
 // Registro de eventos del partido (contactos, robos, faltas, paradas): lo usan las estadísticas y las pruebas
 const events = [];
 function logEvent(type, data = {}) { events.push({ type, t: +clock.toFixed(2), ...data }); if (events.length > 600) events.shift(); }
@@ -786,7 +793,7 @@ function doShot(p, power, aimZ, kind = 'normal') {
   if (kind === 'finesse') { const side = Math.sign(tz - ball.z * 0.15) || 1, a = 6.5, off = Math.min(3, 0.5 * a * T * T * 0.85);
     dz += side * off; const mm = Math.hypot(dx, dz); dx *= m / mm; dz *= m / mm; curl = -side * a * d; }
   kick(p, dx / m * v, vy, dz / m * v, 0.6 + power * 0.4);
-  ball.curl = curl; p.kickStyle = kind;
+  ball.curl = curl; p.kickStyle = kind; if (p === ctrl) buzz(25);
   ball.shot = true; ball.shooter = p; logEvent('shot', { by: p.name, team: p.team, dist: +dist.toFixed(1), power: +power.toFixed(2), tz: +tz.toFixed(1), kind }); stats.shots[p.team]++; msOf(p).s++; Sound.say(dist > 25 ? 'shot' : Math.random() < 0.5 ? 'shot' : 'danger', 1);
   shake = 0.15 * power;
 }
@@ -1074,13 +1081,25 @@ function foul(offender, victim, info = {}) {
   offender.fouls = (offender.fouls || 0) + 1;
   let card = offender.role === 'GK' ? null : cardFor({ kind: info.kind || 'poke', behind: info.behind || 0, speed: info.speed || 0, lastMan, fouls: offender.fouls });
   logEvent('foul', { by: offender.name, team: offender.team, kind: info.kind, contact: 1, behind: +(info.behind || 0).toFixed(2), card, d: +Math.hypot(offender.x - victim.x, offender.z - victim.z).toFixed(2) });
-  Sound.whistle(1);
   let txt = 'FALTA';
   if (card === 'yellow' && ++offender.yellow >= 2) card = 'red';
-  if (card) txt = (card === 'red' ? 'ROJA' : 'AMARILLA') + ' · ' + offender.name + ' (' + shortOf(offender.team) + ')';
+  if (card) txt = (card === 'red' ? '🟥 ROJA' : '🟨 AMARILLA') + ' · ' + offender.name + ' (' + shortOf(offender.team) + ')';
+  if (card) { officials.card(card); buzz(card === 'red' ? [60, 40, 60] : 40); }
+  const ox = victim.x, oz = victim.z, att = victim.team, d = dirOf(att);
+  // Ley de la ventaja: si el equipo que recibe la falta sigue con el balón y la jugada es buena (en campo rival, con un
+  // compañero cerca por delante o el balón ya en otro compañero), el árbitro deja seguir. La tarjeta se enseña igual.
+  const holder = ball.owner, inArea = ox * d > HL - 16.5 && Math.abs(oz) < 20.16;
+  const support = teams[att].some(q => q !== victim && q.role !== 'GK' && q.x * d > ox * d - 2 && Math.hypot(q.x - ox, q.z - oz) < 14);
+  const adv = state === 'play' && card !== 'red' && !inArea && holder && holder.team === att && ox * d > 0 && (holder !== victim || support);
+  if (adv) {
+    logEvent('advantage', { by: offender.name, team: offender.team, card });
+    flash('VENTAJA' + (card ? ' · ' + txt : ''), 1800); Sound.say(card ? 'yellow' : 'foul', 1);
+    if (holder === victim) victim.stun = Math.max(victim.stun, 0.15);   // trastabilla pero sigue
+    return;
+  }
+  Sound.whistle(1);
   Sound.say(card === 'red' ? 'red' : card ? 'yellow' : 'foul', 2);
   victim.stun = Math.max(victim.stun, 0.8);
-  const ox = victim.x, oz = victim.z, att = victim.team, d = dirOf(att);
   if (card === 'red') sendOff(offender);
   if (ox * d > HL - 16.5 && Math.abs(oz) < 20.16) penalty(att, txt);
   else freeKick(att, ox, oz, txt);
@@ -1414,7 +1433,7 @@ function touchBall(p) {
   touchRestart(p);
   if (state === 'play' && ball.offsideSet && ball.offsideSet.includes(p)) {
     ball.offsideSet = null; ball.offside = null; logEvent('offside', { who: p.name, team: p.team });
-    Sound.whistle(1); freeKick(1 - p.team, p.x, p.z, 'FUERA DE JUEGO'); Sound.say('offside', 2); return false;
+    Sound.whistle(1); officials.flag(p.x); freeKick(1 - p.team, p.x, p.z, '🚩 FUERA DE JUEGO'); Sound.say('offside', 2); return false;
   }
   ball.offsideSet = null; ball.offside = null; ball.last = p.team; ball.lastTouch = p;
   return true;
@@ -2107,7 +2126,7 @@ function keeperContacts(a,maxT=1) {
       ball.noPick = p; ball.noPickT = 0.2; ball.shot = false; ball.target = null; logEvent('deflect', { who: p.name, team: p.team, gk: 1 }); return;
     }
     const wasShot = ball.shot, res = saveResult(speed, c, ab, !!dive);
-    if (wasShot) { saveCount++; msOf(p).sv++; logEvent('save', { by: p.name, team: p.team, part: c.part, res, dive: dive ? dive.height : 'stand', speed: +speed.toFixed(1) }); Sound.say('save', 2); }
+    if (wasShot) { Sound.crowd(0.62, 2.2); crowdJump = Math.max(crowdJump, 1.2); if (p.team === 0 || ball.shooter === ctrl) buzz(35); saveCount++; msOf(p).sv++; logEvent('save', { by: p.name, team: p.team, part: c.part, res, dive: dive ? dive.height : 'stand', speed: +speed.toFixed(1) }); Sound.say('save', 2); }
     else logEvent('claim', { by: p.name, team: p.team, res });
     if (res === 'catch') { if (takeBall(p, 'hands')) { p.catchT = 0.35; flash(wasShot ? '¡PARADA!' : 'BLOCA EL PORTERO', 700); if (!wasShot) Sound.say('catch', 1); } return; }
     if (!touchBall(p)) return;
@@ -2132,7 +2151,7 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       state = 'goal'; celebrate = 3.0; restartAct = 1 - scorer; replayDone = false;
       celebrant = (ball.lastP && ball.lastP.team === scorer && players.includes(ball.lastP)) ? ball.lastP : nearestOf(scorer, ball.x, ball.z);
       ball.owner = null; ball.vx *= 0.3; ball.vz *= 0.3;
-      flash('¡GOOOL!', 2400); Sound.roar(); shake = 0.4;
+      flash('¡GOOOL!', 2400); Sound.roar(); shake = 0.4; buzz(scorer === 0 ? [80, 50, 80, 50, 160] : 120); crowdJump = 3;
       const diffG = score[scorer] - score[1 - scorer];
       let gk = 'goal';
       if (Math.random() < 0.65) gk = clock > MATCH_SECONDS * 0.86 ? 'goal_late' : diffG === 0 ? 'goal_tie' : diffG === 1 ? 'goal_lead' : diffG >= 2 ? 'goal_extend' : 'goal';
@@ -2196,11 +2215,14 @@ function startReplay() {
   if (idx.length < 20) { afterGoal(); return; }
   for (const p of roster) { p.kickT = p.slideT = p.diveT = 0; p.stun = 0; }
   rp = { idx, t: 0, t0: recT[idx[0]], dur: recT[idx[idx.length - 1]] - recT[idx[0]], k: 0 };
-  state = 'replay'; flash('REPETICIÓN', 9000);
+  state = 'replay'; replayAngle = 0; flash('REPETICIÓN', 9000);
 }
 function stepReplay(dt) {
-  rp.t += dt * 0.7;
-  if (rp.t >= rp.dur) { endReplay(); return; }
+  rp.t += dt * (replayAngle === 0 ? 0.75 : 0.5);
+  if (rp.t >= rp.dur) {
+    if (replayAngle === 0) { replayAngle = 1; rp.t = Math.max(0, rp.dur - 2.6); rp.k = 0; flash('REPETICIÓN · OTRO ÁNGULO', 9000); return; }   // segunda vista: los últimos 2,6 s a cámara lenta
+    endReplay(); return;
+  }
   const T = rp.t0 + rp.t, n = rp.idx.length;
   while (rp.k < n - 2 && recT[rp.idx[rp.k + 1]] <= T) rp.k++;
   const a = rec[rp.idx[rp.k]], b = rec[rp.idx[rp.k + 1]], ta = recT[rp.idx[rp.k]], tb = recT[rp.idx[rp.k + 1]];
@@ -2281,7 +2303,17 @@ function render(dt) {
       const pa = aimLine.geometry.attributes.position; pa.setXYZ(0, ball.x, 0.06, ball.z); pa.setXYZ(1, x, 0.06, cz); pa.needsUpdate = true; aimLine.computeLineDistances();
     } }
   // cámara: el encuadre lo calcula camera.js; aquí sólo se suaviza
-  const fr = cameraFrame({ state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow });
+  // zoom al encarar: con el balón en los pies dentro de los últimos 22 m, la cámara se acerca poco a poco
+  { const o = ball.owner, on = state === 'play' && o && o === ctrl && o.x * dirOf(o.team) > HL - 22 && Math.abs(o.z) < 24;
+    boxZoom += ((on ? 1 : 0) - boxZoom) * (1 - Math.exp(-dt * (on ? 1.6 : 3))); }
+  for (const m of stands) m.material.map.offset.y = crowdJump > 0 ? Math.abs(Math.sin(tNow * 13 + m.position.x)) * 0.025 * Math.min(1, crowdJump) : 0;
+  crowdJump = Math.max(0, crowdJump - dt);
+  officials.setVisible(!showroom && state !== 'menu' && !train);
+  if (!showroom && state !== 'menu' && !train) {
+    const lineOf = sgn => { const t = dirOf(0) === sgn ? 0 : 1; const ol = offLine(t); return ol < -1e8 ? sgn * 20 : sgn * ol; };
+    officials.update(state === 'replay' ? 0 : dt, tNow, { ball, lineA: lineOf(1), lineB: lineOf(-1), live: state === 'play' || state === 'freeze', cam: camera });
+  }
+  const fr = cameraFrame({ state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
   let want = new THREE.Vector3(...fr.pos), look = new THREE.Vector3(...fr.look);
   if (labCam) { want = new THREE.Vector3(...labCam.pos); look = new THREE.Vector3(...labCam.look); camPos.copy(want); camLook.copy(look); }
   if(showroom) { camera.setViewOffset(innerWidth,innerHeight,-innerWidth*0.18,-innerHeight*0.08,innerWidth,innerHeight); }
@@ -2353,7 +2385,11 @@ function showGoalInfo(team, p, min) {
   el.querySelector('span').textContent = (p ? p.name + ' · ' : '') + min + "'";
   el.classList.add('on'); clearTimeout(giT); giT = setTimeout(() => el.classList.remove('on'), 3200);
 }
-function updateScore() { $('sc').textContent = score[0] + ' - ' + score[1]; }
+function updateScore() {
+  const el = $('sc'), txt = score[0] + ' - ' + score[1], changed = el.textContent !== txt && el.textContent !== '';
+  el.textContent = txt;
+  if (changed) { const sb = $('score'); sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop'); }   // marcador: destello al cambiar
+}
 
 // ---------- Flujo de pantallas ----------
 const SCREENS = ['trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'namem', 'clubed', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
@@ -2596,9 +2632,11 @@ function syncOpts() {
   T('o-voice', Sound.voice !== 'off', VOICES[Sound.voice]);
   T('o-mus', Music.opts.vol > 0, Music.opts.vol > 0 ? 'Sí' : 'No');
   T('o-musm', !!Music.opts.match, Music.opts.match ? 'Sí' : 'No');
+  T('o-vib', vibOn, vibOn ? 'Sí' : 'No');
 }
 $('o-snd').onclick = () => { Sound.init(); Sound.setSound(!Sound.on); syncOpts(); };
 $('o-voice').onclick = () => { Sound.init(); const order = ['a', 'b', 'off']; Sound.setVoice(order[(order.indexOf(Sound.voice) + 1) % 3]); syncOpts(); if (Sound.voice !== 'off') setTimeout(() => Sound.say('goal', 3), 900); };
+$('o-vib').onclick = () => { vibOn = !vibOn; try { localStorage.setItem('gl_vib', vibOn ? '1' : '0'); } catch (_) {} buzz(30); syncOpts(); };
 $('o-mus').onclick = () => { Music.setOpt('vol', Music.opts.vol > 0 ? 0 : 0.8); syncOpts(); };
 $('o-musm').onclick = () => { Music.setOpt('match', !Music.opts.match); syncOpts(); };
 
@@ -2778,7 +2816,7 @@ window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*6
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible }; }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get officials() { return officials; }, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible }; }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },

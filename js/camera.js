@@ -5,7 +5,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // s: { state, mode, portrait, ball:{x,z,vx}, ctrl:{x,z}|null, restart:{taker,selection}|null, showroom, t }
 export function cameraFrame(s) {
   const { ball, ctrl } = s;
-  const spread = s.mode === 'tactical' ? 1.25 : s.mode === 'close' ? 0.85 : 1;
+  const spread = (s.mode === 'tactical' ? 1.25 : s.mode === 'close' ? 0.85 : 1) * (1 - 0.28 * (s.boxZoom || 0));   // más cerca al encarar en el área
   if (s.restart && s.state === 'freeze') {          // balón parado: entre el lanzador y su objetivo
     // (córner con el área en la banda cercana: antes el área quedaba bajo los botones; se pesa más el receptor
     // y se mira un poco por delante para subir la jugada en pantalla)
@@ -15,7 +15,12 @@ export function cameraFrame(s) {
   }
   if (s.showroom) return { pos: [4.4, 2.1, 4.7], look: [0, 1.05, 0] };
   if (s.state === 'intro') { const a = s.t * 0.22; return { pos: [Math.sin(a) * 48, 16 + Math.sin(a * 0.7) * 4, Math.cos(a) * 40], look: [0, 0, 0] }; }
-  if (s.state === 'replay') { const sg = Math.sign(ball.x) || 1; return { pos: [ball.x - sg * 13, 6.5, ball.z + 12], look: [ball.x, 1, ball.z] }; }
+  if (s.state === 'replay') {
+    const sg = Math.sign(ball.x) || 1;
+    // segundo ángulo: detrás de la portería, a media altura, mirando a la jugada
+    if (s.replayAngle === 1) return { pos: [sg * (HL + 9), 4.2, clamp(ball.z * 0.4, -8, 8)], look: [ball.x, 1, ball.z] };
+    return { pos: [ball.x - sg * 13, 6.5, ball.z + 12], look: [ball.x, 1, ball.z] };
+  }
   // Transmisión: sigue al balón también en profundidad (antes se quedaba atrás en la banda cercana y el balón
   // caía bajo el HUD) y mezcla un poco al jugador controlado si está cerca, para que no se salga de plano.
   const tx = clamp(ball.x + ball.vx * 0.28, -HL + 12, HL - 12);
