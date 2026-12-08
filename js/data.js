@@ -1,6 +1,4 @@
-// Clubes y jugadores SIN LICENCIA: los clubes se reconocen por ciudad y colores (estilo de los juegos
-// sin licencia), pero no usan nombres oficiales, escudos ni jugadores reales. Los nombres de jugadores son
-// inventados; cada persona puede renombrarlos en su propio móvil (editor de nombres).
+// Club and squad data. REAL_ON selects the named squads in real.js; appearance.js supplies stable visual IDs.
 
 // [nombre, corto, media, color1, color2, pantalón, medias, dibujo, [2ª: color1, color2, pantalón, medias, dibujo], portero, nacionalidad base]
 const ES = [
@@ -47,6 +45,7 @@ const EN = [
   ['Lancashire Clarete', 'LCL', 73, '#6c1d45', '#99d6ea', '#f6f6f6', '#6c1d45', 'sleeves', ['#99d6ea', '#6c1d45', '#99d6ea', '#99d6ea', 'solid'], '#f2c94c'],
   ['Wearside Rojiblanco', 'WEA', 73, '#eb172b', '#ffffff', '#111111', '#111111', 'stripes', ['#111111', '#eb172b', '#111111', '#111111', 'solid'], '#2ecc71'],
 ];
+import { appearanceFor } from './appearance.js';
 import { REAL, REAL_ON, realSquad } from './real.js';
 const IT = [
   ["Milano Nerazzurro", "MNE", 84, "#0068a8", "#111111", "#111111", "#111111", "stripes", ["#f6f6f6", "#0068a8", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
@@ -117,25 +116,7 @@ export const CLUBS = [...ES.map(a => mk(a, 0)), ...EN.map(a => mk(a, 1)), ...IT.
 if (REAL_ON) CLUBS.forEach((c, i) => { const R = REAL[i], q = realSquad(i); if (!R) return; c.name = R[0]; c.short = R[1]; c.real = true;
   if (R[3]) [c.c1, c.c2, c.shorts, c.socks, c.pattern] = R[3];
   if (q) c.rating = Math.round(q.slice(0, 11).reduce((a, p) => a + p.ovr, 0) / 11); });
-// Nombres de club cambiados por la persona en su móvil (no se guardan en el repo)
-let clubNames = {};
-try { clubNames = JSON.parse(localStorage.getItem('gl_clubs') || '{}'); } catch (e) {}
-CLUBS.forEach((c, i) => { c.orig = c.name; c.origShort = c.short; if (clubNames[i]) { c.name = clubNames[i].name || c.name; c.short = clubNames[i].short || c.short; c.renamed = true; } });
-export function renameClub(ci, name, short) {
-  const c = CLUBS[ci]; name = String(name || '').trim().slice(0, 28); short = String(short || '').trim().toUpperCase().slice(0, 3);
-  if (!name && !short) { delete clubNames[ci]; c.name = c.orig; c.short = c.origShort; c.renamed = false; }
-  else { clubNames[ci] = { name: name || c.orig, short: short || c.origShort }; c.name = clubNames[ci].name; c.short = clubNames[ci].short; c.renamed = true; }
-  try { localStorage.setItem('gl_clubs', JSON.stringify(clubNames)); } catch (e) {}
-}
-// Pegar una lista de nombres (uno por línea, en el orden de la plantilla)
-export function importNames(ci, text) {
-  const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/^\s*\d+[.)\-\s]+/, '').trim());
-  let n = 0;
-  lines.slice(0, 18).forEach((l, i) => { if (l) { names[ci * 100 + i] = l.slice(0, 22); n++; } });
-  try { localStorage.setItem('gl_names', JSON.stringify(names)); } catch (e) {}
-  cache.delete(ci);
-  return n;
-}
+// La identidad se define en los datos del juego, sin ediciones locales de clubes.
 const LG = (n, f, t) => ({ name: n, from: f, to: t });
 export const LEAGUES = REAL_ON
   ? [LG('LaLiga', 0, 20), LG('Premier League', 20, 40), LG('Serie A', 40, 60), LG('Bundesliga', 60, 78), LG('Ligue 1', 78, 96)]
@@ -179,15 +160,6 @@ function rng(seed) {
 const cl = (v) => Math.max(25, Math.min(99, Math.round(v)));
 function pickNat(r, mix) { let x = r() * 100; for (const [k, w] of Object.entries(mix)) { if ((x -= w) < 0) return k; } return 'es'; }
 
-let names = {};
-try { names = JSON.parse(localStorage.getItem('gl_names') || '{}'); } catch (e) {}
-export function renamePlayer(id, name) {
-  name = String(name || '').trim().slice(0, 22);
-  if (name) names[id] = name; else delete names[id];
-  try { localStorage.setItem('gl_names', JSON.stringify(names)); } catch (e) {}
-  cache.delete(Math.floor(id / 100));
-}
-
 function makePlayer(r, pos, ovr, used, mix) {
   const nat = pickNat(r, mix), [F, L] = NAT[nat];
   let name;
@@ -204,7 +176,7 @@ function makePlayer(r, pos, ovr, used, mix) {
   };
 }
 
-// Aspecto de cada jugador (piel, pelo, color, barba, altura, complexión): fijo por jugador y editable
+// Generic appearance is used only for fictional squads. Real squads use individual visual profiles.
 const SKIN_BY = { af: [5, 6, 7, 4], br: [1, 2, 3, 4, 5, 6], sa: [1, 2, 3, 4], es: [0, 1, 2, 3], pt: [1, 2, 3, 4, 5], it: [0, 1, 2, 3], fr: [0, 1, 2, 4, 5, 6, 7], en: [0, 0, 1, 2, 5, 6], de: [0, 0, 1, 2, 5] };
 const HAIRC_BY = { de: [0, 1, 2, 3, 4, 5], en: [0, 1, 2, 3, 4, 5], fr: [0, 1, 2], it: [0, 1, 2], es: [0, 0, 1, 2], pt: [0, 0, 1], br: [0, 0, 1, 3], sa: [0, 0, 1, 2], af: [0, 0, 0, 3] };
 function lookFor(id, nat) {
@@ -214,14 +186,6 @@ function lookFor(id, nat) {
   const hair = darkSk ? pick([1, 2, 6, 8, 7, 0, 5]) : pick([0, 0, 1, 3, 4, 5, 9, 9, 6, 7]);
   return { skin, hairCol: hair === 7 ? 0 : hairCol, hair, beard: r() < 0.45 ? 0 : 1 + ((r() * 4) | 0), height: +(0.93 + r() * 0.12).toFixed(3), build: +(0.92 + r() * 0.16).toFixed(3) };
 }
-let looks = {};
-try { looks = JSON.parse(localStorage.getItem('gl_looks') || '{}') || {}; } catch (e) {}
-export function setLook(id, look) {
-  if (look) looks[id] = look; else delete looks[id];
-  try { localStorage.setItem('gl_looks', JSON.stringify(looks)); } catch (e) {}
-  cache.delete(Math.floor(id / 100));
-}
-
 const cache = new Map();
 export function squad(ci) {
   if (cache.has(ci)) return cache.get(ci);
@@ -239,7 +203,7 @@ export function squad(ci) {
   const rq = realSquad(ci);
   if (rq) list.forEach((p, i) => { const q = rq[i]; if (!q) return; const d = q.ovr - p.ovr; p.name = q.name; p.ovr = q.ovr;
     for (const k of ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk']) p[k] = cl(p[k] + d); });
-  list.forEach((p, i) => { p.num = nums[i]; p.id = ci * 100 + i; p.club = ci; if (names[p.id]) p.name = names[p.id]; Object.assign(p, lookFor(p.id, p.nat), looks[p.id] || {}); });
+  list.forEach((p, i) => { p.num = nums[i]; p.id = ci * 100 + i; p.club = ci; Object.assign(p, REAL_ON ? appearanceFor(p.id) : lookFor(p.id, p.nat)); });
   cache.set(ci, list);
   return list;
 }

@@ -1,12 +1,12 @@
 // Golazo Liga · prototipo de fútbol arcade 3D (Three.js, sin build)
 import * as THREE from '../lib/three.module.min.js';
-import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, kitsFor, crestURL, renameClub, importNames, setLook } from './data.js';
-import { My, openMy, editName } from './myteam.js';
+import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, kitsFor, crestURL } from './data.js';
+import { My, openMy } from './myteam.js';
 import { Music } from './music.js';
 import { cameraFrame } from './camera.js';
 import { airContest, passLane, passThreat, passOptions, passMargin, summarize, supportSlots, assignSlots, escapeShadow, boxSpots, laneMargin } from './support.js';
 import { input, readInput, setupControls, resetControls, setStick } from './input.js';
-import { buildPlayer, animate, stepRate, KICK_FOLLOW, PASS_FOLLOW, setDetail, releasePlayer, modelResources, SKIN_TONES, HAIR_COLORS, HAIR_NAMES, BEARD_NAMES } from './models.js';
+import { buildPlayer, animate, stepRate, KICK_FOLLOW, PASS_FOLLOW, setDetail, releasePlayer, modelResources } from './models.js';
 import { Sound } from './audio.js';
 import { receptionPoint, receivingOverride, pressurePoint } from './assistance.js';
 import { Restart, RESTART_RULES, inwardAim, throwTrajectory, firstExit, offsideExempt } from './restarts.js';
@@ -2538,13 +2538,12 @@ function updateScore() {
 }
 
 // ---------- Flujo de pantallas ----------
-const SCREENS = ['modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'namem', 'clubed', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
+const SCREENS = ['modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
 function go(id) {
   if (id === 'mym') { openMyTab('club'); return; }
   for (const s of SCREENS) $(s).classList.toggle('hide', s !== id);
   if (id === 'home') renderHome();
   if (id === 'musm') renderMusic();
-  if (id === 'namem') renderClubGrid('nm');
   if (id === 'setm') syncOpts();
   if (id === 'modesm') renderModes();
   if (id === 'evm') renderEvents();
@@ -2793,7 +2792,6 @@ $('trlist').addEventListener('click', e => { const b = e.target.closest('[data-d
 $('tr-again').onclick = () => { if (train) trainReset(); };
 $('tr-list').onclick = () => { toMenu(); renderTrain(); go('trainm'); };
 addEventListener('keydown', e => { if (train && (e.key === 'r' || e.key === 'R') && (state === 'play' || state === 'freeze' || state === 'goal')) trainReset(); });
-$('t-names').onclick = () => go('namem');
 // Jugar de Mi Equipo = partido de liga contra un rival de tu división (directo a la previa)
 const openMyTab = tab => { go(null); openMy(() => { mode = 'my'; selAway = My.rival(); openPrem('home'); }, () => { renderPick(); if ($('mym').classList.contains('hide')) go('home'); }, tab); };
 $('mybtn').onclick = () => openMyTab('club');
@@ -2801,7 +2799,7 @@ $('t-packs').onclick = () => openMyTab('packs');
 $('t-market').onclick = () => openMyTab('market');
 
 // --- Rejilla de clubes (elegir rival y editar nombres) ---
-const gridLg = { rv: 0, nm: 0 };
+const gridLg = { rv: 0 };
 function renderClubGrid(k) {
   if (k === 'rv') gridLg.rv = gridLg.rv || 0;
   $(k + 'tabs').innerHTML = LEAGUES.map((L, i) => `<button data-l="${i}" class="${i === gridLg[k] ? 'on' : ''}">${esc(L.name)}</button>`).join('');
@@ -2812,12 +2810,11 @@ function renderClubGrid(k) {
   }
   $(k + 'grid').innerHTML = out.join('');
 }
-for (const k of ['rv', 'nm']) {
+for (const k of ['rv']) {
   $(k + 'tabs').addEventListener('click', e => { const b = e.target.closest('[data-l]'); if (b) { gridLg[k] = +b.dataset.l; renderClubGrid(k); } });
   $(k + 'grid').addEventListener('click', e => {
     const b = e.target.closest('[data-ci]'); if (!b) return;
-    if (k === 'rv') { mode = 'my'; selAway = +b.dataset.ci; openPrem('rivalm'); }
-    else openClubEd(+b.dataset.ci);
+    mode = 'my'; selAway = +b.dataset.ci; openPrem('rivalm');
   });
 }
 $('rv-rand').onclick = () => { mode = 'my'; selAway = My.rival(); openPrem('rivalm'); };
@@ -2928,45 +2925,6 @@ Music.init(() => { if (!$('musm').classList.contains('hide')) renderMusic(); ren
 // iOS sólo deja sonar audio tras un toque
 addEventListener('pointerdown', () => { if (state === 'menu') Music.start(); }, { once: false, passive: true });
 
-// --- Editor de club: nombre, siglas y lista de jugadores ---
-let edClub = 0;
-function openClubEd(ci) {
-  edClub = ci; const c = CLUBS[ci], sq = squad(ci);
-  $('cetitle').textContent = c.name; $('cecrest').src = crestURL(c, 64);
-  $('cename').value = c.name; $('ceshort').value = c.short;
-  $('cetable').innerHTML = sq.map(p => `<tr><td>${p.pos}</td><td>${p.num} · <span class="nm">${esc(p.name)}</span> <button class="mini ed" data-ed="${p.id}" aria-label="Cambiar nombre">✎</button> <button class="mini" data-look="${p.id}" aria-label="Cambiar aspecto">👤</button></td><td><b>${p.ovr}</b></td></tr>`).join('');
-  go('clubed');
-}
-$('cetable').addEventListener('click', e => {
-  const b = e.target.closest('[data-ed]'); if (b) return editName(b.parentElement.querySelector('.nm'), +b.dataset.ed, () => openClubEd(edClub));
-  const lb = e.target.closest('[data-look]'); if (lb) openLook(lb.closest('tr'), +lb.dataset.look);
-});
-// Editor de aspecto: piel, pelo, color de pelo y barba de cada jugador (se guarda en este dispositivo)
-const hexOf = n => '#' + n.toString(16).padStart(6, '0');
-function openLook(tr, id) {
-  const nx = tr.nextElementSibling; if (nx && nx.classList.contains('lookrow')) { nx.remove(); return; }
-  const p = squad(Math.floor(id / 100))[id % 100];
-  const sel = (k, opts, cur) => `<select data-k="${k}" aria-label="${k}">${opts.map((o, i) => `<option value="${i}"${i === cur ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
-  const row = document.createElement('tr'); row.className = 'lookrow';
-  row.innerHTML = `<td colspan="3">Piel <span class="sw" style="background:${hexOf(SKIN_TONES[p.skin])}"></span>${sel('skin', SKIN_TONES.map((_, i) => 'Tono ' + (i + 1)), p.skin)}
-    Pelo ${sel('hair', HAIR_NAMES, p.hair)} <span class="sw" style="background:${hexOf(HAIR_COLORS[p.hairCol])}"></span>${sel('hairCol', ['Negro', 'Castaño oscuro', 'Castaño', 'Rubio oscuro', 'Rubio', 'Pelirrojo', 'Canoso'], p.hairCol)}
-    ${sel('beard', BEARD_NAMES, p.beard)} <button class="mini" data-lreset="1">Original</button></td>`;
-  tr.after(row);
-  row.addEventListener('change', () => {
-    const look = {}; row.querySelectorAll('select').forEach(s => look[s.dataset.k] = +s.value);
-    setLook(id, { ...look, height: p.height, build: p.build });
-    row.querySelectorAll('.sw')[0].style.background = hexOf(SKIN_TONES[look.skin]); row.querySelectorAll('.sw')[1].style.background = hexOf(HAIR_COLORS[look.hairCol]);
-    flashMenu('Aspecto guardado');
-  });
-  row.querySelector('[data-lreset]').onclick = () => { setLook(id, null); row.remove(); flashMenu('Aspecto original'); };
-}
-$('cesave').onclick = () => { renameClub(edClub, $('cename').value.trim(), $('ceshort').value.trim().toUpperCase().slice(0, 3)); renderPick(); openClubEd(edClub); flashMenu('Club guardado'); };
-$('cereset').onclick = () => { renameClub(edClub, '', ''); renderPick(); openClubEd(edClub); };
-$('ceimport').onclick = () => {
-  const n = importNames(edClub, $('cepaste').value);
-  if (n) { $('cepaste').value = ''; openClubEd(edClub); flashMenu(n + ' nombres aplicados'); } else flashMenu('Pega un nombre por línea');
-};
-
 // Selección de equipos (flechas dentro de la liga; botón para cambiar de liga)
 function setScoreboard() {
   for (const t of [0, 1]) {
@@ -3012,10 +2970,9 @@ function showSquad(t) {
   const ci = t === 0 ? selHome : selAway, sq = squad(ci);
   $('sqtitle').textContent = CLUBS[ci].name;
   $('sqtable').innerHTML = '<tr><th>Pos</th><th class="l">Jugador <small>(toca ✎ para renombrar)</small></th><th>Media</th><th>VEL</th><th>TIR</th><th>PAS</th><th>REG</th><th>DEF</th><th>FIS</th></tr>' +
-    sq.map((p, i) => `<tr class="${i === 11 ? 'sub' : ''}"><td>${p.pos}</td><td class="l">${p.num} · <span class="nm">${esc(p.name)}</span> <button class="mini ed" data-ed="${p.id}" aria-label="Cambiar nombre">✎</button></td><td><b>${p.ovr}</b></td><td>${p.pac}</td><td>${p.pos === 'POR' ? p.gk : p.sho}</td><td>${p.pas}</td><td>${p.dri}</td><td>${p.def}</td><td>${p.sta}</td></tr>`).join('');
+    sq.map((p, i) => `<tr class="${i === 11 ? 'sub' : ''}"><td>${p.pos}</td><td class="l">${p.num} · <span class="nm">${esc(p.name)}</span></td><td><b>${p.ovr}</b></td><td>${p.pac}</td><td>${p.pos === 'POR' ? p.gk : p.sho}</td><td>${p.pas}</td><td>${p.dri}</td><td>${p.def}</td><td>${p.sta}</td></tr>`).join('');
   $('squadm').classList.remove('hide');
 }
-$('sqtable').addEventListener('click', e => { const b = e.target.closest('[data-ed]'); if (b) editName(b.parentElement.querySelector('.nm'), +b.dataset.ed, () => showSquad(sqTeam)); });
 $('sq0').onclick = () => showSquad(0); $('sq1').onclick = () => showSquad(1);
 $('sqclose').onclick = () => $('squadm').classList.add('hide');
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });

@@ -655,3 +655,15 @@ Probado:
   - En iPhone real: arrastrar con el dedo de verdad en diagonal (sólo con ratón y con el iPhone emulado de Playwright).
   - Partidos completos jugados a mano en los modos nuevos (los resultados se forzaron).
 - **No hecho, a propósito**: poner a los jugadores el aspecto real (piel, pelo…) de futbolistas reales sacado de fotos. Sería usar la imagen de personas reales sin su permiso en un juego público, y deducir el color de piel de alguien no lo hago. El editor de apariencia sigue para que cada uno los ponga a su gusto.
+
+
+## Apariencias individuales y retirada de editores — 8 diciembre 2026
+
+- Eliminados los accesos, pantallas y manejadores de edición de clubes, nombres y apariencia; también los lápices y botones de aspecto dentro de las plantillas. En Mi Equipo se muestra la identidad como texto y se retira la edición de colores/diseño. Formación, compras, sobres, mejoras y partidas guardadas siguen disponibles.
+- Las ediciones antiguas `gl_names`, `gl_clubs` y `gl_looks` ya no se aplican. No se borra el progreso de Mi Equipo ni el resto de ajustes guardados.
+- `js/appearance.js`: 1.728 fichas por ID numérico, sin depender del nombre mostrado ni de la nacionalidad generada. Piel, pelo, color, barba, altura y complexión para titulares y suplentes. La misma persona referenciada dos veces en las plantillas conserva su apariencia.
+- Referencias consultadas: retratos/fichas de Transfermarkt a través del índice público [football-datasets](https://github.com/salimt/football-datasets), [EAFC26-DataHub](https://github.com/ismailoksuz/EAFC26-DataHub) para completar identificaciones/medidas, fichas oficiales de Real Madrid, Villarreal y UEFA. Se han corregido cruces de homónimos. Los retratos se han usado como referencia visual, sin incorporar sus imágenes al repositorio.
+- Cobertura visual: 1.678 perfiles con retrato consultado y 50 aproximaciones sin foto utilizable. Esos casos se identifican individualmente en `docs/player-appearance-sources.json`; no se presentan como verificados. Las alturas/complexiones son escalas visuales aproximadas y no modifican atributos de juego. No son caras escaneadas ni reproducciones exactas.
+- Se añaden seis familias de pelo (16 en total): degradado, rizos con degradado, rastas cortas, raya lateral, rizos largos y mullet. Las raíces oscuras se mantienen en los rizos/rastas teñidos de los perfiles correspondientes. Se corrige el encuadre del retrato para no recortar el pelo.
+- Validación: 32 unitarias; nueva `test:appearance` verifica editores ausentes, Mi Equipo, 16 peinados renderizables y 22 jugadores con las fichas correctas. `test:browser` y `test:modes` pasan sin errores de JavaScript. Capturas del menú, retratos y partido en `docs/capturas/apariencias/`.
+- No probado: Safari/iPhone físico ni semejanza facial exacta; los modelos continúan siendo estilizados. Quedan por sustituir/revisar con fotos los 50 perfiles marcados como aproximaciones.

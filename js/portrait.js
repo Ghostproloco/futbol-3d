@@ -1,6 +1,6 @@
 // Retratos de las cartas: el mismo modelo 3D del jugador (piel, pelo, barba, altura y la equipación de su club),
 // dibujado de cintura para arriba en un lienzo aparte y guardado como imagen. Uno por fotograma para no frenar el menú.
-// No son fotos ni imitan a nadie: es el aspecto del jugador en este juego (editable en Plantillas → 👤 o en la carta).
+// Usa la misma ficha visual individual que el partido, sin depender del nombre mostrado.
 import * as THREE from '../lib/three.module.min.js';
 import { buildPlayer, releasePlayer, setDetail } from './models.js';
 import { CLUBS } from './data.js';
@@ -18,7 +18,7 @@ function setup() {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
   const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(4, 5, 3); scene.add(key);
   const rim = new THREE.DirectionalLight(0x9fc4ff, 1.4); rim.position.set(-3, 3, -4); scene.add(rim);
-  cam = new THREE.PerspectiveCamera(21, W / H, 0.1, 30);
+  cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 30);
 }
 export const faceKey = p => `${p.id}:${p.skin}:${p.hair}:${p.hairCol}:${p.beard}:${p.pos === 'POR' ? 1 : 0}`;
 
@@ -30,7 +30,7 @@ function draw(p) {
   for (const a of m.arms || []) a.rotation.z = 0;
   m.g.rotation.y = -0.35; setDetail(m, true);
   scene.add(m.g);
-  cam.position.set(2.15, 1.66, 0.75); cam.lookAt(0, 1.47, 0);
+  cam.position.set(2, 1.77, 0.7); cam.lookAt(0, 1.61, 0);
   R.render(scene, cam);
   const url = R.domElement.toDataURL('image/webp', 0.85);
   scene.remove(m.g); releasePlayer(m);

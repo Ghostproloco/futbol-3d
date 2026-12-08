@@ -34,7 +34,7 @@ const path = require('node:path');
     await page.screenshot({path:path.join(artifacts,'home-desktop.png')});
     await page.setViewportSize({width:844,height:390}); await page.waitForTimeout(400);
     await page.screenshot({path:path.join(artifacts,'home-mobile.png')});
-    assert.equal(await page.evaluate(()=>['t-quick','mybtn','t-packs','t-market','t-names','t-music'].every(id=>{
+    assert.equal(await page.evaluate(()=>['t-quick','mybtn','t-packs','t-market','t-music'].every(id=>{
       const r=document.getElementById(id).getBoundingClientRect();return r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;
     })),true,'all mobile menu actions fit on screen');
     await page.click('#mybtn'); await page.click('#mytabs [data-v="packs"]');
