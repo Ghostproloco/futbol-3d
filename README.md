@@ -131,3 +131,7 @@ El plan detallado para continuar la evolución completa del motor está en
 Al empezar puedes elegir **Google** o **Invitado**. Google permite recuperar Mi Equipo, monedas, divisiones, competiciones, carrera, logros, eventos y tutorial en otro dispositivo. Comprueba el estado **Guardado en tu cuenta de Google** antes de cambiar de dispositivo. Si hay dos partidas distintas, elige cuál conservar. Música, controles y ajustes de pantalla se guardan por dispositivo. No se sincronizan partidos en curso.
 
 Proyecto dedicado de Firebase: `golazo-futbol-3d`; reglas privadas por usuario. Detalles, límites y pruebas en [docs/FIREBASE.md](docs/FIREBASE.md).
+
+### Recepción y golpeo
+
+El compañero va automáticamente al encuentro del pase y frena para controlarlo; puedes cancelar la asistencia cambiando claramente la dirección del stick. El tiro prepara el apoyo, frena y orienta al jugador antes de soltar el balón, con la pierna dirigida al punto de contacto. Comparación reproducible, capturas y límites en [docs/REALISMO.md](docs/REALISMO.md).

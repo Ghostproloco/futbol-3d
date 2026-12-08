@@ -13,6 +13,7 @@ const PORT = 8775;
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, headless: true, args: ['--no-sandbox', '--enable-unsafe-swiftshader'] });
     const ctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });
     const page = await ctx.newPage();
+    await page.route('**/js/firebase-config.js',r=>r.fulfill({contentType:'text/javascript',body:'export const FIREBASE_CONFIG=null;'}));
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => { window.__noStrike = true; });   // golpeo inmediato: estas pruebas miden el pase/tiro en el fotograma del botón (el armado se prueba en scenarios)
     await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);

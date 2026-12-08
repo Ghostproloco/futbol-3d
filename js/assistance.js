@@ -5,13 +5,16 @@ import { clamp, groundTravel, ROLL_DECEL, segmentDistance } from './engine.js';
 // guess, this never sends a receiver to a point metres beyond a touchline.
 export function receptionPoint(ball,p,vmax=7.8,hl=52.5,hw=34) {
   const b={x:ball.x,y:ball.y,z:ball.z,vx:ball.vx,vy:ball.vy,vz:ball.vz};
-  const dt=1/30,startSpeed=Math.min(vmax,Math.hypot(p.vx||0,p.vz||0)),acc=11;
+  const dt=1/30,acc=11;
   const head=(p.wantHeader||0)>0,height=head?2.15:1.55,reachRadius=head?.25:.55;
   let best={x:clamp(b.x,-hl+.35,hl-.35),z:clamp(b.z,-hw+.35,hw-.35),t:0,reachable:false},bestMiss=Infinity;
   for(let t=0;t<=4;t+=dt) {
     if(Math.abs(b.x)>hl+.18||Math.abs(b.z)>hw+.18)break;
     if(b.y<height && b.vy<=1) {
-      const ta=Math.min(t,(vmax-startSpeed)/acc),reach=startSpeed*ta+acc*ta*ta/2+vmax*(t-ta);
+      const dx=b.x-p.x,dz=b.z-p.z,L=Math.hypot(dx,dz)||1;
+      // Momentum away from the interception must first be cancelled. Total speed is not useful speed.
+      const startSpeed=clamp(((p.vx||0)*dx+(p.vz||0)*dz)/L,-vmax,vmax);
+      const ta=Math.min(t,(vmax-startSpeed)/acc),reach=Math.max(0,startSpeed*ta+acc*ta*ta/2+vmax*(t-ta));
       const miss=Math.hypot(b.x-p.x,b.z-p.z)-reach-reachRadius;
       if(miss<bestMiss){bestMiss=miss;best={x:clamp(b.x,-hl+.35,hl-.35),z:clamp(b.z,-hw+.35,hw-.35),t,reachable:miss<=0};}
       if(miss<=0)return best;
