@@ -3,7 +3,7 @@ const {chromium}=require('playwright');const {spawn}=require('node:child_process
 (async()=>{const server=spawn('python3',['-m','http.server','8791','--bind','127.0.0.1'],{cwd:path.join(__dirname,'..'),stdio:'ignore'});let browser;try{
  await new Promise(r=>setTimeout(r,500));browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):['--no-sandbox','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:844,height:390}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:8791');await page.waitForFunction(()=>!!window.__game);await page.click('#t-quick');await page.click('#play');await page.click('#kickoff');await page.click('#intro');await page.evaluate(()=>__game.lab.hold(true));
+ await page.addInitScript(() => { window.__noStrike = true; }); /* golpeo inmediato (el armado se prueba en scenarios) */ await page.goto('http://127.0.0.1:8791');await page.waitForFunction(()=>!!window.__game);await page.click('#t-quick');await page.click('#play');await page.click('#kickoff');await page.click('#intro');await page.evaluate(()=>__game.lab.hold(true));
  const receiving=await page.evaluate(()=>{
   const G=__game,L=G.lab,out=[];
   for(const [x,z] of [[15,3],[14,-7],[12,10],[-8,10]])for(const drift of [false,true]){

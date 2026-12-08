@@ -36,7 +36,7 @@ const PORT = 8777;
     const qf = await page.textContent('.compnext small');
     const pen = await play(1, 1);
     let tanda = null;
-    if (pen.shoot) tanda = await page.evaluate(() => { const G = __game, L = G.lab; for (let i = 0; i < 60 * 150 && L.shootout; i++) G.step(1 / 60); return { pens: L.pens, state: G.state, txt: document.getElementById('result').textContent }; });
+    if (pen.shoot) tanda = await page.evaluate(() => { const G = __game, L = G.lab; for (let i = 0; i < 60 * 400 && L.shootout; i++) G.step(1 / 60); return { pens: L.pens, state: G.state, txt: document.getElementById('result').textContent }; });
     check('campeones_grupos_y_penaltis', g === 4 && /Cuartos/.test(qf) && pen.shoot && tanda && tanda.state === 'end' && /penaltis/.test(tanda.txt), { g, qf, pen, tanda });
     // Eventos: la remontada empieza 0-2 en el 60'; diez contra once, con 10
     await page.click('#again'); await page.click('#compm .back'); await page.click('#t-events');

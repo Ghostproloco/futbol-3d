@@ -18,6 +18,7 @@ const PORT = 8781;
     const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
     await page.addInitScript(SEEDED(SEED));
     const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => { window.__noStrike = true; });   // golpeo inmediato: estas pruebas miden el pase/tiro en el fotograma del botón (el armado se prueba en scenarios)
     await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
     await page.click('#t-quick'); await page.click('#play'); await page.click('#kickoff'); await page.click('#intro');
     // reproducible: sin simulación en tiempo real (depende de lo rápido que dibuje la máquina) y la semilla otra vez desde cero

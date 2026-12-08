@@ -4,8 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0a1018">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Golazo">
 <title>Golazo Liga</title>
-<link rel="stylesheet" href="css/style.css?v=20">
+<link rel="stylesheet" href="css/style.css?v=22">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -38,6 +45,7 @@
     <nav class="homenav" aria-label="Menú principal"><span class="active">Jugar</span><button data-go="mym">Mi club</button></nav>
     <div class="tbr"><span class="coinicon" aria-hidden="true">◈</span><span class="coins" id="mycoinsm"></span><button id="t-music" class="ico" aria-label="Mi música" title="Mi música">♫<i id="t-mus-sub" hidden></i></button><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div>
   </header>
+  <div id="pwatip" hidden><span>📲 Juega a pantalla completa: <b>Compartir</b> → <b>Añadir a pantalla de inicio</b></span><button id="pwatip-x" aria-label="Cerrar">✕</button></div>
   <main class="homebody tiles" aria-label="Menú principal">
     <button class="tile t-my span2" id="mybtn"><h3>MI EQUIPO</h3><div class="tmy"><img id="home-mycrest" alt=""><div><b id="home-myname"></b><span id="home-mystars"></span><small id="t-my-sub"></small></div>
       <ul id="home-myinfo"></ul></div><p>Construye tu once y súbelo de división</p></button>
@@ -211,6 +219,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 
 <div id="rotate"><div>Gira el teléfono<br><small>Se juega en horizontal</small></div></div>
 
-<script type="module" src="js/main.js?v=20"></script>
+<script type="module" src="js/main.js?v=22"></script>
 </body>
 </html>
