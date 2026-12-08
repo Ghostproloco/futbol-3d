@@ -26,7 +26,9 @@
   </div>
   <div id="restart-panel" class="hide"><div><b id="restart-label"></b><small id="restart-help"></small></div><span id="restart-receiver"></span><button id="restart-next" aria-label="Cambiar receptor">↻ Receptor</button></div>
   <div id="trainbar" class="hide"><div><b id="tr-name"></b><small id="tr-hint"></small></div><span id="tr-score"></span><button id="tr-again" aria-label="Repetir ejercicio (R)">↻ Repetir</button><button id="tr-list">Ejercicios</button></div>
+  <div id="pens" class="hide"></div>
   <div id="banner"></div>
+  <div id="laybar" class="hide"><b id="lay-name">Toca un botón</b><button id="lay-minus">−</button><button id="lay-plus">+</button><button id="lay-reset">Restablecer</button><button id="lay-cancel">Cancelar</button><button id="lay-ok" class="ok">Guardar</button><small>Arrastra para mover · − / + para el tamaño</small></div>
   <div id="goalinfo"></div>
 </div>
 
@@ -40,7 +42,9 @@
     <section class="matchday">
       <div class="hero-copy"><span class="eyebrow"><i></i> MATCHDAY / TEMPORADA 26–27</span><h1>EL PARTIDO<br>ES <em>TUYO.</em></h1>
         <p>Encuentra el espacio. Crea la jugada.<br>Haz que cada toque cuente.</p>
-        <button id="t-quick" class="playnow">Jugar partido <span class="arrow-icon" aria-hidden="true"></span></button>
+        <div class="playrow"><button id="t-quick" class="playnow">Jugar partido <span class="arrow-icon" aria-hidden="true"></span></button>
+          <button id="t-league" class="playalt"><b>▤ Liga</b><small>7 jornadas</small></button>
+          <button id="t-cup" class="playalt"><b>🏆 Copa</b><small>con penaltis</small></button></div>
         <div class="hero-meta"><b>96</b> clubes <span></span><b>5</b> ligas <span></span><b>11v11</b></div>
       </div>
       <div class="hero-art" aria-hidden="true"><div class="orbit"></div><span class="outline-year">26</span><span class="art-label">PASIÓN POR EL JUEGO.</span></div>
@@ -113,6 +117,11 @@
   </div>
 </div>
 
+<div id="compm" class="screen menu2 hide">
+  <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm" id="comp-title">Liga</div><div></div></header>
+  <div class="card" id="compview"></div>
+</div>
+
 <div id="setm" class="screen menu2 hide">
   <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Ajustes</div><div></div></header>
   <div class="card">
@@ -120,6 +129,8 @@
     <div class="setrow"><span>Comentarista</span><button id="o-voice" class="tog"></button></div>
     <div class="setrow"><span>Música en los menús</span><button id="o-mus" class="tog"></button></div>
     <div class="setrow"><span>Música durante el partido</span><button id="o-musm" class="tog"></button></div>
+    <div class="setrow"><span>Posición y tamaño de los botones</span><button id="o-lay" class="tog on">Editar</button></div>
+    <div class="setrow"><span>Calidad gráfica</span><button id="o-q" class="tog on"></button></div>
     <div class="setrow"><span>Vibración (Android; el iPhone no la permite en la web)</span><button id="o-vib" class="tog"></button></div>
     <p class="help">Controles: PASE (toque corto, mantener = largo) · AL HUECO · TIRO (mantener para cargar) · SPRINT (mantener; toque con balón = regate).
     En defensa: CAMBIO, ENTRADA y PRESIÓN. Cambios desde la pausa. Teclado: flechas o WASD · J pase/cambio · K tiro/entrada · L hueco/presión · I centro/contener · Shift sprint. Al soltar J, K o L con Q pulsada = vaselina/bombeado, con F = raso, con E = rosca.<br>Tiros y pases especiales en el móvil: desliza el dedo al soltar el botón (TIRO ↑ vaselina, ↓ raso, ↔ rosca · PASE ↑ bombeado, ↓ raso fuerte · AL HUECO ↑ por arriba). Regate: desliza rápido por el campo.</p>

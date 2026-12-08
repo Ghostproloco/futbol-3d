@@ -398,3 +398,37 @@ body.training #score,body.training #clock{display:none}
 .chembar span{display:block;height:100%;background:linear-gradient(90deg,#ff6b6b,#ffd23c 45%,#3ddc84)}
 .chem{font-size:10px;letter-spacing:-1px;color:#ffd23c}.chem.c3{color:#3ddc84}.chem.c0{color:#ff6b6b}
 table.xi sup{color:#3ddc84;font-size:10px;margin-left:2px}.mini.up{color:#3ddc84}
+/* Liga y Copa */
+.compsel{display:flex;flex-direction:column;gap:6px;margin:10px 0}.compsel select{font-size:15px;padding:8px}
+.compnext{display:flex;align-items:center;gap:12px;justify-content:center;background:#ffffff0d;border-radius:12px;padding:10px;margin-bottom:8px}
+.compnext div{display:flex;flex-direction:column;align-items:center;text-align:center}.compnext small{color:var(--accent);font-weight:800;text-transform:uppercase}
+.compend{font-size:22px;font-weight:900;text-align:center;padding:14px;background:#ffffff0d;border-radius:12px;margin-bottom:8px}
+table.ltable{width:100%;border-collapse:collapse;font-size:13px}table.ltable td,table.ltable th{padding:5px 4px;text-align:center}
+table.ltable .l{text-align:left}table.ltable img{width:20px;height:20px;vertical-align:middle;object-fit:contain}
+table.ltable tr.me{background:#d5ff5f26;font-weight:800}table.ltable tr:nth-child(2) td:first-child{color:var(--accent)}
+.bracket{display:flex;gap:10px;overflow-x:auto;padding:6px 0}.bracket .rd{display:flex;flex-direction:column;gap:6px;min-width:150px;justify-content:space-around}
+.bracket small{opacity:.7;text-transform:uppercase;font-weight:800}.tie{background:#ffffff0d;border-radius:8px;padding:6px 8px;font-size:12px;white-space:nowrap}
+.tie img{width:18px;height:18px;vertical-align:middle;object-fit:contain}.tie em{opacity:.6;font-style:normal;margin:0 3px}.tie.me{outline:1px solid var(--accent)}
+.results span{margin-right:8px;white-space:nowrap}
+/* tanda de penaltis */
+#pens{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 40px);left:50%;transform:translateX(-50%);background:#0b1528e6;border:1px solid #ffffff2a;
+  border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;gap:4px;font-size:12px;z-index:4}
+#pens.hide{display:none}#pens div{display:flex;align-items:center;gap:5px}#pens b{min-width:36px}#pens em{font-style:normal;font-weight:900;margin-left:6px;color:var(--accent)}
+#pens i{width:12px;height:12px;border-radius:50%;border:1px solid #ffffff60}#pens i.g{background:#3ddc84;border-color:#3ddc84}#pens i.x{background:#ff4b4b;border-color:#ff4b4b}
+
+/* Editor de botones */
+body.editlay #hud>:not(#joy):not(#btns):not(#laybar){display:none!important}
+body.editlay #glbl{display:none}
+body.editlay #joy{outline:2px dashed #ffffff30;outline-offset:-2px}
+.laysel{outline:3px solid var(--accent,#d5ff5f)!important;outline-offset:3px}
+#laybar{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:6px;
+  align-items:center;justify-content:center;background:#0b1626ee;border:1px solid #ffffff30;border-radius:14px;padding:8px 10px;max-width:92vw;z-index:5;pointer-events:auto}
+#laybar b{min-width:130px;text-align:center;font-size:13px}
+#laybar button{background:#1b2c44;color:#fff;border:1px solid #ffffff40;border-radius:9px;padding:7px 12px;font-weight:700;font-size:13px}
+#laybar button.ok{background:var(--accent,#d5ff5f);color:#111}
+#laybar small{width:100%;text-align:center;opacity:.7;font-size:11px}
+#laybar.low{top:auto;bottom:max(10px,env(safe-area-inset-bottom))}
+.playrow{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.playalt{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:7px 14px;border:1px solid #d5ff5f80;border-radius:3px;background:#0d1724cc;color:#fff;text-align:left;transition:transform .2s,border-color .2s}
+.playalt:hover{border-color:var(--accent);transform:translateY(-2px)}.playalt b{font-size:13px;font-weight:850}.playalt small{font-size:8px;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
+@media(max-height:500px){.playalt{padding:4px 10px}.playalt b{font-size:11px}.playalt small{font-size:7px}}

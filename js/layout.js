@@ -1,0 +1,104 @@
+// Botones configurables: mover y cambiar el tamaño del joystick y de los botones del partido.
+// Se guarda en localStorage ('gl_layout') como { id: { dx, dy, s } } y se aplica con las
+// propiedades CSS `translate` y `scale` (no chocan con el `transform` de .b.down ni del joystick).
+const KEY = 'gl_layout';
+const ITEMS = [
+  { id: 'jbase', move: 'joy', name: 'Joystick' },
+  { id: 'b-shoot', name: 'Tiro' }, { id: 'b-pass', name: 'Pase' },
+  { id: 'b-long', name: 'Al hueco' }, { id: 'b-cross', name: 'Centro' }, { id: 'b-sprint', name: 'Sprint' },
+];
+const S_MIN = 0.7, S_MAX = 1.6;
+const $ = id => document.getElementById(id);
+let lay = {};
+try { lay = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { lay = {}; }
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(lay)); } catch (_) {} }
+const get = id => lay[id] || (lay[id] = { dx: 0, dy: 0, s: 1 });
+
+export function applyLayout() {
+  for (const it of ITEMS) {
+    const v = lay[it.id] || { dx: 0, dy: 0, s: 1 };
+    const mv = $(it.move || it.id), el = $(it.id);
+    if (!mv || !el) continue;
+    mv.style.translate = v.dx || v.dy ? `${v.dx}px ${v.dy}px` : '';
+    el.style.scale = v.s !== 1 ? String(v.s) : '';
+  }
+}
+
+// Escala del contenedor (#btns se reduce a .85 en pantallas bajas): los px de arrastre se dividen por ella.
+function parentScale(el) {
+  const p = el.offsetParent; if (!p || !p.offsetWidth) return 1;
+  return p.getBoundingClientRect().width / p.offsetWidth || 1;
+}
+
+// Mantener el elemento dentro de la pantalla.
+function keepInside(it) {
+  const el = $(it.id), v = get(it.id), r = el.getBoundingClientRect(), k = parentScale($(it.move || it.id));
+  const W = innerWidth, H = innerHeight, m = 4;
+  if (r.left < m) v.dx += (m - r.left) / k; else if (r.right > W - m) v.dx -= (r.right - W + m) / k;
+  if (r.top < m) v.dy += (m - r.top) / k; else if (r.bottom > H - m) v.dy -= (r.bottom - H + m) / k;
+  v.dx = Math.round(v.dx); v.dy = Math.round(v.dy);
+}
+
+let editing = false, sel = null, drag = null, onDone = null;
+
+function select(it) {
+  sel = it;
+  for (const i of ITEMS) $(i.id).classList.toggle('laysel', i === it);
+  if (it) { const r = $(it.id).getBoundingClientRect(); $('laybar').classList.toggle('low', r.top + r.height / 2 < innerHeight * 0.5); }
+  $('lay-name').textContent = it ? it.name + ' · ' + Math.round(get(it.id).s * 100) + '%' : 'Toca un botón';
+}
+const itemAt = t => ITEMS.find(it => t.closest('#' + it.id));
+
+function down(e) {
+  if (!editing) return;
+  if (e.target.closest('#laybar')) return;
+  e.preventDefault(); e.stopPropagation();
+  const it = itemAt(e.target); if (!it) return;
+  select(it);
+  const v = get(it.id);
+  drag = { id: e.pointerId, it, x: e.clientX, y: e.clientY, dx: v.dx, dy: v.dy, k: parentScale($(it.move || it.id)) };
+}
+function move(e) {
+  if (!editing || !drag || e.pointerId !== drag.id) return;
+  e.preventDefault(); e.stopPropagation();
+  const v = get(drag.it.id);
+  v.dx = Math.round(drag.dx + (e.clientX - drag.x) / drag.k); v.dy = Math.round(drag.dy + (e.clientY - drag.y) / drag.k);
+  applyLayout();
+}
+function up(e) {
+  if (!editing) return;
+  if (e.target.closest && e.target.closest('#laybar')) return;
+  e.preventDefault(); e.stopPropagation();
+  if (drag && e.pointerId === drag.id) { keepInside(drag.it); applyLayout(); select(drag.it); drag = null; }
+}
+for (const [ev, fn] of [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up]]) addEventListener(ev, fn, true);
+
+function resize(f) {
+  if (!sel) return;
+  const v = get(sel.id); v.s = Math.round(Math.min(S_MAX, Math.max(S_MIN, v.s + f)) * 100) / 100;
+  applyLayout(); keepInside(sel); applyLayout(); select(sel);
+}
+
+export function openLayoutEditor(done) {
+  editing = true; onDone = done;
+  document.body.classList.add('editlay'); $('hud').classList.remove('hide'); $('laybar').classList.remove('hide');
+  applyLayout(); select(null);
+}
+function close(keep) {
+  if (!keep) { try { lay = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { lay = {}; } }
+  else save();
+  editing = false; drag = null; select(null);
+  document.body.classList.remove('editlay'); $('hud').classList.add('hide'); $('laybar').classList.add('hide');
+  applyLayout(); onDone && onDone();
+}
+
+export function setupLayout() {
+  $('lay-minus').onclick = () => resize(-0.1);
+  $('lay-plus').onclick = () => resize(0.1);
+  $('lay-reset').onclick = () => { lay = {}; applyLayout(); select(null); };
+  $('lay-ok').onclick = () => close(true);
+  $('lay-cancel').onclick = () => close(false);
+  applyLayout();
+}
+export const layoutState = () => JSON.parse(JSON.stringify(lay));
