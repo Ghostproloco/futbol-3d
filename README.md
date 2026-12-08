@@ -135,3 +135,9 @@ Proyecto dedicado de Firebase: `golazo-futbol-3d`; reglas privadas por usuario. 
 ### Recepción y golpeo
 
 El compañero va automáticamente al encuentro del pase y frena para controlarlo; puedes cancelar la asistencia cambiando claramente la dirección del stick. El tiro prepara el apoyo, frena y orienta al jugador antes de soltar el balón, con la pierna dirigida al punto de contacto. Comparación reproducible, capturas y límites en [docs/REALISMO.md](docs/REALISMO.md).
+
+### Centro de rendimiento y gemas
+
+En **Mi Equipo → Entrenar** puedes subir el overall de un jugador gastando **gemas**, con vista previa y hasta +5 (máximo 99). Las monedas siguen sirviendo para fichajes y sobres. Recibes 60 gemas iniciales; ganas más en la liga de Mi Equipo o canjeando monedas desde **Gemas**. Los saldos se guardan junto al progreso de tu cuenta. Se conservan las mejoras y plantillas antiguas.
+
+Nuevo diseño de controles, botones, cartera, centro de entrenamiento y sobres, con imágenes propias de monedas, gemas y sobres. Reglas y pruebas en [docs/GEMAS_Y_ENTRENAMIENTO.md](docs/GEMAS_Y_ENTRENAMIENTO.md).

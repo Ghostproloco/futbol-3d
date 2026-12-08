@@ -827,3 +827,13 @@ El receptor recalcula la trayectoria real de pases rasos y frena al acercarse. L
 Comparación contra main anterior 18737dc: pase con destino antiguo, antes perdido y ahora recibido; seis recepciones desde estados distintos, 5 antes y 6 ahora; tiro desde carrera, 2,02 m/s al golpear antes y 0 m/s ahora (preparación de 183 a 283 ms en ese caso). Son escenarios, no una valoración de partidos humanos. Documentación, datos y capturas en docs/REALISMO.md. Modelos aún procedurales; falta iPhone físico y juego humano. Balón parado y remates de primeras conservan sus propios tiempos.
 
 Validación: 52 unitarias; recepción; escenarios; navegador general; controles táctiles en iPhone emulado; nueva integración de realismo. En el caso medido, la punta de la bota en el contacto queda a 3,4 cm del punto del balón. Es una medición de ese gesto, no una garantía de todas las poses. Sin errores JavaScript en las pruebas ejecutadas.
+
+## 2026-12-08 — Interfaz premium y entrenamiento con gemas
+
+Rediseño de botones, controles táctiles, menú, pestañas, cartera y sobres. Imágenes originales generadas de moneda, gema azul y sobre, optimizadas a WebP con transparencia (~57 KB). Centro de rendimiento con selección de jugador, vista previa del overall/atributos, coste, progreso de cinco niveles, estados de saldo insuficiente y confirmación de mejora.
+
+Las mejoras de Mi Equipo solo consumen gemas; la antigua API de mejora aplica esa misma regla. Migración de partidas anteriores: conserva jugadores, monedas y mejoras, y crea 60 gemas una sola vez cuando falta ese campo. Gemas por resultados de liga, objetivos y ascensos; canje de monedas del juego. Guardado en gl_my y compatibilidad con las cuentas de Google existentes. Entrenar y canjear no consumen saldo si falla la escritura local.
+
+Reglas y límites en docs/GEMAS_Y_ENTRENAMIENTO.md. Pendiente iPhone físico y equilibrio económico jugando temporadas completas.
+
+Pruebas de esta entrega: 60 unitarias; navegador general; controles táctiles; cuenta/elección de partida; integración premium (migración, entrenar, recargar, bloquear sin gemas, canjear, recompensas, almacenamiento lleno, móvil y vertical). Sin errores JavaScript en las pruebas ejecutadas. Capturas de la interfaz en docs/capturas/premium.

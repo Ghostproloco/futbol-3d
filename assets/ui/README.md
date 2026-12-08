@@ -1,0 +1,9 @@
+# Arte de interfaz
+
+Creado con la herramienta integrada de generación de imágenes y optimizado a WebP conservando la transparencia. Las versiones de juego pesan aproximadamente 57 KB en total. No se cargan los originales de alta resolución.
+
+- `coin.webp`: moneda de oro con emblema geométrico de balón, borde estriado y acabado de metal cepillado. Prompt: “One single thick gold coin, isolated, centered, straight-on with a slight 15-degree turn showing a finely milled edge, embossed original geometric football pentagon emblem, rich warm brushed gold, clean bevel, subtle realistic wear, attractive premium sports game art, studio lighting, crisp silhouette readable at 24 pixels. Real transparent background, no writing, no letters, no watermark.”
+- `gem.webp`: gema azul con facetas amplias y reflejos turquesa. Prompt: “A single isolated polished cyan-blue gemstone currency icon for a premium football mobile game. Wide octahedral brilliant-cut gem with beautiful large clean facets, ice-blue highlights, rich turquoise and royal blue inner refractions, slight three-quarter view, strong readable silhouette at 24px, professional game inventory item rendering. Genuinely transparent background. No text, no writing, no letters, no watermark, no stand.”
+- `player-pack.webp`: sobre de futbolistas en grafito, oro y azul. Prompt: “One sealed premium player-card booster pack standing upright at slight 3/4 angle, black graphite foil wrapper with finely embossed abstract football pentagon crest, brushed pale gold and ice blue angular trim, believable crimped top and bottom, elegant polished sports collectible aesthetic. Centered isolated on genuinely transparent background, full pack visible, strong simple silhouette readable at 100px. No writing or numbers, no brand names, no cards outside the pack, no watermark.”
+
+Iconos de los controles: SVG originales en `js/ui-art.js`. Botones, paneles y efectos de interacción: CSS en `css/premium.css`.
