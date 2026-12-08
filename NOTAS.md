@@ -734,3 +734,21 @@ Probado:
   - `modes`: la tanda tiene hasta 400 s (antes 150 s; fallaba de vez en cuando en muerte súbita).
 - **Probado**: todas las suites; capturas del armado y de las flechas (raso, bombeado, tiro).
 - **No probado**: en iPhone real, ni la instalación en la pantalla de inicio.
+
+## Tanda H2: porteros con más animaciones, receptor visible
+- **Porteros**:
+  - Blocaje según la altura del balón: alto (sobre la cabeza), al pecho, abajo (de cuclillas) o rechace con las palmas.
+  - Despeje de puños con salto.
+  - Estirada rasa, con las manos pegadas al césped, y a la escuadra, con el cuerpo estirado.
+  - Salida a los pies: se tira de lado con los brazos por delante.
+  - Saque largo de volea: arma la pierna con el balón en las manos.
+  - Pasos laterales cortos cuando está en guardia.
+  - Captura de las poses: `docs/capturas/porteros-poses.jpg`.
+- **Bug arreglado**: al acabar la estirada el portero quedaba medio hundido en el césped, y la salida a los pies lo metía entero bajo tierra.
+  - `keepAboveGround()` en `models.js` levanta el cuerpo si algo queda por debajo.
+  - Vale para cualquier jugador en el suelo: estirada, levantarse, plancha o derribado.
+- **Receptor**: aro verde bajo el compañero al que va tu pase mientras el balón viaja.
+  - La ayuda para ir al balón ya existía (`steerReceiver`/`receptionPoint`): el receptor va al punto donde llega el balón.
+- **IA**: 6 partidos simulados en Normal dan goles 6-6, tiros 22-17 y posesión 467-431 s. Está igualada, así que no se cambió.
+- **Probado**: todas las suites; capturas de las 8 poses.
+- **No probado**: en iPhone real.

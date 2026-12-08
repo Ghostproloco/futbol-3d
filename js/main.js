@@ -624,7 +624,7 @@ function kick(p, vx, vy, vz, power) {
   if (window.__kickTrace) logEvent('kick', { by: p.name, role: p.role, team: p.team, v: +Math.hypot(vx, vz).toFixed(1), vy: +vy.toFixed(1), from: (new Error().stack.split('\n')[2] || '').trim().split(' ')[1] });
   ball.noPick = p; ball.noPickT = 0.3; ball.target = null; ball.shot = false; ball.flightFrom = { x: p.x, team: p.team };
   if (p.holdThrow) { p.holdThrow = false; p.throwT = 0.45; }
-  else if (p.holdBall) { p.holdBall = false; p.gkThrowT = 0.5; }
+  else if (p.holdBall) { p.holdBall = false; if (power >= 0.6 && vy > 3) p.kickT = KICK_FOLLOW; else p.gkThrowT = 0.5; }   // largo: de volea; corto: con la mano
   // las animaciones empiezan en el contacto del pie: el armado previo se ve mientras se carga (p.windup)
   else if (power < 0.5) p.passT = PASS_FOLLOW; else p.kickT = KICK_FOLLOW;
   p.windup = 0;
@@ -635,8 +635,8 @@ function kick(p, vx, vy, vz, power) {
 // veía el final del gesto, 0,2 s: con un toque rápido parecía que nadie chutaba). Sólo con el balón en los pies y en juego;
 // a balón parado, de primeras, de cabeza o con las manos sigue siendo inmediato. Si le quitan el balón mientras arma, no sale.
 const STRIKE_T = { shot: 0.17, pass: 0.11 };
-function strike(p, kind, fn) {
-  if (ball.owner !== p || p.holdBall || p.holdThrow || setPiece || state !== 'play' || window.__noStrike) { fn(); return; }
+function strike(p, kind, fn, hands = false) {
+  if (ball.owner !== p || (p.holdBall && !hands) || p.holdThrow || setPiece || state !== 'play' || window.__noStrike) { fn(); return; }
   if (p.strikeT > 0) return;
   p.strikeT = p.strikeDur = STRIKE_T[kind]; p.strikeKind = kind; p.strikeFn = fn; p.strikeW0 = p.windup || 0;
 }
@@ -1513,7 +1513,7 @@ function keeperAI(p, dt) {
         // despeje con las manos hacia donde no haya un rival tapando la salida
         let dz = rnd(-0.5, 0.5);
         for (const q of teams[1 - p.team]) { const qx = (q.x - p.x) * d, qz = q.z - p.z; if (qx > 0 && qx < 6 && Math.abs(qz - dz * qx) < 1.6) dz = qz > 0 ? -0.9 : 0.9; }
-        p.holdBall = false; doPass(p, { x: d, z: dz }, true, rnd(0.6, 1));
+        const dzz = dz, pw = rnd(0.6, 1); strike(p, 'shot', () => doPass(p, { x: d, z: dzz }, true, pw), true);   // de volea: suelta el balón y lo golpea
       }
     }
     return;
@@ -2338,7 +2338,7 @@ function keeperContacts(a,maxT=1) {
     const wasShot = ball.shot, res = saveResult(speed, c, ab, !!dive);
     if (wasShot) { Sound.crowd(0.62, 2.2); crowdJump = Math.max(crowdJump, 1.2); if (p.team === 0 || ball.shooter === ctrl) buzz(35); saveCount++; msOf(p).sv++; logEvent('save', { by: p.name, team: p.team, part: c.part, res, dive: dive ? dive.height : 'stand', speed: +speed.toFixed(1) }); Sound.say('save', 2); }
     else logEvent('claim', { by: p.name, team: p.team, res });
-    if (res === 'catch') { if (takeBall(p, 'hands')) { p.catchT = 0.35; flash(wasShot ? '¡PARADA!' : 'BLOCA EL PORTERO', 700); if (!wasShot) Sound.say('catch', 1); } return; }
+    if (res === 'catch') { const by = ball.y; if (takeBall(p, 'hands')) { p.catchKind = dive ? 'chest' : by > 1.55 ? 'high' : by < 0.55 ? 'low' : 'chest'; p.catchT = 0.45; flash(wasShot ? '¡PARADA!' : 'BLOCA EL PORTERO', 700); if (!wasShot) Sound.say('catch', 1); } return; }
     if (!touchBall(p)) return;
     // desvío: hacia fuera de la portería, por el lado en que toca; por alto, puñetazo hacia arriba
     const side = Math.sign(ball.z - p.z) || Math.sign(ball.z) || 1, high = ball.y > 1.6;
@@ -2346,7 +2346,7 @@ function keeperContacts(a,maxT=1) {
     ball.vz = side * (2.5 + speed * (c.part === 'hands' ? 0.2 : 0.1));
     ball.vy = high ? 3.5 + speed * 0.08 : 1.2 + speed * 0.05;
     ball.noPick = p; ball.noPickT = 0.35; ball.shot = false; ball.target = null;
-    flash(high && !dive ? '¡DESPEJE DE PUÑOS!' : '¡QUÉ PARADA!', 800); p.catchT = 0.25; Sound.kick(0.6);
+    flash(high && !dive ? '¡DESPEJE DE PUÑOS!' : '¡QUÉ PARADA!', 800); if (high && !dive) p.punchT = 0.4; else { p.catchKind = 'parry'; p.catchT = 0.3; } Sound.kick(0.6);
     return;
   }
 }
@@ -2450,7 +2450,7 @@ addEventListener('pointerdown', () => { if (state === 'replay') endReplay(); }, 
 
 // temporizadores de las animaciones (también se usan en las simulaciones sin dibujo)
 function tickTimers(p, dt) {
-  p.getUpT -= dt; p.kickT -= dt; p.diveT -= dt; p.passT -= dt; p.skillT -= dt; p.heelT = (p.heelT || 0) - dt; p.blockT = (p.blockT || 0) - dt; p.headT -= dt; p.throwT -= dt; p.gkThrowT -= dt; p.catchT -= dt;
+  p.getUpT -= dt; p.kickT -= dt; p.diveT -= dt; p.passT -= dt; p.skillT -= dt; p.heelT = (p.heelT || 0) - dt; p.blockT = (p.blockT || 0) - dt; p.headT -= dt; p.throwT -= dt; p.gkThrowT -= dt; p.catchT -= dt; p.punchT = (p.punchT || 0) - dt;
   p.slideT -= dt; p.pokeT = (p.pokeT || 0) - dt; p.balanceT = (p.balanceT || 0) - dt;
   p.pressCooldown=Math.max(0,(p.pressCooldown||0)-dt);
   p.wantHeader=Math.max(0,(p.wantHeader||0)-dt);
@@ -2514,6 +2514,10 @@ function render(dt) {
       const pa = aimLine.geometry.attributes.position; pa.setXYZ(0, ball.x, 0.06, ball.z); pa.setXYZ(1, x, 0.06, cz); pa.needsUpdate = true; aimLine.computeLineDistances();
     } }
   updateTraj();
+  if (!restart || state !== 'freeze') {   // a quién va el pase: aro verde bajo el receptor de tu equipo mientras el balón viaja
+    const t = ball.target, on = state === 'play' && !ball.owner && t && t.team === 0 && Math.hypot(ball.vx, ball.vz) > 2;
+    receiverRing.visible = !!on; if (on) receiverRing.position.set(t.x, 0.04, t.z);
+  }
   // cámara: el encuadre lo calcula camera.js; aquí sólo se suaviza
   // zoom al encarar: con el balón en los pies dentro de los últimos 22 m, la cámara se acerca poco a poco
   { const o = ball.owner, on = state === 'play' && o && o === ctrl && o.x * dirOf(o.team) > HL - 22 && Math.abs(o.z) < 24;
