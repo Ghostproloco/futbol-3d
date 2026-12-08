@@ -553,3 +553,21 @@ button.tile h3::after{content:'»';float:right;width:26px;height:26px;line-heigh
 .mc .mfw .mface{width:150%;height:auto;margin:-6% 0 0 -25%;border-radius:0;object-fit:initial}
 @media(max-height:500px){.mc .mfw{width:42px;height:38px}}
 .pitch.small .mc .mfw{width:40px;height:40px}
+/* Pantallas muy bajas (iPhone horizontal con las barras de Safari): el inicio se desplaza */
+@media(max-height:340px) and (orientation:landscape){
+  #home{overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .homebody.tiles{flex:none;grid-template-rows:140px 140px}
+  .homebar{padding-bottom:2px}
+}
+.tile h3{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;overflow:hidden;font-size:clamp(12px,2.4vw,20px)}
+button.tile h3::after{float:none;flex:none;margin-left:auto}
+.tmy li b{white-space:nowrap}
+@media(max-height:500px){.tile h3{font-size:clamp(10px,1.7vw,13px)}}
+/* Pantallas muy bajas: el campo de la alineación tiene un alto fijo y la pantalla se desplaza */
+@media(max-height:340px) and (orientation:landscape){
+  #mym.xiview .card.wide,#sqvm.sqpitch .card.wide{height:auto;max-height:none;overflow:visible}
+  #mym.xiview .xiwrap,#sqvm .sqv{height:auto}
+  #mym.xiview .pitch,#sqvm .sqv .pitch{height:330px;max-height:none;aspect-ratio:1.3}
+  #mym.xiview .subs,#mym.xiview .xiside,#sqvm .subs{max-height:330px}
+  #mym,#sqvm{align-items:flex-start}
+}

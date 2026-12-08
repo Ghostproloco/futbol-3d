@@ -692,3 +692,18 @@ Probado:
 - **No probado**:
   - En iPhone real.
   - La pantalla vertical del móvil: el juego pide girar, pero el menú tiene reglas para 2 columnas.
+
+## Arreglo: menú en iPhone (Safari)
+- **Qué pasaba**: en Safari se veía el menú nuevo con el estilo viejo: tarjetas sin color y textos enormes.
+  - Causa: Safari guardaba el `style.css` anterior (GitHub Pages deja guardar 10 min) junto al HTML nuevo.
+  - Además, con las barras de Safari en horizontal sólo quedan ~220 px de alto.
+- **Arreglo**:
+  - `style.css?v=20` y `main.js?v=20` en `index.html`. **Sube el número en cada cambio visible de CSS.**
+  - Con menos de 340 px de alto:
+    - el inicio se desplaza y las tarjetas tienen un alto fijo;
+    - la alineación (Mi Equipo y Plantillas) usa un campo de 330 px y la pantalla se desplaza;
+    - los títulos de las tarjetas ya no saltan de línea.
+- **Probado**:
+  - Playwright con perfil de iPhone 13 en horizontal a 667×223, 844×300 y 844×390;
+  - todas las suites.
+- **No probado** en el iPhone real.
