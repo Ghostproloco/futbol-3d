@@ -73,6 +73,6 @@ export function createOfficials(scene) {
     card(color) { card.material.color.setHex(color === 'red' ? 0xe8202a : 0xffd400); cardT = 2.6; },
     flag(x) { flagSide = x >= 0 ? 0 : 1; flagT = 2.4; },
     get cardUp() { return cardT > 0; }, get flagUp() { return flagT > 0; },
-    setVisible(v) { for (const o of [ref, ...lines]) o.g.visible = v; for (const f of flags) f.visible = v; if (!v) card.visible = false; },
+    setVisible(v, withLines = true) { ref.g.visible = v; for (const o of lines) o.g.visible = v && withLines; for (const f of flags) f.visible = v && withLines; if (!v) card.visible = false; },
   };
 }

@@ -585,3 +585,31 @@ Probado:
   - 7 victorias simuladas → ascenso a la División 9 y los 3 objetivos cumplidos.
   - Todas las suites.
 - **No probado**: en iPhone real.
+
+## Tanda E2: Liga, Copa con penaltis, botones configurables y calidad gráfica
+- **Liga y Copa** (`js/competitions.js`, guardado en `gl_comp`). Botones "Liga" y "Copa" junto a "Jugar partido" en el inicio.
+  - Liga: eliges club y juegas 7 jornadas contra los 7 clubes de su liga con media más cercana (todos contra todos).
+    - Tabla con PJ, G, E, P, DG y puntos.
+    - Los demás partidos de la jornada se simulan (goles con Poisson según la media) y salen al acabar.
+  - Copa: 8 equipos, eliminatorias (cuartos, semis, final). Si el partido acaba empatado, hay tanda de penaltis.
+- **Tanda de penaltis** (en `main.js`): 5 por equipo y luego muerte súbita. Tiran los de más disparo primero. Puntos verdes/rojos arriba (`#pens`).
+  - Las estadísticas del partido no cuentan los lanzamientos de la tanda.
+  - **Portero en los penaltis**: antes paraba casi todos (9 de 10) porque reaccionaba al ver el tiro. Ahora elige lado antes del lanzamiento (izquierda, derecha o, 1 de cada 10, se queda en el centro). Si se equivoca, se tira al otro lado. En la prueba: entre 5 y 7 goles de 10.
+- **Botones configurables** (`js/layout.js`, en Ajustes → "Posición y tamaño de los botones"):
+  - Arrastra el joystick o cualquier botón; − / + cambia el tamaño (70–160 %). También tiene Restablecer, Cancelar y Guardar.
+  - Se guarda en `gl_layout`. Se aplica con las propiedades CSS `translate`/`scale`, sin tocar los `transform` que ya usan los botones al pulsarlos.
+  - Si sueltas algo fuera de la pantalla, vuelve dentro. La barra se pasa abajo si lo que mueves está arriba.
+- **Calidad gráfica** (Ajustes): Automática / Alta / Media / Baja (`gl_q`).
+  - Automática: como antes, baja la resolución si va a menos de 38 fps. Ya a 1×, además quita las gradas y los jueces de línea.
+  - Baja: 0,85× de resolución, sin gradas ni jueces de línea.
+- **Probado** (Playwright, 844×390):
+  - Copa: tanda completa con fin "Derrota en los penaltis (2-3)" y otros resultados.
+  - Liga: 2 jornadas con la tabla actualizada.
+  - Editor: mover el tiro y el joystick, agrandar, guardar, recargar y que se mantenga.
+  - Calidad: cambia y se guarda.
+  - Todas las suites pasan. `training.cjs` falló una vez con 2 fallos dentro de la tanda de suites y luego pasó 3 veces seguidas: es intermitente; no se investigó.
+  - Capturas en `docs/capturas/modos/`.
+- **No probado**:
+  - En iPhone real, ni los botones movidos con el dedo de verdad (sólo con ratón emulado).
+  - Si la calidad "Automática" mejora los fps en un móvil lento.
+  - Una liga o copa entera jugando partidos reales (se forzaron los resultados).

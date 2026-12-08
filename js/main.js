@@ -15,6 +15,8 @@ import { crossing, keeperAbility, planSave, keeperContact, saveResult } from './
 import { DRILLS } from './situations.js';
 import { createOfficials } from './officials.js';
 import { FORMS, FORM_NAMES } from './formations.js';
+import { Comp } from './competitions.js';
+import { applyLayout, setupLayout, openLayoutEditor, layoutState } from './layout.js';
 import { judge as trainJudge } from './training.js';
 import { moveVelocity, shapeTarget, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 
@@ -68,7 +70,13 @@ const dirOf = t => (t === 0 ? flip : -flip);
 // ---------- Render ----------
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-let pr = Math.min(devicePixelRatio, 2);
+// Calidad: auto (baja sola si va lento), alta, media, baja (menos píxeles, sin gradas ni jueces de línea)
+const QUALS = ['auto', 'alta', 'media', 'baja'], QNAME = { auto: 'Automática', alta: 'Alta', media: 'Media', baja: 'Baja' };
+let quality = 'auto'; try { quality = localStorage.getItem('gl_q') || 'auto'; } catch (_) {}
+if (!QUALS.includes(quality)) quality = 'auto';
+let lowDetail = false;
+const prFor = q => q === 'baja' ? Math.min(devicePixelRatio, 0.85) : q === 'media' ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, 2);
+let pr = prFor(quality);
 renderer.setPixelRatio(pr);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
 const scene = new THREE.Scene();
@@ -1029,8 +1037,8 @@ function freeKick(att, x, z, msg) {
   restartWith(nearestOf(att, x, z), x, z, msg, { kind: 'fk', dist: 9, freeze: 1.4, keepGK: true });
   if (!/AMARILLA|ROJA/.test(msg || '')) Sound.say('freekick', 1);
 }
-function penalty(att, msg) {
-  const d = dirOf(att), taker = teams[att].find(q => q.role === 'FW') || nearestOf(att, d * HL, 0);
+function penalty(att, msg, who = null) {
+  const d = dirOf(att), taker = who || teams[att].find(q => q.role === 'FW') || nearestOf(att, d * HL, 0);
   restartWith(taker, d * (HL - 11), 0, (msg ? msg + ' · ' : '') + 'PENALTI', { kind: 'pen', freeze: 1e9, think: 1.6, dist: 0 });
   Sound.say('penalty', 3);
   let k = 0;
@@ -1403,7 +1411,16 @@ function keeperAI(p, dt) {
     p.react = (p.react || 0) + dt;
     const rt = ab.reaction + (p.team === 1 ? diff.gkReact : 0) + (p.gkReady ? 0 : 0.06);
     if (p.react >= rt) {
-      const plan = planSave(p, cross, ab, cross.t);
+      // Penalti: el portero tiene que adivinar un lado antes de ver el tiro
+      let pc = cross;
+      const ro = ball.restartOrigin;
+      if (ro?.kind === 'pen' && ro.team !== p.team) {
+        if (p.penFor !== ro) { p.penFor = ro; const r = Math.random(); p.penGuess = r < 0.1 ? 0 : r < 0.55 ? -1 : 1; }
+        const side = Math.abs(cross.z - p.z) < 0.8 ? 0 : Math.sign(cross.z - p.z);
+        if (side !== p.penGuess) pc = { ...cross, z: p.z + p.penGuess * 2.6 };
+        logEvent('penGuess', { by: p.name, guess: p.penGuess, side });
+      }
+      const plan = planSave(p, pc, ab, cross.t);
       if (plan.kind === 'step') { tz = plan.z; tx = p.x; sp = 5.2; }
       else {
         p.dive = { ...plan, el: 0, moved: 0 }; p.diveT = 0.75; p.gkReady = false;
@@ -1700,6 +1717,53 @@ function setupSituation(sit) {
 }
 
 // ---------- Bucle de simulación ----------
+// ---------- Tanda de penaltis (copa con empate): 5 por equipo alternos y después muerte súbita ----------
+// Se juegan con el motor: cada lanzamiento es un penalti normal (lo tiras tú con TIRO; los del rival, la IA contra
+// tu portero). Un gol, una parada, un tiro fuera o el balón muerto cierran el lanzamiento.
+let shootout = null, lastPens = null;
+function startShootout() {
+  shootout = { k: [0, 0], n: [0, 0], turn: 0, t: 0, wait: 1.8, marks: [[], []] };
+  // las estadísticas del partido no cuentan los lanzamientos de la tanda
+  shootout.snap = { stats: JSON.parse(JSON.stringify(stats)), ms: squads.map(sq => sq.map(i => i.ms ? { ...i.ms } : i.ms)) };
+  for (const t of [0, 1]) shootout.order = shootout.order || [], shootout.order[t] = teams[t].filter(q => q.role !== 'GK').sort((a, b) => st(b, 'sho') - st(a, 'sho'));
+  state = 'freeze'; restart = null; flash('TANDA DE PENALTIS', 2200); Sound.whistle(2); drawShootout();
+}
+function shootoutDecided() {
+  const { k, n } = shootout, left = t => Math.max(0, 5 - n[t]);
+  if (n[0] <= 5 && n[1] <= 5 && (n[0] < 5 || n[1] < 5)) return k[0] + left(0) < k[1] ? 1 : k[1] + left(1) < k[0] ? 0 : -1;
+  return n[0] === n[1] && k[0] !== k[1] ? (k[0] > k[1] ? 0 : 1) : -1;          // muerte súbita: tras igualar el número de tiros
+}
+function nextPen() {
+  const w = shootoutDecided();
+  if (w >= 0) { lastPens = shootout.k.slice(); const sn = shootout.snap; stats = sn.stats; squads.forEach((sq, t) => sq.forEach((i, k) => { i.ms = sn.ms[t][k]; })); flash((w === 0 ? '¡GANAS' : 'PIERDES') + ' LA TANDA ' + lastPens[0] + '-' + lastPens[1], 2600); shootout = null; drawShootout(); endMatch(); return; }
+  const t = shootout.turn, list = shootout.order[t].filter(q => players.includes(q)), taker = list[shootout.n[t] % list.length];
+  shootout.t = 0; shootout.live = true;
+  penalty(t, 'TANDA ' + (shootout.n[0] + shootout.n[1] + 1), taker);
+}
+function penResult(scored) {
+  const t = shootout.turn; shootout.live = false;
+  shootout.n[t]++; if (scored) shootout.k[t]++; shootout.marks[t].push(scored);
+  flash(scored ? '¡GOL!' : '¡FALLADO!', 1200); if (scored) { Sound.roar(); crowdJump = 1.5; buzz(t === 0 ? 60 : 30); } else Sound.crowd(0.6, 1.5);
+  ball.owner = null; ball.vx *= 0.2; ball.vz *= 0.2; restart = null;
+  shootout.turn = 1 - t; shootout.wait = 1.6; state = 'freeze'; drawShootout();
+}
+// marcador de la tanda (círculos verdes/rojos) en el banner de arriba
+function drawShootout() {
+  const el = $('pens'); if (!el) return;
+  if (!shootout) { el.classList.add('hide'); return; }
+  const row = t => { const m = shootout.marks[t]; let h = ''; for (let i = 0; i < Math.max(5, m.length); i++) h += `<i class="${m[i] === true ? 'g' : m[i] === false ? 'x' : ''}"></i>`; return h; };
+  el.innerHTML = `<div><b>${esc(clubs[0].short)}</b>${row(0)}<em>${shootout.k[0]}</em></div><div><b>${esc(clubs[1].short)}</b>${row(1)}<em>${shootout.k[1]}</em></div>`;
+  el.classList.remove('hide');
+}
+function shootoutTick(dt) {
+  if (shootout.wait > 0) { shootout.wait -= dt; for (const p of players) stepPlayer(p, dt); ballPhysics(dt); if (shootout.wait <= 0) nextPen(); return true; }
+  if (shootout.live && !setPiece && state === 'play') {      // ya ha chutado
+    shootout.t += dt;
+    const sp = Math.hypot(ball.vx, ball.vz);
+    if (ball.owner || shootout.t > 4 || (shootout.t > 1.2 && sp < 0.4)) { penResult(false); return true; }
+  }
+  return false;
+}
 function afterGoal() {
   if (clock >= halfEnd()) (half === 1 ? startHalftime() : endMatch());
   else placeAll(restartAct);
@@ -1741,16 +1805,17 @@ function update(dt) {
   }
   if (state === 'replay') { stepReplay(dt); return; }
   if (state !== 'play' && state !== 'freeze') return;
+  if (shootout && shootoutTick(dt)) return;
   for (const p of players) stepPlayer(p, dt);
   readInput();
   if (state === 'freeze' && restart) { updateRestart(dt); return; }
   if (state === 'freeze') { freeze -= dt; if (freeze <= 0) state = 'play'; }
-  else if (mode !== 'train') clock += dt;
+  else if (mode !== 'train' && !shootout) clock += dt;
   simT += dt;
   if (state === 'play') {
     const nominal = half === 1 ? MATCH_SECONDS / 2 : MATCH_SECONDS;
     if (!addShown && clock >= nominal) { addShown = true; const m = Math.round(addT[half - 1] / MATCH_SECONDS * 90); flash('+' + m + " MIN · TIEMPO AÑADIDO", 1600); }
-    if (clock >= halfEnd()) { if (half === 1) startHalftime(); else endMatch(); return; }
+    if (clock >= halfEnd() && !shootout) { if (half === 1) startHalftime(); else endMatch(); return; }
   }
 
   if (firstTime) {
@@ -2143,6 +2208,7 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
   const exit=firstExit(previous,ball,HL,HW,R);
   if(!exit) return;
   const s=exit.side;
+  if (shootout) { if (shootout.live) penResult(exit.axis === 'x' && Math.abs(exit.z) + R < GOAL_W && exit.y + R < GOAL_H); else { ball.vx = ball.vz = 0; } return; }
   const invalidDirect=ball.restartOrigin?.kind==='throw'||ball.restartOrigin?.indirect;
   if(exit.axis==='x' && Math.abs(exit.z)+R<GOAL_W && exit.y+R<GOAL_H && !invalidDirect) {
       const scorer = dirOf(0) === s ? 0 : 1;
@@ -2307,7 +2373,7 @@ function render(dt) {
     boxZoom += ((on ? 1 : 0) - boxZoom) * (1 - Math.exp(-dt * (on ? 1.6 : 3))); }
   for (const m of stands) m.material.map.offset.y = crowdJump > 0 ? Math.abs(Math.sin(tNow * 13 + m.position.x)) * 0.025 * Math.min(1, crowdJump) : 0;
   crowdJump = Math.max(0, crowdJump - dt);
-  officials.setVisible(!showroom && state !== 'menu' && !train);
+  officials.setVisible(!showroom && state !== 'menu' && !train, !lowDetail);
   if (!showroom && state !== 'menu' && !train) {
     const lineOf = sgn => { const t = dirOf(0) === sgn ? 0 : 1; const ol = offLine(t); return ol < -1e8 ? sgn * 20 : sgn * ol; };
     officials.update(state === 'replay' ? 0 : dt, tNow, { ball, lineA: lineOf(1), lineB: lineOf(-1), live: state === 'play' || state === 'freeze', cam: camera });
@@ -2391,7 +2457,7 @@ function updateScore() {
 }
 
 // ---------- Flujo de pantallas ----------
-const SCREENS = ['trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'namem', 'clubed', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
+const SCREENS = ['compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'namem', 'clubed', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
 function go(id) {
   if (id === 'mym') { openMyTab('club'); return; }
   for (const s of SCREENS) $(s).classList.toggle('hide', s !== id);
@@ -2405,6 +2471,7 @@ let introT = 0;
 function startMatch() {
   Sound.init(); restart=null; clearInput(); autoplay=false; accumulator=0;
   score = [0, 0]; clock = 0; half = 1; flip = 1; replayDone = false; recCount = 0; shootHeld = false; passHeld = false; firstTime = null;
+  shootout = null; lastPens = null; drawShootout();
   lastTurnover = -99; talkT = 3; lastZone = ''; addShown = false;
   addT = [MATCH_SECONDS * (0.006 + Math.random() * 0.01), MATCH_SECONDS * (0.012 + Math.random() * 0.016)];
   stats = { poss: [0, 0], shots: [0, 0], goals: [] };
@@ -2492,15 +2559,23 @@ function showHT() {
   $('htm').classList.remove('hide');
 }
 function endMatch() {
+  if (mode === 'cup' && !autoplay && !shootout && !lastPens && score[0] === score[1]) { startShootout(); return; }   // copa: empate → penaltis
   state = 'end'; setPiece = null; Sound.whistle(3); Sound.say('end', 3);
   if (autoplay) return;
   Music.setMatch(false); document.body.classList.remove('playing');
   const r = score[0] > score[1] ? '¡Victoria!' : score[0] < score[1] ? 'Derrota' : 'Empate';
   $('final').innerHTML = `<img src="${crestURL(clubs[0], 56)}" alt=""> <span>${score[0]} - ${score[1]}</span> <img src="${crestURL(clubs[1], 56)}" alt="">`;
-  $('result').textContent = r;
+  $('result').textContent = lastPens ? (lastPens[0] > lastPens[1] ? '¡Victoria en los penaltis!' : 'Derrota en los penaltis') + ' (' + lastPens[0] + '-' + lastPens[1] + ')' : r;
+  $('again').textContent = mode === 'league' || mode === 'cup' ? 'Continuar' : $('again').dataset.txt || ($('again').dataset.txt = $('again').textContent);
+  if (mode === 'league' || mode === 'cup') {
+    const lines = Comp.result(score[0], score[1], lastPens) || [], st = Comp.state;
+    $('reward').innerHTML = (st && st.done ? (st.kind === 'league' ? '<b>Fin de la liga: ' + st.pos + 'º</b>' : st.champion ? '<b>🏆 ¡CAMPEÓN DE COPA!</b>' : '<b>Eliminado</b>') + '<br>' : '')
+      + (lines.length ? '<small>Otros resultados: ' + lines.map(esc).join(' · ') + '</small>' : '');
+  }
   { const sum = k => squads[0].reduce((a, i) => a + ((i.ms && i.ms[k]) || 0), 0);
-    $('reward').innerHTML = mode === 'my' ? '+' + My.reward(score[0], score[1], { tackles: sum('t'), passes: sum('pc'), shots: stats.shots[0] }) + ' monedas · total ' + My.coins.toLocaleString('es-ES')
-      + My.lastNotes.map(n => '<br><b>' + esc(n) + '</b>').join('') + '<br><small>Temporada: ' + My.season.pts + ' pts en ' + My.season.p + ' partidos · División ' + My.div + '</small>' : ''; }
+    if (mode === 'my') $('reward').innerHTML = '+' + My.reward(score[0], score[1], { tackles: sum('t'), passes: sum('pc'), shots: stats.shots[0] }) + ' monedas · total ' + My.coins.toLocaleString('es-ES')
+      + My.lastNotes.map(n => '<br><b>' + esc(n) + '</b>').join('') + '<br><small>Temporada: ' + My.season.pts + ' pts en ' + My.season.p + ' partidos · División ' + My.div + '</small>';
+    else if (mode !== 'league' && mode !== 'cup') $('reward').innerHTML = ''; }
   const sc = t => stats.goals.filter(g => g.team === t).map(g => esc(g.name) + ' ' + g.min + "'").join('<br>') || '—';
   $('stats').innerHTML = rowsHTML(statRows()) + `<tr><td>${sc(0)}</td><th>Goles</th><td>${sc(1)}</td></tr>`;
   const all = [0, 1].flatMap(t => squads[t].filter(i => i.played).map(i => ({ i, t, r: rating(i, t) })));
@@ -2526,10 +2601,11 @@ $('resume').onclick = () => { state = prevState; $('pausem').classList.add('hide
 const toMenu = () => {
   clearInput(); restart=null; autoplay=false; state = 'menu'; ['hud', 'htm', 'intro', 'trainbar'].forEach(id => $(id).classList.add('hide'));
   if (mode === 'train') { mode = 'quick'; train = null; }
+  shootout = null; drawShootout();
   document.body.classList.remove('playing', 'training'); Music.setMatch(false); placeAll(0); state = 'menu'; go('home');
 };
 $('quit').onclick = toMenu; $('tomenu').onclick = toMenu;
-$('again').onclick = () => (mode === 'my' ? myMatch() : quickMatch());
+$('again').onclick = () => (mode === 'my' ? myMatch() : mode === 'league' || mode === 'cup' ? (toMenu(), openComp(mode)) : quickMatch());
 
 // --- Inicio ---
 function renderHome() {
@@ -2541,6 +2617,42 @@ function renderHome() {
   $('t-mus-sub').textContent = n ? (Music.playing && c ? '♪ ' + c.title : n + (n === 1 ? ' canción' : ' canciones')) : 'Añade tus canciones';
 }
 $('t-quick').onclick = () => { renderPick(); go('menu'); };
+// ---------- Liga y Copa (js/competitions.js) ----------
+let compKind = 'league';
+function openComp(kind) { compKind = kind; renderComp(); go('compm'); }
+function renderComp() {
+  const st = Comp.state, v = $('compview'), mine = st && st.kind === compKind;
+  $('comp-title').textContent = compKind === 'league' ? 'Liga' : 'Copa';
+  const crest = (i, n = 28) => `<img src="${crestURL(CLUBS[i], n)}" alt="">`;
+  if (!mine) {
+    const other = st && !st.done ? `<p class="help">Tienes una ${st.kind === 'league' ? 'liga' : 'copa'} a medias; empezar esta la borra.</p>` : '';
+    v.innerHTML = `<p class="help">${compKind === 'league' ? '8 equipos de la liga de tu club, todos contra todos a una vuelta (7 jornadas). Gana quien más puntos sume.' : '8 equipos, eliminatorias a partido único: cuartos, semifinal y final. Si hay empate, tanda de penaltis.'}</p>${other}
+      <label class="compsel">Tu club <select id="comp-club">${CLUBS.map((c, i) => `<option value="${i}" ${i === selHome ? 'selected' : ''}>${esc(c.name)} (${c.rating})</option>`).join('')}</select></label>
+      <button class="cta" id="comp-start">Empezar ${compKind === 'league' ? 'liga' : 'copa'}</button>`;
+    return;
+  }
+  const nx = Comp.next();
+  let body = '';
+  if (st.kind === 'league') {
+    body = `<div class="tblwrap"><table class="ltable"><tr><th>#</th><th class="l">Club</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr>${Comp.table().map((r, i) =>
+      `<tr class="${r.id === st.me ? 'me' : ''}"><td>${i + 1}</td><td class="l">${crest(r.id, 24)} ${esc(CLUBS[r.id].name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.dg > 0 ? '+' : ''}${r.dg}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table></div>`;
+  } else {
+    const names = ['Cuartos', 'Semifinal', 'Final'];
+    body = `<div class="bracket">${st.bracket.map((rd, i) => `<div class="rd"><small>${names[i]}</small>${rd.map(([a, b]) => `<div class="tie${a === st.me || b === st.me ? ' me' : ''}">${crest(a, 22)} ${esc(CLUBS[a].short)} <em>vs</em> ${crest(b, 22)} ${esc(CLUBS[b].short)}</div>`).join('')}</div>`).join('')}</div>`;
+  }
+  const res = st.results.map(r => `<span>${esc(CLUBS[r.rival].short)} ${r.gf}-${r.ga}${r.pens ? ' (pen. ' + r.pens[0] + '-' + r.pens[1] + ')' : ''}</span>`).join('');
+  v.innerHTML = (st.done ? `<div class="compend">${st.kind === 'league' ? (st.pos === 1 ? '🏆 ¡Campeón de liga!' : 'Terminaste ' + st.pos + 'º') : st.champion ? '🏆 ¡Campeón de copa!' : 'Eliminado'}</div>`
+      : `<div class="compnext">${crest(st.me, 40)}<div><small>${esc(nx.label)}</small><b>${esc(CLUBS[st.me].name)} vs ${esc(CLUBS[nx.rival].name)}</b></div>${crest(nx.rival, 40)}</div><button class="cta" id="comp-play">Jugar</button>`)
+    + body + (res ? `<p class="help results">Tus partidos: ${res}</p>` : '') + `<button class="link" id="comp-quit">${st.done ? 'Nueva competición' : 'Abandonar'}</button>`;
+}
+$('t-league').onclick = () => openComp('league');
+$('t-cup').onclick = () => openComp('cup');
+$('compview').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'comp-start') { Comp.start(compKind, +$('comp-club').value); renderComp(); }
+  else if (t.id === 'comp-quit') { if (Comp.state.done || confirm('¿Abandonar la competición?')) { Comp.quit(); renderComp(); } }
+  else if (t.id === 'comp-play') { const nx = Comp.next(); if (!nx) return; mode = compKind; selHome = nx.me; selAway = nx.rival; openPrem('compm'); }
+});
 $('h-set').onclick = () => go('setm');
 $('t-music').onclick = () => go('musm');
 $('t-train').onclick = () => { renderTrain(); go('trainm'); };
@@ -2639,9 +2751,19 @@ function syncOpts() {
   T('o-mus', Music.opts.vol > 0, Music.opts.vol > 0 ? 'Sí' : 'No');
   T('o-musm', !!Music.opts.match, Music.opts.match ? 'Sí' : 'No');
   T('o-vib', vibOn, vibOn ? 'Sí' : 'No');
+  T('o-q', true, QNAME[quality]);
 }
 $('o-snd').onclick = () => { Sound.init(); Sound.setSound(!Sound.on); syncOpts(); };
 $('o-voice').onclick = () => { Sound.init(); const order = ['a', 'b', 'off']; Sound.setVoice(order[(order.indexOf(Sound.voice) + 1) % 3]); syncOpts(); if (Sound.voice !== 'off') setTimeout(() => Sound.say('goal', 3), 900); };
+function setLowDetail(on) { lowDetail = on; for (const m of stands) m.visible = !on; }
+function setQuality(q) {
+  quality = q; try { localStorage.setItem('gl_q', q); } catch (_) {}
+  pr = prFor(q); renderer.setPixelRatio(pr); resize(); setLowDetail(q === 'baja');
+}
+setLowDetail(quality === 'baja');
+$('o-q').onclick = () => { setQuality(QUALS[(QUALS.indexOf(quality) + 1) % QUALS.length]); syncOpts(); };
+$('o-lay').onclick = () => { $('setm').classList.add('hide'); openLayoutEditor(() => go('setm')); };
+setupLayout();
 $('o-vib').onclick = () => { vibOn = !vibOn; try { localStorage.setItem('gl_vib', vibOn ? '1' : '0'); } catch (_) {} buzz(30); syncOpts(); };
 $('o-mus').onclick = () => { Music.setOpt('vol', Music.opts.vol > 0 ? 0 : 0.8); syncOpts(); };
 $('o-musm').onclick = () => { Music.setOpt('match', !Music.opts.match); syncOpts(); };
@@ -2783,7 +2905,13 @@ function loop(now) {
   render(dt);
   if (state === 'play') {
     fpsAcc += (now - (loop.lastFrame || now)) / 1000; fpsN++;
-    if (fpsAcc > 2.5) { if (fpsAcc / fpsN > 1 / 38 && pr > 1) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); resize(); } fpsAcc = 0; fpsN = 0; }
+    if (fpsAcc > 2.5) {
+      if (quality === 'auto' && fpsAcc / fpsN > 1 / 38) {
+        if (pr > 1) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); resize(); }
+        else if (!lowDetail) setLowDetail(true);     // ya a 1×: quitar gradas y jueces de línea
+      }
+      fpsAcc = 0; fpsN = 0;
+    }
   }
   loop.lastFrame=now;
   requestAnimationFrame(loop);
@@ -2822,7 +2950,7 @@ window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*6
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get officials() { return officials; }, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible }; }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible }; }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },
