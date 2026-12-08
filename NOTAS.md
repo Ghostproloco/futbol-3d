@@ -811,3 +811,11 @@ Probado:
 - **Celebraciones**: los compañeros que llegan al goleador celebran con los brazos arriba; los rivales se quedan con las manos en la cintura y la cabeza baja.
 - **Pruebas**: `tests/career.test.js` (temporada completa, despido, fichajes), `tests/achievements.test.js`, `npm run test:career` (navegador: empezar, cambiar titular, fichar, jugar un partido, volver a la carrera). Capturas en `docs/capturas/carrera/`, `docs/capturas/logros.jpg`, `docs/capturas/previa-alineaciones.jpg`, `docs/capturas/celebracion.jpg`.
 - **No probado**: en iPhone real; una carrera larga de varias temporadas jugadas a mano (sólo simulada en la prueba); que las voces nuevas suenen en el momento justo con el sonido encendido (Playwright no reproduce audio).
+
+## 2026-12-08 — Google y progreso
+
+Añadido acceso con Google al iniciar y desde el menú, con opción de invitado. Guardado automático local y Firestore; recuperación entre dispositivos; control de revisiones con transacciones; elección explícita ante partidas incompatibles; copias locales separadas por cuenta. Cerrar sesión restaura el invitado y recarga para evitar datos de otro usuario en las cachés. Sin acceso a Drive. Proyecto dedicado `golazo-futbol-3d`, Google habilitado, dominio de Pages autorizado y reglas desplegadas en Firestore europe-west1.
+
+No se ha probado aún el acceso con Google de una persona en un iPhone físico. No se convierte la economía en un servidor antitrampas ni se guardan partidos en curso. Procedimiento y pruebas en docs/FIREBASE.md.
+
+Validación de esta entrega: 48/48 unitarias; interfaz de cuenta (invitado y elección de partida); regresión de navegador sin errores JavaScript; adaptador con SDK real y Auth/Firestore emulados (recuperación en segundo dispositivo, revisión concurrente y acceso anónimo denegado). Google configurado abre su página oficial de acceso con el cliente OAuth del proyecto; no se ha completado una sesión personal en el navegador de pruebas.

@@ -16,6 +16,8 @@ const path = require('node:path');
     if(process.env.CHROMIUM_ARGS) args=JSON.parse(process.env.CHROMIUM_ARGS);
     browser = await chromium.launch({ headless:true, executablePath:process.env.CHROMIUM_PATH || undefined, args });
     const page = await browser.newPage({ viewport: { width:1280, height:800 } });
+    // Gameplay regression runs independently of the external authentication service.
+    await page.route('**/js/firebase-config.js',r=>r.fulfill({contentType:'text/javascript',body:'export const FIREBASE_CONFIG=null;'}));
     const errors=[];
     page.on('pageerror', e => errors.push(e.message));
     async function home() {

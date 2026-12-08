@@ -1,3 +1,4 @@
+import {writeProgress} from './progress-store.js';
 // Mi Equipo: plantilla propia con monedas, sobres, mercado y once titular (se guarda en este móvil).
 import { CLUBS, POS, ALL_IDS, card, crestURL } from './data.js';
 import { fillFaces, faceKey } from './portrait.js';
@@ -92,7 +93,7 @@ function load() {
   if (!S || !Array.isArray(S.cards)) S = fresh();
   return upgrade(S);
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { try { writeProgress(KEY, S); } catch (e) {} }
 
 function refreshMarket() {
   const own = new Set(load().cards);

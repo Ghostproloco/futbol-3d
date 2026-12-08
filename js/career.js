@@ -1,3 +1,4 @@
+import {writeProgress} from './progress-store.js';
 // Modo carrera: eres el entrenador de un club temporada tras temporada (se guarda en gl_career).
 //  · Cada temporada: liga de 8 (7 jornadas, la de competitions.js) y copa de 8 (cuartos, semifinal, final) intercaladas.
 //  · La directiva pone un objetivo según el nivel del club; su confianza sube y baja con los resultados.
@@ -14,7 +15,7 @@ const STATS = ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk'];
 const cl = v => Math.max(30, Math.min(97, Math.round(v)));
 let S = null;
 function load() { if (S) return S; try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; } return S; }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const save = () => { try { writeProgress(KEY, S); } catch (e) {} };
 // edad estable por jugador (17-34), sin guardar nada en data.js
 const ageOf = id => 18 + ((id * 2654435761 >>> 0) % 17);
 // valor de mercado en millones: sube mucho con la media y baja con la edad
@@ -66,7 +67,7 @@ export const Career = {
     S = { club: ci, season: 1, conf: 60, budget: +(Math.max(2, (CLUBS[ci].rating - 66) * 1.6)).toFixed(1), squad: squad(ci).map(fresh), history: [], fired: false, youth: 0 };
     newSeason(S); save(); return S;
   },
-  quit() { S = null; try { localStorage.removeItem(KEY); } catch (e) {} },
+  quit() { S = null; try { writeProgress(KEY, null); } catch (e) {} },
   club() { const s = load(); return s ? CLUBS[s.club] : null; },
   // la plantilla que juega: 11 titulares (4-4-2 del juego) + suplentes, con sus números
   squad() { return load() ? S.squad : []; },

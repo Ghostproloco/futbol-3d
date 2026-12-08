@@ -1,3 +1,5 @@
+import {mountAccount} from './account-ui.js';
+import {writeProgress} from './progress-store.js';
 // Golazo Liga · prototipo de fútbol arcade 3D (Three.js, sin build)
 import * as THREE from '../lib/three.module.min.js';
 import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, kitsFor, crestURL } from './data.js';
@@ -492,7 +494,7 @@ function tutTick(dt) {
 function tutEnd(completed) {
   tut = null; $('tut').classList.add('hide'); document.querySelectorAll('.tut-hl').forEach(x => x.classList.remove('tut-hl'));
   if (!completed) return;
-  let first = false; try { first = !localStorage.getItem('gl_tut_done'); localStorage.setItem('gl_tut_done', '1'); } catch (_) {}
+  let first = false; try { first = !localStorage.getItem('gl_tut_done'); writeProgress('gl_tut_done', '1'); } catch (_) {}
   if (first) { My.addCoins(TUT_REWARD); flash('¡TUTORIAL COMPLETADO! +' + TUT_REWARD + ' MONEDAS', 2600); } else flash('¡TUTORIAL COMPLETADO!', 2000);
   Sound.roar(); Ach.check({ tutorial: true });
 }
@@ -3405,3 +3407,5 @@ window.__game = { weather: () => weather, applyWeather, step(seconds) { for(let 
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },
     get camera() { return camera; }, startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input, get tut() { return tut && { i: tut.i, done: tut.done }; }, startTutorial };
+
+mountAccount({canSwitch:()=>state==='menu',prepare:()=>writeProgress('gl_my',My.data)});

@@ -125,3 +125,9 @@ posesión activa al expirar un temporizador. Las salidas diagonales se clasifica
 
 El plan detallado para continuar la evolución completa del motor está en
 [CLAUDE_MATCH_ENGINE_BRIEF.md](docs/CLAUDE_MATCH_ENGINE_BRIEF.md).
+
+### Cuenta y progreso en la nube
+
+Al empezar puedes elegir **Google** o **Invitado**. Google permite recuperar Mi Equipo, monedas, divisiones, competiciones, carrera, logros, eventos y tutorial en otro dispositivo. Comprueba el estado **Guardado en tu cuenta de Google** antes de cambiar de dispositivo. Si hay dos partidas distintas, elige cuál conservar. Música, controles y ajustes de pantalla se guardan por dispositivo. No se sincronizan partidos en curso.
+
+Proyecto dedicado de Firebase: `golazo-futbol-3d`; reglas privadas por usuario. Detalles, límites y pruebas en [docs/FIREBASE.md](docs/FIREBASE.md).

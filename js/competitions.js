@@ -1,3 +1,4 @@
+import {writeProgress} from './progress-store.js';
 // Competiciones con un club. Cada una se guarda por separado en este móvil (gl_comp2), así puedes llevar a la vez
 // una liga, una copa y una Copa de Campeones.
 //  LIGA: 8 equipos de tu liga, todos contra todos a una vuelta (7 jornadas) con clasificación.
@@ -21,7 +22,7 @@ function loadAll() {
   }
   return all;
 }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) {} };
+const save = () => { try { writeProgress(KEY, all); } catch (e) {} };
 const cur = () => loadAll()[kind] || null;
 
 // marcador simulado: goles ~ Poisson con media según la diferencia de media entre clubes
