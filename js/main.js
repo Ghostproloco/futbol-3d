@@ -1,7 +1,9 @@
 // Golazo Liga · prototipo de fútbol arcade 3D (Three.js, sin build)
 import * as THREE from '../lib/three.module.min.js';
 import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, kitsFor, crestURL } from './data.js';
-import { My, openMy } from './myteam.js';
+import { My, openMy, faces } from './myteam.js';
+import { pitchHTML, miniCard } from './lineup.js';
+import { faceKey } from './portrait.js';
 import { Music } from './music.js';
 import { cameraFrame } from './camera.js';
 import { airContest, passLane, passThreat, passOptions, passMargin, summarize, supportSlots, assignSlots, escapeShadow, boxSpots, laneMargin } from './support.js';
@@ -2538,7 +2540,7 @@ function updateScore() {
 }
 
 // ---------- Flujo de pantallas ----------
-const SCREENS = ['modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
+const SCREENS = ['sqvm', 'modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
 function go(id) {
   if (id === 'mym') { openMyTab('club'); return; }
   for (const s of SCREENS) $(s).classList.toggle('hide', s !== id);
@@ -2714,12 +2716,65 @@ $('again').onclick = () => (mode === 'my' ? myMatch() : isComp(mode) ? (toMenu()
 // --- Inicio ---
 function renderHome() {
   $('mycoinsm').textContent = My.coins.toLocaleString('es-ES');
-  $('t-my-sub').textContent = My.club().name + ' · media ' + My.ovr();
-  $('featured-home').src=crestURL(CLUBS[selHome],64); $('featured-away').src=crestURL(CLUBS[selAway],64);
-  $('featured-names').textContent=CLUBS[selHome].name+' / '+CLUBS[selAway].name;
+  // Mi Equipo
+  const mc = My.club(), o = My.ovr(), se = My.season, dl = My.daily;
+  $('home-mycrest').src = crestURL(mc, 96); $('home-myname').textContent = mc.name;
+  $('home-mystars').textContent = '★'.repeat(starsOf(o)) + '☆'.repeat(5 - starsOf(o));
+  $('t-my-sub').textContent = 'Media ' + o + ' · Química ' + My.chem;
+  $('home-myinfo').innerHTML = `<li><span>División ${My.div}</span><b>${se.pts} pts</b></li><li><span>Temporada</span><b>Partido ${Math.min(7, se.p + 1)} de 7</b></li><li><span>Objetivos de hoy</span><b>${dl.list.filter(x => x.done).length}/${dl.list.length}</b></li>`;
+  // partido rápido
+  $('featured-home').src = crestURL(CLUBS[selHome], 96); $('featured-away').src = crestURL(CLUBS[selAway], 96);
+  $('featured-names').textContent = CLUBS[selHome].short + ' contra ' + CLUBS[selAway].short;
+  // modos: lo que tengas a medias
+  const act = ['league', 'cup', 'champ'].map(k => [k, Comp.stateOf(k)]).filter(([, st]) => st && !st.done);
+  $('home-modes-sub').textContent = act.length ? act.map(([k]) => COMP_NAME[k] + ': ' + ((Comp.use(k).next() || {}).label || '')).join(' · ') : 'Liga · Copa · Copa de Campeones';
+  // eventos
+  const ev = Events.list(), left = ev.filter(e => !e.done);
+  $('home-ev-coins').textContent = left.reduce((a, e) => a + e.reward, 0).toLocaleString('es-ES');
+  $('home-ev-sub').textContent = (ev.length - left.length) + ' de ' + ev.length + ' retos superados esta semana';
+  // plantillas: una estrella distinta cada día
+  const st = starOfDay(), img = $('home-star');
+  img.dataset.face = faceKey(st); $('home-star-name').textContent = st.name; $('home-star-pos').textContent = st.pos + ' · ' + CLUBS[st.club].short + ' · ' + st.ovr;
+  faces($('t-squads'));
   const n = Music.tracks.length, c = Music.current;
   $('t-mus-sub').textContent = n ? (Music.playing && c ? '♪ ' + c.title : n + (n === 1 ? ' canción' : ' canciones')) : 'Añade tus canciones';
+  $('t-music').title = 'Mi música · ' + $('t-mus-sub').textContent;
 }
+let starPool = null;
+function starOfDay() {
+  if (!starPool) { starPool = []; for (let i = 0; i < CLUBS.length; i++) for (const p of squad(i)) if (p.ovr >= 84) starPool.push(p); starPool.sort((a, b) => b.ovr - a.ovr); if (!starPool.length) starPool = [squad(0)[0]]; }
+  const d = new Date(), k = d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate();
+  return starPool[k % starPool.length];
+}
+// ---------- Plantillas: cada club con su once en el campo (sólo para ver; 4-4-2, el orden de los datos) ----------
+let sqLg = 0, sqClub = null;
+function renderSquads() {
+  const v = $('sqvview');
+  if (sqClub == null) {
+    $('sqvm').classList.remove('sqpitch'); $('sqv-title').textContent = 'Plantillas';
+    const L = LEAGUES[sqLg], out = [];
+    for (let i = L.from; i < L.to; i++) { const c = CLUBS[i], o = teamOvr(squad(i)); out.push(`<button class="clubbtn" data-sq="${i}"><img src="${crestURL(c, 48)}" alt=""><div><b>${esc(c.name)}</b><span>${'★'.repeat(starsOf(o))} ${o}</span></div></button>`); }
+    v.innerHTML = `<div class="tabs" id="sqtabs">${LEAGUES.map((L, i) => `<button data-l="${i}" class="${i === sqLg ? 'on' : ''}">${esc(L.name)}</button>`).join('')}</div><div class="clubgrid">${out.join('')}</div>`;
+    return;
+  }
+  const c = CLUBS[sqClub], list = squad(sqClub);
+  $('sqvm').classList.add('sqpitch');
+  $('sqv-title').textContent = c.name;
+  v.innerHTML = `<div class="xiwrap sqv"><aside class="xiside"><img class="sqcrest" src="${crestURL(c, 96)}" alt=""><b>${esc(c.name)}</b><small>Media ${teamOvr(list)} · 4-4-2</small>
+      <button class="cta" id="sqv-play">Jugar con ${esc(c.short)}</button></aside>
+    ${pitchHTML(list.slice(0, 11), '4-4-2')}
+    <aside class="subs"><h4>SUPLENTES <small>${list.length - 11}</small></h4><div class="subsgrid">${list.slice(11).map(p => miniCard(p)).join('')}</div></aside></div>`;
+  faces(v);
+}
+$('t-squads').onclick = () => { sqClub = null; renderSquads(); go('sqvm'); };
+$('h-events').onclick = () => go('evm');
+$('sqv-back').onclick = () => { if (sqClub != null) { sqClub = null; renderSquads(); } else go('home'); };
+$('sqvview').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.l != null) { sqLg = +t.dataset.l; renderSquads(); }
+  else if (t.dataset.sq != null) { sqClub = +t.dataset.sq; renderSquads(); }
+  else if (t.id === 'sqv-play') { selHome = sqClub; renderPick(); go('menu'); }
+});
 $('t-quick').onclick = () => { renderPick(); go('menu'); };
 // ---------- Modos de juego: Liga, Copa, Copa de Campeones (js/competitions.js) y Eventos (js/events.js) ----------
 let compKind = 'league';

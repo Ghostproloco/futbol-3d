@@ -36,29 +36,18 @@
   <header class="topbar homebar">
     <div class="brand"><span class="brandmark">G<span class="arrow-icon" aria-hidden="true"></span></span><div class="logo">GOLAZO <span>LIGA</span><small>THE BEAUTIFUL GAME</small></div></div>
     <nav class="homenav" aria-label="Menú principal"><span class="active">Jugar</span><button data-go="mym">Mi club</button></nav>
-    <div class="tbr"><span class="coinicon" aria-hidden="true">◈</span><span class="coins" id="mycoinsm"></span><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div>
+    <div class="tbr"><span class="coinicon" aria-hidden="true">◈</span><span class="coins" id="mycoinsm"></span><button id="t-music" class="ico" aria-label="Mi música" title="Mi música">♫<i id="t-mus-sub" hidden></i></button><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div>
   </header>
-  <main class="homebody">
-    <section class="matchday">
-      <div class="hero-copy"><span class="eyebrow"><i></i> MATCHDAY / TEMPORADA 26–27</span><h1>EL PARTIDO<br>ES <em>TUYO.</em></h1>
-        <p>Encuentra el espacio. Crea la jugada.<br>Haz que cada toque cuente.</p>
-        <div class="playrow"><button id="t-quick" class="playnow">Jugar partido <span class="arrow-icon" aria-hidden="true"></span></button>
-          <button id="t-modes" class="playalt"><b>🏆 Modos de juego</b><small>Liga · Copa · Campeones · Eventos</small></button></div>
-        <div class="hero-meta"><b>96</b> clubes <span></span><b>5</b> ligas <span></span><b>11v11</b></div>
-      </div>
-      <div class="hero-art" aria-hidden="true"><div class="orbit"></div><span class="outline-year">26</span><span class="art-label">PASIÓN POR EL JUEGO.</span></div>
-      <div class="featured"><span class="eyebrow">EN EL FOCO</span><div><img id="featured-home" alt=""><b id="featured-vs">VS</b><img id="featured-away" alt=""></div><small id="featured-names"></small></div>
-    </section>
-    <div class="section-label"><span>TU FÚTBOL, A TU MANERA</span><span>EXPLORA LOS MODOS ↘</span></div>
-    <section class="mode-grid" aria-label="Modos de juego">
-      <button class="mode-card club-mode" id="mybtn"><span class="mode-icon">◈</span><small>CONSTRUYE TU LEGADO</small><b>Mi Equipo <span class="arrow-icon" aria-hidden="true"></span></b><i id="t-my-sub"></i></button>
-      <button class="mode-card train-mode" id="t-train"><span class="mode-icon">◎</span><small>PRACTICA CADA GESTO</small><b>Entrenamiento <span class="arrow-icon" aria-hidden="true"></span></b><i>Ejercicios cortos, repetición rápida</i></button>
-      <button class="mode-card" id="t-packs"><span class="mode-icon">▱</span><small>EL PRÓXIMO FICHAJE</small><b>Sobres <span class="arrow-icon" aria-hidden="true"></span></b><i>Descubre tu próxima estrella</i></button>
-      <button class="mode-card" id="t-market"><span class="mode-icon">⇄</span><small>REFUERZA TU ONCE</small><b>Mercado <span class="arrow-icon" aria-hidden="true"></span></b><i>El talento marca la diferencia</i></button>
-      <button class="mode-card" id="t-music"><span class="mode-icon">♫</span><small>PONLE TU RITMO</small><b>Mi música <span class="arrow-icon" aria-hidden="true"></span></b><i id="t-mus-sub"></i></button>
-    </section>
+  <main class="homebody tiles" aria-label="Menú principal">
+    <button class="tile t-my span2" id="mybtn"><h3>MI EQUIPO</h3><div class="tmy"><img id="home-mycrest" alt=""><div><b id="home-myname"></b><span id="home-mystars"></span><small id="t-my-sub"></small></div>
+      <ul id="home-myinfo"></ul></div><p>Construye tu once y súbelo de división</p></button>
+    <button class="tile t-quick" id="t-quick"><h3>PARTIDO RÁPIDO</h3><div class="tvs"><img id="featured-home" alt=""><b>V</b><img id="featured-away" alt=""></div><p id="featured-names"></p></button>
+    <button class="tile t-modes" id="t-modes"><h3>MODOS DE JUEGO</h3><div class="tmodes"><span>▤ Liga</span><span>🏆 Copa</span><span>★ Campeones</span></div><p id="home-modes-sub">Liga · Copa · Copa de Campeones</p></button>
+    <button class="tile t-ev" id="h-events"><h3>EVENTOS</h3><div class="tbig"><b id="home-ev-coins"></b><small>monedas por ganar</small></div><p id="home-ev-sub"></p></button>
+    <button class="tile t-sq" id="t-squads"><h3>PLANTILLAS</h3><img class="tface" id="home-star" alt=""><div class="tstar"><b id="home-star-name"></b><small id="home-star-pos"></small></div><p>Los 96 clubes, con su once</p></button>
+    <button class="tile t-tr" id="t-train"><h3>ENTRENAMIENTO</h3><div class="tbig"><b>◎</b><small>6 ejercicios</small></div><p>Practica cada gesto</p></button>
+    <div class="tile t-shop"><h3>TIENDA</h3><button id="t-packs">▱ Sobres<small>Tu próxima estrella</small></button><button id="t-market">⇄ Mercado<small>Ficha a quien quieras</small></button></div>
   </main>
-  <footer class="homefooter"><span><i></i> JUEGA A TU MANERA</span><span>GOLAZO LIGA <b> / </b> MATCHDAY EDITION</span></footer>
 </div>
 
 <div id="trainm" class="screen menu2 hide">
@@ -113,6 +102,11 @@
     </div>
     <div class="lineup" id="lu1"></div>
   </div>
+</div>
+
+<div id="sqvm" class="screen menu2 hide">
+  <header class="topbar"><button class="back" id="sqv-back">‹</button><div class="logo sm" id="sqv-title">Plantillas</div><div></div></header>
+  <div class="card wide" id="sqvview"></div>
 </div>
 
 <div id="modesm" class="screen menu2 hide">

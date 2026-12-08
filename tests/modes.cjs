@@ -53,6 +53,16 @@ const PORT = 8777;
     await page.reload(); await page.waitForFunction(() => !!window.__game);
     const lay = await page.evaluate(() => JSON.parse(localStorage.getItem('gl_layout') || '{}')['b-shoot']);
     check('editor_de_botones', lay && lay.dx < -100 && lay.s > 1, lay);
+    // Alineación en el campo (Mi Equipo) y Plantillas: 11 cartas en el campo con cara; cambiar tocando dos cartas
+    await page.click('#mybtn'); await page.click('#mytabs [data-v="xi"]');
+    const xi0 = await page.evaluate(() => ({ n: document.querySelectorAll('.pitch .mc').length, subs: document.querySelectorAll('.subsgrid .mc').length, xi: JSON.parse(localStorage.getItem('gl_my')).xi.slice() }));
+    await page.click('.pitch .mc[data-slot="10"]'); await page.click('.subsgrid .mc >> nth=0');
+    const xi1 = await page.evaluate(() => JSON.parse(localStorage.getItem('gl_my')).xi[10]);
+    await page.click('#mybest'); const best = await page.evaluate(() => JSON.parse(localStorage.getItem('gl_my')).xi.length);
+    await page.click('#myclose'); await page.click('#t-squads'); await page.click('[data-sq]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#sqvview .pitch img.mface')].some(i => i.src.startsWith('data:')), null, { timeout: 20000 }).catch(() => {});
+    const sq = await page.evaluate(() => ({ n: document.querySelectorAll('#sqvview .pitch .mc').length, faces: [...document.querySelectorAll('#sqvview img.mface')].filter(i => i.src.startsWith('data:')).length }));
+    check('alineacion_y_plantillas', xi0.n === 11 && xi0.subs > 0 && xi1 !== xi0.xi[10] && best === 11 && sq.n === 11 && sq.faces > 0, { xi0: { n: xi0.n, subs: xi0.subs }, cambiado: xi1 !== xi0.xi[10], sq });
     check('sin_errores_js', errors.length === 0, { errors: errors.slice(0, 3) });
   } catch (e) { console.error(e); failed++; }
   finally { if (browser) await browser.close(); server.kill(); }
