@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Golazo">
 <title>Golazo Liga</title>
-<link rel="stylesheet" href="css/style.css?v=31">
-<link rel="stylesheet" href="css/premium.css?v=1">
+<link rel="stylesheet" href="css/style.css?v=32">
+<link rel="stylesheet" href="css/premium.css?v=2">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -30,7 +30,7 @@
     <button id="b-pass" class="b green"><span>PASE</span><i id="ppw"></i></button>
     <button id="b-shoot" class="b red"><span>TIRO</span><i id="pw"></i></button>
     <button id="b-sprint" class="b gray"><span>SPRINT</span><i id="sw"></i></button>
-    <em id="glbl" hidden></em>
+
   </div>
   <div id="restart-panel" class="hide"><div><b id="restart-label"></b><small id="restart-help"></small></div><span id="restart-receiver"></span><button id="restart-next" aria-label="Cambiar receptor">↻ Receptor</button></div>
   <div id="trainbar" class="hide"><div><b id="tr-name"></b><small id="tr-hint"></small></div><span id="tr-score"></span><button id="tr-again" aria-label="Repetir ejercicio (R)">↻ Repetir</button><button id="tr-list">Ejercicios</button></div>
@@ -44,18 +44,18 @@
   <header class="topbar homebar">
     <div class="brand"><span class="brandmark">G<span class="arrow-icon" aria-hidden="true"></span></span><div class="logo">GOLAZO <span>LIGA</span><small>THE BEAUTIFUL GAME</small></div></div>
     <nav class="homenav" aria-label="Menú principal"><span class="active">Jugar</span><button data-go="mym">Mi club</button></nav>
-    <div class="tbr"><div class="wallet-balance" aria-label="Monedas"><img src="assets/ui/coin.webp" alt="" width="26" height="26"><span id="mycoinsm"></span></div><button id="home-gems" class="wallet-balance gems" aria-label="Ver gemas y canjes"><img src="assets/ui/gem.webp" alt="" width="26" height="26"><span id="mygemsm"></span><i>+</i></button><button id="t-music" class="ico" aria-label="Mi música" title="Mi música">♫<i id="t-mus-sub" hidden></i></button><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div>
+    <div class="tbr"><div class="wallet-balance" aria-label="Monedas"><img src="assets/ui/coin.webp" alt="" width="26" height="26"><span id="mycoinsm"></span></div><button id="home-gems" class="wallet-balance gems" aria-label="Ver gemas y canjes"><img src="assets/ui/gem.webp" alt="" width="26" height="26"><span id="mygemsm"></span><i>+</i></button><button id="t-music" class="ico soundtrack-toggle" aria-label="Silenciar Rise to Glory" title="Rise to Glory">♫</button><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div>
   </header>
   <div id="pwatip" hidden><span>📲 Juega a pantalla completa: <b>Compartir</b> → <b>Añadir a pantalla de inicio</b></span><button id="pwatip-x" aria-label="Cerrar">✕</button></div>
   <main class="homebody tiles" aria-label="Menú principal">
-    <button class="tile t-my span2" id="mybtn"><h3>MI EQUIPO</h3><div class="tmy"><img id="home-mycrest" alt=""><div><b id="home-myname"></b><span id="home-mystars"></span><small id="t-my-sub"></small></div>
+    <button class="tile t-my span2" id="mybtn"><img class="tile-art" src="assets/menu/tunnel.webp" alt="" decoding="async"><h3>MI EQUIPO</h3><div class="tmy"><img id="home-mycrest" alt=""><div><b id="home-myname"></b><span id="home-mystars"></span><small id="t-my-sub"></small></div>
       <ul id="home-myinfo"></ul></div><p>Construye tu once y súbelo de división</p></button>
-    <button class="tile t-quick" id="t-quick"><h3>PARTIDO RÁPIDO</h3><div class="tvs"><img id="featured-home" alt=""><b>V</b><img id="featured-away" alt=""></div><p id="featured-names"></p></button>
-    <button class="tile t-modes" id="t-modes"><h3>MODOS DE JUEGO</h3><div class="tmodes"><span>▤ Liga</span><span>🏆 Copa</span><span>★ Campeones</span></div><p id="home-modes-sub">Liga · Copa · Copa de Campeones</p></button>
-    <button class="tile t-ev" id="h-events"><h3>EVENTOS</h3><div class="tbig"><b id="home-ev-coins"></b><small>monedas por ganar</small></div><p id="home-ev-sub"></p></button>
-    <button class="tile t-sq" id="t-squads"><h3>PLANTILLAS</h3><img class="tface" id="home-star" alt=""><div class="tstar"><b id="home-star-name"></b><small id="home-star-pos"></small></div><p>Los 96 clubes, con su once</p></button>
-    <button class="tile t-tr" id="t-train"><h3>ENTRENAMIENTO</h3><div class="tbig"><b>◎</b><small>6 ejercicios</small></div><p>Tutorial y ejercicios</p></button>
-    <div class="tile t-shop"><h3>TIENDA</h3><button id="t-packs">▱ Sobres<small>Tu próxima estrella</small></button><button id="t-market">⇄ Mercado<small>Ficha a quien quieras</small></button></div>
+    <button class="tile t-quick" id="t-quick"><img class="tile-art" src="assets/menu/match.webp" alt="" decoding="async"><h3>PARTIDO RÁPIDO</h3><div class="tvs"><img id="featured-home" alt=""><b>V</b><img id="featured-away" alt=""></div><p id="featured-names"></p></button>
+    <button class="tile t-modes" id="t-modes"><img class="tile-art" src="assets/menu/trophy.webp" alt="" decoding="async"><h3>MODOS DE JUEGO</h3><div class="tmodes"><span>▤ Liga</span><span>🏆 Copa</span><span>★ Campeones</span></div><p id="home-modes-sub">Liga · Copa · Copa de Campeones</p></button>
+    <button class="tile t-ev" id="h-events"><img class="tile-art" src="assets/menu/trophy.webp" alt="" decoding="async"><h3>EVENTOS</h3><div class="tbig"><b id="home-ev-coins"></b><small>monedas por ganar</small></div><p id="home-ev-sub"></p></button>
+    <button class="tile t-sq" id="t-squads"><img class="tile-art" src="assets/menu/tunnel.webp" alt="" decoding="async"><h3>PLANTILLAS</h3><img class="tface" id="home-star" alt=""><div class="tstar"><b id="home-star-name"></b><small id="home-star-pos"></small></div><p>Los 96 clubes, con su once</p></button>
+    <button class="tile t-tr" id="t-train"><img class="tile-art" src="assets/menu/training.webp" alt="" decoding="async"><h3>ENTRENAMIENTO</h3><div class="tbig"><b>◎</b><small>6 ejercicios</small></div><p>Tutorial y ejercicios</p></button>
+    <div class="tile t-shop"><img class="tile-art" src="assets/menu/trophy.webp" alt="" decoding="async"><h3>TIENDA</h3><button id="t-packs">▱ Sobres<small>Tu próxima estrella</small></button><button id="t-market">⇄ Mercado<small>Ficha a quien quieras</small></button></div>
   </main>
   <div class="account-strip"><div><span class="account-dot" aria-hidden="true"></span><small id="account-status" aria-live="polite">Guardado en este dispositivo</small></div><button id="account-open">Guardar con Google</button></div>
 
@@ -158,7 +158,9 @@
   <div class="card">
     <div class="setrow"><span>Efectos y público</span><button id="o-snd" class="tog"></button></div>
     <div class="setrow"><span>Comentarista</span><button id="o-voice" class="tog"></button></div>
+    <div class="soundtrack-credit"><small>BANDA SONORA ORIGINAL</small><b>Rise to Glory</b></div>
     <div class="setrow"><span>Música en los menús</span><button id="o-mus" class="tog"></button></div>
+    <div class="setrow music-volume"><label for="o-musvol">Volumen <output id="o-mus-volume">45%</output></label><input id="o-musvol" type="range" min="0" max="100" value="45" aria-label="Volumen de Rise to Glory"></div>
     <div class="setrow"><span>Música durante el partido</span><button id="o-musm" class="tog"></button></div>
     <div class="setrow"><span>Posición y tamaño de los botones</span><button id="o-lay" class="tog on">Editar</button></div>
     <div class="setrow"><span>Calidad gráfica</span><button id="o-q" class="tog on"></button></div>
@@ -174,17 +176,8 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
   </div>
 </div>
 
-<div id="musm" class="screen menu2 hide">
-  <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Mi música</div><label class="mini addmus">+ Añadir canciones<input type="file" id="musfile" accept="audio/*,.mp3,.m4a" multiple hidden></label></header>
-  <div class="card wide">
-    <p class="help">Elige canciones de tu iPhone (app Archivos). Se guardan sólo en este móvil y suenan en los menús con su título y artista.
-    Si el título y el artista salen al revés, toca ⇄.</p>
-    <div class="tblwrap"><table id="mustable"></table></div>
-    <div class="musctl"><button id="mus-next" class="mini">⏭ Siguiente</button></div>
-  </div>
-</div>
-
 <div id="np"><span>♪</span><div><b></b><i></i></div></div>
+<aside id="gesture-guide" aria-label="Guía de gestos del botón" hidden></aside>
 <div id="tut" class="hide"><small id="tut-n"></small><b id="tut-t"></b><p id="tut-d"></p><button id="tut-skip" aria-label="Salir del tutorial">Salir</button></div>
 <div id="htm" class="hide"><div class="htcard"><h3 id="httitle">DESCANSO</h3><p id="htscore"></p><table id="htstats"></table><div class="htbtns"><button id="ht-subs" class="cta ghost">⇄ Cambios</button><button id="ht-go" class="cta">Continuar ▶</button></div></div></div>
 <div id="intro" class="hide"><div class="introbar"><img id="in0" alt=""><div><small id="inleague"></small><b id="invs"></b><i>Toca para empezar</i></div><img id="in1" alt=""></div></div>
@@ -252,6 +245,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=31"></script>
+<script type="module" src="js/main.js?v=32"></script>
 </body>
 </html>
