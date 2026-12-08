@@ -1,5 +1,7 @@
 // Mi Equipo: plantilla propia con monedas, sobres, mercado y once titular (se guarda en este móvil).
-import { CLUBS, POS, ALL_IDS, card, crestURL, renamePlayer } from './data.js';
+import { CLUBS, POS, ALL_IDS, card, crestURL, renamePlayer, setLook } from './data.js';
+import { fillFaces, faceKey } from './portrait.js';
+import { SKIN_TONES, HAIR_COLORS, HAIR_NAMES, BEARD_NAMES } from './models.js';
 
 const KEY = 'gl_my';
 const BENCH_POS = ['POR', 'DFC', 'LD', 'MC', 'MI', 'DC', 'DC'];
@@ -124,13 +126,24 @@ export const My = {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function cardHTML(p, extra = '') {
-  const stats = p.pos === 'POR' ? [['POR', p.gk], ['REF', p.def], ['VEL', p.pac]] : [['VEL', p.pac], ['TIR', p.sho], ['PAS', p.pas], ['REG', p.dri], ['DEF', p.def], ['FIS', p.sta]];
-  return `<div class="pc ${tier(p.ovr)}"><div class="pt"><b>${p.ovr}</b><small>${p.pos}</small></div>
-    <img src="${crestURL(CLUBS[p.club], 32)}" alt=""><div class="pn">${esc(p.name)}</div>
-    <div class="ps">${stats.map(([k, v]) => `<span>${v} <i>${k}</i></span>`).join('')}</div>${extra}</div>`;
+  const stats = p.pos === 'POR' ? [['POR', p.gk], ['REF', p.def], ['VEL', p.pac], ['PAS', p.pas]] : [['VEL', p.pac], ['TIR', p.sho], ['PAS', p.pas], ['REG', p.dri], ['DEF', p.def], ['FIS', p.sta]];
+  return `<div class="pc ${tier(p.ovr)}"><div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(CLUBS[p.club], 32)}" alt=""></div>
+    <img class="face" data-face="${faceKey(p)}" alt="">
+    <div class="pn">${esc(p.name)}</div>
+    <div class="ps">${stats.map(([k, v]) => `<span><b>${v}</b> ${k}</span>`).join('')}</div>${extra}</div>`;
 }
+const byKey = k => card(+k.split(':')[0]);
+export const faces = root => fillFaces(root, byKey);
 
-let view = 'club', selSlot = null, onPlay = null, onChange = null;
+let view = 'club', selSlot = null, onPlay = null, onChange = null, lookOpen = null;
+// Aspecto del jugador (piel, pelo, color, barba): lo eliges tú; no se copia el de ninguna persona real
+const hx = n => '#' + n.toString(16).padStart(6, '0');
+const HAIRC = ['Negro', 'Castaño oscuro', 'Castaño', 'Rubio oscuro', 'Rubio', 'Pelirrojo', 'Canoso'];
+function lookRow(p) {
+  const sel = (k, names, v, sw) => `<label>${k === 'skin' ? 'Piel' : k === 'hair' ? 'Pelo' : k === 'hairCol' ? 'Color' : 'Barba'}<select data-lk="${k}" data-id="${p.id}">${names.map((n, i) => `<option value="${i}" ${i === v ? 'selected' : ''}>${n}</option>`).join('')}</select>${sw ? `<span class="sw" style="background:${sw}"></span>` : ''}</label>`;
+  return `<tr class="lookrow"><td colspan="5"><div class="lookbox"><img class="face" data-face="${faceKey(p)}" alt="">
+    <div>${sel('skin', SKIN_TONES.map((_, i) => 'Tono ' + (i + 1)), p.skin, hx(SKIN_TONES[p.skin]))}${sel('hair', HAIR_NAMES, p.hair)}${sel('hairCol', HAIRC, p.hairCol, hx(HAIR_COLORS[p.hairCol]))}${sel('beard', BEARD_NAMES, p.beard)}</div></div></td></tr>`;
+}
 export function openMy(play, change, tab) {
   onPlay = play; onChange = change; if (tab) view = tab;
   $('mym').classList.remove('hide'); render();
@@ -160,8 +173,8 @@ function render() {
       const p = card(id), wrongGK = slot != null && (POS[slot] === 'POR') !== (p.pos === 'POR');
       return `<tr class="${slot === selSlot && slot != null ? 'sel' : ''}${wrongGK ? ' warn' : ''}" data-id="${id}" ${slot != null ? `data-slot="${slot}"` : ''}>
         <td>${label}</td><td class="l"><span class="nm">${esc(p.name)}</span> <small>${p.pos} · ${CLUBS[p.club].short}</small></td><td><b class="o ${tier(p.ovr)}">${p.ovr}</b></td>
-        <td><button class="mini ed" data-ed="${id}" aria-label="Cambiar nombre">✎</button></td>
-        <td>${slot == null ? `<button class="mini sell" data-sell="${id}">Vender ${My.sellValue(id)}</button>` : ''}</td></tr>`;
+        <td><button class="mini ed" data-ed="${id}" aria-label="Cambiar nombre">✎</button> <button class="mini lk" data-look="${id}" aria-label="Aspecto">👤</button></td>
+        <td>${slot == null ? `<button class="mini sell" data-sell="${id}">Vender ${My.sellValue(id)}</button>` : ''}</td></tr>${lookOpen === id ? lookRow(p) : ''}`;
     };
     v.innerHTML = `<p class="help">${selSlot == null ? 'Toca un puesto del once y luego el jugador que quieras poner.' : 'Ahora toca el jugador para el puesto <b>' + POS[selSlot] + '</b>.'}</p>
       <div class="tblwrap"><table class="xi">${xi.map((id, i) => row(id, POS[i], i)).join('')}
@@ -175,13 +188,19 @@ function render() {
     v.innerHTML = `<div class="grid">${m.map(id => { const p = card(id), pr = price(p.ovr); return cardHTML(p, `<button class="mini buy" data-buy="${id}" ${s.coins < pr ? 'disabled' : ''}>${pr.toLocaleString('es-ES')} 🪙</button>`); }).join('')}</div>
       <p class="help">El mercado cambia después de cada partido.</p>`;
   }
+  faces(v);
 }
+// Sobre: se abre, las cartas salen de una en una (la mejor, la última y más grande, con destello según su nivel)
 function openPackAnim(id) {
   const out = My.openPack(id); if (!out) return;
-  const o = $('packo'), box = $('packcards');
-  box.innerHTML = out.map(({ p, dup }, i) => `<div class="flip" style="--d:${0.5 + i * 0.7}s">${cardHTML(p, dup ? `<div class="dup">Repetido +${dup} 🪙</div>` : '<div class="new">¡NUEVO!</div>')}</div>`).join('');
+  out.sort((a, b) => a.p.ovr - b.p.ovr);
+  const o = $('packo'), box = $('packcards'), n = out.length, best = out[n - 1].p;
+  box.innerHTML = out.map(({ p, dup }, i) => `<div class="flip${i === n - 1 ? ' top' : ''}" data-t="${tier(p.ovr)}" style="--d:${1.1 + i * 0.55 + (i === n - 1 ? 0.6 : 0)}s">${cardHTML(p, dup ? `<div class="dup">Repetido +${dup} 🪙</div>` : '<div class="new">¡NUEVO!</div>')}</div>`).join('');
   o.className = 'screen ' + PACKS.find(p => p.id === id).cls;
-  o.classList.remove('hide');
+  $('packbag').className = 'bag ' + PACKS.find(p => p.id === id).cls; $('packbag').textContent = PACKS.find(p => p.id === id).name;
+  $('packbest').textContent = best.ovr >= 80 ? '¡' + best.name + ' · ' + best.ovr + '!' : '';
+  o.classList.remove('hide'); o.classList.remove('go'); void o.offsetWidth; o.classList.add('go');
+  o.style.setProperty('--n', n); faces(box);
   render(); onChange && onChange();
 }
 
@@ -191,6 +210,11 @@ function bind() {
   $('myname').addEventListener('change', e => { My.set('name', e.target.value.trim().slice(0, 20) || 'Mi Equipo'); head(); });
   $('myshort').addEventListener('change', e => { My.set('short', (e.target.value.trim().toUpperCase().slice(0, 3) || 'MIE')); head(); });
   $('packclose').onclick = () => $('packo').classList.add('hide');
+  $('myview').addEventListener('change', e => {
+    const t = e.target; if (!t.dataset.lk) return;
+    const p = card(+t.dataset.id), look = { skin: p.skin, hair: p.hair, hairCol: p.hairCol, beard: p.beard, [t.dataset.lk]: +t.value };
+    setLook(p.id, look); render(); onChange && onChange();
+  });
   $('myview').addEventListener('click', e => {
     const t = e.target.closest('button') || e.target, s = load();
     if (t.id === 'myplay') { $('mym').classList.add('hide'); onPlay && onPlay(); return; }
@@ -201,6 +225,7 @@ function bind() {
     if (t.dataset.buy) { if (My.buy(+t.dataset.buy)) render(); return; }
     if (t.dataset.sell) { if (!My.sell(+t.dataset.sell)) alert('No puedes vender a un titular ni bajar de 14 jugadores.'); render(); return; }
     if (t.dataset.ed) { editName(t.closest('tr').querySelector('.nm'), +t.dataset.ed, render); return; }
+    if (t.dataset.look) { lookOpen = lookOpen === +t.dataset.look ? null : +t.dataset.look; render(); return; }
     const tr = t.closest('tr[data-id]');
     if (tr && view === 'xi') {
       const slot = tr.dataset.slot != null ? +tr.dataset.slot : null, id = +tr.dataset.id;

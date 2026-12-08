@@ -291,6 +291,20 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.9, 24).rotateX(-Math.P
 ring.position.y = 0.03; scene.add(ring);
 const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 3).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffd23c }));
 scene.add(arrow);
+// Quién lleva el balón: aro bajo el poseedor (azul tu equipo, rojo el rival); si es el tuyo, el amarillo se rellena
+const ownerRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.82, 28).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0x4fb4ff, transparent: true, opacity: 0.85, depthWrite: false }));
+ownerRing.position.y = 0.035; ownerRing.visible = false; scene.add(ownerRing);
+const ctrlFill = new THREE.Mesh(new THREE.CircleGeometry(0.7, 24).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.28, depthWrite: false }));
+ctrlFill.position.y = 0.028; ctrlFill.visible = false; scene.add(ctrlFill);
+// Apuntado del tiro: mientras se carga TIRO, una franja en la portería dice adónde irá y cuánto puede desviarse
+const aimBand = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+const aimDot = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+const aimLine = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)),
+  new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.7, gapSize: 0.45, transparent: true, opacity: 0.8, depthTest: false }));
+aimBand.renderOrder = aimDot.renderOrder = aimLine.renderOrder = 10;
+aimBand.visible = aimDot.visible = aimLine.visible = false; scene.add(aimBand, aimDot, aimLine);
 
 const restartPath=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array(21*3),3)),new THREE.LineDashedMaterial({color:0xd5ff5f,dashSize:0.6,gapSize:0.4,transparent:true,opacity:0.85,depthTest:false}));
 const receiverRing=new THREE.Mesh(new THREE.RingGeometry(0.65,0.78,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xd5ff5f,side:THREE.DoubleSide,transparent:true,opacity:0.7}));
@@ -422,11 +436,17 @@ function tackleMove(p, dt) {
 // sin dirección = bicicleta (amago), a un lado = croqueta, hacia atrás = cola de vaca (giro), hacia delante = autopase
 const SKILL_NAME = { step: 'BICICLETA', croq: 'CROQUETA', drag: 'COLA DE VACA', knock: 'AUTOPASE' };
 // ¿Le sale el regate? (sin azar: calidad, distancia e inercia del rival — un rival lanzado se come el amago)
-function skillWins(p, o, od) {
-  const oppDef = o && o.role !== 'GK' ? st(o, 'def') : 55;
-  const rush = o ? Math.max(0, -((o.vx * (o.x - p.x) + o.vz * (o.z - p.z)) / (od || 1))) : 0;
-  return (st(p, 'dri') - oppDef) / 40 + Math.min(od, 4) / 5 + Math.min(rush, 6) * 0.06 - (p.sta < 0.3 ? 0.3 : 0) - 0.35 > 0;
+// Como en el fútbol real: el amago gana al defensor que se lanza (viene hacia ti con inercia), no al que espera de cara
+// a la distancia justa. Pegado (< 1,2 m) no hay sitio; lejos (> 4,5 m) el defensor no se ha comprometido y no compra nada.
+function skillQuality(p, o, od) {
+  if (!o) return 0.5;
+  const oppDef = o.role !== 'GK' ? st(o, 'def') : 55;
+  const rush = Math.max(0, -((o.vx * (o.x - p.x) + o.vz * (o.z - p.z)) / (od || 1)));
+  const dist = od < 1.2 ? -0.4 : od < 3.2 ? 0.25 : od < 4.5 ? 0 : -0.5;
+  const patient = rush < 1.5 ? -0.25 : 0;                               // defensor parado de cara (contener): difícil
+  return (st(p, 'dri') - oppDef) / 30 + dist + Math.min(rush, 6) * 0.08 + patient - (p.sta < 0.3 ? 0.3 : 0) + (o.balanceT > 0 ? 0.3 : 0) - 0.45;   // ya desequilibrado: fácil
 }
+function skillWins(p, o, od) { return skillQuality(p, o, od) > 0; }
 function startSkill(p) {
   if (p.skillT > 0 || p.skillCd > 0 || ball.owner !== p || p.holdBall || p.holdThrow) return;
   const dri = st(p, 'dri'), fx = Math.cos(p.face), fz = Math.sin(p.face), [o, od] = nearestOpp(p);
@@ -462,16 +482,16 @@ function startSkill(p) {
     p.immune = 0; kickoffLock = -1;
   }
   if (ok) {
-    p.immune = Math.max(p.immune, type === 'knock' ? 0 : 0.55);
-    if (o && od < 3 && o.role !== 'GK') {                               // el rival se come el amago: se va al lado contrario
-      // a la IA se la congela un instante; al jugador humano no: su inercia se va al lado equivocado y
-      // conserva el control (tiene que frenar y girar él)
-      if (o === ctrl) { o.vx = -px * 4.5 + o.vx * 0.3; o.vz = -pz * 4.5 + o.vz * 0.3; o.balanceT = 0.35; }
-      else { o.stun = Math.max(o.stun, (type === 'step' ? 0.45 : 0.3) + (dri - 70) * 0.008); o.vx = -px * 2.5; o.vz = -pz * 2.5; }
+    p.immune = Math.max(p.immune, type === 'knock' ? 0 : 0.25);
+    if (o && od < 3.5 && o.role !== 'GK') {                             // el rival se come el amago: su inercia se va al lado contrario
+      // nadie se cae (antes la IA quedaba "derribada" 0,3-0,6 s con cada amago): pierde el equilibrio un momento y
+      // tiene que frenar y girar; cuanto mejor el regate frente a su defensa, más tarda en rehacerse
+      const k = clamp(0.25 + skillQuality(p, o, od) * 0.25, 0.2, 0.45);
+      o.vx = -px * 3.5 + o.vx * 0.3; o.vz = -pz * 3.5 + o.vz * 0.3; o.balanceT = Math.max(o.balanceT || 0, k);
     }
     if (dri >= 80 || Math.random() < 0.45) { Sound.say('skill', 1); if (p.team === 0) flash(SKILL_NAME[type], 600); }
     if (Sound.ooh && dri >= 85 && Math.random() < 0.35) Sound.ooh();
-  } else { p.immune = 0; if (type !== 'knock') { p.skillV.x *= 0.5; p.skillV.z *= 0.5; } }
+  } else { p.immune = 0; p.balanceT = Math.max(p.balanceT || 0, 0.25); if (type !== 'knock') { p.skillV.x *= 0.5; p.skillV.z *= 0.5; } }   // amago leído: el que regatea queda a contrapié
 }
 function inputDir(p) {
   // stick leído en el momento del botón: si se movía en el mismo fotograma que el botón, antes se usaba la dirección
@@ -713,15 +733,29 @@ function doThrough(p, dir, forced = null) {
   prepareReceiver(best,travelTime(dist,v));
   Sound.say('through', 1);
 }
+// Adónde va el tiro (sin el azar) y cuánto puede desviarse: lo usa el tiro y la marca de apuntado en la portería.
+// Con el stick suelto: lejos, al centro con duda (±2 m); cerca (< 16 m), al palo contrario al portero (definición).
+function shotAim(p, aimZ) {
+  const d = dirOf(p.team), gx = d * (HL + 0.5), dist = Math.hypot(gx - p.x, p.z);
+  const acc = p.team === 0 ? 0.62 + st(p, 'sho') / 260 : diff.cpuShot * (0.75 + st(p, 'sho') / 400);
+  const toGoal = Math.atan2(-p.z, gx - p.x), balance = Math.abs(Math.atan2(Math.sin(toGoal - p.face), Math.cos(toGoal - p.face)));
+  const pressure = clamp((3 - nearestOpp(p)[1]) / 3, 0, 1);
+  let spread = (0.35 + dist / 22) * (1.3 - acc) * 2 + balance * 0.32 + pressure * 0.45 + (1 - p.sta) * 0.45, z = aimZ * 3.0;
+  if (Math.abs(aimZ) < 0.2) {
+    const gk = teams[1 - p.team].find(q => q.role === 'GK');
+    if (dist < 16 && gk) z = (gk.z > p.z * 0.3 ? -1 : 1) * 2.3;
+    else spread += 2;
+  }
+  return { z: clamp(z, -5, 5), spread, gx };
+}
 function doShot(p, power, aimZ) {
   const d = dirOf(p.team), gx = d * (HL + 0.5);
   const dist = Math.hypot(gx - p.x, p.z);
   const acc = p.team === 0 ? 0.62 + st(p, 'sho') / 260 : diff.cpuShot * (0.75 + st(p, 'sho') / 400);
   power = clamp(power,0.12,1);
   const toGoal = Math.atan2(-p.z,gx-p.x), balance = Math.abs(Math.atan2(Math.sin(toGoal-p.face),Math.cos(toGoal-p.face)));
-  const pressure = clamp((3-nearestOpp(p)[1])/3,0,1);
-  const spread = (0.35 + dist / 22) * (1.3 - acc) * 2 + balance * 0.32 + pressure * 0.45 + (1-p.sta)*0.45;
-  const tz = clamp(aimZ * 3.0 + rnd(-spread, spread) + (Math.abs(aimZ) < 0.2 ? rnd(-2, 2) : 0), -5, 5);
+  const aim = shotAim(p, aimZ), spread = aim.spread;
+  const tz = clamp(aim.z + rnd(-spread, spread), -5, 5);
   const dx = gx - ball.x, dz = tz - ball.z, m = Math.hypot(dx, dz) || 1;
   const v = 17 + power * 17 + (st(p, 'sho') - 70) * 0.08, T = m / (v * 0.96);
   const h = 0.45 + power * 1.45 + (power > 0.95 ? 0.7 : 0) + rnd(-0.2, 0.25) * (p.team === 0 ? 1 : 2 - acc);
@@ -1067,7 +1101,16 @@ function steer(p, tx, tz, speed, dt) {
 }
 // Movimiento con inercia: el jugador no cambia de dirección al instante. Gira menos cuanto más rápido va
 // (y con balón), frena en los giros bruscos y acelera según su velocidad (pac) y agilidad (dri).
+let ballTick = 0;
 function accel(p, vx, vz, dt) {
+  // con balón: si quiere ir hacia donde no está el balón (> 70º), primero frena y gira sobre él
+  if (ball.owner === p && p.ballDir != null && p._bdTick === ballTick) {
+    const t = Math.hypot(vx, vz);
+    if (t > 1) {
+      const da = Math.abs(Math.atan2(Math.sin(Math.atan2(vz, vx) - p.ballDir), Math.cos(Math.atan2(vz, vx) - p.ballDir)));
+      if (da > 1.2) { const cap = clamp(2.2 + st(p, 'dri') / 60 - (da - 1.2) * 0.8, 1.4, t) / t; vx *= cap; vz *= cap; }
+    }
+  }
   moveVelocity(p, vx, vz, p.balanceT > 0 ? dt * 0.4 : dt, ball.owner === p);   // desequilibrado: reacciona con menos fuerza
 }
 // All facing, gait and action timers belong to simulation, including headless matches.
@@ -1348,7 +1391,7 @@ function takeBall(p, how = 'foot') {
   ball.offside = null; ball.shot = false; ball.flightFrom = null;
   ball.owner = p; ball.target = null; ball.last = p.team; ball.vx = ball.vy = ball.vz = 0;
   p.lastFrom = prevLast === p.team && ball.lastP !== p ? ball.lastP : null;
-  p.gotAt = simT;
+  p.gotAt = simT; p._bdTick = -9;      // dirección del balón: se recalcula al recibir
   p.controlT = p.role === 'GK' ? 0 : clamp(0.12 + incoming / 110 - st(p,'dri')/900,0.08,0.34);
   p.controlKind=aerial?'chest':'foot';
   if(aerial&&p.role!=='GK')p.controlT=Math.max(0.26,p.controlT);
@@ -1837,13 +1880,24 @@ function ballPhysics(dt) {
     ball.x = o.x + Math.cos(o.face) * lead; ball.z = o.z + Math.sin(o.face) * lead; ball.y = y; ball.vx = ball.vz = ball.vy = 0;
   } else if (o) {
     const speed = Math.hypot(o.vx,o.vz), control = st(o,'dri')/100;
+    // dirección en la que lleva el balón: gira hacia donde corre a un ritmo limitado (no se teletransporta delante al
+    // cambiar de sentido; en un giro brusco el balón queda detrás y hay que volver a por él). Más rápido con buen
+    // regate y parado; esprintando cuesta más.
+    ballTick++;
+    if (o._bdTick !== ballTick - 1) o.ballDir = Math.hypot(ball.x - o.x, ball.z - o.z) > 0.2 ? Math.atan2(ball.z - o.z, ball.x - o.x) : o.face;
+    o._bdTick = ballTick;
+    {
+      const want = speed > 0.5 ? Math.atan2(o.vz, o.vx) : o.face, da = Math.atan2(Math.sin(want - o.ballDir), Math.cos(want - o.ballDir));
+      const rate = (3.2 + st(o, 'dri') / 22) * (speed > 7 ? 0.55 : speed > 4.5 ? 0.8 : 1);
+      o.ballDir += clamp(da, -rate * dt, rate * dt);
+    }
     const dx = ball.x-o.x, dz=ball.z-o.z, distance = Math.hypot(dx,dz);
     if (distance > 2.7 && o.controlT <= 0 && state === 'play') {
       ball.owner = null; ball.noPick=o; ball.noPickT=0.15; ball.target=null;
     } else {
       if ((o.touchT || 0) <= 0 && ball.y<R+0.25 && state === 'play') {
         const sprinting = speed > 7, tight = 1.25 - control * 0.45, lead = o.shield > 0 ? 0.55 : speed < 0.4 ? 0.46 : 0.5 + speed*(sprinting ? 0.085 : 0.042) * tight;
-        const angle = o.shield > 0 || speed <= 0.5 ? o.face : Math.atan2(o.vz,o.vx);   // protegiendo: el balón al otro lado del cuerpo
+        const angle = o.shield > 0 ? o.face : o.ballDir;   // protegiendo: el balón al otro lado del cuerpo
         const tx=o.x+Math.cos(angle)*lead, tz=o.z+Math.sin(angle)*lead;
         const interval = speed < 0.4 || o.shield > 0 ? 0.12 : sprinting ? 0.3 : 0.2;
         ball.vx=o.vx+(tx-ball.x)* (speed < 0.4 ? 9 : 5.5+control*2);
@@ -2161,6 +2215,20 @@ function render(dt) {
     placeTag();
     arrow.position.set(ctrl.x, 2.35 + Math.sin(performance.now() / 160) * 0.08, ctrl.z);
   }
+  { const o = ball.owner, live = !!o && (state === 'play' || state === 'freeze');
+    ctrlFill.visible = live && o === ctrl; if (ctrlFill.visible) ctrlFill.position.set(o.x, 0.028, o.z);
+    ownerRing.visible = live && o !== ctrl;
+    if (ownerRing.visible) { ownerRing.position.set(o.x, 0.035, o.z); ownerRing.material.color.setHex(o.team === 0 ? 0x4fb4ff : 0xff4b3e); } }
+  { const on = shootHeld && ctrl && ball.owner === ctrl && state === 'play' && setPiece !== 'throw';
+    aimBand.visible = aimDot.visible = aimLine.visible = !!on;
+    if (on) {
+      const a = shotAim(ctrl, input.z), w = clamp(a.spread * 2, 0.4, GOAL_W * 2 + 2), h = shootPow > 0.95 ? GOAL_H + 1 : GOAL_H;
+      const cz = clamp(a.z, -GOAL_W - 1, GOAL_W + 1), x = a.gx - Math.sign(a.gx) * 0.15;
+      aimBand.scale.set(w, h, 1); aimBand.position.set(x, h / 2, cz); aimBand.rotation.y = Math.PI / 2;
+      aimBand.material.color.setHex(shootPow > 0.95 ? 0xff4b4b : shootPow > 0.7 ? 0xffd23c : 0x7dff8a);
+      aimDot.position.set(x - Math.sign(a.gx) * 0.02, 0.4 + shootPow * 1.6, cz); aimDot.rotation.y = Math.PI / 2;
+      const pa = aimLine.geometry.attributes.position; pa.setXYZ(0, ball.x, 0.06, ball.z); pa.setXYZ(1, x, 0.06, cz); pa.needsUpdate = true; aimLine.computeLineDistances();
+    } }
   // cámara: el encuadre lo calcula camera.js; aquí sólo se suaviza
   const fr = cameraFrame({ state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow });
   let want = new THREE.Vector3(...fr.pos), look = new THREE.Vector3(...fr.look);
@@ -2659,7 +2727,7 @@ window.__game = { step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*6
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible }; }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },

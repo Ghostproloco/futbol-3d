@@ -39,7 +39,10 @@ const path = require('node:path');
     })),true,'all mobile menu actions fit on screen');
     await page.click('#mybtn'); await page.click('#mytabs [data-v="packs"]');
     const coins=await page.evaluate(()=>__game.My.coins);
-    await page.click('[data-pack="basic"]'); await page.click('#packclose');
+    await page.click('[data-pack="basic"]');
+    // las cartas del sobre llevan el retrato del modelo del jugador (se generan en unos fotogramas)
+    await page.waitForFunction(()=>[...document.querySelectorAll('#packcards img.face')].every(i=>i.src.startsWith('data:image')),null,{timeout:15000});
+    await page.click('#packclose');
     assert.ok(await page.evaluate(()=>__game.My.coins) >= coins-500);
     await page.click('#myclose');
     await match('possession','tactical');
