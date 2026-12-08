@@ -5,16 +5,29 @@
 const $ = id => document.getElementById(id);
 export const input = { x: 0, z: 0, sprint: false, press: false };
 const keys = {};
-// modificador de teclado al soltar: Q = arriba (vaselina / bombeado), F = abajo (raso / raso fuerte), E = lado (rosca)
-const keyStyle = () => keys.KeyQ ? 'up' : keys.KeyF ? 'down' : keys.KeyE ? 'side' : null;
+// modificador de teclado al soltar: Q = arriba, F = abajo, E = lado, R = diagonal arriba, V = diagonal abajo
+const keyStyle = () => keys.KeyQ ? 'up' : keys.KeyF ? 'down' : keys.KeyE ? 'side' : keys.KeyR ? 'dup' : keys.KeyV ? 'ddown' : null;
 // gesto al soltar un botón: deslizar el dedo fuera del punto donde se pulsó (> 26 px)
-const GESTURE = { 'b-shoot': { up: 'VASELINA', down: 'RASO', side: 'ROSCA' }, 'b-pass': { up: 'BOMBEADO', down: 'RASO FUERTE' }, 'b-long': { up: 'HUECO POR ARRIBA' } };
+// 8 direcciones agrupadas en 5: up, down, side (izq./der.), dup (diagonal arriba), ddown (diagonal abajo)
+export const GESTURE = {
+  'b-shoot': { up: 'VASELINA', down: 'RASO', side: 'ROSCA', dup: 'TRALLAZO', ddown: 'TRIVELA' },
+  'b-pass': { up: 'BOMBEADO', down: 'RASO FUERTE', side: 'PARED', dup: 'CAMBIO DE JUEGO', ddown: 'TACÓN' },
+  'b-long': { up: 'HUECO POR ARRIBA', down: 'HUECO RASO FUERTE' },
+  'b-sprint': { up: 'SOMBRERO', down: 'AMAGO DE TIRO', side: 'RULETA', dup: 'ELÁSTICA', ddown: 'CAÑO' },
+};
 function showGesture(el, g) {
   const lb = $('glbl'), txt = g && GESTURE[el.id] && GESTURE[el.id][g];
   if (!lb) return; lb.hidden = !txt; if (!txt) return;
   lb.textContent = txt; lb.style.left = (el.offsetLeft + el.offsetWidth / 2) + 'px'; lb.style.top = (el.offsetTop - 6) + 'px';
 }
-const swipeStyle = (sx, sy, e) => { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) < 26) return null; return Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 'up' : 'down') : 'side'; };
+// sector de 45º del gesto: arriba / abajo / lado / diagonal arriba / diagonal abajo (+ dirección en pantalla = mundo)
+const swipeStyle = (sx, sy, e) => {
+  const dx = e.clientX - sx, dy = e.clientY - sy, m = Math.hypot(dx, dy); if (m < 26) return null;
+  const a = Math.atan2(-dy, Math.abs(dx)) * 180 / Math.PI;   // -90 (abajo) .. 90 (arriba)
+  const g = a > 67.5 ? 'up' : a > 22.5 ? 'dup' : a > -22.5 ? 'side' : a > -67.5 ? 'ddown' : 'down';
+  lastGesture = { g, x: dx / m, z: dy / m }; return g;
+};
+export let lastGesture = null;
 const joy = { id: null, x: 0, y: 0 };
 let sprintAt = 0, knob, jbase;
 
@@ -34,7 +47,7 @@ export function setupControls(cb) {
     keys[e.code] = false;
     if (e.code === 'KeyK') cb.action('shootUp', false, keyStyle());
     if (e.code === 'KeyJ') cb.action('passUp', false, keyStyle());
-    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && performance.now() - sprintAt < 200) cb.action('skill');
+    if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && performance.now() - sprintAt < 200) { const ks = keyStyle(); cb.action('skill', true, ks ? { move: ks, x: 0, z: 0 } : null); }
     if (e.code === 'KeyL') cb.action('long', false, keyStyle());
     if (e.code === 'KeyI') cb.action('cross', false);
   });
@@ -73,7 +86,8 @@ export function setupControls(cb) {
     if (m > 45 && dt < 450) cb.action('skill', true, { x: dx / m, z: dy / m });
   });
   // SPRINT: mantener = correr; toque corto con balón = regate
-  bindBtn('b-sprint', () => { input.sprintBtn = true; sprintAt = performance.now(); }, () => { input.sprintBtn = false; if (performance.now() - sprintAt < 200) cb.action('skill'); });
+  // arrastrar SPRINT en una dirección = regate especial (sombrero, amago, ruleta, elástica, caño)
+  bindBtn('b-sprint', () => { input.sprintBtn = true; sprintAt = performance.now(); }, g => { input.sprintBtn = false; if (g) cb.action('skill', true, { move: g, x: lastGesture.x, z: lastGesture.z }); else if (performance.now() - sprintAt < 200) cb.action('skill'); });
 }
 
 // Stick virtual (pruebas y entrenamiento guiado): mismo camino que el joystick táctil

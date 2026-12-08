@@ -613,3 +613,45 @@ Probado:
   - En iPhone real, ni los botones movidos con el dedo de verdad (sólo con ratón emulado).
   - Si la calidad "Automática" mejora los fps en un móvil lento.
   - Una liga o copa entera jugando partidos reales (se forzaron los resultados).
+
+## Tanda F: Modos de juego, gestos en 8 direcciones, regates nuevos y arreglos
+- **Botón "Modos de juego"** (inicio, junto a "Jugar partido"). Abre un centro con 4 modos:
+  - **Liga** y **Copa**: igual que antes.
+  - **Copa de Campeones**: tu club y los 15 mejores de las 5 ligas, con bombos por media.
+    - 4 grupos de 4, a 3 jornadas; pasan los 2 primeros.
+    - Cruces 1ºA-2ºB, 1ºB-2ºA, 1ºC-2ºD y 1ºD-2ºC; luego cuartos, semifinal y final.
+    - Empate en eliminatoria = tanda de penaltis.
+    - No se llama "Champions" porque es una marca registrada.
+  - **Eventos** (`js/events.js`): 6 retos de un partido. Cada uno paga monedas de Mi Equipo una vez por semana (se renuevan el lunes, `gl_events`):
+    - La remontada: 0-2 en el 60'.
+    - Contra el gigante.
+    - Portería a cero.
+    - Goleada por 3.
+    - Diez contra once: se expulsa a un medio al empezar.
+    - Último suspiro: 1-1 en el 80'.
+  - Cada competición se guarda aparte (`gl_comp2`; la antigua `gl_comp` se migra), así puedes llevar las tres a la vez.
+  - Al terminar una competición pagas monedas a Mi Equipo una sola vez: Liga 1.500/800/400; Copa 1.200; Copa de Campeones 3.000. Si caes antes, algo menos.
+  - `My.addCoins(n)` nuevo en `myteam.js`.
+- **Gestos en 8 direcciones** (`input.js`, sectores de 45º). Al soltar el botón cuenta hacia dónde arrastras: ↑, ↓, ↔, ↗ o ↘.
+  - **TIRO**: ↑ vaselina · ↓ raso · ↔ rosca · ↗ trallazo (+14 % velocidad, más impreciso) · ↘ trivela (curva al revés que la rosca).
+  - **PASE**: ↑ bombeado · ↓ raso fuerte · ↔ pared (el receptor la devuelve de primeras al hueco del pasador, que arranca) · ↗ cambio de juego (alto al más abierto del otro costado) · ↘ tacón (al compañero de detrás).
+  - **AL HUECO**: ↑ por arriba · ↓ raso fuerte.
+  - **SPRINT** (nuevo):
+    - ↑ sombrero · ↓ amago de tiro (el rival se tira a tapar) · ↔ ruleta · ↗ elástica · ↘ caño.
+    - Cada uno funciona mejor en su situación (`skillFit`): sombrero y caño, con el rival delante y cerca; amago, cerca del área.
+    - Los regateadores buenos de la IA también los usan.
+  - **Teclado**: Q/F/E como antes, R = diagonal arriba, V = diagonal abajo. También vale con un toque de Shift.
+  - **Animaciones nuevas** en `models.js`: ruleta (giro de 360º), elástica, sombrero, caño, amago de tiro, pase de tacón y defensor que se tira a tapar.
+  - Captura en `docs/capturas/regates/`.
+- **Pase al hueco**: ahora calcula la carrera de cada defensor contando con su inercia (antes los suponía parados) y puede elegir un balón más rápido (12,5 m/s).
+  - La situación "hueco" de `attack.cjs` pasa de 5–6/10 a 9/10 con las semillas 1, 2 y 4.
+  - En partidos IA contra IA (`tools/fases.cjs 4,5,6`): llegadas al área 22,6 % → 26,6 % y posesiones con tiro 22,6 % → 28,4 %. El % de pases sigue igual (77,8).
+- **`training.cjs` intermitente**: usaba azar sin semilla. Ahora congela el tiempo real y fija la semilla (`SEED`, por defecto 1). Pasa con las semillas 1, 2 y 3.
+- **Pruebas nuevas**:
+  - `scenarios.cjs` → `gestos_8_direcciones`.
+  - `tests/modes.cjs` (`npm run test:modes`): centro de modos; liga entera; Copa de Campeones con grupos y un empate en cuartos que va a penaltis; eventos; editor de botones.
+- **Probado**: todas las suites; capturas del centro de modos, la Copa de Campeones y los eventos.
+- **No probado**:
+  - En iPhone real: arrastrar con el dedo de verdad en diagonal (sólo con ratón y con el iPhone emulado de Playwright).
+  - Partidos completos jugados a mano en los modos nuevos (los resultados se forzaron).
+- **No hecho, a propósito**: poner a los jugadores el aspecto real (piel, pelo…) de futbolistas reales sacado de fotos. Sería usar la imagen de personas reales sin su permiso en un juego público, y deducir el color de piel de alguien no lo hago. El editor de apariencia sigue para que cada uno los ponga a su gusto.

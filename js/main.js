@@ -15,7 +15,8 @@ import { crossing, keeperAbility, planSave, keeperContact, saveResult } from './
 import { DRILLS } from './situations.js';
 import { createOfficials } from './officials.js';
 import { FORMS, FORM_NAMES } from './formations.js';
-import { Comp } from './competitions.js';
+import { Comp, COMP_NAME, GROUPS } from './competitions.js';
+import { Events } from './events.js';
 import { applyLayout, setupLayout, openLayoutEditor, layoutState } from './layout.js';
 import { judge as trainJudge } from './training.js';
 import { moveVelocity, shapeTarget, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
@@ -376,7 +377,9 @@ function logEvent(type, data = {}) { events.push({ type, t: +clock.toFixed(2), .
 
 // ---------- Entrada ----------
 let shootHeld = false, shootPow = 0, passHeld = false, passPow = 0, firstTime = null, longHeld = false, passStyle = null;
-const SHOT_STYLE = { up: 'chip', down: 'low', side: 'finesse' };
+const SHOT_STYLE = { up: 'chip', down: 'low', side: 'finesse', dup: 'power', ddown: 'trivela' };
+// SPRINT arrastrado: regate especial según la dirección
+const SPRINT_MOVE = { up: 'rainbow', down: 'fake', side: 'roulette', dup: 'elastico', ddown: 'nutmeg' };
 // teclado, joystick y botones táctiles viven en input.js; aquí sólo se reciben las acciones
 setupControls({ action, pause: () => pauseGame(), active: () => state === 'play' || state === 'freeze', touch: () => Sound.init() });
 
@@ -403,19 +406,25 @@ function action(kind, on, style = null) {
     if (passHeld && ball.owner === ctrl && (state === 'play' || freeze < 0.6)) {
       if (style === 'up') doPass(ctrl, inputDir(ctrl), true, Math.max(0.3, passPow));          // bombeado (corto o largo según la carga)
       else if (style === 'down') { passStyle = 'driven'; doPass(ctrl, inputDir(ctrl), false); passStyle = null; }   // raso y fuerte
+      else if (style === 'side') doWall(ctrl, inputDir(ctrl));                                // pared: la devuelve de primeras
+      else if (style === 'dup') doSwitch(ctrl);                                               // cambio de juego al otro costado
+      else if (style === 'ddown') doHeel(ctrl);                                               // de tacón, al de atrás
       else if (passPow < 0.42) doPass(ctrl, inputDir(ctrl), false); else doPass(ctrl, inputDir(ctrl), true, passPow);
     }
     passHeld = false; passPow = 0;
   } else if (kind === 'long') {
     // al hueco sale al SOLTAR (así el gesto decide si va raso o bombeado)
     if (on && attacking) longHeld = true;
-    else if (!on && longHeld) { longHeld = false; if (ball.owner === ctrl && (state === 'play' || freeze < 0.6)) doThrough(ctrl, inputDir(ctrl), null, style === 'up'); }
+    else if (!on && longHeld) { longHeld = false; if (ball.owner === ctrl && (state === 'play' || freeze < 0.6)) { if (style === 'down') passStyle = 'driven'; doThrough(ctrl, inputDir(ctrl), null, style === 'up'); passStyle = null; } }
     else { longHeld = false; input.press = !!on && !attacking; }
   } else if (kind === 'cross') {
     if (on && attacking && (state === 'play' || freeze < 0.6)) doPass(ctrl,inputDir(ctrl),true,0.65);
     else input.jockey = !!on && !attacking;
   } else if (kind === 'skill') {
-    if (attacking && state === 'play') startSkill(ctrl, style && typeof style === 'object' ? style : null);
+    if (attacking && state === 'play') {
+      if (style && style.move) startSkill(ctrl, Math.hypot(style.x, style.z) > 0.1 ? style : null, SPRINT_MOVE[style.move]);
+      else startSkill(ctrl, style && typeof style === 'object' ? style : null);
+    }
   } else if (kind === 'shootDown') {
     if (attacking && setPiece === 'throw') { passHeld = true; passPow = 0; }
     else if (attacking) { shootHeld = true; shootPow = 0; }
@@ -456,7 +465,21 @@ function tackleMove(p, dt) {
 // Regate: éxito según REG (regate). Si sale bien, se va del rival y no le pueden robar durante el amago.
 // Regates según hacia dónde empujas el stick respecto a donde mira el jugador:
 // sin dirección = bicicleta (amago), a un lado = croqueta, hacia atrás = cola de vaca (giro), hacia delante = autopase
-const SKILL_NAME = { step: 'BICICLETA', croq: 'CROQUETA', drag: 'COLA DE VACA', knock: 'AUTOPASE' };
+const SKILL_NAME = { step: 'BICICLETA', croq: 'CROQUETA', drag: 'COLA DE VACA', knock: 'AUTOPASE', roulette: 'RULETA', elastico: 'ELÁSTICA', rainbow: 'SOMBRERO', nutmeg: 'CAÑO', fake: 'AMAGO DE TIRO' };
+const SKILL_DUR = { roulette: 0.62, elastico: 0.42, rainbow: 0.55, nutmeg: 0.45, fake: 0.5 };
+// Regates de SPRINT arrastrado: cada uno sirve en su situación (sombrero y caño, con el rival delante y cerca;
+// amago de tiro, cerca del área; ruleta y elástica, para salir hacia un lado). Fuera de su situación salen peor.
+function skillFit(type, p, o, od) {
+  if (!o) return 0;
+  const fx = Math.cos(p.face), fz = Math.sin(p.face), front = ((o.x - p.x) * fx + (o.z - p.z) * fz) / (od || 1);
+  const goalD = Math.hypot(dirOf(p.team) * HL - p.x, p.z);
+  if (type === 'rainbow') return front > 0.6 && od < 3.2 ? 0.5 : -0.35;
+  if (type === 'nutmeg') return front > 0.7 && od < 2.6 ? 0.5 : -0.45;
+  if (type === 'fake') return goalD < 34 ? 0.45 : -0.2;
+  if (type === 'roulette') return od < 2.8 ? 0.4 : -0.1;
+  if (type === 'elastico') return st(p, 'dri') >= 80 ? 0.45 : 0.1;
+  return 0;
+}
 // ¿Le sale el regate? (sin azar: calidad, distancia e inercia del rival — un rival lanzado se come el amago)
 // Como en el fútbol real: el amago gana al defensor que se lanza (viene hacia ti con inercia), no al que espera de cara
 // a la distancia justa. Pegado (< 1,2 m) no hay sitio; lejos (> 4,5 m) el defensor no se ha comprometido y no compra nada.
@@ -469,7 +492,7 @@ function skillQuality(p, o, od) {
   return (st(p, 'dri') - oppDef) / 30 + dist + Math.min(rush, 6) * 0.08 + patient - (p.sta < 0.3 ? 0.3 : 0) + (o.balanceT > 0 ? 0.3 : 0) - 0.45;   // ya desequilibrado: fácil
 }
 function skillWins(p, o, od) { return skillQuality(p, o, od) > 0; }
-function startSkill(p, gesture = null) {
+function startSkill(p, gesture = null, forced = null) {
   if (p.skillT > 0 || p.skillCd > 0 || ball.owner !== p || p.holdBall || p.holdThrow) return;
   const dri = st(p, 'dri'), fx = Math.cos(p.face), fz = Math.sin(p.face), [o, od] = nearestOpp(p);
   let dx = 0, dz = 0;
@@ -482,18 +505,38 @@ function startSkill(p, gesture = null) {
     else if (goalFwd < -0.3 && Math.random() < 0.6) { dx = -fx; dz = -fz; }
     else if (of < 0.3) { dx = fx; dz = fz; }
   }
+  if (!forced && p !== ctrl && o && st(p, 'dri') >= 78 && Math.random() < 0.35) {   // los buenos regateadores de la IA también usan los especiales
+    const c = ['roulette', 'elastico', 'rainbow', 'nutmeg', 'fake'].filter(t => skillFit(t, p, o, od) > 0);
+    if (c.length) forced = c[Math.floor(Math.random() * c.length)];
+  }
   const m = Math.hypot(dx, dz), fwd = m > 0.3 ? (dx * fx + dz * fz) / m : 0, lat = m > 0.3 ? (dz * fx - dx * fz) / m : 0;
-  const type = m < 0.3 ? 'step' : fwd > 0.6 ? 'knock' : fwd < -0.45 ? 'drag' : 'croq';
-  const side = Math.sign(lat) || (Math.random() < 0.5 ? -1 : 1);
+  const type = forced || (m < 0.3 ? 'step' : fwd > 0.6 ? 'knock' : fwd < -0.45 ? 'drag' : 'croq');
+  // sin lado en el gesto: lejos del rival
+  const oLat = o ? Math.sign(((o.z - p.z) * fx - (o.x - p.x) * fz)) : 0;
+  const side = Math.sign(lat) || (oLat ? -oLat : (Math.random() < 0.5 ? -1 : 1));
   const oppDef = o && o.role !== 'GK' ? st(o, 'def') : 55;
   // sin azar: sale si el regateador supera al defensor en calidad, distancia e inercia (un rival que llega
   // lanzado hacia él se come el amago; uno parado y cerca, no)
-  const ok = skillWins(p, o, od);
-  p.skillT = 0.5; p.skillCd = 0.8; p.skillDir = side; p.skillType = type; p.skillOk = ok;
+  const fit = forced ? skillFit(type, p, o, od) + 0.1 : 0;   // regate especial elegido a propósito: algo más de margen
+  const sq = skillQuality(p, o, od) + fit, ok = sq > 0 || (!o && !!forced);
+  p.skillT = SKILL_DUR[type] || 0.5; p.skillDur = p.skillT; p.skillCd = 0.8; p.skillDir = side; p.skillType = type; p.skillOk = ok;
+  logEvent('skill', { by: p.name, team: p.team, move: type, ok, q: +sq.toFixed(2), od: o ? +od.toFixed(1) : null, dri: st(p, 'dri'), def: o ? st(o, 'def') : null });
   const px = -fz * side, pz = fx * side, q = ok ? 1 : 0.55;              // perpendicular hacia el lado elegido
   if (type === 'step') p.skillV = { x: fx * 1.5 + px * 2.5 * q, z: fz * 1.5 + pz * 2.5 * q };
   else if (type === 'croq') p.skillV = { x: fx * 2 + px * 6 * q, z: fz * 2 + pz * 6 * q };
   else if (type === 'drag') { p.skillV = { x: -fx * 3.2 + px * 1.2, z: -fz * 3.2 + pz * 1.2 }; p.skillT = 0.55; }
+  else if (type === 'roulette') p.skillV = { x: fx * 2.6 + px * 4.6 * q, z: fz * 2.6 + pz * 4.6 * q };       // giro de 360º pisándola, sale de lado
+  else if (type === 'elastico') p.skillV = { x: fx * 3 + px * 6.5 * q, z: fz * 3 + pz * 6.5 * q };         // amaga fuera y sale rápido hacia dentro
+  else if (type === 'fake') p.skillV = { x: fx * 0.6 + px * 3.2 * q, z: fz * 0.6 + pz * 3.2 * q };         // arma el tiro, frena y recorta
+  else if (type === 'rainbow' || type === 'nutmeg') {
+    // sombrero: el balón por encima del rival · caño: raso entre sus piernas. Suelta el balón y lo rodea corriendo.
+    const lift = type === 'rainbow', v = lift ? 7.4 : 8.6;
+    p.skillV = { x: fx * 7.5 + px * (lift ? 0 : 2.4), z: fz * 7.5 + pz * (lift ? 0 : 2.4) };
+    ball.vx = fx * v; ball.vz = fz * v; ball.vy = lift ? 5.4 : 0; ball.last = p.team; ball.lastP = p; ball.lastTouch = p;
+    p.touchT = lift ? 0.85 : 0.55;
+    if (ok && o && od < 3.5) { ball.noPick = o; ball.noPickT = lift ? 0.9 : 0.5; } else { ball.noPick = null; ball.noPickT = 0; }
+    p.immune = 0; kickoffLock = -1;
+  }
   else {                                                                // autopase: suelta el balón por delante y arranca
     // es un toque largo que sigue siendo suyo: un rival puede cruzarse mientras el balón va lejos del pie;
     // mal hecho, el balón se va más largo y está más tiempo expuesto
@@ -505,7 +548,8 @@ function startSkill(p, gesture = null) {
     p.immune = 0; kickoffLock = -1;
   }
   if (ok) {
-    p.immune = Math.max(p.immune, type === 'knock' ? 0 : 0.25);
+    p.immune = Math.max(p.immune, type === 'knock' || type === 'rainbow' || type === 'nutmeg' ? 0 : 0.25);
+    if (type === 'fake' && o && od < 5 && o.role !== 'GK') { const L = Math.hypot(p.x - o.x, p.z - o.z) || 1; o.vx = (p.x - o.x) / L * 4; o.vz = (p.z - o.z) / L * 4; o.balanceT = Math.max(o.balanceT || 0, 0.45); o.blockT = 0.4; }
     if (o && od < 3.5 && o.role !== 'GK') {                             // el rival se come el amago: su inercia se va al lado contrario
       // nadie se cae (antes la IA quedaba "derribada" 0,3-0,6 s con cada amago): pierde el equilibrio un momento y
       // tiene que frenar y girar; cuanto mejor el regate frente a su defensa, más tarda en rehacerse
@@ -514,7 +558,7 @@ function startSkill(p, gesture = null) {
     }
     if (dri >= 80 || Math.random() < 0.45) { Sound.say('skill', 1); if (p.team === 0) flash(SKILL_NAME[type], 600); }
     if (Sound.ooh && dri >= 85 && Math.random() < 0.35) Sound.ooh();
-  } else { p.immune = 0; p.balanceT = Math.max(p.balanceT || 0, 0.25); if (type !== 'knock') { p.skillV.x *= 0.5; p.skillV.z *= 0.5; } }   // amago leído: el que regatea queda a contrapié
+  } else { p.immune = 0; p.balanceT = Math.max(p.balanceT || 0, 0.25); if (!['knock', 'rainbow', 'nutmeg'].includes(type)) { p.skillV.x *= 0.5; p.skillV.z *= 0.5; } }   // amago leído: el que regatea queda a contrapié
 }
 function inputDir(p) {
   // stick leído en el momento del botón: si se movía en el mismo fotograma que el botón, antes se usaba la dirección
@@ -710,7 +754,7 @@ function throughPoint(p, best) {
   const lineX = offLine(p.team);
   let tx = best.x, tz = best.z, bestSc = -1e9;
   let ARR = 8.5;
-  for (const arr of [8.5, 10.5]) for (const lat of [0, -0.35, 0.35, -0.7, 0.7, null]) {
+  for (const arr of [8.5, 10.5, 12.5]) for (const lat of [0, -0.35, 0.35, -0.7, 0.7, null]) {
     let hx = d, hz = lat ?? 0;
     if (lat === null) { if (sp < 1) continue; hx = best.vx / sp; hz = best.vz / sp; if (hx * d < 0.2) continue; }
     const hm = Math.hypot(hx, hz); hx /= hm; hz /= hm;
@@ -723,11 +767,46 @@ function throughPoint(p, best) {
       const d0 = Math.hypot(cx - ball.x, cz - ball.z); T = travelTime(d0, groundPassSpeed(d0, arr));
     }
     const tRun = Math.hypot(cx - best.x, cz - best.z) / vRun;
-    let race = 9; for (const o of opps) race = Math.min(race, 0.3 + Math.max(0, Math.hypot(o.x - cx, o.z - cz) - 1) / (o.role === 'GK' ? 7.5 : 7) - Math.max(tRun, T));
+    // carrera con cada rival contando con su inercia (el que ya corre hacia ese punto llega antes; antes se le suponía parado)
+    let race = 9; for (const o of opps) { const k = Math.min(0.5, T), ox = o.x + o.vx * k, oz = o.z + o.vz * k;
+      race = Math.min(race, 0.3 + k + Math.max(0, Math.hypot(ox - cx, oz - cz) - 1) / (o.role === 'GK' ? 7.5 : 7) - Math.max(tRun, T)); }
     const sc = Math.min(passMargin(ball.x, ball.z, cx, cz, opps, arr), race) - Math.abs(lat ?? 0.2) * 0.15;
     if (sc > bestSc) { bestSc = sc; tx = cx; tz = cz; ARR = arr; }
   }
   return { tx, tz, ARR, sc: bestSc };
+}
+// PASE arrastrado a un lado: pared. Pase raso al compañero, el pasador arranca y el receptor se la devuelve de primeras.
+function doWall(p, dir) {
+  doPass(p, dir, false);
+  const t = ball.target;
+  if (!t || t.team !== p.team) return;
+  p.runT = 2.2; p.runWhy = 'pared'; p.runX = p.x * dirOf(p.team) + 12; p.runZ = clamp(p.z + (t.z > p.z ? -2 : 2), -HW + 3, HW - 3);
+  firstTime = { p: t, kind: 'wall', back: p, t: 2.4 };
+  logEvent('pass_style', { by: p.name, style: 'wall', to: t.name });
+}
+// Diagonal arriba: cambio de juego. Balón largo y alto al compañero más abierto del costado contrario.
+function doSwitch(p) {
+  const d = dirOf(p.team); let best = null, bs = -1e9;
+  for (const t of teams[p.team]) {
+    if (t === p || t.role === 'GK' || t.sentOff) continue;
+    const lat = Math.abs(t.z - p.z), opp = Math.sign(t.z || 1) !== Math.sign(p.z || -1) ? 1 : 0;
+    const s = lat * 0.5 + opp * 6 + (t.x - p.x) * d * 0.15 - Math.max(0, Math.hypot(t.x - p.x, t.z - p.z) - 50);
+    if (lat > 14 && s > bs) { bs = s; best = t; }
+  }
+  if (!best) { doPass(p, inputDir(p), true, 0.8); return; }
+  passTo(p, best, true); logEvent('pass_style', { by: p.name, style: 'switch', to: best.name });
+}
+// Diagonal abajo: de tacón. Pase raso corto al compañero que tiene detrás (sin girarse).
+function doHeel(p) {
+  const fx = Math.cos(p.face), fz = Math.sin(p.face); let best = null, bs = 1e9;
+  for (const t of teams[p.team]) {
+    if (t === p || t.role === 'GK' || t.sentOff) continue;
+    const dx = t.x - p.x, dz = t.z - p.z, dd = Math.hypot(dx, dz);
+    if (dd < 3 || dd > 22 || (dx * fx + dz * fz) / dd > -0.35) continue;
+    if (dd < bs) { bs = dd; best = t; }
+  }
+  if (!best) { doPass(p, { x: -fx, z: -fz }, false); p.heelT = 0.4; return; }
+  passTo(p, best, false); p.heelT = 0.4; logEvent('pass_style', { by: p.name, style: 'heel', to: best.name });
 }
 function doThrough(p, dir, forced = null, lob = false) {
   if (p.holdThrow || p.holdBall) { doPass(p, dir, false); return; }
@@ -756,7 +835,7 @@ function doThrough(p, dir, forced = null, lob = false) {
     const T = 0.75 + dist / 40, h = dist * 0.08 / (1 - Math.exp(-0.08 * T));
     kick(p, dx / dist * h, G * T / 2, dz / dist * h, 0.6); flight = T;
     logEvent('pass_style', { by: p.name, style: 'lob_through', T: +T.toFixed(2) });
-  } else { const v = groundPassSpeed(dist, ARR); kick(p, dx / dist * v, 0, dz / dist * v, 0.45); flight = travelTime(dist, v); }
+  } else { const v = groundPassSpeed(dist, ARR) * (passStyle === 'driven' ? 1.18 : 1); kick(p, dx / dist * v, 0, dz / dist * v, 0.45); flight = travelTime(dist, v); }
   ball.target = best; ball.aerialIntent='through'; ball.offside = exempt ? null : offsideMark(p, best);
   best.runTo = { x: tx, z: tz, t: Math.max(2.5, flight + 0.5) };
   prepareReceiver(best,flight);
@@ -786,18 +865,19 @@ function doShot(p, power, aimZ, kind = 'normal') {
   power = clamp(power,0.12,1);
   const toGoal = Math.atan2(-p.z,gx-p.x), balance = Math.abs(Math.atan2(Math.sin(toGoal-p.face),Math.cos(toGoal-p.face)));
   const aim = shotAim(p, aimZ, kind);
-  const spread = aim.spread * (kind === 'finesse' ? 0.75 + (90 - clamp(st(p, 'sho'), 60, 90)) / 60 : kind === 'chip' ? 0.8 : kind === 'low' ? 0.9 : 1);
+  const spread = aim.spread * (kind === 'finesse' ? 0.75 + (90 - clamp(st(p, 'sho'), 60, 90)) / 60 : kind === 'trivela' ? 0.9 + (90 - clamp(st(p, 'sho'), 60, 90)) / 50 : kind === 'chip' ? 0.8 : kind === 'low' ? 0.9 : kind === 'power' ? 1.35 : 1);
   const tz = clamp(aim.z + rnd(-spread, spread), -5, 5);
   let dx = gx - ball.x, dz = tz - ball.z; const m = Math.hypot(dx, dz) || 1;
   let v = 17 + power * 17 + (st(p, 'sho') - 70) * 0.08;
-  if (kind === 'finesse') v *= 0.8; else if (kind === 'low') v *= 0.94; else if (kind === 'chip') v = 9 + power * 5 + dist * 0.12;
+  if (kind === 'finesse') v *= 0.8; else if (kind === 'trivela') v *= 0.9; else if (kind === 'power') v *= 1.14; else if (kind === 'low') v *= 0.94; else if (kind === 'chip') v = 9 + power * 5 + dist * 0.12;
   const T = m / (v * 0.96);
   let h = 0.45 + power * 1.45 + (power > 0.95 ? 0.7 : 0) + rnd(-0.2, 0.25) * (p.team === 0 ? 1 : 2 - acc);
-  if (kind === 'low') h = 0.15 + rnd(0, 0.15); else if (kind === 'chip') h = 1.6 + rnd(-0.3, 0.4); else if (kind === 'finesse') h = 0.7 + power * 0.9;
+  if (kind === 'low') h = 0.15 + rnd(0, 0.15); else if (kind === 'chip') h = 1.6 + rnd(-0.3, 0.4); else if (kind === 'finesse' || kind === 'trivela') h = 0.7 + power * 0.9; else if (kind === 'power') h = 0.9 + power * 1.2 + rnd(0, 0.5);
   const vy = kind === 'low' ? rnd(0.2, 0.9) : Math.max(0.5, (h - ball.y + 0.5 * G * T * T) / T);   // raso: pegado al césped
   // rosca: sale por fuera del palo y la curva (ball.curl, aceleración lateral) la mete hacia dentro
   let curl = 0;
-  if (kind === 'finesse') { const side = Math.sign(tz - ball.z * 0.15) || 1, a = 6.5, off = Math.min(3, 0.5 * a * T * T * 0.85);
+  // trivela: con el exterior, sale por el otro lado y curva hacia fuera (de dentro hacia el palo)
+  if (kind === 'finesse' || kind === 'trivela') { const side = (Math.sign(tz - ball.z * 0.15) || 1) * (kind === 'trivela' ? -1 : 1), a = 6.5, off = Math.min(3, 0.5 * a * T * T * 0.85);
     dz += side * off; const mm = Math.hypot(dx, dz); dx *= m / mm; dz *= m / mm; curl = -side * a * d; }
   kick(p, dx / m * v, vy, dz / m * v, 0.6 + power * 0.4);
   ball.curl = curl; p.kickStyle = kind; if (p === ctrl) buzz(25);
@@ -1821,7 +1901,8 @@ function update(dt) {
   if (firstTime) {
     const f = firstTime; f.t -= dt; if (f.kind === 'shot' && f.pow == null) f.held += dt;
     if (ball.owner === f.p && f.p === ctrl && state === 'play') { firstTime = null; logEvent('first_time', { by: f.p.name, kind: f.kind }); const fd = (readInput(), Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : f.dir || inputDir(f.p));   // stick al controlar o, si ya lo soltó, el apuntado al pulsar
-      if (f.kind === 'through') doThrough(f.p, fd); else if (f.kind === 'shot') { readInput(); doShot(f.p, f.pow ?? Math.min(1, 0.3 + f.held * 1.25), input.z); } else doPass(f.p, fd, false); }
+      if (f.kind === 'wall') { doThrough(f.p, null, f.back.sentOff ? null : f.back); flash('¡PARED!', 600); }
+      else if (f.kind === 'through') doThrough(f.p, fd); else if (f.kind === 'shot') { readInput(); doShot(f.p, f.pow ?? Math.min(1, 0.3 + f.held * 1.25), input.z); } else doPass(f.p, fd, false); }
     else if (f.t <= 0 || f.p !== ctrl || ball.owner || ball.target !== f.p) firstTime = null;
   }
   if (shootHeld) { shootPow = Math.min(1, shootPow + dt * 1.25); }
@@ -1847,7 +1928,7 @@ function update(dt) {
     }
     if (p.stun > 0) { accel(p, 0, 0, dt * 0.5); }
     else if (p.tackleT > 0) tackleMove(p, dt);
-    else if (p.skillT > 0.12 && p.skillV && (ball.owner === p || p.skillType === 'knock')) { const k = Math.min(1, dt * 14); p.vx += (p.skillV.x - p.vx) * k; p.vz += (p.skillV.z - p.vz) * k; }
+    else if (p.skillT > 0.12 && p.skillV && (ball.owner === p || ['knock', 'rainbow', 'nutmeg'].includes(p.skillType))) { const k = Math.min(1, dt * 14); p.vx += (p.skillV.x - p.vx) * k; p.vz += (p.skillV.z - p.vz) * k; }
     else if (p === ctrl) {
       if (p.tackleQueued > 0) { p.tackleQueued -= dt; if (ball.owner && ball.owner.team === p.team) p.tackleQueued = 0; else if (p.stun <= 0 && p.recoverT <= 0 && state === 'play') { p.tackleQueued = 0; startTackle(p); continue; } }
       controlUser(p, dt);
@@ -2304,7 +2385,7 @@ addEventListener('pointerdown', () => { if (state === 'replay') endReplay(); }, 
 
 // temporizadores de las animaciones (también se usan en las simulaciones sin dibujo)
 function tickTimers(p, dt) {
-  p.getUpT -= dt; p.kickT -= dt; p.diveT -= dt; p.passT -= dt; p.skillT -= dt; p.headT -= dt; p.throwT -= dt; p.gkThrowT -= dt; p.catchT -= dt;
+  p.getUpT -= dt; p.kickT -= dt; p.diveT -= dt; p.passT -= dt; p.skillT -= dt; p.heelT = (p.heelT || 0) - dt; p.blockT = (p.blockT || 0) - dt; p.headT -= dt; p.throwT -= dt; p.gkThrowT -= dt; p.catchT -= dt;
   p.slideT -= dt; p.pokeT = (p.pokeT || 0) - dt; p.balanceT = (p.balanceT || 0) - dt;
   p.pressCooldown=Math.max(0,(p.pressCooldown||0)-dt);
   p.wantHeader=Math.max(0,(p.wantHeader||0)-dt);
@@ -2457,7 +2538,7 @@ function updateScore() {
 }
 
 // ---------- Flujo de pantallas ----------
-const SCREENS = ['compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'namem', 'clubed', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
+const SCREENS = ['modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'musm', 'namem', 'clubed', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
 function go(id) {
   if (id === 'mym') { openMyTab('club'); return; }
   for (const s of SCREENS) $(s).classList.toggle('hide', s !== id);
@@ -2465,6 +2546,8 @@ function go(id) {
   if (id === 'musm') renderMusic();
   if (id === 'namem') renderClubGrid('nm');
   if (id === 'setm') syncOpts();
+  if (id === 'modesm') renderModes();
+  if (id === 'evm') renderEvents();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 let introT = 0;
@@ -2481,12 +2564,23 @@ function startMatch() {
   for (const p of roster) p.info.played = true;
   for (const s of SCREENS) $(s).classList.add('hide');
   document.body.classList.add('playing'); Music.setMatch(true);
+  applyEventSetup();
   placeAll(0);
   // Presentación: cámara alrededor del estadio con los escudos
   $('in0').src = crestURL(clubs[0], 96); $('in1').src = crestURL(clubs[1], 96);
   $('inleague').textContent = clubs[0].mine ? 'MI EQUIPO' : (LEAGUES[clubs[1].league] || LEAGUES[0]).name.toUpperCase();
   $('invs').textContent = clubs[0].name + ' vs ' + clubs[1].name;
   $('intro').classList.remove('hide'); state = 'intro'; introT = 4.5; Sound.roar();
+}
+// Evento: marcador y minuto de salida, y uno menos si toca
+let curEvent = null;
+function applyEventSetup() {
+  if (mode !== 'event' || !curEvent) return;
+  const su = Events.get(curEvent).setup;
+  score = su.score.slice(); updateScore();
+  if (su.minute >= 45) { half = 2; flip = -1; setHomes(); }
+  clock = su.minute / 90 * MATCH_SECONDS;
+  if (su.sendOff) { const v = teams[0].filter(q => q.role === 'MF').pop() || teams[0].find(q => q.role !== 'GK'); if (v) sendOff(v); }
 }
 function endIntro() {
   if (state !== 'intro') return;
@@ -2558,24 +2652,35 @@ function showHT() {
   $('htstats').innerHTML = rowsHTML(statRows().slice(0, 5));
   $('htm').classList.remove('hide');
 }
+const isComp = m => m === 'league' || m === 'cup' || m === 'champ';
 function endMatch() {
-  if (mode === 'cup' && !autoplay && !shootout && !lastPens && score[0] === score[1]) { startShootout(); return; }   // copa: empate → penaltis
+  if (isComp(mode)) Comp.use(mode);
+  if (isComp(mode) && Comp.isKO && !autoplay && !shootout && !lastPens && score[0] === score[1]) { startShootout(); return; }   // copa: empate → penaltis
   state = 'end'; setPiece = null; Sound.whistle(3); Sound.say('end', 3);
   if (autoplay) return;
   Music.setMatch(false); document.body.classList.remove('playing');
   const r = score[0] > score[1] ? '¡Victoria!' : score[0] < score[1] ? 'Derrota' : 'Empate';
   $('final').innerHTML = `<img src="${crestURL(clubs[0], 56)}" alt=""> <span>${score[0]} - ${score[1]}</span> <img src="${crestURL(clubs[1], 56)}" alt="">`;
   $('result').textContent = lastPens ? (lastPens[0] > lastPens[1] ? '¡Victoria en los penaltis!' : 'Derrota en los penaltis') + ' (' + lastPens[0] + '-' + lastPens[1] + ')' : r;
-  $('again').textContent = mode === 'league' || mode === 'cup' ? 'Continuar' : $('again').dataset.txt || ($('again').dataset.txt = $('again').textContent);
-  if (mode === 'league' || mode === 'cup') {
+  $('again').textContent = isComp(mode) || mode === 'event' ? 'Continuar' : $('again').dataset.txt || ($('again').dataset.txt = $('again').textContent);
+  if (isComp(mode)) {
     const lines = Comp.result(score[0], score[1], lastPens) || [], st = Comp.state;
-    $('reward').innerHTML = (st && st.done ? (st.kind === 'league' ? '<b>Fin de la liga: ' + st.pos + 'º</b>' : st.champion ? '<b>🏆 ¡CAMPEÓN DE COPA!</b>' : '<b>Eliminado</b>') + '<br>' : '')
-      + (lines.length ? '<small>Otros resultados: ' + lines.map(esc).join(' · ') + '</small>' : '');
+    let head = '';
+    if (st && st.done) {
+      head = st.kind === 'league' ? '<b>Fin de la liga: ' + st.pos + 'º</b>' : st.champion ? '<b>🏆 ¡CAMPEÓN DE ' + COMP_NAME[st.kind].toUpperCase() + '!</b>' : st.pos === 'grupos' ? '<b>Eliminado en la fase de grupos</b>' : '<b>Eliminado</b>';
+      if (lines.prize) { My.addCoins(lines.prize); head += '<br>+' + lines.prize + ' monedas para Mi Equipo'; }
+      head += '<br>';
+    } else if (st && st.kind === 'champ' && st.round === 3) head = '<b>¡Pasas a cuartos! (' + st.groupPos + 'º de grupo)</b><br>';
+    $('reward').innerHTML = head + (lines.length ? '<small>Otros resultados: ' + lines.map(esc).join(' · ') + '</small>' : '');
+  } else if (mode === 'event' && curEvent) {
+    const ev = Events.get(curEvent), r = Events.finish(curEvent, score);
+    if (r.coins) My.addCoins(r.coins);
+    $('reward').innerHTML = (r.ok ? '<b>✅ Reto superado: ' + esc(ev.name) + '</b>' + (r.coins ? '<br>+' + r.coins + ' monedas para Mi Equipo' : '<br><small>Ya lo cobraste esta semana</small>') : '<b>❌ Reto no superado</b><br><small>' + esc(ev.desc) + '</small>');
   }
   { const sum = k => squads[0].reduce((a, i) => a + ((i.ms && i.ms[k]) || 0), 0);
     if (mode === 'my') $('reward').innerHTML = '+' + My.reward(score[0], score[1], { tackles: sum('t'), passes: sum('pc'), shots: stats.shots[0] }) + ' monedas · total ' + My.coins.toLocaleString('es-ES')
       + My.lastNotes.map(n => '<br><b>' + esc(n) + '</b>').join('') + '<br><small>Temporada: ' + My.season.pts + ' pts en ' + My.season.p + ' partidos · División ' + My.div + '</small>';
-    else if (mode !== 'league' && mode !== 'cup') $('reward').innerHTML = ''; }
+    else if (!isComp(mode) && mode !== 'event') $('reward').innerHTML = ''; }
   const sc = t => stats.goals.filter(g => g.team === t).map(g => esc(g.name) + ' ' + g.min + "'").join('<br>') || '—';
   $('stats').innerHTML = rowsHTML(statRows()) + `<tr><td>${sc(0)}</td><th>Goles</th><td>${sc(1)}</td></tr>`;
   const all = [0, 1].flatMap(t => squads[t].filter(i => i.played).map(i => ({ i, t, r: rating(i, t) })));
@@ -2605,7 +2710,7 @@ const toMenu = () => {
   document.body.classList.remove('playing', 'training'); Music.setMatch(false); placeAll(0); state = 'menu'; go('home');
 };
 $('quit').onclick = toMenu; $('tomenu').onclick = toMenu;
-$('again').onclick = () => (mode === 'my' ? myMatch() : mode === 'league' || mode === 'cup' ? (toMenu(), openComp(mode)) : quickMatch());
+$('again').onclick = () => (mode === 'my' ? myMatch() : isComp(mode) ? (toMenu(), openComp(mode)) : mode === 'event' ? (toMenu(), go('evm')) : quickMatch());
 
 // --- Inicio ---
 function renderHome() {
@@ -2617,41 +2722,69 @@ function renderHome() {
   $('t-mus-sub').textContent = n ? (Music.playing && c ? '♪ ' + c.title : n + (n === 1 ? ' canción' : ' canciones')) : 'Añade tus canciones';
 }
 $('t-quick').onclick = () => { renderPick(); go('menu'); };
-// ---------- Liga y Copa (js/competitions.js) ----------
+// ---------- Modos de juego: Liga, Copa, Copa de Campeones (js/competitions.js) y Eventos (js/events.js) ----------
 let compKind = 'league';
-function openComp(kind) { compKind = kind; renderComp(); go('compm'); }
+$('t-modes').onclick = () => go('modesm');
+function renderModes() {
+  for (const k of ['league', 'cup', 'champ']) {
+    const st = Comp.stateOf(k);
+    $('hs-' + k).textContent = !st ? 'Empezar' : st.done ? (st.champion ? '🏆 Campeón' : 'Terminada') : (Comp.use(k).next() || {}).label || '';
+  }
+  const ev = Events.list(); $('hs-events').textContent = ev.filter(e => e.done).length + ' de ' + ev.length + ' retos esta semana';
+}
+function openComp(kind) { compKind = kind; Comp.use(kind); renderComp(); go('compm'); }
+const DESC = {
+  league: '8 equipos de la liga de tu club, todos contra todos a una vuelta (7 jornadas). Gana quien más puntos sume. Premio: hasta 1.500 monedas.',
+  cup: '8 equipos, eliminatorias a partido único: cuartos, semifinal y final. Si hay empate, tanda de penaltis. Premio: 1.200 monedas.',
+  champ: 'Tu club y los 15 mejores de las 5 ligas. Fase de grupos (4 grupos de 4, 3 jornadas, pasan los 2 primeros) y después cuartos, semifinal y final (empate = penaltis). Premio: 3.000 monedas.',
+};
 function renderComp() {
-  const st = Comp.state, v = $('compview'), mine = st && st.kind === compKind;
-  $('comp-title').textContent = compKind === 'league' ? 'Liga' : 'Copa';
+  Comp.use(compKind);
+  const st = Comp.state, v = $('compview');
+  $('comp-title').textContent = COMP_NAME[compKind];
   const crest = (i, n = 28) => `<img src="${crestURL(CLUBS[i], n)}" alt="">`;
-  if (!mine) {
-    const other = st && !st.done ? `<p class="help">Tienes una ${st.kind === 'league' ? 'liga' : 'copa'} a medias; empezar esta la borra.</p>` : '';
-    v.innerHTML = `<p class="help">${compKind === 'league' ? '8 equipos de la liga de tu club, todos contra todos a una vuelta (7 jornadas). Gana quien más puntos sume.' : '8 equipos, eliminatorias a partido único: cuartos, semifinal y final. Si hay empate, tanda de penaltis.'}</p>${other}
+  if (!st) {
+    v.innerHTML = `<p class="help">${DESC[compKind]}</p>
       <label class="compsel">Tu club <select id="comp-club">${CLUBS.map((c, i) => `<option value="${i}" ${i === selHome ? 'selected' : ''}>${esc(c.name)} (${c.rating})</option>`).join('')}</select></label>
-      <button class="cta" id="comp-start">Empezar ${compKind === 'league' ? 'liga' : 'copa'}</button>`;
+      <button class="cta" id="comp-start">Empezar ${COMP_NAME[compKind].toLowerCase()}</button>`;
     return;
   }
   const nx = Comp.next();
+  const tbl = (rows, cls = '', q = 0) => `<table class="ltable ${cls}"><tr><th>#</th><th class="l">Club</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr>${rows.map((r, i) =>
+    `<tr class="${r.id === st.me ? 'me' : ''}${i < q ? ' q' : ''}"><td>${i + 1}</td><td class="l">${crest(r.id, 20)} ${esc(q ? CLUBS[r.id].short : CLUBS[r.id].name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.dg > 0 ? '+' : ''}${r.dg}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table>`;
+  const bracket = (rounds, names) => `<div class="bracket">${rounds.map((rd, i) => `<div class="rd"><small>${names[i]}</small>${rd.map(([a, b]) => `<div class="tie${a === st.me || b === st.me ? ' me' : ''}">${crest(a, 22)} ${esc(CLUBS[a].short)} <em>vs</em> ${crest(b, 22)} ${esc(CLUBS[b].short)}</div>`).join('')}</div>`).join('')}</div>`;
   let body = '';
-  if (st.kind === 'league') {
-    body = `<div class="tblwrap"><table class="ltable"><tr><th>#</th><th class="l">Club</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr>${Comp.table().map((r, i) =>
-      `<tr class="${r.id === st.me ? 'me' : ''}"><td>${i + 1}</td><td class="l">${crest(r.id, 24)} ${esc(CLUBS[r.id].name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.dg > 0 ? '+' : ''}${r.dg}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table></div>`;
-  } else {
-    const names = ['Cuartos', 'Semifinal', 'Final'];
-    body = `<div class="bracket">${st.bracket.map((rd, i) => `<div class="rd"><small>${names[i]}</small>${rd.map(([a, b]) => `<div class="tie${a === st.me || b === st.me ? ' me' : ''}">${crest(a, 22)} ${esc(CLUBS[a].short)} <em>vs</em> ${crest(b, 22)} ${esc(CLUBS[b].short)}</div>`).join('')}</div>`).join('')}</div>`;
-  }
+  if (st.kind === 'league') body = `<div class="tblwrap">${tbl(Comp.table())}</div>`;
+  else if (st.kind === 'cup') body = bracket(st.bracket, ['Cuartos', 'Semifinal', 'Final']);
+  else body = (st.bracket.length ? bracket(st.bracket, ['Cuartos', 'Semifinal', 'Final']) : '')
+    + `<div class="groups">${Comp.groupTables().map((t, i) => `<div><small>GRUPO ${GROUPS[i]}</small>${tbl(t, 'gt', 2)}</div>`).join('')}</div>`;
   const res = st.results.map(r => `<span>${esc(CLUBS[r.rival].short)} ${r.gf}-${r.ga}${r.pens ? ' (pen. ' + r.pens[0] + '-' + r.pens[1] + ')' : ''}</span>`).join('');
-  v.innerHTML = (st.done ? `<div class="compend">${st.kind === 'league' ? (st.pos === 1 ? '🏆 ¡Campeón de liga!' : 'Terminaste ' + st.pos + 'º') : st.champion ? '🏆 ¡Campeón de copa!' : 'Eliminado'}</div>`
+  const endTxt = st.kind === 'league' ? (st.pos === 1 ? '🏆 ¡Campeón de liga!' : 'Terminaste ' + st.pos + 'º') : st.champion ? '🏆 ¡Campeón de ' + COMP_NAME[st.kind].toLowerCase() + '!' : st.pos === 'grupos' ? 'Eliminado en la fase de grupos' : 'Eliminado';
+  v.innerHTML = (st.done ? `<div class="compend">${endTxt}${st.prize ? `<small> · +${st.prize} monedas</small>` : ''}</div>`
       : `<div class="compnext">${crest(st.me, 40)}<div><small>${esc(nx.label)}</small><b>${esc(CLUBS[st.me].name)} vs ${esc(CLUBS[nx.rival].name)}</b></div>${crest(nx.rival, 40)}</div><button class="cta" id="comp-play">Jugar</button>`)
     + body + (res ? `<p class="help results">Tus partidos: ${res}</p>` : '') + `<button class="link" id="comp-quit">${st.done ? 'Nueva competición' : 'Abandonar'}</button>`;
 }
 $('t-league').onclick = () => openComp('league');
 $('t-cup').onclick = () => openComp('cup');
+$('t-champ').onclick = () => openComp('champ');
+$('t-events').onclick = () => go('evm');
 $('compview').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
+  Comp.use(compKind);
   if (t.id === 'comp-start') { Comp.start(compKind, +$('comp-club').value); renderComp(); }
   else if (t.id === 'comp-quit') { if (Comp.state.done || confirm('¿Abandonar la competición?')) { Comp.quit(); renderComp(); } }
   else if (t.id === 'comp-play') { const nx = Comp.next(); if (!nx) return; mode = compKind; selHome = nx.me; selAway = nx.rival; openPrem('compm'); }
+});
+function renderEvents() {
+  const list = Events.list();
+  $('evview').innerHTML = `<p class="help">Retos de un partido. Cada uno da monedas de Mi Equipo la primera vez que lo superas cada semana (se renuevan el lunes).</p>
+    <label class="compsel">Tu club <select id="ev-club">${CLUBS.map((c, i) => `<option value="${i}" ${i === selHome ? 'selected' : ''}>${esc(c.name)} (${c.rating})</option>`).join('')}</select></label>
+    <div class="evlist">${list.map(e => `<div class="evc${e.done ? ' done' : ''}"><b>${e.icon} ${esc(e.name)}</b><small>${esc(e.desc)}</small><em>${e.done ? '✓ Superado esta semana' : '+' + e.reward + ' monedas'}</em><button class="cta" data-ev="${e.id}">Jugar</button></div>`).join('')}</div>`;
+}
+$('evview').addEventListener('click', e => {
+  const b = e.target.closest('[data-ev]'); if (!b) return;
+  const ev = Events.get(b.dataset.ev); curEvent = ev.id; mode = 'event';
+  selHome = +$('ev-club').value; selAway = Events.rival(ev, selHome); openPrem('evm');
 });
 $('h-set').onclick = () => go('setm');
 $('t-music').onclick = () => go('musm');
