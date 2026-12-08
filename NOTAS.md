@@ -847,3 +847,11 @@ Cancelación de pointercancel, pérdida de captura y pausa sin ejecutar una acci
 Validación: 67 unitarias; navegador general; controles táctiles; integración de menú/MP3/gestos (844×390, 667×375 y 1280×720). Capturas en docs/capturas/menu-guia. No probado en iPhone físico ni Safari.
 
 La primera ejecución táctil bajo carga simultánea de tres navegadores midió menos tiempo de carga de tiro del esperado (0,33 de potencia); al repetirla aislada dio 0,52 y pasó sin cambiar código ni umbrales. El test usa 450 ms de reloj real y la potencia avanza con el tiempo simulado.
+
+## 2026-12-08 — Carga visible y legibilidad de los controles
+
+Aro SVG en PASE y TIRO, porcentaje en la guía y marca de transición raso/largo al 42 %. Los indicadores leen passPow/shootPow de la simulación. No hay un segundo temporizador de potencia. Se ocultan al soltar, cancelar, pausar, perder posesión o elegir pases de fuerza fija; el bombeado sí usa carga. Los saques conservan la carga aunque se deslice el dedo, porque el motor ignora sus gestos especiales.
+
+Texto de acciones de la guía aumentado a 11 px en móvil y flechas de 16 px. Corregida la ayuda de CENTRO con un balón entrante: no anuncia una acción de primeras que ese botón no prepara.
+
+Pruebas: 71 unitarias e integración de guía/carga (carga real del 52 %, anillo, ocultación en pase raso fuerte, tiro, pausa, defensa y tres tamaños). Controles táctiles en Chromium emulado; pendiente iPhone físico y Safari.
