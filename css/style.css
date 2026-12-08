@@ -376,3 +376,6 @@ body.training #score,body.training #clock{display:none}
 .lookbox>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1}
 .lookbox label{display:flex;align-items:center;gap:4px;font-size:11px}.lookbox select{flex:1;min-width:0;font-size:12px;padding:4px;border-radius:5px}
 .lookbox .sw{width:14px;height:14px;border-radius:50%;flex:0 0 auto}
+/* gesto al soltar: qué saldrá (deslizar el dedo sobre el botón) */
+#glbl{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;background:#d5ff5f;color:#0b1626;font:800 12px/1 system-ui,sans-serif;
+  padding:6px 9px;border-radius:9px;pointer-events:none;z-index:5;box-shadow:0 4px 14px #0005}

@@ -270,6 +270,47 @@ const PORT = 8771;
     });
     check('expulsion_recompone_defensa', red.defenders >= 4, red);
 
+    // Tiros especiales (gesto al soltar TIRO): raso va bajo, vaselina sube por encima del portero, rosca curva hacia dentro
+    const kinds = await page.evaluate(() => {
+      const out = {};
+      for (const [style, kind] of [[null, 'normal'], ['down', 'low'], ['up', 'chip'], ['side', 'finesse']]) {
+        const r = out[kind] = { n: 6, maxY: 0, yGoal: 0, bend: 0, goals: 0, kindOk: 0 };
+        for (let k = 0; k < r.n; k++) {
+          S.reset(false); const a = S.fw(0), g = S.gk(1); S.park([a, g]);
+          const d = Math.sign(g.home.x) || 1, HL = 52.5;
+          S.L.place(a, d * (HL - 18), 7, d > 0 ? 0 : Math.PI); S.L.place(g, d * (HL - 6), 1.5, d > 0 ? Math.PI : 0); g.stun = 0;
+          S.L.takeBall(a); a.immune = 0; a.controlT = a.touchT = 0; S.L.setCtrl(a); __game.input.x = __game.input.z = 0;
+          __game.action('shootDown'); __game.step(0.25); __game.action('shootUp', false, style);
+          const b = __game.ball, z0 = b.z, x0 = b.x, vx0 = b.vx, vz0 = b.vz; let maxY = 0, yG = null, zG = null;
+          for (let i = 0; i < 150; i++) { __game.step(1 / 60); maxY = Math.max(maxY, b.y); if (yG === null && Math.abs(b.x) > HL - 0.2) { yG = b.y; zG = b.z; } if (b.owner) break; }
+          const ev = S.L.events.find(e => e.type === 'shot'); if (ev && ev.kind === kind) r.kindOk++;
+          if (yG !== null) { const zLine = z0 + vz0 / vx0 * ((Math.sign(vx0) * (HL - 0.2)) - x0); r.bend += Math.abs(zG - zLine); r.yGoal += yG; }
+          r.maxY += maxY; if (__game.score[0] > 0) r.goals++;
+          __game.score[0] = 0;
+        }
+        r.maxY = +(r.maxY / r.n).toFixed(2); r.yGoal = +(r.yGoal / r.n).toFixed(2); r.bend = +(r.bend / r.n).toFixed(2);
+      }
+      return out;
+    });
+    check('tiros_especiales', kinds.low.kindOk === 6 && kinds.chip.kindOk === 6 && kinds.finesse.kindOk === 6 && kinds.low.maxY < 0.9 && kinds.chip.maxY > 2.8 && kinds.finesse.bend > 0.8 && kinds.normal.bend < 0.3, kinds);
+    // Pases especiales: abajo = raso fuerte (más rápido), arriba en AL HUECO = por encima de la defensa; gesto en el campo = regate
+    const passes = await page.evaluate(() => {
+      const one = (kind, style) => {
+        S.reset(false); const a = S.fw(0), m = S.L.teams[0].find(p => p.role === 'MF'), dfn = S.df(1); S.park([a, m, dfn]);
+        const d = Math.sign(S.gk(1).home.x) || 1;
+        S.L.place(a, 0, 0, d > 0 ? 0 : Math.PI); S.L.place(m, d * 16, 3, d > 0 ? 0 : Math.PI); S.L.place(dfn, d * 9, 2, d > 0 ? Math.PI : 0);
+        S.L.takeBall(a); a.controlT = a.touchT = 0; S.L.setCtrl(a); S.L.stick(d, 0.15); __game.step(1 / 60);
+        if (kind === 'pass') { __game.action('passDown'); __game.step(0.05); __game.action('passUp', false, style); }
+        else { __game.action('long', true); __game.step(0.05); __game.action('long', false, style); }
+        S.L.stick(0, 0); const b = __game.ball, v = Math.hypot(b.vx, b.vz); let maxY = 0; for (let i = 0; i < 60; i++) { __game.step(1 / 60); maxY = Math.max(maxY, b.y); }
+        return { v: +v.toFixed(1), maxY: +maxY.toFixed(2) };
+      };
+      const r = { normal: one('pass', null), driven: one('pass', 'down'), through: one('long', null), lobThrough: one('long', 'up') };
+      S.reset(false); const a = S.fw(0); S.park([a]); S.L.place(a, 0, 0, 0); S.L.takeBall(a); a.controlT = a.touchT = 0; a.skillCd = 0; S.L.setCtrl(a);
+      __game.action('skill', true, { x: 0, z: 1 }); r.gesture = { type: a.skillType, t: +a.skillT.toFixed(2) };
+      return r;
+    });
+    check('pases_especiales_y_regate_con_gesto', passes.driven.v > passes.normal.v + 2 && passes.lobThrough.maxY > 2 && passes.through.maxY < 1 && passes.gesture.t > 0 && passes.gesture.type === 'croq', passes);
     check('sin_errores_js', errors.length === 0, { errors: errors.slice(0, 3) });
   } catch (e) { console.error(e); failed++; }
   finally { if (browser) await browser.close(); server.kill(); }

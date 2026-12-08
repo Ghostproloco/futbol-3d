@@ -360,6 +360,10 @@ export function animate(p, t, dt = 1 / 60) {
     al.rotation.z = -0.4; al.rotation.x = -1.0; ar.rotation.z = 0.7; ar.rotation.x = 0.4; el.rotation.z = er.rotation.z = 0.4;
     pv.rotation.y = 0.35 - k * 0.7; u.rotation.y = -0.2 + k * 0.3; sn.rotation.z = k > 0.4 ? 0.12 : -0.1; b.position.y = -0.04;
     b.rotation.x = 0; curl = 0.3;
+    const ks = p.kickStyle;                 // vaselina: cuerpo atrás y pie por debajo; rosca: interior y cadera abierta; raso: encima del balón
+    if (ks === 'chip') { sn.rotation.z += 0.25; u.rotation.z += 0.15; fr.rotation.z = -0.9; hr.rotation.z *= 0.75; }
+    else if (ks === 'finesse') { fr.rotation.y = -0.8; hr.rotation.x = 0.35; pv.rotation.y -= 0.3; u.rotation.y += 0.2; }
+    else if (ks === 'low') { sn.rotation.z -= 0.18; u.rotation.z -= 0.1; hr.rotation.z *= 0.85; }
   }
   if (p.passT > 0) {                        // pase con el interior: pierna hacia dentro, tobillo bloqueado
     const k = 0.45 + 0.55 * (1 - p.passT / PASS_FOLLOW);   // desde el contacto con el interior
