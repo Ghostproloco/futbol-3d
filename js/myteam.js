@@ -2,6 +2,7 @@
 import { CLUBS, POS, ALL_IDS, card, crestURL } from './data.js';
 import { fillFaces, faceKey } from './portrait.js';
 import { FORMS, FORM_NAMES, fit } from './formations.js';
+import { pitchHTML, miniCard } from './lineup.js';
 
 const KEY = 'gl_my';
 const BENCH_POS = ['POR', 'DFC', 'LD', 'MC', 'MI', 'DC', 'DC'];
@@ -203,6 +204,14 @@ export const My = {
     if (s.xi.includes(id) || s.cards.length <= 14) return false;
     s.coins += this.sellValue(id); s.cards = s.cards.filter(x => x !== id); save(); return true;
   },
+  // mejor once posible para la formación: puesto a puesto, el de más media que encaje (portero sólo en la portería)
+  autoXI() {
+    const s = load(), F = FORMS[s.form] || FORMS['4-4-2'], used = new Set(), xi = [];
+    const val = (id, lab) => { const p = cardOf(id); if ((lab === 'POR') !== (p.pos === 'POR')) return -1e9; return p.ovr + fit(p.pos, lab) * 3; };
+    const order = F.pos.map((lab, i) => i).sort((a, b) => (F.pos[a] === 'POR' ? -1 : 0) - (F.pos[b] === 'POR' ? -1 : 0));
+    for (const i of order) { let best = null, bv = -1e9; for (const id of s.cards) { if (used.has(id)) continue; const v = val(id, F.pos[i]); if (v > bv) { bv = v; best = id; } } xi[i] = best; used.add(best); }
+    if (xi.every(x => x != null)) { s.xi = xi; save(); }
+  },
   setXI(slot, id) {
     const s = load(), j = s.xi.indexOf(id);
     if (j >= 0) s.xi[j] = s.xi[slot];
@@ -225,7 +234,7 @@ export function cardHTML(p, extra = '') {
 const byKey = k => card(+k.split(':')[0]);
 export const faces = root => fillFaces(root, byKey);
 
-let view = 'club', selSlot = null, onPlay = null, onChange = null;
+let view = 'club', selSlot = null, selId = null, onPlay = null, onChange = null;
 export function openMy(play, change, tab) {
   onPlay = play; onChange = change; if (tab) view = tab;
   $('mym').classList.remove('hide'); render();
@@ -239,7 +248,7 @@ function head() {
   for (const b of $('mytabs').children) b.classList.toggle('on', b.dataset.v === view);
 }
 function render() {
-  head();
+  head(); $('mym').classList.toggle('xiview', view === 'xi');
   const v = $('myview'), s = load();
   if (view === 'club') {
     const se = s.season, d = My.daily, need = Math.max(0, PROMOTE - se.pts), left = SEASON_N - se.p;
@@ -253,21 +262,22 @@ function render() {
       <button class="link" id="myreset">Empezar de cero</button>`;
   } else if (view === 'xi') {
     const xi = s.xi, rest = s.cards.filter(id => !xi.includes(id)).sort((a, b) => cardOf(b).ovr - cardOf(a).ovr);
-    const F = FORMS[s.form] || FORMS['4-4-2'], ch = chemistry(s), LAB = F.pos;
-    const chemDot = c => `<span class="chem c${Math.round(c)}" title="Química ${c}/3">${'●'.repeat(Math.floor(c))}${c % 1 ? '◐' : ''}${'○'.repeat(3 - Math.ceil(c))}</span>`;
-    const row = (id, label, slot) => {
-      const p = cardOf(id), lv = (s.up || {})[id] || 0, wrongGK = slot != null && (LAB[slot] === 'POR') !== (p.pos === 'POR');
-      const upB = lv < UP_MAX ? `<button class="mini up" data-up="${id}" ${s.coins < upCost(id, lv) ? 'disabled' : ''}>⬆ ${upCost(id, lv)}</button>` : '<small>máx.</small>';
-      return `<tr class="${slot === selSlot && slot != null ? 'sel' : ''}${wrongGK ? ' warn' : ''}" data-id="${id}" ${slot != null ? `data-slot="${slot}"` : ''}>
-        <td>${label}</td><td class="l"><span class="nm">${esc(p.name)}</span> <small>${p.pos} · ${CLUBS[p.club].short}</small>${slot != null ? ' ' + chemDot(ch.per[slot]) : ''}</td><td><b class="o ${tier(p.ovr)}">${p.ovr}</b>${lv ? `<sup>+${lv}</sup>` : ''}</td>
-        <td>${upB}</td>
-        <td>${slot == null ? `<button class="mini sell" data-sell="${id}">Vender ${My.sellValue(id)}</button>` : ''}</td></tr>`;
-    };
-    v.innerHTML = `<div class="formrow"><label>Formación <select id="myform">${FORM_NAMES.map(n => `<option ${n === s.form ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <div class="chembar"><small>Química ${ch.team}</small><div><span style="width:${ch.team}%"></span></div></div></div>
-      <p class="help">${selSlot == null ? 'Toca un puesto del once y luego el jugador que quieras poner. Química: jugador en su puesto, compañeros de su club y de su liga (cada titular suma de −1 a +2 a sus estadísticas). ⬆ mejora la carta (+1, hasta +5).' : 'Ahora toca el jugador para el puesto <b>' + LAB[selSlot] + '</b>.'}</p>
-      <div class="tblwrap"><table class="xi">${xi.map((id, i) => row(id, LAB[i], i)).join('')}
-      <tr><th colspan="5">Reservas (${rest.length})</th></tr>${rest.map(id => row(id, '·', null)).join('')}</table></div>`;
+    const F = FORMS[s.form] || FORMS['4-4-2'], ch = chemistry(s), LAB = F.pos, up = s.up || {};
+    const pitch = pitchHTML(xi.map(cardOf), s.form, { per: (i, p) => ({ chem: ch.per[i], lv: up[p.id] || 0, sel: p.id === selId, fit: fit(p.pos, LAB[i]), warn: (LAB[i] === 'POR') !== (p.pos === 'POR') }) });
+    const sel = selId != null ? cardOf(selId) : null, lv = sel ? up[selId] || 0 : 0, starter = sel && xi.includes(selId);
+    const stats = sel ? (sel.pos === 'POR' ? [['POR', sel.gk], ['REF', sel.def], ['VEL', sel.pac], ['PAS', sel.pas]] : [['VEL', sel.pac], ['TIR', sel.sho], ['PAS', sel.pas], ['REG', sel.dri], ['DEF', sel.def], ['FIS', sel.sta]]) : [];
+    const info = sel ? `<div class="selp"><b>${esc(sel.name)}</b><small>${sel.pos} · ${esc(CLUBS[sel.club].short)} · ${sel.ovr}${lv ? ' (+' + lv + ')' : ''}</small>
+        <div class="sst">${stats.map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('')}</div>
+        ${lv < UP_MAX ? `<button class="mini up" data-up="${selId}" ${s.coins < upCost(selId, lv) ? 'disabled' : ''}>⬆ Mejorar ${upCost(selId, lv)}</button>` : '<small>Mejora al máximo</small>'}
+        ${starter ? '' : `<button class="mini sell" data-sell="${selId}">Vender ${My.sellValue(selId)}</button>`}
+        <small class="hint">Toca otra carta para cambiarlos</small></div>`
+      : `<p class="help">Toca una carta y luego otra para cambiarlas (titular ↔ suplente o dos titulares).</p>`;
+    v.innerHTML = `<div class="xiwrap">
+      <aside class="xiside"><label class="formsel">▦ <select id="myform">${FORM_NAMES.map(n => `<option ${n === s.form ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <div class="chembar"><small>Química ${ch.team}</small><div><span style="width:${ch.team}%"></span></div></div>
+        <button class="mini best" id="mybest">★ Mejor equipo</button>${info}</aside>
+      ${pitch}
+      <aside class="subs"><h4>SUPLENTES <small>${rest.length}</small></h4><div class="subsgrid">${rest.map(id => miniCard(cardOf(id), { lv: up[id] || 0, sel: id === selId })).join('')}</div></aside></div>`;
   } else if (view === 'packs') {
     v.innerHTML = `<div class="packs">${PACKS.map(p => `<button class="pack ${p.cls}" data-pack="${p.id}" ${s.coins < p.price ? 'disabled' : ''}>
       <b>${p.name}</b><small>${p.desc}</small><span>${p.price.toLocaleString('es-ES')} 🪙</span></button>`).join('')}</div>
@@ -294,7 +304,7 @@ function openPackAnim(id) {
 }
 
 function bind() {
-  $('mytabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; selSlot = null; render(); });
+  $('mytabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; selSlot = null; selId = null; render(); });
   $('myclose').onclick = () => { $('mym').classList.add('hide'); onChange && onChange(); };
   $('packclose').onclick = () => $('packo').classList.add('hide');
   $('myview').addEventListener('change', e => {
@@ -303,6 +313,18 @@ function bind() {
   });
   $('myview').addEventListener('click', e => {
     const t = e.target.closest('button') || e.target, s = load();
+    if (t.id === 'mybest') { My.autoXI(); selId = null; render(); onChange && onChange(); return; }
+    const mc = e.target.closest('.mc');
+    if (mc && view === 'xi' && !t.dataset.up && !t.dataset.sell) {
+      const id = +mc.dataset.id;
+      if (selId == null || selId === id) selId = selId === id ? null : id;
+      else {
+        const a = s.xi.indexOf(selId), b = s.xi.indexOf(id);
+        if (a >= 0) My.setXI(a, id); else if (b >= 0) My.setXI(b, selId);   // con un titular de por medio: cambio
+        selId = null; onChange && onChange();
+      }
+      render(); return;
+    }
     if (t.id === 'myplay') { $('mym').classList.add('hide'); onPlay && onPlay(); return; }
     if (t.id === 'myreset') { if (confirm('¿Seguro? Pierdes tu plantilla y tus monedas.')) { My.reset(); render(); } return; }
     if (t.dataset.pack) { openPackAnim(t.dataset.pack); return; }

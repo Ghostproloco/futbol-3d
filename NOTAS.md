@@ -667,3 +667,28 @@ Probado:
 - Se añaden seis familias de pelo (16 en total): degradado, rizos con degradado, rastas cortas, raya lateral, rizos largos y mullet. Las raíces oscuras se mantienen en los rizos/rastas teñidos de los perfiles correspondientes. Se corrige el encuadre del retrato para no recortar el pelo.
 - Validación: 32 unitarias; nueva `test:appearance` verifica editores ausentes, Mi Equipo, 16 peinados renderizables y 22 jugadores con las fichas correctas. `test:browser` y `test:modes` pasan sin errores de JavaScript. Capturas del menú, retratos y partido en `docs/capturas/apariencias/`.
 - No probado: Safari/iPhone físico ni semejanza facial exacta; los modelos continúan siendo estilizados. Quedan por sustituir/revisar con fotos los 50 perfiles marcados como aproximaciones.
+
+## Tanda G: alineación en el campo con caras y menú de inicio en mosaico
+- **Alineación en el campo** (`js/lineup.js`): el once en su sitio según la formación y los suplentes en una columna al lado.
+  - Cada carta lleva media, mejoras, escudo, la cara dibujada (`portrait.js`, recortada a cabeza y hombros), nombre, puesto y química.
+  - Las filas se reparten por líneas de la formación (`lineTops`), así las cartas no se pisan ni con 5 líneas.
+  - En **Mi Equipo → Plantilla**:
+    - Toca una carta y luego otra para cambiarlas (titular ↔ suplente o dos titulares).
+    - Al lado salen las estadísticas, ⬆ Mejorar y Vender.
+    - "★ Mejor equipo" (`My.autoXI`) elige el mejor once para la formación: media + encaje en el puesto, y el portero sólo en la portería.
+    - En el móvil la cabecera se encoge y el campo ocupa justo el alto que queda.
+- **Plantillas** (vuelve, sólo para ver, sin editores): pestañas por liga; tocas un club y ves su once en el campo con caras y el banquillo. Tiene un botón para jugar con ese club.
+- **Menú de inicio en mosaico**: tarjetas grandes de colores, con diseño propio.
+  - Mi Equipo (doble ancho: división, temporada y objetivos).
+  - Partido rápido (escudos del cruce).
+  - Modos de juego (dice qué competición tienes a medias).
+  - Eventos (monedas que te quedan por ganar esta semana).
+  - Plantillas (una estrella distinta cada día, con su cara dibujada).
+  - Entrenamiento.
+  - Tienda (Sobres y Mercado).
+  - "Mi música" pasa a ser un botón ♫ en la barra de arriba.
+- **Las caras son las dibujadas por el juego**, no fotos de futbolistas reales.
+- **Probado**: todas las suites (incluida `appearance`); nueva comprobación `alineacion_y_plantillas` en `tests/modes.cjs`; capturas en `docs/capturas/menu/`.
+- **No probado**:
+  - En iPhone real.
+  - La pantalla vertical del móvil: el juego pide girar, pero el menú tiene reglas para 2 columnas.
