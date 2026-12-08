@@ -35,7 +35,7 @@
 <div id="home" class="screen menu2">
   <header class="topbar homebar">
     <div class="brand"><span class="brandmark">G<span class="arrow-icon" aria-hidden="true"></span></span><div class="logo">GOLAZO <span>LIGA</span><small>THE BEAUTIFUL GAME</small></div></div>
-    <nav class="homenav" aria-label="Menú principal"><span class="active">Jugar</span><button data-go="mym">Mi club</button><button data-go="namem">Plantillas</button></nav>
+    <nav class="homenav" aria-label="Menú principal"><span class="active">Jugar</span><button data-go="mym">Mi club</button></nav>
     <div class="tbr"><span class="coinicon" aria-hidden="true">◈</span><span class="coins" id="mycoinsm"></span><button id="h-set" class="ico" aria-label="Ajustes">⚙</button></div>
   </header>
   <main class="homebody">
@@ -55,7 +55,6 @@
       <button class="mode-card train-mode" id="t-train"><span class="mode-icon">◎</span><small>PRACTICA CADA GESTO</small><b>Entrenamiento <span class="arrow-icon" aria-hidden="true"></span></b><i>Ejercicios cortos, repetición rápida</i></button>
       <button class="mode-card" id="t-packs"><span class="mode-icon">▱</span><small>EL PRÓXIMO FICHAJE</small><b>Sobres <span class="arrow-icon" aria-hidden="true"></span></b><i>Descubre tu próxima estrella</i></button>
       <button class="mode-card" id="t-market"><span class="mode-icon">⇄</span><small>REFUERZA TU ONCE</small><b>Mercado <span class="arrow-icon" aria-hidden="true"></span></b><i>El talento marca la diferencia</i></button>
-      <button class="mode-card" id="t-names"><span class="mode-icon">☷</span><small>DALE TU IDENTIDAD</small><b>Plantillas <span class="arrow-icon" aria-hidden="true"></span></b><i>Clubes, jugadores y apariencia</i></button>
       <button class="mode-card" id="t-music"><span class="mode-icon">♫</span><small>PONLE TU RITMO</small><b>Mi música <span class="arrow-icon" aria-hidden="true"></span></b><i id="t-mus-sub"></i></button>
     </section>
   </main>
@@ -167,23 +166,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
   </div>
 </div>
 
-<div id="namem" class="screen menu2 hide">
-  <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Plantillas y nombres</div><div></div></header>
-  <div class="tabs" id="nmtabs"></div>
-  <div id="nmgrid" class="clubgrid"></div>
-</div>
-
-<div id="clubed" class="screen menu2 hide">
-  <header class="topbar"><button class="back" data-go="namem">‹</button><div class="logo sm" id="cetitle"></div><div></div></header>
-  <div class="card wide">
-    <div class="cerow"><img id="cecrest" alt=""><input id="cename" maxlength="28" aria-label="Nombre del club"><input id="ceshort" maxlength="3" aria-label="Siglas"><button id="cesave" class="mini">Guardar</button><button id="cereset" class="mini">Original</button></div>
-    <p class="help">Toca ✎ para cambiar un nombre, o pega la lista entera (un nombre por línea, en este orden). Sólo se guarda en este móvil.</p>
-    <div class="tblwrap"><table id="cetable"></table></div>
-    <textarea id="cepaste" rows="5" placeholder="Pega aquí 18 nombres, uno por línea"></textarea>
-    <button id="ceimport" class="cta ghost">Aplicar lista</button>
-  </div>
-</div>
-
 <div id="np"><span>♪</span><div><b></b><i></i></div></div>
 <div id="htm" class="hide"><div class="htcard"><h3 id="httitle">DESCANSO</h3><p id="htscore"></p><table id="htstats"></table></div></div>
 <div id="intro" class="hide"><div class="introbar"><img id="in0" alt=""><div><small id="inleague"></small><b id="invs"></b><i>Toca para empezar</i></div><img id="in1" alt=""></div></div>
@@ -220,7 +202,7 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 
 <div id="mym" class="screen hide"><div class="card wide">
   <div class="myhead"><img id="mycrest" alt="">
-    <div class="myid"><input id="myname" maxlength="20" aria-label="Nombre del equipo"><input id="myshort" maxlength="3" aria-label="Siglas"><small id="myovr"></small></div>
+    <div class="myid"><b id="myname"></b><span id="myshort"></span><small id="myovr"></small></div>
     <b id="mycoins" class="coins"></b><button id="myclose" class="x" aria-label="Cerrar">✕</button></div>
   <div class="tabs" id="mytabs"><button data-v="club" class="on">Club</button><button data-v="xi">Plantilla</button><button data-v="packs">Sobres</button><button data-v="market">Mercado</button></div>
   <div id="myview"></div>

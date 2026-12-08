@@ -5,6 +5,14 @@ Se ejecuta con archivos estáticos y Three.js incluido en el repositorio; no req
 
 ![Menú Matchday](docs/screenshots/home-desktop.webp)
 
+## Apariencias
+
+Los 1.728 jugadores de las 96 plantillas usan fichas visuales individuales: piel, peinado, color del pelo, barba, altura y complexión. Las cartas y el partido comparten esos datos. Los editores de nombres, clubes y aspecto se han retirado, incluida la personalización de identidad/equipación de Mi Equipo; se mantienen formación, cambios, mejoras de cartas y mercado.
+
+Son representaciones estilizadas con los modelos del juego, no escaneos faciales. Hay retratos de referencia revisados para 1.678 perfiles; 50 figuran como aproximaciones pendientes de foto en [el registro de fuentes](docs/player-appearance-sources.json). Los colores y proporciones son aproximados. No se incluyen las fotos de referencia en el juego.
+
+Para cambiar nombres más adelante, edita `js/real.js` conservando el orden de cada plantilla. La apariencia está vinculada al ID numérico del jugador (`club × 100 + puesto`), no al texto del nombre. Si reordenas una plantilla, mueve también las fichas correspondientes en `js/appearance.js` y conserva los IDs de las partidas guardadas.
+
 ## Ejecutar
 
 ```sh

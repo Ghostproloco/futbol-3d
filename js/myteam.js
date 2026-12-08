@@ -1,7 +1,6 @@
 // Mi Equipo: plantilla propia con monedas, sobres, mercado y once titular (se guarda en este móvil).
-import { CLUBS, POS, ALL_IDS, card, crestURL, renamePlayer, setLook } from './data.js';
+import { CLUBS, POS, ALL_IDS, card, crestURL } from './data.js';
 import { fillFaces, faceKey } from './portrait.js';
-import { SKIN_TONES, HAIR_COLORS, HAIR_NAMES, BEARD_NAMES } from './models.js';
 import { FORMS, FORM_NAMES, fit } from './formations.js';
 
 const KEY = 'gl_my';
@@ -9,7 +8,6 @@ const BENCH_POS = ['POR', 'DFC', 'LD', 'MC', 'MI', 'DC', 'DC'];
 const NUMS = [1, 3, 4, 5, 2, 11, 8, 6, 7, 9, 10, 13, 15, 12, 16, 14, 19, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30];
 export const COLORS = ['#f6f6f6', '#111111', '#d71920', '#0047ab', '#6cabdd', '#00954c', '#ffe100', '#ff7a1a', '#7a263a', '#5b2d8e', '#ff5aa5', '#1aa3a3'];
 export const PATTERNS = ['solid', 'stripes', 'hoops', 'sash', 'band', 'sleeves', 'halves'];
-const PAT_NAME = { solid: 'Lisa', stripes: 'Rayas', hoops: 'Aros', sash: 'Banda', band: 'Franja', sleeves: 'Mangas', halves: 'Mitades' };
 export const PACKS = [
   { id: 'basic', name: 'Sobre Básico', price: 500, n: 3, desc: '3 jugadores', cls: 'bronze' },
   { id: 'gold', name: 'Sobre Oro', price: 1500, n: 5, desc: '5 jugadores · todos 75+', cls: 'gold' },
@@ -227,15 +225,7 @@ export function cardHTML(p, extra = '') {
 const byKey = k => card(+k.split(':')[0]);
 export const faces = root => fillFaces(root, byKey);
 
-let view = 'club', selSlot = null, onPlay = null, onChange = null, lookOpen = null;
-// Aspecto del jugador (piel, pelo, color, barba): lo eliges tú; no se copia el de ninguna persona real
-const hx = n => '#' + n.toString(16).padStart(6, '0');
-const HAIRC = ['Negro', 'Castaño oscuro', 'Castaño', 'Rubio oscuro', 'Rubio', 'Pelirrojo', 'Canoso'];
-function lookRow(p) {
-  const sel = (k, names, v, sw) => `<label>${k === 'skin' ? 'Piel' : k === 'hair' ? 'Pelo' : k === 'hairCol' ? 'Color' : 'Barba'}<select data-lk="${k}" data-id="${p.id}">${names.map((n, i) => `<option value="${i}" ${i === v ? 'selected' : ''}>${n}</option>`).join('')}</select>${sw ? `<span class="sw" style="background:${sw}"></span>` : ''}</label>`;
-  return `<tr class="lookrow"><td colspan="5"><div class="lookbox"><img class="face" data-face="${faceKey(p)}" alt="">
-    <div>${sel('skin', SKIN_TONES.map((_, i) => 'Tono ' + (i + 1)), p.skin, hx(SKIN_TONES[p.skin]))}${sel('hair', HAIR_NAMES, p.hair)}${sel('hairCol', HAIRC, p.hairCol, hx(HAIR_COLORS[p.hairCol]))}${sel('beard', BEARD_NAMES, p.beard)}</div></div></td></tr>`;
-}
+let view = 'club', selSlot = null, onPlay = null, onChange = null;
 export function openMy(play, change, tab) {
   onPlay = play; onChange = change; if (tab) view = tab;
   $('mym').classList.remove('hide'); render();
@@ -243,7 +233,7 @@ export function openMy(play, change, tab) {
 function head() {
   const s = load();
   $('mycrest').src = crestURL(My.club(), 64);
-  $('myname').value = s.name; $('myshort').value = s.short;
+  $('myname').textContent = s.name; $('myshort').textContent = s.short;
   $('mycoins').textContent = s.coins.toLocaleString('es-ES');
   $('myovr').textContent = 'Media ' + My.ovr() + ' · Química ' + My.chem + ' · División ' + s.div + ` · ${s.w}V ${s.d}E ${s.l}D`;
   for (const b of $('mytabs').children) b.classList.toggle('on', b.dataset.v === view);
@@ -252,7 +242,6 @@ function render() {
   head();
   const v = $('myview'), s = load();
   if (view === 'club') {
-    const sw = (k) => COLORS.map(c => `<button class="sw${s[k] === c ? ' on' : ''}" data-k="${k}" data-c="${c}" style="background:${c}"></button>`).join('');
     const se = s.season, d = My.daily, need = Math.max(0, PROMOTE - se.pts), left = SEASON_N - se.p;
     const dots = Array.from({ length: SEASON_N }, (_, i) => `<i class="${i < se.p ? 'on' : ''}"></i>`).join('');
     v.innerHTML = `<div class="divbox"><div class="divn"><small>División</small><b>${s.div}</b></div>
@@ -261,9 +250,6 @@ function render() {
       <button class="cta" id="myplay">Jugar partido de liga</button>
       <p class="help">Rivales de la División ${s.div} (media ~${divTarget(s.div)}). Victoria 300 · empate 150 · derrota 80 · +25 por gol, ×${(1 + (10 - s.div) * 0.08).toFixed(2)} en esta división.</p>
       <div class="objs"><b>Objetivos de hoy</b>${d.list.map(o => `<div class="obj${o.done ? ' done' : ''}"><span>${o.done ? '✓' : '○'} ${o.txt}</span><em>${o.done ? 'hecho' : o.have + '/' + o.n} · ${o.coins} 🪙</em></div>`).join('')}</div>
-      <div class="kit"><div><small>Color principal</small><div class="sws">${sw('c1')}</div></div>
-      <div><small>Color secundario</small><div class="sws">${sw('c2')}</div></div>
-      <button class="link" id="mypat">Diseño: ${PAT_NAME[s.pattern] || s.pattern}</button></div>
       <button class="link" id="myreset">Empezar de cero</button>`;
   } else if (view === 'xi') {
     const xi = s.xi, rest = s.cards.filter(id => !xi.includes(id)).sort((a, b) => cardOf(b).ovr - cardOf(a).ovr);
@@ -274,8 +260,8 @@ function render() {
       const upB = lv < UP_MAX ? `<button class="mini up" data-up="${id}" ${s.coins < upCost(id, lv) ? 'disabled' : ''}>⬆ ${upCost(id, lv)}</button>` : '<small>máx.</small>';
       return `<tr class="${slot === selSlot && slot != null ? 'sel' : ''}${wrongGK ? ' warn' : ''}" data-id="${id}" ${slot != null ? `data-slot="${slot}"` : ''}>
         <td>${label}</td><td class="l"><span class="nm">${esc(p.name)}</span> <small>${p.pos} · ${CLUBS[p.club].short}</small>${slot != null ? ' ' + chemDot(ch.per[slot]) : ''}</td><td><b class="o ${tier(p.ovr)}">${p.ovr}</b>${lv ? `<sup>+${lv}</sup>` : ''}</td>
-        <td><button class="mini ed" data-ed="${id}" aria-label="Cambiar nombre">✎</button> <button class="mini lk" data-look="${id}" aria-label="Aspecto">👤</button> ${upB}</td>
-        <td>${slot == null ? `<button class="mini sell" data-sell="${id}">Vender ${My.sellValue(id)}</button>` : ''}</td></tr>${lookOpen === id ? lookRow(p) : ''}`;
+        <td>${upB}</td>
+        <td>${slot == null ? `<button class="mini sell" data-sell="${id}">Vender ${My.sellValue(id)}</button>` : ''}</td></tr>`;
     };
     v.innerHTML = `<div class="formrow"><label>Formación <select id="myform">${FORM_NAMES.map(n => `<option ${n === s.form ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <div class="chembar"><small>Química ${ch.team}</small><div><span style="width:${ch.team}%"></span></div></div></div>
@@ -310,28 +296,19 @@ function openPackAnim(id) {
 function bind() {
   $('mytabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; selSlot = null; render(); });
   $('myclose').onclick = () => { $('mym').classList.add('hide'); onChange && onChange(); };
-  $('myname').addEventListener('change', e => { My.set('name', e.target.value.trim().slice(0, 20) || 'Mi Equipo'); head(); });
-  $('myshort').addEventListener('change', e => { My.set('short', (e.target.value.trim().toUpperCase().slice(0, 3) || 'MIE')); head(); });
   $('packclose').onclick = () => $('packo').classList.add('hide');
   $('myview').addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'myform') { My.setForm(t.value); render(); onChange && onChange(); return; }
-    if (!t.dataset.lk) return;
-    const p = card(+t.dataset.id), look = { skin: p.skin, hair: p.hair, hairCol: p.hairCol, beard: p.beard, [t.dataset.lk]: +t.value };
-    setLook(p.id, look); render(); onChange && onChange();
   });
   $('myview').addEventListener('click', e => {
     const t = e.target.closest('button') || e.target, s = load();
     if (t.id === 'myplay') { $('mym').classList.add('hide'); onPlay && onPlay(); return; }
-    if (t.id === 'mypat') { My.set('pattern', PATTERNS[(PATTERNS.indexOf(s.pattern) + 1) % PATTERNS.length]); render(); return; }
     if (t.id === 'myreset') { if (confirm('¿Seguro? Pierdes tu plantilla y tus monedas.')) { My.reset(); render(); } return; }
-    if (t.dataset.k) { My.set(t.dataset.k, t.dataset.c); render(); return; }
     if (t.dataset.pack) { openPackAnim(t.dataset.pack); return; }
     if (t.dataset.buy) { if (My.buy(+t.dataset.buy)) render(); return; }
     if (t.dataset.up) { if (My.upgradeCard(+t.dataset.up)) { render(); onChange && onChange(); } return; }
     if (t.dataset.sell) { if (!My.sell(+t.dataset.sell)) alert('No puedes vender a un titular ni bajar de 14 jugadores.'); render(); return; }
-    if (t.dataset.ed) { editName(t.closest('tr').querySelector('.nm'), +t.dataset.ed, render); return; }
-    if (t.dataset.look) { lookOpen = lookOpen === +t.dataset.look ? null : +t.dataset.look; render(); return; }
     const tr = t.closest('tr[data-id]');
     if (tr && view === 'xi') {
       const slot = tr.dataset.slot != null ? +tr.dataset.slot : null, id = +tr.dataset.id;
@@ -340,16 +317,5 @@ function bind() {
       render();
     }
   });
-}
-// Editor de nombre en línea (lo usa también la plantilla de los clubes)
-export function editName(span, id, done) {
-  if (!span || span.querySelector('input')) return;
-  const old = span.textContent, inp = document.createElement('input');
-  inp.value = old; inp.maxLength = 22; inp.className = 'nameinp';
-  span.textContent = ''; span.appendChild(inp); inp.focus(); inp.select();
-  let fin = false;
-  const end = ok => { if (fin) return; fin = true; if (ok && inp.value.trim() !== old) renamePlayer(id, inp.value); done && done(); };
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); });
-  inp.addEventListener('blur', () => end(true));
 }
 if (document.readyState === 'loading') addEventListener('DOMContentLoaded', bind); else bind();

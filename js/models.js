@@ -6,7 +6,7 @@ import * as THREE from '../lib/three.module.min.js';
 const L = c => new THREE.MeshStandardMaterial({ color: c,roughness:0.92,metalness:0 });
 export const SKIN_TONES = [0xf6d3b3, 0xeec39c, 0xe0ac82, 0xc98f62, 0xa8714a, 0x8a5636, 0x6b3f26, 0x4a2a19];
 export const HAIR_COLORS = [0x15100a, 0x3b2412, 0x6b4423, 0xc9a35a, 0xe8d29a, 0x8c3b1c, 0xdedede];
-export const HAIR_NAMES = ['Corto', 'Rapado', 'Afro', 'Melena', 'Moño', 'Cresta', 'Rizos', 'Calvo', 'Trenzas', 'Tupé'];
+export const HAIR_NAMES = ['Corto', 'Rapado', 'Afro', 'Melena', 'Moño', 'Cresta', 'Rizos', 'Calvo', 'Trenzas', 'Tupé', 'Degradado', 'Rizos con degradado', 'Rastas', 'Raya al lado', 'Rizos largos', 'Mullet'];
 export const BEARD_NAMES = ['Sin barba', 'Sombra', 'Perilla', 'Barba', 'Bigote'];
 const SKIN = SKIN_TONES.map(L), HAIR = HAIR_COLORS.map(L);
 const BOOTS = [0x111111, 0xf4f4f4, 0x00e0a0, 0xff5a1f, 0x2d6bff, 0xff2d87, 0xffd23c].map(L);
@@ -150,7 +150,7 @@ function faceMaterial(skinI, hairI, beard) {
 const matCache = {};
 const mat = (c) => matCache[c] || (matCache[c] = L(new THREE.Color(c)));
 
-// info: { kit, num, gk(bool), skin 0-7, hair 0-9, hairCol 0-6, beard 0-4, height, build }
+// info: { kit, num, gk(bool), skin 0-7, hair 0-15, hairCol 0-6, beard 0-4, height, build }
 export function buildPlayer(info) {
   const { kit } = info;
   const shirt = mat(info.gk ? kit.gk : kit.c1), sleeve = mat(info.gk ? kit.gk : kit.pattern === 'sleeves' ? kit.c2 : kit.c1);
@@ -184,8 +184,8 @@ export function buildPlayer(info) {
   add(G.ear, skin, -0.005, 0, -0.103, head); add(G.ear, skin, -0.005, 0, 0.103, head);
   // ojos, cejas y boca van pintados en la cara (faceMaterial)
   // pelo
-  const hs = (info.hair ?? 0) % 10;
-  const cap = (geo, y = 0.045) => { const o = add(geo, hair, -0.022, y + 0.006, 0, head); o.rotation.z = 0.42; return o; };   // inclinado atrás: deja ver la frente y las cejas
+  const hs = Math.max(0, Math.min(15, info.hair ?? 0));
+  const cap = (geo, y = 0.045, material = hair) => { const o = add(geo, material, -0.022, y + 0.006, 0, head); o.rotation.z = 0.42; return o; };   // inclinado atrás: deja ver la frente y las cejas
   if (hs === 0) cap(G.hairShort);
   if (hs === 1) cap(G.hairBuzz, 0.04);
   if (hs === 2) cap(G.hairAfro, 0.035);
@@ -195,6 +195,28 @@ export function buildPlayer(info) {
   if (hs === 6) { cap(G.hairBuzz, 0.04); for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; add(G.curl, hair, Math.cos(a) * 0.07 - 0.01, 0.1, Math.sin(a) * 0.075, head); } }
   if (hs === 8) { cap(G.hairBuzz, 0.04); for (let i = -3; i <= 3; i++) add(G.braid, hair, -0.09, -0.04, i * 0.03, head).rotation.z = 0.3; }
   if (hs === 9) { cap(G.hairShort); add(G.quiff, hair, 0.05, 0.1, 0, head).scale.set(1.2, 0.8, 1.3); }
+  if (hs === 10 || hs === 11) {
+    cap(G.hairBuzz, 0.025, hs===11 && info.hairCol>=3 && info.skin>=3 ? HAIR[0] : hair).scale.set(0.98, 0.8, 0.98);
+    if(hs===10)cap(G.hairShort, 0.025).scale.set(.91, .75, .91);
+    else for(let i=0;i<13;i++) {const a=i*2.39996,r=.078*Math.sqrt((i+.5)/13);add(G.curl,hair,Math.cos(a)*r,.105+(.07-r)*.25,Math.sin(a)*r,head);}
+  }
+  if (hs === 12) {
+    cap(G.hairBuzz, .035, info.hairCol>=3 && info.skin>=3 ? HAIR[0] : hair);
+    for(let i=0;i<11;i++){const a=i/11*Math.PI*2;const o=add(G.braid,hair,Math.cos(a)*.075,.115,Math.sin(a)*.08,head);o.rotation.x=Math.cos(a)*.8;o.rotation.z=-Math.sin(a)*.8;o.scale.set(.85,.65,.85);}
+  }
+  if (hs === 13) {
+    cap(G.hairShort,.008).scale.set(1,.82,1);
+    const sweep=add(G.quiff,hair,.025,.095,-.025,head);sweep.scale.set(1.05,.48,1.25);sweep.rotation.x=.22;
+  }
+  if (hs === 14) {
+    cap(G.hairAfro,.01).scale.set(.95,.9,.95);
+    for(let i=0;i<12;i++){const a=i/12*Math.PI*2;add(G.curl,hair,Math.cos(a)*.115,-.02,Math.sin(a)*.12,head).scale.set(1,1.7,1);}
+  }
+  if (hs === 15) {
+    cap(G.hairShort,.008);const tail=add(G.hairLong,hair,-.075,-.025,0,head);tail.scale.set(.7,.75,.9);tail.rotation.y=Math.PI/2;
+    add(G.quiff,hair,.075,.025,0,head).scale.set(.65,.5,1.3);
+  }
+
   // barba
   const bd = (info.beard ?? 0) % 5;
   // 1 (sombra), 2 (perilla) y 4 (bigote) van pintados; la barba completa además tiene volumen
