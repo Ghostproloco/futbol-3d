@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Golazo">
 <title>Golazo Liga</title>
-<link rel="stylesheet" href="css/style.css?v=24">
+<link rel="stylesheet" href="css/style.css?v=26">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -53,7 +53,7 @@
     <button class="tile t-modes" id="t-modes"><h3>MODOS DE JUEGO</h3><div class="tmodes"><span>▤ Liga</span><span>🏆 Copa</span><span>★ Campeones</span></div><p id="home-modes-sub">Liga · Copa · Copa de Campeones</p></button>
     <button class="tile t-ev" id="h-events"><h3>EVENTOS</h3><div class="tbig"><b id="home-ev-coins"></b><small>monedas por ganar</small></div><p id="home-ev-sub"></p></button>
     <button class="tile t-sq" id="t-squads"><h3>PLANTILLAS</h3><img class="tface" id="home-star" alt=""><div class="tstar"><b id="home-star-name"></b><small id="home-star-pos"></small></div><p>Los 96 clubes, con su once</p></button>
-    <button class="tile t-tr" id="t-train"><h3>ENTRENAMIENTO</h3><div class="tbig"><b>◎</b><small>6 ejercicios</small></div><p>Practica cada gesto</p></button>
+    <button class="tile t-tr" id="t-train"><h3>ENTRENAMIENTO</h3><div class="tbig"><b>◎</b><small>6 ejercicios</small></div><p>Tutorial y ejercicios</p></button>
     <div class="tile t-shop"><h3>TIENDA</h3><button id="t-packs">▱ Sobres<small>Tu próxima estrella</small></button><button id="t-market">⇄ Mercado<small>Ficha a quien quieras</small></button></div>
   </main>
 </div>
@@ -61,6 +61,7 @@
 <div id="trainm" class="screen menu2 hide">
   <header class="topbar"><button class="back" data-go="home">‹</button><div class="logo sm">Entrenamiento</div><div></div></header>
   <p class="trhelp">El mismo partido, con menos jugadores: cada intento se repite solo al acabar. Repite cuando quieras con ↻ o la tecla R.</p>
+  <button id="tut-start" class="tutcard"><b>🎓 Tutorial</b><small>Aprende todos los controles jugando un partido: pase, bombeado, al hueco, tiro, regate y defensa. +500 monedas la primera vez.</small></button>
   <div id="trlist" class="trlist"></div>
 </div>
 
@@ -169,6 +170,7 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 </div>
 
 <div id="np"><span>♪</span><div><b></b><i></i></div></div>
+<div id="tut" class="hide"><small id="tut-n"></small><b id="tut-t"></b><p id="tut-d"></p><button id="tut-skip" aria-label="Salir del tutorial">Salir</button></div>
 <div id="htm" class="hide"><div class="htcard"><h3 id="httitle">DESCANSO</h3><p id="htscore"></p><table id="htstats"></table><div class="htbtns"><button id="ht-subs" class="cta ghost">⇄ Cambios</button><button id="ht-go" class="cta">Continuar ▶</button></div></div></div>
 <div id="intro" class="hide"><div class="introbar"><img id="in0" alt=""><div><small id="inleague"></small><b id="invs"></b><i>Toca para empezar</i></div><img id="in1" alt=""></div></div>
 
@@ -218,6 +220,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 
 <div id="rotate"><div>Gira el teléfono<br><small>Se juega en horizontal</small></div></div>
 
-<script type="module" src="js/main.js?v=24"></script>
+<script type="module" src="js/main.js?v=26"></script>
 </body>
 </html>

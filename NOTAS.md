@@ -765,3 +765,24 @@ Probado:
   - `browser.cjs` pulsa Continuar en el descanso.
   - Capturas en `docs/capturas/descanso/`.
 - **No probado** en iPhone real.
+
+## Tanda H4: tutorial
+- **Dónde**: Entrenamiento → **🎓 Tutorial**. Es un partido normal en Fácil con un panel arriba.
+  - El panel explica el control y su botón parpadea.
+  - El reloj no corre mientras dura.
+  - Se puede salir cuando quieras.
+- **Los 7 pasos**:
+  1. Mover.
+  2. Pase raso.
+  3. Pase bombeado.
+  4. Pase al hueco.
+  5. Tiro (con los gestos al soltar).
+  6. Regate (gestos de SPRINT).
+  7. Defender (entrada / cambiar de jugador).
+- **Cómo detecta cada paso**: con los eventos que ya registra el partido (`pass` con `kind`, `shot`, `skill`, `tackle_start`/`steal`). El paso de mover pide 1,2 s con el joystick movido. Los textos están en `js/tutorial.js`.
+- **Premio**: +500 monedas la primera vez que se completa (`gl_tut_done`).
+- **Probado**:
+  - `npm run test:tutorial`: hace los 7 pasos con las acciones reales y comprueba las 500 monedas.
+  - Todas las suites.
+- **No probado**: en iPhone real.
+- La app instalable (PWA) se hizo en la Tanda H1.
