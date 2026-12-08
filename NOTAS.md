@@ -863,3 +863,12 @@ Mi Equipo incorpora Códigos: MESSI2012 entrega Messi Barcelona 2012 con 105 OVR
 IDs separados del conjunto de sobres y mercado. Ficha visual histórica, nuevo pelo de Messi y camiseta Ajax con franja central. Compatibilidad con plantilla, once, partido, química y validación de nube. Carga y monedas del sistema anterior conservadas. Guardado único de recompensa e historial, bloqueo de canjes locales simultáneos, sin consumir el código cuando falla el almacenamiento. El límite es por partida guardada; no se convierte la economía local en un servidor antitrampas.
 
 76 unitarias; integración de códigos y arranque de partido con Messi 105 y Antony 92; regresión premium. Detalles y capturas en docs/CODIGOS.md y docs/capturas/codigos. Pendiente iPhone físico y acceso humano con Google.
+
+## Nuevo nombre y app de Google Play
+- **Nombre**: el juego pasa a llamarse **Eleven Reign 27** (ER27), eslogan **Rule The Game**. Cambiado en el título, el manifiesto, la marca del menú, las vallas del estadio y el icono nuevo (escudo con corona, "ER 27"; `icons/`). Las claves de guardado (`gl_*`) y el proyecto de Firebase no cambian, así nadie pierde su partida.
+- **App de Android** (`app/`, Capacitor 9, id `io.github.ghostproloco.elevenreign`): guía completa en `app/LEEME.md`.
+  - Versión de tienda con `js/store-build.js` (`STORE = true` sólo dentro de la app): nombres inventados, sin cartas de Messi/Antony ni sus códigos, sin "Guardar con Google" (no funciona dentro de una app), sin service worker.
+  - GitHub Actions: `Crear clave Android (una vez)` genera la clave de subida y la guarda como secretos (nadie la ve); `App Android` compila y publica en Releases el `.aab` (Play) y el `.apk`.
+  - Notificaciones locales y botón atrás (`js/native.js`). Política de privacidad: `privacidad.html`. Ficha, respuestas de formularios, icono, gráfico destacado y capturas: `app/store/`.
+- **Probado**: en el navegador con el modo tienda (sin conexiones fuera, sin cuenta, nombres inventados, partido arranca) y con un Capacitor simulado (botón atrás, permiso tras el primer partido, 3 notificaciones programadas y canceladas al volver).
+- **No probado**: la compilación de Android aquí (no hay SDK de Android en esta máquina; se compila en GitHub Actions); la app en un móvil Android real; la subida a Play Console.

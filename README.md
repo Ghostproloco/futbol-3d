@@ -1,4 +1,4 @@
-# Golazo Liga — Matchday
+# Eleven Reign 27 (ER27) — Rule The Game
 
 Juego de fútbol 3D para navegador, con 96 clubes, cinco ligas y un modo Mi Equipo.
 Se ejecuta con archivos estáticos y Three.js incluido en el repositorio; no requiere compilación ni CDN.

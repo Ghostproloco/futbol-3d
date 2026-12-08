@@ -1,7 +1,7 @@
 {
-  "name": "Golazo Liga",
-  "short_name": "Golazo",
-  "description": "Fútbol 3D: partidos, Mi Equipo, Liga, Copa y Copa de Campeones.",
+  "name": "Eleven Reign 27",
+  "short_name": "ER27",
+  "description": "Eleven Reign 27 · Rule The Game. Fútbol 3D: carrera, Mi Equipo, Liga, Copa y Copa de Campeones.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
