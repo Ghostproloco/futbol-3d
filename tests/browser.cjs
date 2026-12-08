@@ -72,7 +72,8 @@ const path = require('node:path');
     await page.evaluate(()=>{__game.t.clock=260;__game.step(2)});
     assert.equal(await page.evaluate(()=>__game.state),'end');
     await page.click('#tomenu');
-    await page.click('#mybtn');await page.click('#myplay');await page.click('#rv-rand');await page.click('#kickoff');await page.click('#intro');
+    await page.click('#mybtn');await page.click('#myplay');await page.click('#kickoff');   // Mi Equipo: rival de tu división directo a la previa
+   await page.click('#intro');
     const reward=await page.evaluate(()=>{
       const before=__game.My.coins;
       __game.t.clock=130;__game.step(1.4);__game.action('passDown');__game.action('passUp');__game.step(6);

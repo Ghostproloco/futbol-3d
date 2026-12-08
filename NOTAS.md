@@ -560,3 +560,28 @@ Probado:
   - Con `SEED=2`, "hueco" falla en las dos (5/10): es una debilidad que ya existía en el pase al hueco con ciertos defensores, no de esta tanda. Pendiente.
 - **Probado**: todas las suites; capturas del árbitro con tarjeta y del linier con banderín (`docs/capturas/ambiente/`); un gol forzado pasa por las dos repeticiones y vuelve al juego.
 - **No probado**: en iPhone real; la vibración en un Android real.
+
+## Tanda E1: Mi Equipo completo (formaciones, química, mejoras, objetivos, divisiones)
+- **Formaciones** (`js/formations.js`): 4-4-2, 4-3-3, 4-2-3-1, 3-5-2 y 5-3-2.
+  - Los puestos van en el mismo orden en todas, así el once se conserva al cambiar.
+  - `main.js` guarda una formación por equipo (`forms[t]`).
+  - La tuya se elige en la previa del partido (`gl_form`) o en Mi Equipo (Plantilla). El rival juega 4-4-2 y el Entrenamiento también.
+- **Química** (`chemistry`): cada titular suma de 0 a 3 por tres cosas:
+  - estar en su puesto (o en uno parecido, medio punto);
+  - tener compañeros de su club;
+  - tener compañeros de su liga.
+  - El equipo va de 0 a 100. En el partido, cada titular suma (química − 1) a todas sus estadísticas, de −1 a +2.
+- **Mejorar carta** (⬆): +1 a la media y a todas las estadísticas, hasta +5. El precio sube con el nivel (`upCost`).
+- **Objetivos del día**: 3 cada día, iguales todo el día (salen de la fecha). Se cuentan al acabar un partido de Mi Equipo y dan monedas.
+  - Hubo un bucle infinito en la primera versión del sorteo; ya está corregido con un barajado con semilla.
+- **Divisiones**: de la 10 a la 1, con temporadas de 7 partidos.
+  - 13 puntos o más: asciendes (+1000; en la 1, campeón +1500). Menos de 7: desciendes.
+  - Los rivales tienen la media de la división (la 10 ≈ 62, la 1 ≈ 86). Las monedas se multiplican por división (×1 a ×1,72).
+  - "Jugar partido de liga" va directo a la previa contra un rival de tu división (antes había que elegir rival). `tests/browser.cjs` está actualizado a este flujo.
+- **Partidas guardadas antiguas**: se completan solas (`upgrade()`); no se pierde la plantilla ni las monedas.
+- **Probado**:
+  - Capturas de Club y Plantilla.
+  - Partido de Mi Equipo en 4-3-3: 3 delanteros y química aplicada, 90 s sin errores.
+  - 7 victorias simuladas → ascenso a la División 9 y los 3 objetivos cumplidos.
+  - Todas las suites.
+- **No probado**: en iPhone real.
