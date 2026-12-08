@@ -24,7 +24,7 @@ export function miniCard(p, o = {}) {
     <b class="mo">${p.ovr}${lv}</b><img class="mcrest" src="${crestURL(CLUBS[p.club], 24)}" alt="">
     <span class="mfw"><img class="mface" data-face="${faceKey(p)}" alt=""></span>
     <span class="mn">${esc(p.name.split(' ').slice(-1)[0])}</span>
-    <span class="mp"><small>${o.label || p.pos}</small>${pos}${chem}</span></div>`;
+    <span class="mp"><small>${o.label || p.pos}</small>${pos}${chem}</span>${o.sta != null ? `<i class="msta"><i style="width:${Math.round(o.sta * 100)}%;background:${o.sta > 0.6 ? '#3ddc84' : o.sta > 0.35 ? '#ffd23c' : '#ff4b4b'}"></i></i>` : ''}</div>`;
 }
 // campo con el once. list = 11 jugadores en el orden de los puestos; opts.per(i) da { chem, lv, sel, warn, fit }
 // filas del dibujo: puestos con x parecida (±3 m) van a la misma línea; las líneas se reparten por igual de arriba
@@ -39,6 +39,6 @@ function lineTops(F) {
 export function pitchHTML(list, formName, opts = {}) {
   const F = FORMS[formName] || FORMS['4-4-2'], tops = lineTops(F);
   return `<div class="pitch${opts.small ? ' small' : ''}"><div class="pl pl-mid"></div><div class="pl pl-circle"></div><div class="pl pl-box top"></div><div class="pl pl-box bot"></div>
-    ${list.slice(0, 11).map((p, i) => { const { left } = slotXY(F.slots[i]), top = tops[F.slots[i][1]]; const ex = opts.per ? opts.per(i, p) : {};
+    ${list.slice(0, 11).map((p, i) => { if (!p) return ''; const { left } = slotXY(F.slots[i]), top = tops[F.slots[i][1]]; const ex = opts.per ? opts.per(i, p) : {};
       return `<div class="spot" style="top:${top.toFixed(1)}%;left:${left.toFixed(1)}%">${miniCard(p, { slot: i, label: F.pos[i], ...ex })}</div>`; }).join('')}</div>`;
 }

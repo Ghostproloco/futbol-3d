@@ -362,6 +362,21 @@ const PORT = 8771;
     check('golpeo_con_armado_y_flechas', ['shot', 'pass'].every(k => armado[k].arrow && armado[k].ev0 === 0 && armado[k].own0 && armado[k].swing > 0 && armado[k].ev1 === 1)
       && armado.shot.col === 0xffd23c && armado.pass.col === 0xffffff, armado);
 
+    // Descanso: no sigue solo; «Cambios» abre el campo con cartas: titular + suplente = cambio; dos titulares = cambio de puesto
+    await page.evaluate(() => { S.reset(false); __game.t.startHalftime(); __game.step(9); });
+    const ht0 = await page.evaluate(() => ({ state: __game.state, visible: !document.getElementById('htm').classList.contains('hide') }));
+    await page.click('#ht-subs');
+    const nCards = await page.locator('#subview .pitch .mc').count(), nBench = await page.locator('#subview .subs .mc').count();
+    const before = await page.evaluate(() => __game.lab.teams[0].map(q => q.name + '#' + q.idx).join(','));
+    await page.click('#subview .pitch .mc[data-slot="9"]'); await page.click('#subview .subs .mc >> nth=1');
+    await page.click('#subview .pitch .mc[data-slot="5"]'); await page.click('#subview .pitch .mc[data-slot="6"]');
+    const after = await page.evaluate(() => __game.lab.teams[0].map(q => q.name + '#' + q.idx).join(','));
+    await page.click('#subclose'); await page.click('#ht-go'); await page.evaluate(() => __game.step(2));
+    const ht1 = await page.evaluate(() => ({ state: __game.state, half: __game.t.half }));
+    const diff = before.split(',').filter(x => !after.split(',').includes(x));
+    check('descanso_con_cambios_en_el_campo', ht0.state === 'half' && ht0.visible && nCards === 11 && nBench > 0 && diff.length === 3 && ht1.half === 2,
+      { ht0, nCards, nBench, cambiados: diff, ht1 });
+
     check('sin_errores_js', errors.length === 0, { errors: errors.slice(0, 3) });
   } catch (e) { console.error(e); failed++; }
   finally { if (browser) await browser.close(); server.kill(); }

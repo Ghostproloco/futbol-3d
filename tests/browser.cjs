@@ -66,6 +66,8 @@ const path = require('node:path');
     await page.keyboard.up('Shift'); await page.click('#resume');
     // Human-match final screen, full-time transition, reward and replay navigation.
     await page.evaluate(()=>{__game.t.clock=130;__game.step(1/60);__game.step(5.1)});
+    assert.equal(await page.evaluate(()=>__game.t.half),1,'el descanso espera a Continuar');
+    await page.click('#ht-go'); await page.evaluate(()=>__game.step(0.5));
     assert.equal(await page.evaluate(()=>__game.t.half),2);
     const halftimeClock=await page.evaluate(()=>__game.t.clock);
     assert.ok(halftimeClock>=120&&halftimeClock<121,'first-half added time does not consume second-half minutes');
@@ -76,7 +78,7 @@ const path = require('node:path');
    await page.click('#intro');
     const reward=await page.evaluate(()=>{
       const before=__game.My.coins;
-      __game.t.clock=130;__game.step(1.4);__game.action('passDown');__game.action('passUp');__game.step(6);
+      __game.t.clock=130;__game.step(1.4);__game.action('passDown');__game.action('passUp');__game.step(6);document.getElementById('ht-go').click();__game.step(1);
       __game.t.clock=260;__game.step(2);
       return {before,after:__game.My.coins,state:__game.state};
     });

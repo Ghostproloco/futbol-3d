@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Golazo">
 <title>Golazo Liga</title>
-<link rel="stylesheet" href="css/style.css?v=23">
+<link rel="stylesheet" href="css/style.css?v=24">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -169,7 +169,7 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 </div>
 
 <div id="np"><span>♪</span><div><b></b><i></i></div></div>
-<div id="htm" class="hide"><div class="htcard"><h3 id="httitle">DESCANSO</h3><p id="htscore"></p><table id="htstats"></table></div></div>
+<div id="htm" class="hide"><div class="htcard"><h3 id="httitle">DESCANSO</h3><p id="htscore"></p><table id="htstats"></table><div class="htbtns"><button id="ht-subs" class="cta ghost">⇄ Cambios</button><button id="ht-go" class="cta">Continuar ▶</button></div></div></div>
 <div id="intro" class="hide"><div class="introbar"><img id="in0" alt=""><div><small id="inleague"></small><b id="invs"></b><i>Toca para empezar</i></div><img id="in1" alt=""></div></div>
 
 <div id="squadm" class="screen hide"><div class="card wide">
@@ -197,9 +197,8 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 </div></div>
 
 <div id="subm" class="screen hide"><div class="card wide">
-  <h2>Cambios</h2><p id="subinfo" class="help"></p>
-  <div class="subcols"><div class="tblwrap"><table id="subon"></table></div><div class="tblwrap"><table id="subbench"></table></div></div>
-  <button id="subclose" class="cta">Listo</button>
+  <div class="subhead"><h2>Cambios</h2><p id="subinfo" class="help"></p><button id="subclose" class="cta">Listo</button></div>
+  <div id="subview"></div>
 </div></div>
 
 <div id="mym" class="screen hide"><div class="card wide">
@@ -219,6 +218,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 
 <div id="rotate"><div>Gira el teléfono<br><small>Se juega en horizontal</small></div></div>
 
-<script type="module" src="js/main.js?v=23"></script>
+<script type="module" src="js/main.js?v=24"></script>
 </body>
 </html>
