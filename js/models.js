@@ -25,13 +25,13 @@ const limb = (prof, seg = 10) => {
 };
 const G = {
   pelvis: new THREE.CylinderGeometry(0.17, 0.2, 0.22, 12),
-  abdomen: new THREE.CylinderGeometry(0.185, 0.17, 0.26, 14).translate(0, 0.13, 0),
-  chest: new THREE.CylinderGeometry(0.215, 0.19, 0.34, 16).translate(0, 0.17, 0),
-  shoulder: new THREE.SphereGeometry(0.088, 10, 8),
-  neck: new THREE.CylinderGeometry(0.056, 0.07, 0.13, 10).translate(0, 0.05, 0),
+  abdomen: new THREE.CylinderGeometry(0.18, 0.168, 0.26, 16).translate(0, 0.13, 0),
+  chest: new THREE.CylinderGeometry(0.232, 0.182, 0.34, 18).translate(0, 0.17, 0),   // en V: hombros anchos, cintura estrecha
+  shoulder: new THREE.SphereGeometry(0.094, 12, 9),
+  neck: new THREE.CylinderGeometry(0.06, 0.076, 0.13, 12).translate(0, 0.05, 0),
   trap: new THREE.SphereGeometry(0.13, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.32),   // trapecios: une cuello y hombros
   collar: new THREE.TorusGeometry(0.072, 0.014, 5, 14).rotateX(Math.PI / 2),
-  head: new THREE.SphereGeometry(0.115, 16, 12),
+  head: new THREE.SphereGeometry(0.115, 24, 18),
   jaw: new THREE.SphereGeometry(0.085, 10, 8, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
   nose: new THREE.ConeGeometry(0.014, 0.028, 6).rotateZ(-Math.PI / 2),
   ear: new THREE.SphereGeometry(0.02, 6, 5),
@@ -41,7 +41,7 @@ const G = {
   mouth: new THREE.BoxGeometry(0.01, 0.01, 0.05),
   hairShort: new THREE.SphereGeometry(0.124, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
   hairBuzz: new THREE.SphereGeometry(0.118, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.42),
-  hairAfro: new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
+  hairAfro: new THREE.SphereGeometry(0.155, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
   hairLong: new THREE.CylinderGeometry(0.125, 0.115, 0.2, 14, 1, true, Math.PI * 0.25, Math.PI * 1.5),
   bun: new THREE.SphereGeometry(0.05, 8, 6),
   mohawk: new THREE.BoxGeometry(0.2, 0.06, 0.04),
@@ -51,20 +51,20 @@ const G = {
   beard: new THREE.SphereGeometry(0.098, 10, 8, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.45, Math.PI * 0.45),
   goatee: new THREE.SphereGeometry(0.035, 6, 5),
   moust: new THREE.BoxGeometry(0.015, 0.014, 0.06),
-  upperArm: limb([[0.06, 0], [0.064, -0.07], [0.056, -0.17], [0.046, -0.26]]),
+  upperArm: limb([[0.064, 0], [0.069, -0.08], [0.058, -0.17], [0.046, -0.26]]),
   sleeveTube: new THREE.CylinderGeometry(0.076, 0.07, 0.13, 10).translate(0, -0.045, 0),
   foreArm: limb([[0.046, 0], [0.05, -0.06], [0.04, -0.17], [0.031, -0.24]]),
-  palm: new THREE.BoxGeometry(0.035, 0.075, 0.075).translate(0, -0.04, 0),
-  finger1: new THREE.BoxGeometry(0.03, 0.045, 0.07).translate(0, -0.022, 0),
-  finger2: new THREE.BoxGeometry(0.026, 0.04, 0.066).translate(0, -0.02, 0),
+  palm: new THREE.SphereGeometry(0.042, 10, 8).scale(0.55, 1.05, 0.95).translate(0, -0.04, 0),
+  finger1: new THREE.CapsuleGeometry(0.016, 0.03, 3, 6).scale(1, 1, 2.1).translate(0, -0.022, 0),
+  finger2: new THREE.CapsuleGeometry(0.014, 0.026, 3, 6).scale(1, 1, 2.2).translate(0, -0.02, 0),
   thumb: caps(0.013, 0.035, 5).translate(0, -0.025, 0),
   thigh: limb([[0.097, -0.05], [0.104, -0.1], [0.09, -0.24], [0.068, -0.38], [0.058, -0.44]], 12),
   shortLeg: new THREE.CylinderGeometry(0.118, 0.112, 0.22, 12).translate(0, -0.08, 0),
   kneeCap: new THREE.SphereGeometry(0.066, 8, 6),
   shin: limb([[0.058, 0], [0.069, -0.09], [0.06, -0.2], [0.042, -0.33], [0.037, -0.41]], 12),
-  heel: new THREE.BoxGeometry(0.16, 0.085, 0.105).translate(0.01, -0.03, 0),
-  toe: new THREE.BoxGeometry(0.11, 0.065, 0.1).translate(0.05, -0.02, 0),
-  sole: new THREE.BoxGeometry(0.27, 0.015, 0.1).translate(0.05, -0.075, 0),
+  heel: new THREE.CapsuleGeometry(0.047, 0.11, 4, 10).rotateZ(Math.PI / 2).scale(1, 0.92, 1.08).translate(0.01, -0.032, 0),
+  toe: new THREE.SphereGeometry(0.052, 12, 8).scale(1.35, 0.66, 0.98).translate(0.045, -0.034, 0),
+  sole: new THREE.BoxGeometry(0.26, 0.014, 0.094).translate(0.05, -0.076, 0),
 };
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; };
 const kitCache = {};
@@ -98,6 +98,55 @@ function kitTexture(kit, num, gk) {
   t.userData.kitKey=key; t.userData.refs=0;
   return (kitCache[key] = t);
 }
+// Cara pintada sobre la cabeza (la esfera mapea u=0,5 hacia delante, +x): ojos con iris y brillo, párpado, cejas del
+// color del pelo, sombras de la nariz, labios y barba de pocos días. De cerca se lee como una cara; de lejos no cuesta nada.
+const faceCache = {};
+const shade = (hex, k, r = 0, g = 0, b = 0) => { const n = hex; const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v, i) => Math.max(0, Math.min(255, Math.round(v * k + [r, g, b][i])))); return `rgb(${c})`; };
+function faceMaterial(skinI, hairI, beard) {
+  const key = skinI + '|' + hairI + '|' + beard;
+  if (faceCache[key]) return faceCache[key];
+  const W = 512, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), sk = SKIN_TONES[skinI], hc = HAIR_COLORS[hairI], cx = W / 2;
+  const X = u => cx + u * W, Y = t => t * H;               // u: desplazamiento horizontal (vueltas), t: 0 arriba, 1 abajo
+  g.fillStyle = shade(sk, 1); g.fillRect(0, 0, W, H);
+  // volumen: mejillas algo más oscuras a los lados y sombra bajo la mandíbula
+  let gr = g.createRadialGradient(cx, Y(0.55), 10, cx, Y(0.55), W * 0.22); gr.addColorStop(0, 'rgba(255,255,255,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0.10)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  gr = g.createLinearGradient(0, Y(0.7), 0, Y(0.9)); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.16)');
+  g.fillStyle = gr; g.fillRect(0, Y(0.7), W, Y(0.3));
+    // barba (debajo de todo lo demás)
+  if (beard === 1 || beard === 3) {
+    g.fillStyle = shade(hc, 1); g.globalAlpha = beard === 1 ? 0.22 : 0.9;
+    g.beginPath(); g.moveTo(X(-0.115), Y(0.42)); g.lineTo(X(-0.1), Y(0.66)); g.quadraticCurveTo(X(-0.06), Y(0.92), cx, Y(0.93)); g.quadraticCurveTo(X(0.06), Y(0.92), X(0.1), Y(0.66));
+    g.lineTo(X(0.115), Y(0.42)); g.lineTo(X(0.095), Y(0.42)); g.quadraticCurveTo(X(0.07), Y(0.64), X(0.03), Y(0.64)); g.lineTo(X(-0.03), Y(0.64)); g.quadraticCurveTo(X(-0.07), Y(0.64), X(-0.095), Y(0.42)); g.closePath(); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = shade(sk, 1); g.beginPath(); g.ellipse(cx, Y(0.66), W * 0.03, Y(0.03), 0, 0, Math.PI * 2); g.globalAlpha = beard === 1 ? 0 : 0.0; g.fill(); g.globalAlpha = 1;
+  }
+  if (beard === 2) { g.fillStyle = shade(hc, 1); g.globalAlpha = 0.85; g.beginPath(); g.ellipse(cx, Y(0.76), W * 0.025, Y(0.05), 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
+  // ojos
+  for (const s of [-1, 1]) {
+    const ex = X(s * 0.064), ey = Y(0.455);
+    g.fillStyle = shade(sk, 0.82); g.beginPath(); g.ellipse(ex, ey + 1, 15, 8, 0, 0, Math.PI * 2); g.fill();   // cuenca
+    g.fillStyle = '#f4efe6'; g.beginPath(); g.ellipse(ex, ey, 12, 5.6, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#4a3423'; g.beginPath(); g.arc(ex + s * -1, ey, 4.8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#120c08'; g.beginPath(); g.arc(ex + s * -1, ey, 2.2, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex + s * -1 + 1.5, ey - 1.5, 1.2, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = shade(sk, 0.45); g.lineWidth = 2.4; g.beginPath(); g.ellipse(ex, ey + 1.5, 12.5, 6.6, 0, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+    // ceja
+    g.strokeStyle = shade(hc, skinI >= 5 && hairI === 0 ? 0.6 : 0.9); g.lineWidth = 4.2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(X(s * 0.03), Y(0.37)); g.quadraticCurveTo(X(s * 0.06), Y(0.34), X(s * 0.095), Y(0.375)); g.stroke();
+  }
+  // nariz: sombras laterales y aletas
+  g.strokeStyle = shade(sk, 0.82); g.lineWidth = 1.5;
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(X(s * 0.014), Y(0.54)); g.quadraticCurveTo(X(s * 0.02), Y(0.59), X(s * 0.022), Y(0.6)); g.stroke(); }
+  g.fillStyle = shade(sk, 0.62); for (const s of [-1, 1]) { g.beginPath(); g.ellipse(X(s * 0.01), Y(0.615), 2.4, 1.5, 0, 0, Math.PI * 2); g.fill(); }
+  // boca
+  const lip = shade(sk, 0.9, 18, -2, -4);
+  g.fillStyle = lip; g.beginPath(); g.ellipse(cx, Y(0.7), W * 0.028, Y(0.016), 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = shade(sk, 0.62, 10); g.lineWidth = 1.4; g.beginPath(); g.moveTo(X(-0.028), Y(0.697)); g.quadraticCurveTo(cx, Y(0.704), X(0.028), Y(0.697)); g.stroke();
+  if (beard === 3 || beard === 4) { g.strokeStyle = shade(hc, 1); g.lineWidth = 4.5; g.beginPath(); g.moveTo(X(-0.036), Y(0.665)); g.quadraticCurveTo(cx, Y(0.645), X(0.036), Y(0.665)); g.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (faceCache[key] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0 }));
+}
 const matCache = {};
 const mat = (c) => matCache[c] || (matCache[c] = L(new THREE.Color(c)));
 
@@ -123,25 +172,20 @@ export function buildPlayer(info) {
   add(G.abdomen, kitM2, 0, 0, 0, spine).scale.set(0.62, 1, build);
   const upper = grp(0, 0.24, 0, spine);
   add(G.chest, kitM, 0, 0, 0, upper).scale.set(0.66, 1, build);
-  for (const s of [-1, 1]) add(G.shoulder, sleeve, 0, 0.285, s * 0.205 * build, upper).scale.set(0.95, 0.78, 1);
+  for (const s of [-1, 1]) add(G.shoulder, sleeve, 0, 0.282, s * 0.21 * build, upper).scale.set(0.82, 0.68, 0.86);
   add(G.trap, info.gk ? shirt : kitM2, -0.005, 0.27, 0, upper).scale.set(0.75, 0.55, 1.35 * build);
   add(G.collar, mat(info.gk ? '#111111' : kit.c2), 0, 0.345, 0, upper).scale.set(0.85, 1, 1);
   const neck = grp(0, 0.33, 0, upper);
   add(G.neck, skin, 0, 0, 0, neck);
   const head = grp(0.005, 0.2, 0, neck);
-  add(G.head, skin, 0, 0, 0, head).scale.set(0.93, 1.08, 0.88);
-  add(G.jaw, skin, 0.012, -0.045, 0, head).scale.set(1, 1, 0.95);
-  add(G.nose, skin, 0.11, -0.012, 0, head, true);
+  const bdI = (info.beard ?? 0) % 5;
+  add(G.head, faceMaterial((info.skin ?? 1) % SKIN_TONES.length, (info.hairCol ?? 0) % HAIR_COLORS.length, bdI), 0, -0.006, 0, head).scale.set(0.93, 1.13, 0.86);
+  add(G.nose, skin, 0.104, -0.016, 0, head, true).scale.set(1.25, 1.45, 1.2);
   add(G.ear, skin, -0.005, 0, -0.103, head); add(G.ear, skin, -0.005, 0, 0.103, head);
-  for (const s of [-1, 1]) {
-    add(G.eyeW, WHITE, 0.088, 0.018, s * 0.04, head, true);
-    add(G.eye, EYE, 0.104, 0.018, s * 0.04, head, true);
-    add(G.brow, hair, 0.1, 0.048, s * 0.042, head, true).rotation.x = s * 0.15;
-  }
-  add(G.mouth, LIP, 0.1, -0.058, 0, head, true);
+  // ojos, cejas y boca van pintados en la cara (faceMaterial)
   // pelo
   const hs = (info.hair ?? 0) % 10;
-  const cap = (geo, y = 0.045) => { const o = add(geo, hair, -0.018, y, 0, head); o.rotation.z = 0.32; return o; };
+  const cap = (geo, y = 0.045) => { const o = add(geo, hair, -0.022, y + 0.006, 0, head); o.rotation.z = 0.42; return o; };   // inclinado atrás: deja ver la frente y las cejas
   if (hs === 0) cap(G.hairShort);
   if (hs === 1) cap(G.hairBuzz, 0.04);
   if (hs === 2) cap(G.hairAfro, 0.035);
@@ -153,10 +197,8 @@ export function buildPlayer(info) {
   if (hs === 9) { cap(G.hairShort); add(G.quiff, hair, 0.05, 0.1, 0, head).scale.set(1.2, 0.8, 1.3); }
   // barba
   const bd = (info.beard ?? 0) % 5;
-  if (bd === 1) add(G.beard, hair, 0.01, -0.035, 0, head).scale.set(1.02, 1, 1.02);
-  if (bd === 2) add(G.goatee, hair, 0.09, -0.085, 0, head, true);
-  if (bd === 3) { add(G.beard, hair, 0.012, -0.04, 0, head).scale.set(1.1, 1.15, 1.1); add(G.moust, hair, 0.104, -0.04, 0, head, true); }
-  if (bd === 4) add(G.moust, hair, 0.104, -0.04, 0, head, true);
+  // 1 (sombra), 2 (perilla) y 4 (bigote) van pintados; la barba completa además tiene volumen
+  // (la barba completa también va pintada: la pieza 3D parecía una patilla pegada)
 
   const legs = [], knees = [], feet = [], toes = [], arms = [], elbows = [], wrists = [], fingers = [], fingers2 = [], thumbs = [];
   const bootM = BOOTS[(info.num * 7 + (info.skin || 0)) % BOOTS.length];
@@ -284,6 +326,26 @@ export function animate(p, t, dt = 1 / 60) {
     else {hr.rotation.z=0.25; kr.rotation.z=-0.65; fr.rotation.y=-0.7;}
     kl.rotation.z=-0.3; sn.rotation.z=-0.06; el.rotation.z=er.rotation.z=0.5;
   }
+  // Con el balón: toque con el pie que lo lleva, giro con la suela al cambiar de sentido y cuerpo para protegerlo
+  p.carryT = (p.carryT || 0) - dt; p.tapT = (p.tapT || 0) - dt;
+  const busy = p.kickT > 0 || p.passT > 0 || p.skillT > 0 || p.windup > 0 || p.controlT > 0 || p.slideT > 0 || p.stun > 0.25;
+  if (p.carryT > 0 && !busy) {
+    const tk = Math.abs(p.turnK || 0), sd = (p.turnK || 0) > 0 ? 1 : -1;
+    if ((p.shield || 0) > 0) {              // protección: bajo, piernas abiertas, brazos separando al rival, espalda al contrario
+      b.position.y -= 0.07; hl.rotation.x += 0.22; hr.rotation.x -= 0.22; kl.rotation.z -= 0.45; kr.rotation.z -= 0.45;
+      hl.rotation.z += 0.22; hr.rotation.z += 0.22; sn.rotation.z -= 0.12; u.rotation.z -= 0.05;
+      al.rotation.z = ar.rotation.z = 0.35; al.rotation.x = -1.0; ar.rotation.x = 1.0; el.rotation.z = er.rotation.z = 0.35; curl = 0.6;
+    } else if (tk > 0.9 && sp < 6) {        // giro con la suela: pisa el balón y lo arrastra hacia el nuevo sentido
+      const w = clampN((tk - 0.9) / 0.8, 0, 1), leg = sd > 0 ? hl : hr, knee = sd > 0 ? kl : kr, ft = sd > 0 ? fl : fr, other = sd > 0 ? kr : kl;
+      leg.rotation.z = 0.55 * w; leg.rotation.x = (sd > 0 ? -0.25 : 0.25) * w; knee.rotation.z = -0.55 * w; ft.rotation.z = 0.55 * w;
+      other.rotation.z -= 0.35 * w; pv.rotation.y += sd * 0.6 * w; u.rotation.y += sd * 0.25 * w; sn.rotation.z += 0.08 * w; b.position.y -= 0.04 * w;
+      al.rotation.x -= 0.45 * w; ar.rotation.x += 0.45 * w;
+    } else if (p.tapT > 0 && sp > 0.35) {   // toque de conducción con el exterior/interior del pie del lado del balón
+      const k = Math.sin((1 - p.tapT / 0.16) * Math.PI), right = (p.tapSide || 1) > 0;
+      const leg = right ? hr : hl, ft = right ? fr : fl, knee = right ? kr : kl;
+      leg.rotation.z += 0.22 * k; knee.rotation.z += 0.15 * k; ft.rotation.y += (right ? -0.35 : 0.35) * k;
+    }
+  }
   // Acciones
   if (p.windup > 0 && !(p.kickT > 0) && !(p.passT > 0)) {   // cargando: pierna atrás, brazo contrario abierto
     const w = ease(Math.min(1, p.windup));
@@ -380,7 +442,21 @@ export function animate(p, t, dt = 1 / 60) {
     if (ty === 0) { al.rotation.z = ar.rotation.z = 2.8; el.rotation.z = er.rotation.z = 0.15; b.position.y = Math.abs(Math.sin(t * 9)) * 0.35; curl = 1; }
     else if (ty === 1) { b.position.y = -0.55; b.rotation.z = 0.5; kl.rotation.z = kr.rotation.z = -2.2; hl.rotation.z = hr.rotation.z = 0.6; al.rotation.x = -1.4; ar.rotation.x = 1.4; u.rotation.z = 0.5; curl = 0; }
     else if (ty === 2) { al.rotation.x = -1.5; ar.rotation.x = 1.5; el.rotation.z = er.rotation.z = 0; b.rotation.x = Math.sin(t * 3) * 0.3; curl = 0; }
-    else { ar.rotation.z = 2.4 + Math.sin(t * 12) * 0.4; er.rotation.z = 1.8; al.rotation.z = -0.3; b.position.y = Math.abs(Math.sin(t * 6)) * 0.2; curl = 1; }
+    else if (ty === 3) { ar.rotation.z = 2.4 + Math.sin(t * 12) * 0.4; er.rotation.z = 1.8; al.rotation.z = -0.3; b.position.y = Math.abs(Math.sin(t * 6)) * 0.2; curl = 1; }
+    else if (ty === 4) {                    // rodillazo deslizando: de rodillas, espalda atrás, brazos abiertos
+      b.position.y = -0.48; hl.rotation.z = hr.rotation.z = 0.05; kl.rotation.z = kr.rotation.z = -2.3; fl.rotation.z = fr.rotation.z = 0.6;
+      sn.rotation.z = 0.35; u.rotation.z = 0.2; al.rotation.z = ar.rotation.z = 1.2; al.rotation.x = -1.3; ar.rotation.x = 1.3; el.rotation.z = er.rotation.z = 0.3;
+      p.head.rotation.z = 0.35; curl = 0.1;
+    } else if (ty === 5) {                  // avión: brazos en cruz y se inclina a los lados
+      al.rotation.x = -1.55; ar.rotation.x = 1.55; el.rotation.z = er.rotation.z = 0.05; b.rotation.x = Math.sin(t * 2.6) * 0.35;
+      sn.rotation.z = -0.15; curl = 0;
+    } else if (ty === 6) {                  // señala al cielo con los dos índices
+      al.rotation.z = ar.rotation.z = 2.6; al.rotation.x = -0.35; ar.rotation.x = 0.35; el.rotation.z = er.rotation.z = 0.25;
+      sn.rotation.z = 0.22; u.rotation.z = 0.15; p.head.rotation.z = 0.5; curl = 0.8;
+    } else {                                // puño cerrado y salto con giro
+      ar.rotation.z = 1.2 + Math.max(0, Math.sin(t * 8)) * 0.9; er.rotation.z = 1.9; al.rotation.z = -0.2; al.rotation.x = -0.3;
+      kr.rotation.z = -1.3; hr.rotation.z = 0.7; b.position.y = Math.abs(Math.sin(t * 4)) * 0.25; sn.rotation.z = -0.15; curl = 1;
+    }
   }
   if (p.stun > 0.25 && !(p.slideT > 0) && !(p.diveT > 0)) {   // derribado
     b.rotation.set(0, 0, 1.35); b.position.y = -0.62;
