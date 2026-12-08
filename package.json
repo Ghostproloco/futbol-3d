@@ -24,7 +24,8 @@
     "test:cloud-adapter": "firebase emulators:exec --project demo-golazo --only auth,firestore \"node tests/cloud-adapter.cjs\"",
     "test:realism": "node tests/realism.cjs",
     "test:premium": "node tests/premium.cjs",
-    "test:menu-guide": "node tests/menu-guide.cjs"
+    "test:menu-guide": "node tests/menu-guide.cjs",
+    "test:codes": "node tests/promo-codes.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",

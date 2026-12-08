@@ -58,6 +58,21 @@ PRESIÓN acompaña al rival por el lado del balón e intenta una entrada de pie 
 
 Los cinco botones táctiles ofrecen las mismas acciones. Pausar o salir de la pestaña cancela las entradas mantenidas.
 
+## Códigos de regalo
+
+En **Mi Equipo → Códigos** se canjean regalos una vez por partida guardada:
+
+| Código | Recompensa |
+| --- | --- |
+| `MESSI2012` | Messi, edición Barcelona 2012, **105 OVR** y **2.000 gemas** |
+| `ANTONY2019` | Antony, edición Ajax 2020, **92 OVR** |
+
+`ANTONY2020` y `ANTONYAJAX` son alias del mismo regalo; no permiten cobrarlo otra vez. El alias de 2019 conserva el nombre solicitado, pero Antony se incorporó al Ajax en julio de 2020 ([fuente oficial](https://spanish.ajax.nl/archivo/ajax-firma-antony-matheus-dos-santos)).
+
+Las cartas llegan a la plantilla sin cambiar el once. Sus retratos y modelos de partido comparten piel, pelo, barba y proporciones; Messi lleva un peinado nuevo de media melena castaña, sin barba. Son representaciones estilizadas. Los retratos visten los colores de su club histórico; en el partido usan la equipación de Mi Equipo. El 105 de Messi es una media especial; los atributos jugables mantienen el límite de 99 y esa carta ya está al máximo de entrenamiento.
+
+Canjes e historial forman parte de `gl_my`, incluido el guardado existente con Google. Si falla la escritura no se entrega ni consume el regalo. Códigos futuros y límites de este sistema en [docs/CODIGOS.md](docs/CODIGOS.md). `npm run test:codes` prueba el canje, repetición, alias, recarga, saldo exacto, escritura fallida, canjes simultáneos y un partido con los dos jugadores.
+
 ## Menú, gestos y banda sonora
 
 Las tarjetas del menú llevan cuatro ilustraciones originales en WebP: túnel, partido, trofeo y entrenamiento. Al mantener un botón táctil aparece una guía junto al control, con flechas y el nombre de cada gesto. La opción elegida se ilumina al deslizar; soltar ejecuta la acción. PASE distingue toque raso y carga larga. La guía cambia en defensa, recepciones y saques para mostrar las acciones disponibles. Pausar o cancelar el contacto elimina tanto la guía como la acción pendiente.

@@ -1,0 +1,9 @@
+// Promo-only IDs never enter ALL_IDS, packs, ordinary club squads or the market.
+const barca={name:'FC Barcelona',short:'FCB',c1:'#a50044',c2:'#004d98',shorts:'#004d98',socks:'#004d98',pattern:'stripes',gk:'#ff8c1a',league:0};
+const ajax={name:'Ajax',short:'AJA',c1:'#f6f6f6',c2:'#cf152d',shorts:'#f6f6f6',socks:'#f6f6f6',pattern:'centre',gk:'#37ab72',league:5};
+export const SPECIAL_CARDS=Object.freeze({
+ 990001:Object.freeze({id:990001,name:'Messi',edition:'2012 · Barcelona',ovr:105,pos:'DC',club:1,nat:'ar',num:10,pac:97,sho:99,pas:98,dri:99,def:38,sta:84,gk:8,skin:0,hair:16,hairCol:1,beard:0,height:.944,build:.94,special:true,clubKey:1,historicalClub:barca,portraitKit:barca}),
+ 990002:Object.freeze({id:990002,name:'Antony',edition:'2020 · Ajax',ovr:92,pos:'MD',club:5,nat:'br',num:39,pac:94,sho:86,pas:87,dri:96,def:41,sta:78,gk:7,skin:2,hair:10,hairCol:0,beard:0,height:.956,build:.94,special:true,clubKey:'ajax',historicalClub:ajax,portraitKit:ajax})
+});
+export const isSpecialCardId=id=>Object.hasOwn(SPECIAL_CARDS,id);
+export const SPECIAL_CARD_COUNT=Object.keys(SPECIAL_CARDS).length;

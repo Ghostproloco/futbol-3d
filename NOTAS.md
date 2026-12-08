@@ -855,3 +855,11 @@ Aro SVG en PASE y TIRO, porcentaje en la guía y marca de transición raso/largo
 Texto de acciones de la guía aumentado a 11 px en móvil y flechas de 16 px. Corregida la ayuda de CENTRO con un balón entrante: no anuncia una acción de primeras que ese botón no prepara.
 
 Pruebas: 71 unitarias e integración de guía/carga (carga real del 52 %, anillo, ocultación en pase raso fuerte, tiro, pausa, defensa y tres tamaños). Controles táctiles en Chromium emulado; pendiente iPhone físico y Safari.
+
+## 2026-12-08 — Códigos y cartas históricas
+
+Mi Equipo incorpora Códigos: MESSI2012 entrega Messi Barcelona 2012 con 105 OVR y 2.000 gemas; ANTONY2019 entrega Antony Ajax con 92 OVR. ANTONY2020 y ANTONYAJAX son alias con un mismo registro de uso. El año visible de Antony es 2020 según el anuncio oficial del Ajax.
+
+IDs separados del conjunto de sobres y mercado. Ficha visual histórica, nuevo pelo de Messi y camiseta Ajax con franja central. Compatibilidad con plantilla, once, partido, química y validación de nube. Carga y monedas del sistema anterior conservadas. Guardado único de recompensa e historial, bloqueo de canjes locales simultáneos, sin consumir el código cuando falla el almacenamiento. El límite es por partida guardada; no se convierte la economía local en un servidor antitrampas.
+
+76 unitarias; integración de códigos y arranque de partido con Messi 105 y Antony 92; regresión premium. Detalles y capturas en docs/CODIGOS.md y docs/capturas/codigos. Pendiente iPhone físico y acceso humano con Google.
