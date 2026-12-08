@@ -541,3 +541,22 @@ Probado:
   - Con Playwright y eventos de puntero reales sobre los botones: vaselina, raso, rosca y regate deslizando.
 - **IA contra IA** (semillas 4,5,6): 23 tiros, 6 goles; se mantiene la proporción de goles por tiro.
 - **No probado**: en iPhone real (el gesto se probó con ratón emulado; el umbral de 26 px puede necesitar ajuste con el pulgar).
+
+## Tanda D: árbitro, ventaja, banderín, repeticiones, cámara en el área, público y vibración
+- **`js/officials.js`** (nuevo): árbitro y dos jueces de línea con el mismo modelo que los jugadores, equipación negra. Sólo se dibujan: no cuentan para la IA ni tocan el balón.
+  - El árbitro sigue la jugada en diagonal a ~9 m del balón y enseña la tarjeta (amarilla/roja) en la mano tras una falta con tarjeta.
+  - Cada juez de línea va por su banda a la altura del penúltimo defensor y levanta el banderín en el fuera de juego.
+  - Se ocultan en el menú y en el Entrenamiento.
+- **Ventaja** (`foul()`): no se pita si el equipo que recibe la falta sigue con el balón, en campo rival y fuera del área, con un compañero cerca por delante (o el balón ya en otro compañero). Sale "VENTAJA" y la tarjeta se enseña igual. Evento `advantage`.
+- **Repetición**: primero lateral a 0,75×; después, desde detrás de la portería a cámara lenta (0,5×), los últimos 2,6 s. Tocar la pantalla la salta.
+- **Cámara cercana**: al llevar el balón dentro de los últimos 22 m, la cámara se acerca poco a poco (hasta un 28 %).
+- **Público**: las gradas "saltan" (se desplaza la textura) con los goles y las paradas, y en una parada sube el sonido ("uyyy").
+- **Marcador**: destello y rebote cuando cambia el resultado.
+- **Vibración** (`buzz`): con gol, tarjeta, parada y tiro propio. Ajuste en Ajustes.
+  - Sólo funciona en Android: Safari en iPhone no permite vibrar desde una web. Lo dice el propio ajuste.
+- **`tests/attack.cjs`**: ahora es reproducible.
+  - Antes, el resultado dependía de cuántos fotogramas en tiempo real corrían antes de la prueba (gastaban números al azar). Ahora congela el tiempo real y vuelve a fijar la semilla.
+  - Con eso, `main` y esta rama dan exactamente lo mismo.
+  - Con `SEED=2`, "hueco" falla en las dos (5/10): es una debilidad que ya existía en el pase al hueco con ciertos defensores, no de esta tanda. Pendiente.
+- **Probado**: todas las suites; capturas del árbitro con tarjeta y del linier con banderín (`docs/capturas/ambiente/`); un gol forzado pasa por las dos repeticiones y vuelve al juego.
+- **No probado**: en iPhone real; la vibración en un Android real.

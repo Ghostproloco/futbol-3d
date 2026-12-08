@@ -20,6 +20,8 @@ const PORT = 8781;
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
     await page.click('#t-quick'); await page.click('#play'); await page.click('#kickoff'); await page.click('#intro');
+    // reproducible: sin simulación en tiempo real (depende de lo rápido que dibuje la máquina) y la semilla otra vez desde cero
+    await page.evaluate(() => __game.lab.hold(true)); await page.evaluate(SEEDED(SEED));
     const res = await page.evaluate(async ([ONLY, N, DBGF]) => {
       const { SITUATIONS } = await import('./js/situations.js');
       const G = __game, L = G.lab, d = () => G.t.flip;
