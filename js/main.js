@@ -22,7 +22,8 @@ import { firstExit, offsideExempt, throwTrajectory } from './restarts.js';
 import { createMatchRules } from './rules.js';
 import { createPlayerAI, DIFFS } from './ai.js';
 import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, TACKLE } from './contact.js';
-import { clipStart, clipFrame, clipStop, clipShare, lastClip, clipReset } from './clip.js';
+import { clipFrame, lastClip, clipReset } from './clip.js';
+import { createReplay } from './replay.js';
 import { keeperAbility, keeperContact, saveResult } from './keeper.js';
 import { DRILLS } from './situations.js';
 import { createOfficials } from './officials.js';
@@ -474,11 +475,11 @@ const ball = { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: 0, last
 
 // ---------- Estado de partido ----------
 let diff = DIFFS[1], state = 'menu', score = [0, 0], clock = 0, freeze = 0, ctrl = null, celebrate = 0;
-let saveCount = 0, passCount = 0, kickoffLock = -1, half = 1, setPiece = null, celebrant = null, replayDone = false, lastTurnover = -99, talkT = 2, lastZone = '';
+let saveCount = 0, passCount = 0, kickoffLock = -1, half = 1, setPiece = null, celebrant = null, lastTurnover = -99, talkT = 2, lastZone = '';
 let restartAct = null, restart = null;
 let stats = { poss: [0, 0], shots: [0, 0], goals: [] };   // función a ejecutar cuando termina la congelación
 let shake = 0, hitStop = 0, shotCam = null;
-let replayAngle = 0, boxZoom = 0;   // repetición: 0 = lateral, 1 = detrás de la portería (cámara lenta) · zoom cercano al encarar en el área
+let boxZoom = 0;   // zoom cercano al encarar en el área
 // Registro de eventos del partido (contactos, robos, faltas, paradas): lo usan las estadísticas y las pruebas
 const events = [];
 function logEvent(type, data = {}) { const e = { type, t: +clock.toFixed(2), ...data }; events.push(e); if (events.length > 600) events.shift(); if (tut) tutEvent(e); }
@@ -1184,8 +1185,8 @@ const {
   set state(value) { state = value; },
   get freeze() { return freeze; },
   set freeze(value) { freeze = value; },
-  get recCount() { return recCount; },
-  set recCount(value) { recCount = value; },
+  get recCount() { return replay.frameCount; },
+  set recCount(value) { replay.frameCount = value; },
   get kickoffLock() { return kickoffLock; },
   set kickoffLock(value) { kickoffLock = value; },
   get setPiece() { return setPiece; },
@@ -1216,7 +1217,7 @@ function placeAll(kickTeam) {
   const k1 = fw[0] || mid[0], k2 = fw[1] || mid[1] || k1;
   k1.x = -d * 0.4; k1.z = 0; k2.x = -d * 1.5; k2.z = 3;
   ball.x = 0; ball.z = 0; ball.y = R; ball.vx = ball.vy = ball.vz = 0;
-  ball.owner = k1; ball.target = null; ball.offside = null; recCount = 0; setPiece = 'ko'; kickoffLock = kickTeam;
+  ball.owner = k1; ball.target = null; ball.offside = null; replay.frameCount = 0; setPiece = 'ko'; kickoffLock = kickTeam;
   for (const t of [0, 1]) { const u = teams[t].find(q => q.role === 'FW') || teams[t].find(q => q.role !== 'GK'); if (t === 0) ctrl = kickTeam === 0 ? k1 : u; else if (onlineHost()) setCtrl(kickTeam === 1 ? k1 : u); }
   k1.think = 1.1; k2.face = k1.face = Math.atan2(0, -d) + Math.PI;
   beginRestart('ko',kickTeam,k1,{x:k1.x,z:k1.z});
@@ -1530,7 +1531,7 @@ function update(dt) {
     for (const p of players) p.gkReady=false;
     for (const p of players) stepPlayer(p,dt);
     celebrate -= dt; celebrateAI(dt); ballPhysics(dt);
-    if (celebrate <= 0) { if (!replayDone && recCount > 40) startReplay(); else afterGoal(); }
+    if (celebrate <= 0) { if (replay.canStart()) startReplay(); else afterGoal(); }
     return;
   }
   if (state === 'replay') { stepReplay(dt); return; }
@@ -1979,7 +1980,7 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       const scorer = dirOf(0) === s ? 0 : 1;
       FX.netHit(s, exit.z, exit.y, Math.hypot(ball.vx, ball.vy, ball.vz)); FX.sparkle(exit.x ?? s * HL, 1, exit.z, 14);
       score[scorer]++; updateScore(); if (score[0] < score[1]) wasBehind = true;
-      state = 'goal'; celebrate = 3.0; restartAct = 1 - scorer; replayDone = false;
+      state = 'goal'; celebrate = 3.0; restartAct = 1 - scorer; replay.resetGoal();
       celebrant = (ball.lastP && ball.lastP.team === scorer && players.includes(ball.lastP)) ? ball.lastP : nearestOf(scorer, ball.x, ball.z);
       ball.owner = null; ball.vx *= 0.3; ball.vz *= 0.3;
       flash('¡GOOOL!', 2400); Sound.roar(); shake = 0.4; buzz(scorer === 0 ? [80, 50, 80, 50, 160] : 120); crowdJump = 3;
@@ -2031,48 +2032,16 @@ function autoSwitch() {
   if (n && Math.hypot(n.x - ball.x, n.z - ball.z) < dc - 8) ctrl = n;
 }
 
-// ---------- Repetición de goles ----------
-const REC_N = 480, REC_F = 22 * 6 + 3;
-const rec = Array.from({ length: REC_N }, () => new Float32Array(REC_F)), recT = new Float64Array(REC_N);
-let recI = 0, recCount = 0, recClock = 0, rp = null;
-function record(dt) {
-  recClock += dt; const f = rec[recI]; let k = 0;
-  for (const p of roster) { f[k++] = p.x; f[k++] = p.z; f[k++] = p.face; f[k++] = p.phase; f[k++] = p.vx; f[k++] = p.vz; }
-  f[k++] = ball.x; f[k++] = ball.y; f[k++] = ball.z;
-  recT[recI] = recClock; recI = (recI + 1) % REC_N; recCount = Math.min(REC_N, recCount + 1);
-}
-function startReplay() {
-  replayDone = true;
-  const idx = [], newest = (recI - 1 + REC_N) % REC_N;
-  for (let n = 0; n < recCount; n++) { const i = (newest - n + REC_N) % REC_N; if (recClock - recT[i] > 4) break; idx.push(i); }
-  idx.reverse();
-  if (idx.length < 20) { afterGoal(); return; }
-  for (const p of roster) { p.kickT = p.slideT = p.diveT = 0; p.stun = 0; }
-  rp = { idx, t: 0, t0: recT[idx[0]], dur: recT[idx[idx.length - 1]] - recT[idx[0]], k: 0 };
-  state = 'replay'; replayAngle = 0; flash('REPETICIÓN', 9000);
-  // golazo para compartir: se graba la repetición de los goles de una persona (no en simulaciones ni del invitado online)
-  const g = stats.goals[stats.goals.length - 1];
-  if (g && humanTeam(g.team) && !autoplay && !onlineGuest() && !window.__noClip) clipStart(canvas, `${g.name || 'Gol'} ${g.min}' · ${clubs[0].short || ''} ${score[0]}-${score[1]} ${clubs[1].short || ''}`.trim());
-}
-function stepReplay(dt) {
-  rp.t += dt * (replayAngle === 0 ? 0.75 : 0.5);
-  if (rp.t >= rp.dur) {
-    if (replayAngle === 0) { replayAngle = 1; rp.t = Math.max(0, rp.dur - 2.6); rp.k = 0; flash('REPETICIÓN · OTRO ÁNGULO', 9000); return; }   // segunda vista: los últimos 2,6 s a cámara lenta
-    endReplay(); return;
-  }
-  const T = rp.t0 + rp.t, n = rp.idx.length;
-  while (rp.k < n - 2 && recT[rp.idx[rp.k + 1]] <= T) rp.k++;
-  const a = rec[rp.idx[rp.k]], b = rec[rp.idx[rp.k + 1]], ta = recT[rp.idx[rp.k]], tb = recT[rp.idx[rp.k + 1]];
-  const w = clamp((T - ta) / Math.max(1e-4, tb - ta), 0, 1); let k = 0;
-  for (const p of roster) {
-    p.x = a[k] + (b[k] - a[k]) * w; p.z = a[k + 1] + (b[k + 1] - a[k + 1]) * w; p.face = a[k + 2];
-    p.phase = a[k + 3] + (b[k + 3] - a[k + 3]) * w; p.vx = a[k + 4]; p.vz = a[k + 5]; k += 6;
-  }
-  ball.x = a[k] + (b[k] - a[k]) * w; ball.y = a[k + 1] + (b[k + 1] - a[k + 1]) * w; ball.z = a[k + 2] + (b[k + 2] - a[k + 2]) * w;
-  const df = Math.max(1e-4, tb - ta); ball.vx = (b[k] - a[k]) / df; ball.vz = (b[k + 2] - a[k + 2]) / df;
-}
-function endReplay() { $('banner').classList.remove('on'); state = 'goal'; celebrate = 0; clipStop().then(c => { if (c) showShareGoal(); }); }
-async function shareGoal(ev) { ev?.stopPropagation(); const r = await clipShare(); if (r === 'download') flash('VÍDEO DESCARGADO', 1500); else if (r === 'error') flash('NO SE PUDO COMPARTIR', 1500); }
+const replay = createReplay({
+  roster, ball, canvas, clamp, $, flash, afterGoal, humanTeam, onlineGuest, showShareGoal,
+  setState(value) { state = value; },
+  endCelebration() { celebrate = 0; },
+  get goals() { return stats.goals; },
+  get clubs() { return clubs; },
+  get score() { return score; },
+  get autoplay() { return autoplay; },
+});
+const { record, startReplay, stepReplay, endReplay, shareGoal } = replay;
 addEventListener('pointerdown', () => { if (state === 'replay') endReplay(); }, true);
 
 // temporizadores de las animaciones (también se usan en las simulaciones sin dibujo)
@@ -2160,7 +2129,7 @@ function render(dt) {
     officials.update(state === 'replay' ? 0 : dt, tNow, { ball, lineA: lineOf(1), lineB: lineOf(-1), live: state === 'play' || state === 'freeze', cam: camera });
   }
   if (shotCam && (shotCam.t -= dt) <= 0) shotCam = null;
-  const camIn = ({ shooter: shotCam ? { x: shotCam.p.x, z: shotCam.p.z, k: Math.min(1, shotCam.t / 0.3) } : null, focus: state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null, state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
+  const camIn = ({ shooter: shotCam ? { x: shotCam.p.x, z: shotCam.p.z, k: Math.min(1, shotCam.t / 0.3) } : null, focus: state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null, state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle: replay.angle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
   const fr = onlineGuest() ? guestFrame(camIn) : cameraFrame(camIn);
   let want = new THREE.Vector3(...fr.pos), look = new THREE.Vector3(...fr.look);
   if (labCam) { want = new THREE.Vector3(...labCam.pos); look = new THREE.Vector3(...labCam.look); camPos.copy(want); camLook.copy(look); }
@@ -2191,7 +2160,7 @@ function startMatch() {
   clipReset(); if ($('end-share')) $('end-share').hidden = true;
   if (tut) tutEnd(false);
   Sound.init(); restart=null; clearInput(); autoplay=false; accumulator=0;
-  score = [0, 0]; clock = 0; half = 1; flip = 1; replayDone = false; recCount = 0; shootHeld = false; passHeld = false; firstTime = null;
+  score = [0, 0]; clock = 0; half = 1; flip = 1; replay.resetGoal(); replay.frameCount = 0; shootHeld = false; passHeld = false; firstTime = null;
   shootout = null; lastPens = null; drawShootout();
   wasBehind = false; lastTurnover = -99; talkT = 3; lastZone = ''; addShown = false;
   addT = [MATCH_SECONDS * (0.006 + Math.random() * 0.01), MATCH_SECONDS * (0.012 + Math.random() * 0.016)];
@@ -2246,7 +2215,7 @@ let train = null;   // { i, ok, ko, S, t, out, wait, sc }
 function startTraining(i) {
   applyWeather('noche');
   Sound.init(); restart = null; clearInput(); autoplay = false; accumulator = 0; mode = 'train';
-  score = [0, 0]; clock = 30; half = 1; flip = 1; replayDone = false; recCount = 0; shootHeld = false; passHeld = false; firstTime = null;
+  score = [0, 0]; clock = 30; half = 1; flip = 1; replay.resetGoal(); replay.frameCount = 0; shootHeld = false; passHeld = false; firstTime = null;
   stats = { poss: [0, 0], shots: [0, 0], goals: [] }; addT = [0, 0]; addShown = true;
   formName0 = '4-4-2'; forms[0] = forms[1] = FORMS['4-4-2'].slots;   // los ejercicios están pensados para 4-4-2
   makeTeams(); setHomes(); updateScore(); setScoreboard();
@@ -2645,7 +2614,7 @@ function snapPlayer(p) {
 function hostSnap() {
   return { s: state === 'pause' ? prevState : state, c: r2(clock), h: half, f: flip, sc: score.slice(), b: [ball.x, ball.y, ball.z, ball.vx, ball.vy, ball.vz].map(r2),
     o: ridx(ball.owner), k: ridx(slots[1] && slots[1].ctrl), sp: setPiece || 0, rs: restart ? [restart.team, ridx(restart.taker), ridx(restart.selection)] : 0,
-    fc: ridx(state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null), ra: replayAngle || 0, p: roster.map(snapPlayer) };
+    fc: ridx(state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null), ra: replay.angle || 0, p: roster.map(snapPlayer) };
 }
 function hostEv(m) { if (onlineHost()) online.net.send('ev', m); }
 const SOUND_FWD = ['kick', 'whistle', 'roar', 'ooh', 'say', 'crowd'];
@@ -2669,7 +2638,7 @@ function guestTick(dt) {
     if (D.s === 'replay') $('banner').classList.remove('on');
     state = D.s === 'pause' ? 'play' : D.s;
   }
-  clock = D.c; half = D.h; flip = D.f; setPiece = D.sp || null; replayAngle = D.ra;
+  clock = D.c; half = D.h; flip = D.f; setPiece = D.sp || null; replay.angle = D.ra;
   if (score[0] !== D.sc[0] || score[1] !== D.sc[1]) { score = D.sc.slice(); updateScore(); }
   ball.x = L(A.b[0], D.b[0]); ball.y = L(A.b[1], D.b[1]); ball.z = L(A.b[2], D.b[2]); ball.vx = D.b[3]; ball.vy = D.b[4]; ball.vz = D.b[5];
   ball.owner = roster[D.o] || null; ctrl = roster[D.k] || null;
