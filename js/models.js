@@ -414,21 +414,32 @@ export function animate(p, t, dt = 1 / 60) {
     const support=p.legs[1-side],supportKnee=p.knees[1-side],supportFoot=p.feet[1-side];
     const contact=p.strikeContact||{x:.46,y:.18,z:sign*.1};
     const cx=clampN(contact.x-.09,-.25,.68),cy=clampN(contact.y-.88,-.80,-.48);
-    let x,y;
-    if(progress<.38){const charged=clampN(p.strikeW0||0,0,1),w=charged+(1-charged)*ease(progress/.38);x=-.27*w;y=-.79+.2*w;}
-    else if(progress<=1){const w=ease((progress-.38)/.62);x=-.27+(cx+.27)*w;y=-.59+(cy+.59)*w;}
-    else{const w=ease(Math.min(1,progress-1));x=cx+(shooting?.45:.24)*w;y=cy+(shooting?.33:.13)*w;}
-    const pose=legPose(x,y),plant=legPose(-.04,-.83);
-    // The support foot stays under the centre of mass; the other foot reaches the actual ball.
-    b.position.y=-.04;b.rotation.x=0;pv.rotation.set(0,0,0);
-    support.rotation.set(0,0,plant.hip);supportKnee.rotation.z=plant.knee;
-    supportFoot.rotation.set(0,0,-plant.hip-plant.knee);
+    // Golpeo con fotogramas clave del pie (cadera = 0,0; suelo y = -0.86): armado amplio con el talón arriba,
+    // latigazo hasta el balón y seguimiento alto (tiro) o corto con el interior (pase). La pierna se resuelve con IK.
+    const K=shooting?[[0,-.06,-.84],[.55,-.42,-.42],[1,cx,cy],[1.32,cx+.62,-.2],[2,.22,-.72]]
+                    :[[0,-.04,-.84],[.5,-.3,-.62],[1,cx,cy],[1.38,cx+.34,-.6],[2,.08,-.82]];
+    const charged=clampN(p.strikeW0||0,0,1);
+    if(charged>0&&progress<K[1][0]){K[0][1]+=(K[1][1]-K[0][1])*charged;K[0][2]+=(K[1][2]-K[0][2])*charged;}
+    let ki=0;while(ki<K.length-2&&progress>K[ki+1][0])ki++;
+    const k0=K[ki],k1=K[ki+1],kt=ease(clampN((progress-k0[0])/(k1[0]-k0[0]),0,1));
+    const x=k0[1]+(k1[1]-k0[1])*kt,y=k0[2]+(k1[2]-k0[2])*kt;
+    const back=progress<1?Math.sin(clampN(progress/K[1][0],0,1)*Math.PI/2)*(progress<K[1][0]?1:1-ease((progress-K[1][0])/(1-K[1][0]))):0;   // 1 en el armado
+    const thru=progress>1?Math.sin(clampN((progress-1)/.45,0,1)*Math.PI/2)*(1-clampN((progress-1.5)/.5,0,1)):0;               // 1 en el seguimiento
+    const pose=legPose(x,y),plant=legPose(-.04+.06*thru,-.8+.03*thru);
+    b.position.y=-.05+(shooting?.06:.02)*thru;b.rotation.x=0;pv.rotation.set(0,0,0);
+    support.rotation.set(0,0,plant.hip);supportKnee.rotation.z=plant.knee-.25*(back+thru*.6);
+    supportFoot.rotation.set(0,0,-plant.hip-plant.knee+.2*(back+thru*.6));
     leg.rotation.set(-clampN((contact.z-sign*.1)/.75,-.4,.4)*Math.sin(Math.min(1,progress)*Math.PI/2),0,pose.hip);
-    knee.rotation.z=pose.knee;foot.rotation.set(0,passing?-sign*.85:0,-pose.hip-pose.knee+(shooting?-.12:.05));toe.rotation.z=0;
-    sn.rotation.z=shooting?-.08:-.04;u.rotation.z=shooting?-.06:0;
-    u.rotation.y=sign*(.22-.38*Math.min(1,progress));
-    al.rotation.x=-.7;ar.rotation.x=.7;al.rotation.z=-sign*.35;ar.rotation.z=sign*.45;
-    el.rotation.z=er.rotation.z=.45;curl=.3;
+    knee.rotation.z=pose.knee;foot.rotation.set(0,passing?-sign*.9:0,-pose.hip-pose.knee+(shooting?-.35*Math.max(back,thru)-.1:.05));toe.rotation.z=0;
+    // tronco: abre la cadera y se echa un poco atrás al armar; cierra y se inclina sobre el balón al golpear
+    const S=shooting?1:.55;
+    pv.rotation.y=sign*(.38*back-.3*thru)*S;u.rotation.y=sign*(.25*back-.35*thru)*S;
+    sn.rotation.z=(.06*back-.16*thru)*S-(shooting?.06:.03);u.rotation.z=(.04*back-.1*thru)*S;
+    // brazos: el contrario a la pierna se abre y va adelante (equilibrio); el del lado de la pierna, atrás
+    const arm=Math.max(back,thru*.9)*S+.25;
+    al.rotation.x=-(.35+.55*arm);ar.rotation.x=.35+.55*arm;
+    al.rotation.z=-sign*(.3+.9*back-.7*thru)*S;ar.rotation.z=sign*(.35+.9*back-.7*thru)*S;
+    el.rotation.z=er.rotation.z=.35+.35*arm;curl=.3;
     if(p.kickStyle==='chip'){sn.rotation.z=.1;u.rotation.z=.08;}
     else if(p.kickStyle==='finesse'||p.kickStyle==='trivela')foot.rotation.y=-sign*.75;
     else if(p.kickStyle==='low')sn.rotation.z=-.2;
@@ -574,6 +585,12 @@ export function animate(p, t, dt = 1 / 60) {
       ar.rotation.z = 1.2 + Math.max(0, Math.sin(t * 8)) * 0.9; er.rotation.z = 1.9; al.rotation.z = -0.2; al.rotation.x = -0.3;
       kr.rotation.z = -1.3; hr.rotation.z = 0.7; b.position.y = Math.abs(Math.sin(t * 4)) * 0.25; sn.rotation.z = -0.15; curl = 1;
     }
+  }
+  else if (p.waving) {                    // jugador del partido: saluda a la grada con la mano y aplaude a ratos
+    const w = Math.sin(t * 7), clap = Math.sin(t * 1.3) > 0.55;
+    if (clap) { const c = Math.abs(Math.sin(t * 11)); al.rotation.z = ar.rotation.z = 1.25; al.rotation.x = 0.35 - c * 0.3; ar.rotation.x = -0.35 + c * 0.3; el.rotation.z = er.rotation.z = 1.2; }
+    else { ar.rotation.z = 2.55; ar.rotation.x = 0.25 + w * 0.28; er.rotation.z = 0.55 + w * 0.2; al.rotation.z = 0.15; al.rotation.x = -0.2; el.rotation.z = 0.3; }
+    sn.rotation.z = 0.05; p.head.rotation.z = 0.12; curl = clap ? 0.2 : 0.5;
   }
   else if (p.celeMate) {                   // compañero que llega: brazos arriba y saltitos, cada uno a su ritmo
     const w = Math.sin(t * 8 + (p.phase || 0));

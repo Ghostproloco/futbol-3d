@@ -1,4 +1,5 @@
 import {redeemPromo} from './promo-codes.js';
+import {FACILITIES,STADIUM_MAX,migrateStadium,buyUpgrade,stadiumIncome,upgradeCost,capacity,stadiumLevel} from './stadium.js';
 import {START_GEMS,TRAINING_MAX,GEM_OFFERS,migrateWallet,trainingCost,trainingLimit,trainPlayer,exchangeGems,matchGems} from './economy.js';
 import {money} from './ui-art.js';
 import {writeProgress} from './progress-store.js';
@@ -37,7 +38,7 @@ function fresh() {
 }
 // partidas guardadas de antes de estas funciones: se completan sin perder nada
 function upgrade(s) {
-  migrateWallet(s);
+  migrateWallet(s);migrateStadium(s);
   if(!s.redeemedCodes||typeof s.redeemedCodes!=='object'||Array.isArray(s.redeemedCodes))s.redeemedCodes={};
   if (!s.form || !FORMS[s.form]) s.form = '4-4-2';
   if (!s.up) s.up = {}; if (!s.div) s.div = 10; if (!s.best) s.best = s.div;
@@ -163,10 +164,11 @@ export const My = {
   // fin de partido: monedas (más en divisiones altas), temporada y objetivos. st: { tackles, passes, shots }
   reward(gf, ga, st = {}) {
     const s = load(), r = gf > ga ? 300 : gf === ga ? 150 : 80, mult = 1 + (10 - s.div) * 0.08;
-    let total=Math.round((r+25*gf)*mult),gems=matchGems(gf,ga);
+    const gate=stadiumIncome(s.stadium,gf,ga);this.lastGate=gate;
+    let total=Math.round((r+25*gf)*mult)+gate.total,gems=matchGems(gf,ga);
     if (gf > ga) s.w++; else if (gf === ga) s.d++; else s.l++;
     const se = s.season; se.p++; se.pts += gf > ga ? 3 : gf === ga ? 1 : 0; se[gf > ga ? 'w' : gf === ga ? 'd' : 'l']++;
-    const notes = [];
+    const notes = ['Estadio: '+gate.fans.toLocaleString('es-ES')+' espectadores · taquilla y tienda +'+gate.total];
     if (se.p >= SEASON_N) {
       const before = s.div;
       if (se.pts >= PROMOTE && s.div > 1) { s.div--;gems+=15; total += 1000; notes.push('¡ASCENSO a División ' + s.div + '! +1000'); }
@@ -182,7 +184,9 @@ export const My = {
     this.lastNotes = notes;
     return total;
   },
-  lastNotes: [],lastGems:0,
+  lastNotes: [],lastGems:0,lastGate:null,
+  get stadium(){return load().stadium;},
+  upgradeStadium(id){const next=structuredClone(load()),r=buyUpgrade(next,id);if(!r)return null;try{writeProgress(KEY,next);S=next;return r;}catch(_){return null;}},
   setForm(f) { if (FORMS[f]) { load().form = f; save(); } },
   trainCard(id){if(!load().cards.includes(id))return null;const next=structuredClone(load()),result=trainPlayer(next,card(id));if(!result)return null;try{writeProgress(KEY,next);S=next;return result;}catch(_){return null;}},
   // Kept for older callers, with the same gem-only rules as the academy.
@@ -287,8 +291,15 @@ function codesHTML(s){
 function walletHTML(s){return `<div class="wallet-hero"><div><small class="overline">TU CLUB, TU PROGRESO</small><h2>Un equipo que crece contigo.</h2><p>Monedas para fichajes y sobres. Gemas para entrenar a tus jugadores.</p><div class="wallet-totals">${money(s.coins)}${money(s.gems,'gem')}</div></div><img src="assets/ui/gem.webp" alt="" width="150" height="150"></div>
  <div class="gem-earn"><b>Gana gemas en la liga de Mi Equipo</b><span>Victoria <strong>+12</strong></span><span>Empate <strong>+7</strong></span><span>Derrota <strong>+4</strong></span><small>+3 por objetivo diario · +15 por ascenso · +20 por ganar la División 1</small></div>
  <h3 class="exchange-title">Canjea tus monedas por gemas</h3><div class="gem-offers">${GEM_OFFERS.map(o=>`<div class="gem-offer"><small>${o.name}</small><img src="assets/ui/gem.webp" alt="" width="72" height="72"><b>${o.gems} <span>gemas</span></b><button class="cta ghost" data-exchange="${o.id}" ${s.coins<o.coins?'disabled':''}>Canjear ${money(o.coins)}</button>${s.coins<o.coins?'<small>Te faltan '+(o.coins-s.coins).toLocaleString('es-ES')+' monedas</small>':''}</div>`).join('')}</div><p class="training-notice" role="status" aria-live="polite">${esc(notice)}</p><p class="help">Recibes 60 gemas al iniciar tu cartera. El canje usa monedas del juego. Las gemas se guardan junto a tu equipo.</p>`;}
+function stadiumHTML(s){
+  const st=s.stadium,inc=stadiumIncome(st,1,0),lose=stadiumIncome(st,0,1),lv=stadiumLevel(st);
+  return `<section class="stadium-hero" style="--lv:${lv}"><div class="stadium-art" aria-hidden="true"><i class="sky"></i><i class="lights l${st.lights}"></i><i class="stand s${st.stands}"></i><i class="grass g${st.pitch}"></i></div>
+   <div><small class="overline">TU ESTADIO · NIVEL ${lv}/${FACILITIES.length*STADIUM_MAX}</small><h2>${esc(s.name)} Arena</h2><p>Aforo <b>${capacity(st).toLocaleString('es-ES')}</b> · Taquilla por partido <b>${lose.total}–${inc.total}</b> monedas</p></div></section>
+   <div class="stadium-grid">${FACILITIES.map(f=>{const l=st[f.id],full=l>=STADIUM_MAX,c=upgradeCost(f.id,l);return `<div class="facility"><span class="ficon">${f.icon}</span><b>${f.name}</b><small>${f.desc}</small><div class="flv">${Array.from({length:STADIUM_MAX},(_,i)=>`<i class="${i<l?'on':''}"></i>`).join('')}</div><button class="cta ghost" data-stadium="${f.id}" ${full||s.coins<c?'disabled':''}>${full?'Nivel máximo':'Mejorar '+money(c)}</button></div>`;}).join('')}</div>
+   <p class="training-notice" role="status" aria-live="polite">${esc(notice)}</p><p class="help">Cada partido de liga de Mi Equipo cobra la taquilla y la tienda. Ganar llena más el estadio. Las gradas y el césped se ven en tus partidos.</p>`;
+}
 function render() {
-  head();$('mym').classList.toggle('xiview',view==='xi');$('mym').classList.toggle('academyview',view==='training');$('mym').classList.toggle('walletview',view==='wallet');
+  head();$('mym').classList.toggle('xiview',view==='xi');$('mym').classList.toggle('academyview',view==='training');$('mym').classList.toggle('walletview',view==='wallet');$('mym').classList.toggle('stadiumview',view==='stadium');
   const v = $('myview'), s = load();
   if (view === 'club') {
     const se = s.season, d = My.daily, need = Math.max(0, PROMOTE - se.pts), left = SEASON_N - se.p;
@@ -297,6 +308,7 @@ function render() {
         <div class="divs"><b>Temporada · ${se.pts} pts</b> <small>${se.w}V ${se.d}E ${se.l}D · quedan ${left}</small><div class="sdots">${dots}</div>
         <small>${s.div > 1 ? (need === 0 ? '¡Ascenso asegurado!' : need > left * 3 ? 'Ya no llegas al ascenso: evita bajar (' + STAY + ' pts)' : 'Ascenso con ' + PROMOTE + ' pts · te faltan ' + need) : 'División 1: ' + PROMOTE + ' pts = campeón'}</small></div></div>
       <button class="cta" id="myplay">Jugar partido de liga</button>
+      <button class="stadium-teaser" data-view="stadium"><span>🏟️</span><b>Tu estadio · ${capacity(s.stadium).toLocaleString('es-ES')} plazas</b><small>Taquilla ~${stadiumIncome(s.stadium,1,0).total} monedas por partido · Mejorar →</small></button>
       <p class="help">Rivales de la División ${s.div} (media ~${divTarget(s.div)}). Victoria 300 · empate 150 · derrota 80 · +25 por gol, ×${(1 + (10 - s.div) * 0.08).toFixed(2)} en esta división.</p>
       <div class="objs"><b>Objetivos de hoy</b>${d.list.map(o => `<div class="obj${o.done ? ' done' : ''}"><span>${o.done ? '✓' : '○'} ${o.txt}</span><em>${o.done ? 'hecho' : o.have + '/' + o.n} · ${money(o.coins)} + ${money(3,'gem')}</em></div>`).join('')}</div>
       <div class="academy-teaser"><div><small>CENTRO DE RENDIMIENTO</small><b>Tu próximo salto de nivel</b><p>Entrena a tus jugadores con gemas y aumenta su overall.</p></div><button class="cta gem-cta" data-view="training">Ir a entrenar →</button></div>
@@ -319,6 +331,7 @@ function render() {
         <button class="mini best" id="mybest">★ Mejor equipo</button>${info}</aside>
       ${pitch}
       <aside class="subs"><h4>SUPLENTES <small>${rest.length}</small></h4><div class="subsgrid">${rest.map(id => miniCard(cardOf(id), { lv: up[id] || 0, sel: id === selId })).join('')}</div></aside></div>`;
+  } else if(view==='stadium'){v.innerHTML=stadiumHTML(s);
   } else if(view==='training'){v.innerHTML=academyHTML(s);
   } else if(view==='codes'){v.innerHTML=codesHTML(s);
   } else if(view==='wallet'){v.innerHTML=walletHTML(s);
@@ -370,6 +383,7 @@ function bind() {
     if(t.dataset.openTraining!=null){trainId=+t.dataset.openTraining;view='training';notice='';render();return;}
     if(t.dataset.trainPlayer!=null){trainId=+t.dataset.trainPlayer;notice='';render();return;}
     if(t.dataset.train!=null){if(performance.now()<trainLock)return;trainLock=performance.now()+500;const result=My.trainCard(+t.dataset.train);if(result){notice=card(result.id).name+' · '+result.from+' → '+result.to+' OVR';render();onChange&&onChange();}else{notice='No se ha podido guardar el entrenamiento. Revisa tu saldo y el espacio disponible.';render();}return;}
+    if(t.dataset.stadium){const r=My.upgradeStadium(t.dataset.stadium);notice=r?FACILITIES.find(f=>f.id===r.id).name+' mejorado a nivel '+r.lv:'No tienes monedas suficientes';render();r&&onChange&&onChange();return;}
     if(t.dataset.exchange){if(My.exchangeGems(t.dataset.exchange)){notice='Gemas añadidas a tu saldo';render();onChange&&onChange();}return;}
     if (t.id === 'mybest') { My.autoXI(); selId = null; render(); onChange && onChange(); return; }
     const mc = e.target.closest('.mc');

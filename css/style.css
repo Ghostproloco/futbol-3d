@@ -654,3 +654,34 @@ body.store #mytabs [data-v="codes"]{display:none!important}
 /* Marca Eleven Reign 27 */
 .brandmark.er{font-size:19px!important;letter-spacing:-1px;flex-direction:column;line-height:.9}.brandmark.er i{font-style:normal;font-size:10px;letter-spacing:0;display:block;position:static}
 .native-only{display:none!important}body.native .native-only{display:flex!important}
+/* juego automático tras 3 s sin tocar */
+#autobadge{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);left:50%;transform:translateX(-50%);padding:5px 12px;border-radius:14px;background:rgba(10,20,30,.78);color:#fff;font:600 12px system-ui,sans-serif;pointer-events:none;z-index:6;animation:autopulse 1.6s ease-in-out infinite;white-space:nowrap}
+#autobadge b{background:#f5c518;color:#111;border-radius:6px;padding:1px 6px;margin-right:6px}
+@keyframes autopulse{50%{opacity:.6}}
+/* jugador del partido al terminar */
+#mvpshow{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);z-index:20;min-width:240px;padding:10px 22px 12px;border-radius:14px;
+  background:linear-gradient(135deg,rgba(18,24,40,.92),rgba(40,30,8,.92));border:2px solid #f5c518;color:#fff;text-align:center;font-family:system-ui,sans-serif;pointer-events:none;animation:mvpin .5s ease-out}
+#mvpshow small{display:block;letter-spacing:.18em;color:#f5c518;font-weight:800;font-size:11px}
+#mvpshow b{display:block;font-size:24px;font-weight:900;margin:2px 0}
+#mvpshow span{font-size:13px;opacity:.9}#mvpshow img{width:18px;height:18px;vertical-align:-4px}
+#mvpshow em{font-style:normal;color:#3ddc84;font-weight:800}
+@keyframes mvpin{from{transform:translate(-50%,40px);opacity:0}}
+/* Estadio de Mi Equipo */
+.stadium-teaser{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;width:100%;margin:10px 0;padding:10px 14px;border-radius:14px;border:1px solid rgba(255,210,60,.35);background:linear-gradient(100deg,rgba(20,60,40,.85),rgba(15,30,60,.85));color:#fff;text-align:left;cursor:pointer}
+.stadium-teaser span{grid-row:span 2;font-size:28px}.stadium-teaser small{color:#ffd23c}
+.stadium-hero{display:grid;grid-template-columns:minmax(160px,260px) 1fr;gap:18px;align-items:center;margin-bottom:14px}
+.stadium-hero h2{margin:4px 0}.stadium-hero p{margin:0;color:#cfd8e3}.stadium-hero p b{color:#ffd23c}
+.stadium-art{position:relative;height:130px;border-radius:16px;overflow:hidden;background:#0b1424;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.stadium-art i{position:absolute;left:0;right:0;display:block}
+.stadium-art .sky{top:0;height:60%;background:linear-gradient(#0a1a3a,#24406e)}
+.stadium-art .stand{bottom:28%;height:calc(18% + var(--h,0%));background:repeating-linear-gradient(90deg,#c33 0 4px,#ddd 4px 6px,#24406e 6px 10px);clip-path:polygon(4% 100%,96% 100%,88% 0,12% 0)}
+.stadium-art .s1{--h:6%}.stadium-art .s2{--h:12%}.stadium-art .s3{--h:18%}.stadium-art .s4{--h:24%}.stadium-art .s5{--h:30%}
+.stadium-art .grass{bottom:0;height:28%;background:repeating-linear-gradient(90deg,#2f7d32 0 14px,#2a6f2d 14px 28px)}
+.stadium-art .g0{filter:saturate(.55) brightness(.8)}.stadium-art .g3,.stadium-art .g4,.stadium-art .g5{background:repeating-linear-gradient(90deg,#3c9a3f 0 14px,#348a37 14px 28px)}
+.stadium-art .lights{top:8%;height:0;left:8%;right:8%;opacity:0}
+.stadium-art .lights:not(.l0){opacity:1;height:6px;background:radial-gradient(circle,#fff8 0 3px,transparent 4px) 0 0/22% 6px repeat-x;filter:drop-shadow(0 0 6px #fffa)}
+.stadium-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.facility{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.facility .ficon{font-size:24px}.facility small{color:#b8c4d2;min-height:2.4em}
+.facility .flv{display:flex;gap:4px}.facility .flv i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.15)}.facility .flv i.on{background:#ffd23c}
+@media (max-width:560px){.stadium-hero{grid-template-columns:1fr}.stadium-art{height:100px}}

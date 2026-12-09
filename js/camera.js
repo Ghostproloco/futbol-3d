@@ -13,6 +13,11 @@ export function cameraFrame(s) {
     const cx = clamp(p.x * 0.4 + t.x * 0.6, -HL + 10, HL - 10), cz = p.z * 0.4 + t.z * 0.6;
     return { pos: [cx - 2, 25 * spread, Math.min(46, cz * 0.5 + 33 * spread)], look: [cx, 0, cz * 0.75 + 3] };
   }
+  // gol y jugador del partido: plano cercano desde dentro del campo hacia la grada (se ve la celebración)
+  if (s.focus && (s.state === 'goal' || s.state === 'mvp')) {
+    const f = s.focus, sz = Math.sign(f.z) || 1, sx = Math.sign(f.x) || 1, near = s.state === 'mvp' ? 4.2 : 6.5;
+    return { pos: [f.x - sx * near * 0.55, s.state === 'mvp' ? 1.7 : 2.6, f.z - sz * near], look: [f.x, s.state === 'mvp' ? 1.15 : 0.9, f.z] };
+  }
   if (s.showroom) return { pos: [4.4, 2.1, 4.7], look: [0, 1.05, 0] };
   if (s.state === 'intro') { const a = s.t * 0.22; return { pos: [Math.sin(a) * 48, 16 + Math.sin(a * 0.7) * 4, Math.cos(a) * 40], look: [0, 0, 0] }; }
   if (s.state === 'replay') {

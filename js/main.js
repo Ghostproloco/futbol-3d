@@ -1,6 +1,6 @@
 import {setControlGuideContext} from './gesture-guide.js';
 import {actionIcon,money as walletMoney} from './ui-art.js';
-import {createPitchTexture} from './pitch.js';
+import {createPitchTexture,createGrassDetail} from './pitch.js';
 import {strikeDuration,strikeMotion,angleDelta,receivingVelocity} from './motion.js';
 import {mountAccount} from './account-ui.js';
 import { STORE } from './store-build.js';
@@ -171,11 +171,32 @@ resize();
 
 // Césped con textura determinista: detalle fino y desgaste sin añadir geometría.
 
+const pitchMat = new THREE.MeshLambertMaterial({ map: createPitchTexture(renderer), bumpMap: createGrassDetail(), bumpScale: 0.6 });
 {
-  const around = new THREE.Mesh(new THREE.PlaneGeometry(140, 100), new THREE.MeshLambertMaterial({ color: 0x2d6543 }));
+  const around = new THREE.Mesh(new THREE.PlaneGeometry(140, 100), new THREE.MeshLambertMaterial({ color: 0x2f6a45 }));
   around.rotation.x = -Math.PI / 2; around.position.y = -0.02; scene.add(around);
-  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), new THREE.MeshLambertMaterial({ map: createPitchTexture(renderer) }));
+  // pista perimetral (tartán oscuro) entre las vallas y las gradas
+  const track = new THREE.MeshLambertMaterial({ color: 0x3a2f2c });
+  for (const [w, d, x, z] of [[134, 6, 0, -42], [134, 6, 0, 42], [6, 78, -61, 0], [6, 78, 61, 0]]) { const t = new THREE.Mesh(new THREE.PlaneGeometry(w, d), track); t.rotation.x = -Math.PI / 2; t.position.set(x, -0.015, z); scene.add(t); }
+  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), pitchMat);
   pitch.rotation.x = -Math.PI / 2; scene.add(pitch);
+  // banquillos con techo transparente a un lado
+  const benchM = new THREE.MeshLambertMaterial({ color: 0x1b2433 }), seatM = new THREE.MeshLambertMaterial({ color: 0x2d7dd2 }), glassM = new THREE.MeshLambertMaterial({ color: 0xbfd8ff, transparent: true, opacity: 0.35 });
+  for (const sx of [-1, 1]) {
+    const g = new THREE.Group(); g.position.set(sx * 12, 0, -HW - 2.2);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(8, 1.6, 0.15), benchM); back.position.set(0, 0.8, -0.8); g.add(back);
+    const seats = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.45, 0.6), seatM); seats.position.set(0, 0.45, -0.45); g.add(seats);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 8, 12, 1, true, 0, Math.PI), glassM); roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI; roof.position.set(0, 0.9, -0.3); g.add(roof);
+    scene.add(g);
+  }
+}
+// Mi Equipo: el estadio que mejoras se ve en el partido (entrada y estado del césped)
+function applyStadium() {
+  if (mode === 'my') {
+    const st = My.stadium, fill = Math.min(1, 0.3 + st.stands * 0.12 + st.lights * 0.04), c = My.club();
+    setCrowd(fill, c.c1 || '#2b3342');
+    pitchMat.color.setRGB(0.86 + st.pitch * 0.028, 0.86 + st.pitch * 0.028, 0.8 + st.pitch * 0.04);
+  } else { setCrowd(0.94, '#2b3342'); pitchMat.color.setRGB(1, 1, 1); }
 }
 
 // Porterías
@@ -204,21 +225,35 @@ buildGoal(1); buildGoal(-1);
 
 // Gradas con público
 const stands = []; let crowdJump = 0;   // gradas: el público salta (gol, ocasión) desplazando la textura
-function crowdTexture() {
+function crowdTexture(fill = 0.94, seat = '#2b3342') {
+  // asientos del color del club, pasillos y gente según la entrada (fill 0..1)
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
   const g = cv.getContext('2d'); g.fillStyle = '#20252e'; g.fillRect(0, 0, 512, 128);
-  const cols = ['#263446','#425267','#6b5650','#868c8e','#9a8b7b','#343b47','#202a37'];
-  for (let y = 4; y < 128; y += 8) for (let x = 2; x < 512; x += 6) {
-    g.fillStyle = cols[(Math.random() * cols.length) | 0]; g.fillRect(x + rnd(-1, 1), y, 3, 4);
-    g.fillStyle='#b8a18a'; g.globalAlpha=0.5; g.fillRect(x+1,y-1,2,1); g.globalAlpha=1;
+  const cols = ['#263446','#425267','#6b5650','#868c8e','#9a8b7b','#343b47','#202a37','#7a2a2a','#c9c2b0'];
+  let seed = 7331; const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let y = 4; y < 128; y += 8) {
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y + 5, 512, 2);   // escalón de cada fila
+    for (let x = 2; x < 512; x += 6) {
+      if (x % 128 < 8) continue;                                       // pasillo
+      if (r() > fill) { g.fillStyle = seat; g.fillRect(x, y + 1, 4, 3); continue; }
+      g.fillStyle = cols[(r() * cols.length) | 0]; g.fillRect(x + (r() * 2 - 1), y, 3, 4);
+      g.fillStyle = '#b8a18a'; g.globalAlpha = 0.5; g.fillRect(x + 1, y - 1, 2, 1); g.globalAlpha = 1;
+    }
   }
+  g.fillStyle = '#5d6470'; for (let x = 0; x < 512; x += 128) g.fillRect(x, 0, 4, 128);   // escaleras
   const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+let crowdKey = '';
+function setCrowd(fill, seat) {
+  const key = fill.toFixed(2) + seat; if (key === crowdKey) return; crowdKey = key;
+  const tex = crowdTexture(fill, seat);
+  for (const m of stands) { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(m.userData.w / 30, 1); const old = m.material.map; m.material.map = t; m.material.needsUpdate = true; old && old.dispose(); }
 }
 {
   const tex = crowdTexture();
   const mk = (len, rep) => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(rep, 1); return new THREE.MeshLambertMaterial({ map: t }); };
   const stand = (w, x, z, ry) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 16), mk(w, w / 30));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 16), mk(w, w / 30)); m.userData.w = w;
     m.position.set(x, 6, z); m.rotation.set(-0.75, ry, 0, 'YXZ'); scene.add(m); stands.push(m);
   };
   stand(130, 0, -48, 0); stand(130, 0, 48, Math.PI); stand(84, -65, 0, Math.PI / 2); stand(84, 65, 0, -Math.PI / 2);
@@ -1139,7 +1174,7 @@ function cycleRestartReceiver() {
   restart.selection=list[(list.indexOf(restart.selection)+1)%list.length];restart.manualSelection=true;
 }
 function restartInput(kind,on) {
-  if(restart.team!==0||autoplay)return;
+  if(restart.team!==0||autoplay||idleAI)return;
   if(kind==='skill'){cycleRestartReceiver();return;}
   if(kind==='passDown'){passHeld=true;passPow=0;return;}
   if(kind==='shootDown'){if(restart.kind==='throw'){passHeld=true;passPow=0;}else{shootHeld=true;shootPow=0;}return;}
@@ -1172,7 +1207,7 @@ function updateRestart(dt) {
     ctx.taker.holdThrow=true;
   }
   enforceRestartDistance();
-  const human=ctx.team===0&&!autoplay;
+  const human=ctx.team===0&&!autoplay&&!idleAI;
   if(!ctx.pending && ((!human&&ctx.elapsed>ctx.rules.setup+0.45)||(human&&ctx.elapsed>12))) {
     const near=Math.hypot(dirOf(ctx.team)*HL-ctx.taker.x,ctx.taker.z)<28;
     ctx.request(ctx.kind==='pen'||(ctx.kind==='fk'&&near)?'shot':ctx.kind==='corner'?'long':'pass',0.65);
@@ -1823,7 +1858,7 @@ function planSupport(team, dt) {
   P.t -= dt; if (P.t > 0 && P.map.size) return P.map;
   P.t = 0.4; P.map.clear();
   const d = dirOf(team), opps = teams[1 - team], ol = offLine(team), ax = o.x * d, bz = o.z;
-  const human = team === 0 && !autoplay;
+  const human = team === 0 && !autoplay && !idleAI;
   const free = teams[team].filter(p => p !== o && p.role !== 'GK' && p.stun <= 0 && !(human && p === ctrl) && !p.sentOff);
   const W = (x, z) => ({ x: x * d, z });                         // coordenadas de ataque -> mundo
   const cap = x => Math.min(x, Math.max(ol, ax) - 1.5);           // nunca en fuera de juego al planificar (con margen por la inercia)
@@ -1885,7 +1920,7 @@ function pickChasers(team) {
   }
   if (kickoffLock >= 0) return res;
   if (o && o.holdBall) return res;                 // regla 12: no se presiona al portero con el balón en las manos
-  const human = team === 0 && !autoplay;
+  const human = team === 0 && !autoplay && !idleAI;
   const cand = list.filter(a => !(human && a[0] === ctrl));
   if (poss === -1) {
     // balón suelto: va el que antes llega
@@ -2004,6 +2039,13 @@ function update(dt) {
   tutTick(dt);
   if (mode === 'train' && train && trainTick(dt)) return;
   if (state === 'intro') { introT -= dt; if (introT <= 0) endIntro(); return; }
+  if (state === 'mvp') {   // el MVP mira a la cámara y saluda; los demás se quedan donde acabaron
+    mvpT -= dt; const p = mvpP;
+    for (const q of players) stepPlayer(q, dt);
+    if (p) { p.waving = true; p.vx = p.vz = 0; const c = camera.position; p.face = Math.atan2(c.z - p.z, c.x - p.x); }
+    if (mvpT <= 0) endMvp();
+    return;
+  }
   if (state === 'half') {
     for (const p of players) stepPlayer(p,dt);
     celebrate -= dt; ballPhysics(dt);
@@ -2072,7 +2114,7 @@ function update(dt) {
     if (p.stun > 0) { accel(p, 0, 0, dt * 0.5); }
     else if (p.tackleT > 0) tackleMove(p, dt);
     else if (p.skillT > 0.12 && p.skillV && (ball.owner === p || ['knock', 'rainbow', 'nutmeg'].includes(p.skillType))) { const k = Math.min(1, dt * 14); p.vx += (p.skillV.x - p.vx) * k; p.vz += (p.skillV.z - p.vz) * k; }
-    else if (p === ctrl) {
+    else if (p === ctrl && !idleAI) {
       if (p.tackleQueued > 0) { p.tackleQueued -= dt; if (ball.owner && ball.owner.team === p.team) p.tackleQueued = 0; else if (p.stun <= 0 && p.recoverT <= 0 && state === 'play') { p.tackleQueued = 0; startTackle(p); continue; } }
       controlUser(p, dt);
     }
@@ -2508,6 +2550,19 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
 }
 
 let autoplay = false;
+// Juego automático si no tocas nada 3 s: la IA lleva a tu jugador (y saca las faltas) hasta que toques la pantalla,
+// un botón o una tecla. No en el entrenamiento, el tutorial ni los penaltis. (En las pruebas automáticas, sólo con
+// lab.idleAuto(true): ahí no hay persona y el modo cambiaría lo que miden.)
+let idleAI = false, lastHumanT = performance.now(), idleTest = false;
+function markHuman() { lastHumanT = performance.now(); if (idleAI) setIdleAI(false); }
+for (const ev of ['pointerdown', 'pointermove', 'keydown']) addEventListener(ev, markHuman, { capture: true, passive: true });
+function setIdleAI(on) { idleAI = on; const b = document.getElementById('autobadge'); if (b) b.classList.toggle('hide', !on); if (on) clearInput(); }
+function idleTick(now) {
+  const can = (!navigator.webdriver || idleTest) && (state === 'play' || state === 'freeze') && mode !== 'train' && !tut && !autoplay && !shootout;
+  const moving = Math.hypot(input.x || 0, input.z || 0) > 0.1;
+  const want = can && !moving && now - lastHumanT > 3000;
+  if (want !== idleAI) setIdleAI(want);
+}
 function autoSwitch() {
   if(restart) { ctrl=restart.team===0&&!autoplay ? restart.taker : nearestOf(0,ball.x,ball.z);return; }
   if (autoplay) { ctrl = null; return; }
@@ -2647,7 +2702,7 @@ function render(dt) {
     const lineOf = sgn => { const t = dirOf(0) === sgn ? 0 : 1; const ol = offLine(t); return ol < -1e8 ? sgn * 20 : sgn * ol; };
     officials.update(state === 'replay' ? 0 : dt, tNow, { ball, lineA: lineOf(1), lineB: lineOf(-1), live: state === 'play' || state === 'freeze', cam: camera });
   }
-  const fr = cameraFrame({ state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
+  const fr = cameraFrame({ focus: state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null, state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
   let want = new THREE.Vector3(...fr.pos), look = new THREE.Vector3(...fr.look);
   if (labCam) { want = new THREE.Vector3(...labCam.pos); look = new THREE.Vector3(...labCam.look); camPos.copy(want); camLook.copy(look); }
   if(showroom) { camera.setViewOffset(innerWidth,innerHeight,-innerWidth*0.18,-innerHeight*0.08,innerWidth,innerHeight); }
@@ -2751,7 +2806,7 @@ function startMatch() {
   stats = { poss: [0, 0], shots: [0, 0], goals: [] };
   formName0 = FORMS[mode === 'my' ? My.form : userForm] ? (mode === 'my' ? My.form : userForm) : '4-4-2';
   forms[0] = FORMS[formName0].slots; forms[1] = FORMS['4-4-2'].slots;
-  makeTeams(); setHomes(); updateScore(); setScoreboard();
+  makeTeams(); setHomes(); updateScore(); setScoreboard(); applyStadium();
   for (const l of squads) for (const i of l) { i.ms = { g: 0, s: 0, p: 0, pc: 0, t: 0, sv: 0 }; i.played = false; }
   for (const p of roster) p.info.played = true;
   for (const s of SCREENS) $(s).classList.add('hide');
@@ -2921,8 +2976,21 @@ function endMatch() {
   const col = r => (r >= 8 ? '#3ddc84' : r >= 6.5 ? '#ffd23c' : r >= 5.5 ? '#fff' : '#ff6b6b');
   $('mvp').innerHTML = (best ? `⭐ Jugador del partido: <b>${esc(best.i.name)}</b> (${esc(clubs[best.t].short)}) · ${best.r.toFixed(1)}` : '') +
     `<div class="ratings">${mine.map(a => `<span>${a.i.pos} ${esc(a.i.name)} <em style="color:${col(a.r)}">${a.r.toFixed(1)}</em></span>`).join('')}</div>`;
-  $('hud').classList.add('hide'); $('endm').classList.remove('hide');
+  $('hud').classList.add('hide');
+  // jugador del partido: antes del resumen, la cámara va a él y saluda a la grada (toca para saltar)
+  const mp = best && !tut && (!navigator.webdriver || mvpTest) ? players.find(q => q.info === best.i && q.g.visible) : null;
+  if (mp) startMvp(mp, best); else $('endm').classList.remove('hide');
 }
+let mvpP = null, mvpT = 0, mvpTest = false;
+function startMvp(p, best) {
+  mvpP = p; mvpT = 4.2; state = 'mvp'; ball.owner = null; ball.vx = ball.vz = ball.vy = 0; ball.y = -5;
+  for (const q of players) { q.vx = q.vz = 0; q.kickT = q.passT = q.strikeT = q.swingK = q.skillT = q.slideT = q.diveT = q.stun = 0; }
+  const sz = Math.sign(p.z) || 1; p.z = clamp(p.z, -HW + 6, HW - 6);
+  $('mvpshow').innerHTML = `<small>JUGADOR DEL PARTIDO</small><b>${esc(best.i.name)}</b><span><img src="${crestURL(clubs[best.t], 28)}" alt=""> ${esc(best.i.pos)} · <em>${best.r.toFixed(1)}</em></span>`;
+  $('mvpshow').classList.remove('hide'); crowdJump = 3; Sound.roar && Sound.roar();
+}
+function endMvp() { if (state !== 'mvp') return; state = 'end'; if (mvpP) mvpP.waving = false; mvpP = null; $('mvpshow').classList.add('hide'); $('endm').classList.remove('hide'); }
+addEventListener('pointerdown', () => { if (state === 'mvp' && mvpT < 3.6) endMvp(); }, true);
 let prevState = 'play';
 function clearInput() {
   resetControls();
@@ -3353,6 +3421,7 @@ const FIXED_DT=1/60;
 let labHold = false, labCam = null;   // labCam: { pos:[x,y,z], look:[x,y,z] } para fotos de modelos
 function loop(now) {
   const dt = Math.min(0.15, (now - last) / 1000); last = now;
+  idleTick(now);
   accumulator=labHold ? 0 : Math.min(accumulator+dt,0.15);    // labHold: pruebas visuales, dibuja sin simular
   while(accumulator>=FIXED_DT) {
     update(FIXED_DT);
@@ -3414,7 +3483,7 @@ window.__game = { weather: () => weather, applyWeather, step(seconds) { for(let 
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },
