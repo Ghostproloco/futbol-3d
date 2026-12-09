@@ -24,6 +24,7 @@ const POSES = [
     const page = await browser.newPage({ viewport: { width: 900, height: 600 }, deviceScaleFactor: 1 });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
+    await page.evaluate(() => document.getElementById('account-dialog')?.close());
     await page.click('#t-quick'); await page.click('#play'); await page.click('#kickoff'); await page.click('#intro');
     await page.waitForTimeout(400);
     await page.addStyleTag({ content: '#hud,#score,#radar,#pause,#btns,#joy,#tag,#ctrl-ring{display:none!important}' });

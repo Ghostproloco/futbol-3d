@@ -3,6 +3,7 @@
 // aspecto (piel, pelo, color de pelo, barba, altura y complexión). Animaciones procedurales por capas.
 import {legPose,STRIKE_FOLLOW} from './motion.js';
 import * as THREE from '../lib/three.module.min.js';
+import {PARTS} from './bodyparts.js';
 
 const L = c => new THREE.MeshStandardMaterial({ color: c,roughness:0.92,metalness:0 });
 export const SKIN_TONES = [0xf6d3b3, 0xeec39c, 0xe0ac82, 0xc98f62, 0xa8714a, 0x8a5636, 0x6b3f26, 0x4a2a19];
@@ -67,6 +68,19 @@ const G = {
   toe: new THREE.SphereGeometry(0.052, 12, 8).scale(1.35, 0.66, 0.98).translate(0.045, -0.034, 0),
   sole: new THREE.BoxGeometry(0.26, 0.014, 0.094).translate(0.05, -0.076, 0),
 };
+// Piezas modeladas en Blender (tools/blender/jugadores.py -> js/bodyparts.js): sustituyen a las primitivas de
+// arriba con los mismos puntos de giro y medidas. Si alguna falta o falla, se queda la primitiva.
+const b64 = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
+for (const [k, [p, n, uv, ix]] of Object.entries(PARTS || {})) {
+  try {
+    const P = b64(p, Int16Array), N = b64(n, Int8Array), U = b64(uv, Uint16Array), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, v => v / 16384), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(N, v => v / 127), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(U, v => v / 65535), 2));
+    g.setIndex(new THREE.BufferAttribute(b64(ix, Uint16Array), 1)); g.computeBoundingSphere();
+    if (G[k]) G[k].dispose(); G[k] = g;
+  } catch (e) { console.warn('pieza', k, e); }
+}
 const lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) / 255; };
 const kitCache = {};
 // Textura de la camiseta: u=0.25 es el pecho, u=0.75 la espalda (así mapea CylinderGeometry)
@@ -175,7 +189,7 @@ export function buildPlayer(info) {
   const upper = grp(0, 0.24, 0, spine);
   add(G.chest, kitM, 0, 0, 0, upper).scale.set(0.66, 1, build);
   for (const s of [-1, 1]) add(G.shoulder, sleeve, 0, 0.282, s * 0.21 * build, upper).scale.set(0.82, 0.68, 0.86);
-  add(G.trap, info.gk ? shirt : kitM2, -0.005, 0.27, 0, upper).scale.set(0.75, 0.55, 1.35 * build);
+  if (!PARTS?.chest) add(G.trap, info.gk ? shirt : kitM2, -0.005, 0.27, 0, upper).scale.set(0.75, 0.55, 1.35 * build);
   add(G.collar, mat(info.gk ? '#111111' : kit.c2), 0, 0.345, 0, upper).scale.set(0.85, 1, 1);
   const neck = grp(0, 0.33, 0, upper);
   add(G.neck, skin, 0, 0, 0, neck);
@@ -238,7 +252,7 @@ export function buildPlayer(info) {
     const hip = grp(0, -0.04, s * 0.1 * build, pelvis);
     add(G.thigh, skin, 0, 0, 0, hip); add(G.shortLeg, shortsM, 0, 0, 0, hip);
     const knee = grp(0, -0.44, 0, hip);
-    add(G.kneeCap, skin, 0.02, 0.02, 0, knee, true);
+    if (!PARTS?.thigh) add(G.kneeCap, skin, 0.02, 0.02, 0, knee, true);   // el muslo de Blender ya trae rótula
     add(G.shin, sock, 0, 0, 0, knee);
     const foot = grp(0, -0.42, 0, knee);
     add(G.heel, bootM, 0, 0, 0, foot); add(G.sole, SOLE, 0, 0, 0, foot, true);

@@ -2,7 +2,7 @@ const {chromium}=require('playwright');const {spawn}=require('node:child_process
 (async()=>{let browser;const server=spawn('python3',['-m','http.server','8795','--bind','127.0.0.1'],{cwd:path.join(__dirname,'..'),stdio:'ignore'});try{
  await new Promise(r=>setTimeout(r,500));browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:8795');await page.waitForFunction(()=>window.__game);
+ await page.goto('http://127.0.0.1:8795');await page.waitForFunction(()=>window.__game);await page.evaluate(()=>document.getElementById('account-dialog')?.close());
  const editors='#t-names,#namem,#clubed,[data-ed],[data-look],[data-lk],#mypat,#cepaste';assert.equal(await page.locator(editors).count(),0);
  const out=process.env.ARTIFACT_DIR;if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'menu-sin-editores.jpg')});}
  await page.click('#mybtn');await page.click('#mytabs [data-v="xi"]');assert.equal(await page.locator(editors).count(),0);assert.equal(await page.locator('#myname').evaluate(e=>e.tagName),'B');assert.equal(await page.locator('#myform').count(),1);

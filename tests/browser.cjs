@@ -78,13 +78,17 @@ const path = require('node:path');
     await page.click('#tomenu');
     await page.click('#mybtn');await page.click('#myplay');await page.click('#kickoff');   // Mi Equipo: rival de tu división directo a la previa
    await page.click('#intro');
+    // los logros que se desbloqueen en este partido dan sus propias monedas: se descuentan para medir solo el premio del empate
+    const achBefore=await page.evaluate(async()=>{const {Ach}=await import('./js/achievements.js');return Ach.list().filter(a=>a.done).map(a=>a.id);});
     const reward=await page.evaluate(()=>{
       const before=__game.My.coins;
       __game.t.clock=130;__game.step(1.4);__game.action('passDown');__game.action('passUp');__game.step(6);document.getElementById('ht-go').click();__game.step(1);
       __game.t.clock=260;__game.step(2);
-      return {before,after:__game.My.coins,state:__game.state};
+      const daily=(__game.My.lastNotes||[]).filter(n=>n.startsWith('Objetivo:')).reduce((t,n)=>t+(+(n.match(/\+(\d+)$/)||[0,0])[1]),0);   // objetivos del día: cambian con la fecha
+      return {before,after:__game.My.coins-daily,state:__game.state};
     });
-    assert.equal(reward.state,'end');assert.equal(reward.after-reward.before,150,'one draw reward is saved');
+    assert.equal(reward.state,'end');const achCoins=await page.evaluate(async(b)=>{const {Ach}=await import('./js/achievements.js');return Ach.list().filter(a=>a.done&&!b.includes(a.id)).reduce((t,a)=>t+a.coins,0);},achBefore);
+    assert.equal(reward.after-reward.before-achCoins,150,'one draw reward is saved');
     const simulations=[];
     for(const [tactic,difficulty] of [['balanced',0],['balanced',1],['possession',1],['counter',2]]) {
       await match(tactic,'broadcast');

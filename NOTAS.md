@@ -872,3 +872,13 @@ IDs separados del conjunto de sobres y mercado. Ficha visual histórica, nuevo p
   - Notificaciones locales y botón atrás (`js/native.js`). Política de privacidad: `privacidad.html`. Ficha, respuestas de formularios, icono, gráfico destacado y capturas: `app/store/`.
 - **Probado**: en el navegador con el modo tienda (sin conexiones fuera, sin cuenta, nombres inventados, partido arranca) y con un Capacitor simulado (botón atrás, permiso tras el primer partido, 3 notificaciones programadas y canceladas al volver).
 - **No probado**: la compilación de Android aquí (no hay SDK de Android en esta máquina; se compila en GitHub Actions); la app en un móvil Android real; la subida a Play Console.
+
+## Jugadores modelados con Blender
+- **Qué**: el cuerpo de los futbolistas ya no son cilindros y esferas: pecho con hombros y pectorales, abdomen, pantalón con glúteos y goma, perneras, muslos con cuádriceps y rótula, espinillas con gemelo y puño de la media, botas y punteras con forma, suela con tacos, brazos con bíceps/tríceps, antebrazos, mangas con dobladillo, cabeza con mandíbula, barbilla, pómulos y cuencas, orejas y nariz.
+- **Cómo**: `tools/blender/jugadores.py` (Blender/bpy 4.2+; probado con bpy 5.3) modela cada pieza como jaula de anillos con perfiles anatómicos y la exporta a `js/bodyparts.js` (comprimido, 75 KB). `js/models.js` sustituye las primitivas por esas piezas al cargar; si falta alguna, se queda la de antes. Mismos puntos de giro, medidas y coordenadas de textura: el esqueleto, las animaciones, los dorsales y las caras pintadas no cambian. Con las piezas nuevas se quitan la rodillera de bola y los "trapecios" (ya van en el muslo y el pecho).
+- Para cambiarlas: editar el script y ejecutar `blender -b -P tools/blender/jugadores.py` (o `python tools/blender/jugadores.py` con el módulo bpy).
+- **Coste**: 66 000 triángulos en un partido frente a 54 000 antes (+22 %), mismas llamadas de dibujo (~360).
+- Arreglos de pruebas que ya fallaban en `main`: `tools/modelshots.cjs` y `tests/appearance-browser.cjs` cierran el aviso de cuenta; `tests/browser.cjs` descuenta logros y objetivos diarios (cambian con la fecha) al medir el premio del empate.
+- **Probado**: `npm test` (76), `browser`, `appearance-browser` (16 peinados, 22 jugadores), `realism`, `scenarios`; fotos de cerca en reposo, carrera, tiro, plancha y estirada del portero (`docs/capturas/jugadores-blender/antes-despues.jpg`).
+- **No probado**: rendimiento en un móvil real; la app de Android con las piezas nuevas.
+- Visto y no tocado: con el peinado "Rizos con degradado" la nuca se ve sin pelo (ya pasaba antes).
