@@ -8,6 +8,7 @@ Actualizado el 9 de diciembre de 2026.
 - `replay.js` concentra las repeticiones. Pasaron las 81 pruebas de `npm test` y `npm run test:clip` en Chromium.
 - La prueba de cambio de banda distingue el control libre del extremo de la recepción bajo presión del delantero. Registra el cierre defensivo cuando un rival se acerca por el lado de la portería, aunque no toque el balón.
 - `scene.js` concentra la inicialización de la escena y el estadio, el tamaño del renderizador, la iluminación y la lluvia.
+- `npm run test:camera` aísla Firebase y comprueba 30 encuadres en dos tamaños de pantalla. `online-sync.js` concentra el envío y la interpolación del estado del partido.
 
 ## Verificación pendiente
 

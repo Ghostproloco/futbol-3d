@@ -14,6 +14,7 @@ const PORT = 8776;
     for (const vp of [{ width: 844, height: 390 }, { width: 1280, height: 720 }]) {
     console.log('— pantalla ' + vp.width + 'x' + vp.height);
     const page = await browser.newPage({ viewport: vp });
+    await page.route('**/js/firebase-config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'export const FIREBASE_CONFIG = null;' }));
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
     await page.click('#t-quick'); await page.click('#play'); await page.click('#kickoff'); await page.click('#intro');
