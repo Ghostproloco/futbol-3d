@@ -33,10 +33,10 @@ export function createFX(scene) {
   }
   // estela: puntos detrás del balón cuando va muy rápido
   let last = null;
-  function trail(ball, dt) {
+  function trail(ball, dt, fire = false) {
     const v = Math.hypot(ball.vx, ball.vy || 0, ball.vz), y = ball.y + 0.11;
-    if (ball.owner || v < 17) { last = null; return; }
-    const k = Math.min(1, (v - 17) / 12), col = k > 0.6 ? '#ffe9a8' : '#ffffff';
+    if (v < (fire ? 3 : 17) || (ball.owner && !fire)) { last = null; return; }
+    const k = fire ? 1 : Math.min(1, (v - 17) / 12), col = fire ? (Math.random() < 0.5 ? '#ff6a00' : '#ffd23c') : k > 0.6 ? '#ffe9a8' : '#ffffff';
     if (last) {   // puntos seguidos entre la posición anterior y la actual: una estela continua aunque vaya a pocos fps
       const dx = ball.x - last.x, dy = y - last.y, dz = ball.z - last.z, n = Math.min(10, Math.ceil(Math.hypot(dx, dy, dz) / 0.3));
       for (let i = 1; i <= n; i++) spawn(last.x + dx * i / n, last.y + dy * i / n, last.z + dz * i / n, 0, 0, 0, 0.28 + 0.2 * k, 0.22 + 0.14 * k, col, 0, true);

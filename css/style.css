@@ -709,3 +709,34 @@ body.store #mytabs [data-v="codes"]{display:none!important}
 @keyframes superrise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-260px) scale(1.1);opacity:0}}
 @keyframes xpulse{0%,100%{opacity:1}50%{opacity:.65}}
 @media (prefers-reduced-motion:reduce){.pc.super,.pc.super::before,.pc.super::after,.pc .sfx i,.mc.super,.pc.super .ps span.xs b{animation:none}}
+/* Modo admin */
+.admin-btn{display:none}
+body.is-admin .admin-btn{display:inline-flex;align-items:center;justify-content:center}
+#admin-open{margin-left:8px;padding:6px 12px;border-radius:999px;border:0;font-weight:900;letter-spacing:.5px;color:#1a1000;background:linear-gradient(90deg,#ffd23c,#fff2b0,#ffb300,#ffd23c);background-size:300% 100%;animation:sheen 3s linear infinite,superglow 2.4s ease-in-out infinite;cursor:pointer}
+#admin-pause{color:#1a1000;background:linear-gradient(90deg,#ffd23c,#fff2b0,#ffb300);border:0}
+#adminm{z-index:60;background:radial-gradient(circle at 50% 0,#3a2a0688,#05070dee 70%);overflow:auto}
+.admin-card{position:relative;width:min(720px,94vw);margin:3vh auto;padding:16px 18px 18px;border-radius:22px;color:#fff;background:linear-gradient(160deg,#1c1404,#0c0e18 45%,#14100a);box-shadow:0 0 0 2px #ffd23c,0 0 40px #ffb30066,0 20px 50px #000c;isolation:isolate;overflow:hidden}
+.admin-card::before{content:'';position:absolute;inset:-40%;z-index:-1;background:conic-gradient(from var(--a,0deg),#ffd23c00,#ffd23c22 60deg,#ffd23c00 120deg,#7af5ff18 200deg,#ffd23c00 260deg);animation:superspin 8s linear infinite}
+.admin-head{display:flex;align-items:center;gap:12px}.admin-head small{color:#ffd23c;font-weight:900;letter-spacing:2px;font-size:11px}
+.admin-head h2{margin:0;font-size:24px;background:linear-gradient(180deg,#fff,#ffd23c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.admin-crown{font-size:38px;filter:drop-shadow(0 0 10px #ffb300);animation:crown 2.2s ease-in-out infinite}
+.admin-x{margin-left:auto;width:38px;height:38px;border-radius:50%;border:1px solid #ffd23c66;background:#0006;color:#fff;font-size:16px;cursor:pointer}
+.admin-card h3{margin:14px 0 8px;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#ffe9a8}
+.admin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.admin-grid button{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid #ffd23c44;background:linear-gradient(160deg,#ffffff10,#ffffff04);color:#fff;font-weight:800;text-align:left;cursor:pointer;transition:transform .12s,box-shadow .2s,background .2s}
+.admin-grid button b{font-size:22px}.admin-grid button span{font-size:13px;line-height:1.2}
+.admin-grid button:active{transform:scale(.96)}
+.admin-grid button[aria-pressed="true"]{background:linear-gradient(160deg,#ffd23c55,#ff9d0033);border-color:#ffd23c;box-shadow:0 0 16px #ffb30088,inset 0 0 0 1px #fff4}
+.admin-grid button.done{animation:adminpop .5s ease}
+.admin-acts{display:flex;gap:8px;margin-top:14px}.admin-acts .cta{flex:1}
+.admin-note{min-height:1.3em;margin:10px 0 0;text-align:center;color:#ffd23c;font-weight:800}
+body.is-admin #hud .admin-live{display:block}
+.admin-live{display:none;position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:20;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:900;letter-spacing:1px;color:#1a1000;background:#ffd23c;box-shadow:0 0 12px #ffb300aa;pointer-events:none}
+.admin-live:empty{display:none!important}
+@keyframes crown{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-4px) rotate(6deg)}}
+@keyframes adminpop{0%{transform:scale(1)}40%{transform:scale(1.08);box-shadow:0 0 24px #ffd23c}100%{transform:scale(1)}}
+#adminm{display:block;padding:max(8px,env(safe-area-inset-top)) 0 20px}
+@media (max-height:500px){.admin-card{margin:6px auto;padding:10px 14px 12px}.admin-card h3{margin:8px 0 6px}.admin-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}.admin-grid button{padding:6px 10px}.admin-grid button b{font-size:18px}.admin-crown{font-size:28px}.admin-head h2{font-size:20px}}
+.admin-live{top:auto;bottom:6px;left:50%}
+.admin-acts .cta:disabled{opacity:.35;filter:grayscale(1)}
+.admin-hint{margin:8px 0 0;font-size:11px;color:#b8c4d2;text-align:center}

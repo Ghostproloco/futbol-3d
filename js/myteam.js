@@ -1,3 +1,4 @@
+import {SPECIAL_CARDS} from './special-cards.js';
 import {redeemPromo} from './promo-codes.js';
 import {FACILITIES,STADIUM_MAX,migrateStadium,buyUpgrade,stadiumIncome,upgradeCost,capacity,stadiumLevel} from './stadium.js';
 import {START_GEMS,TRAINING_MAX,GEM_OFFERS,migrateWallet,trainingCost,trainingLimit,trainPlayer,exchangeGems,matchGems} from './economy.js';
@@ -235,6 +236,18 @@ export const My = {
     s.xi[slot] = id; save();
   },
   set(k, v) { load()[k] = v; save(); },
+  // poderes de administrador (main.js sólo los llama si Admin.on)
+  adminGrant(kind) {
+    const s = load();
+    if (kind === 'coins') s.coins += 100000;
+    else if (kind === 'gems') s.gems += 10000;
+    else if (kind === 'stars') { for (const id of Object.keys(SPECIAL_CARDS).map(Number)) if (!s.cards.includes(id)) s.cards.push(id); }
+    else if (kind === 'stadium') { for (const f of FACILITIES) s.stadium[f.id] = STADIUM_MAX; }
+    else if (kind === 'train') { for (const id of s.xi) s.up[id] = trainingLimit(card(id).ovr); }
+    else if (kind === 'div1') { s.div = 1; s.best = 1; }
+    else return false;
+    save(); return true;
+  },
   reset() { S = fresh(); save(); },
 };
 

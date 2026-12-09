@@ -25,7 +25,8 @@
     "test:realism": "node tests/realism.cjs",
     "test:premium": "node tests/premium.cjs",
     "test:menu-guide": "node tests/menu-guide.cjs",
-    "test:codes": "node tests/promo-codes.cjs"
+    "test:codes": "node tests/promo-codes.cjs",
+    "test:admin": "node tests/admin.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",
