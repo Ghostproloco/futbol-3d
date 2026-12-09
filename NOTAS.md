@@ -882,3 +882,43 @@ IDs separados del conjunto de sobres y mercado. Ficha visual histórica, nuevo p
 - **Probado**: `npm test` (76), `browser`, `appearance-browser` (16 peinados, 22 jugadores), `realism`, `scenarios`; fotos de cerca en reposo, carrera, tiro, plancha y estirada del portero (`docs/capturas/jugadores-blender/antes-despues.jpg`).
 - **No probado**: rendimiento en un móvil real; la app de Android con las piezas nuevas.
 - Visto y no tocado: con el peinado "Rizos con degradado" la nuca se ve sin pelo (ya pasaba antes).
+
+## Conducción, portero y física del partido
+- **Conducción con toques reales** (`js/main.js`, `ballPhysics`): el balón ya no va pegado al pie. Cada toque lo adelanta y luego rueda suelto (frena con `DRIB_DECEL`, da botecitos) hasta que el jugador lo alcanza y lo vuelve a tocar.
+  - Al trote se lo deja corto y esprintando lo suelta largo, así que es más fácil robarlo.
+  - Con un rival cerca da toques cortos y seguidos; sin dirección en el joystick lo para con la suela.
+  - Al girar, el jugador va primero a por el balón y luego lo saca hacia el lado nuevo (sólo el jugador que controlas).
+  - En los regates de control (recorte, ruleta…) lo acompaña con toques cada 0,05 s: antes se podía escapar a 3 m y perderse.
+  - Un amago bueno desequilibra al defensa más tiempo (0,3–0,55 s).
+  - La animación del toque es un empujón hacia delante con la pierna, la rodilla y el tobillo (`js/models.js`).
+- **Portero** (`js/keeper.js`):
+  - Predice el vuelo como el motor: rosca, botes y rodar. Antes se tiraba a la línea recta de los tiros con rosca y no paraba nada.
+  - Pone las manos a la altura real del balón.
+  - Su reacción es humana (0,18–0,25 s) y tarda más si va en carrera.
+- **Medido con las herramientas nuevas**:
+  - `tools/porterobench.cjs`, paradas por tipo de tiro (30 de cada):
+
+    | Tipo de tiro | main | rama |
+    |---|---|---|
+    | normal | 56 % | 69 % |
+    | raso | 79 % | 67 % |
+    | potente | 81 % | 73 % |
+    | rosca | 33 % | 57 % |
+    | trivela | 18 % | 50 % |
+    | vaselina | 41 % | 47 % |
+
+  - `tools/partidosbench.cjs`, 10 partidos máquina contra máquina:
+    - main: 11,9 tiros y 3,1 goles por partido;
+    - rama: 9,5 tiros y 1,7 goles, y el portero para un 68 % de los tiros a puerta (realista).
+    - Hay menos goles porque los defensas ganan más balones sueltos al borde del área.
+  - `tools/conduccionbench.cjs` compara la separación del balón al conducir.
+- **Descartado tras medir**: una esquiva nueva de la IA y la ayuda de "ir a por el balón" para la IA bajaban los tiros. Se dejó la esquiva de antes y la ayuda sólo para el jugador humano.
+- **Pruebas**:
+  - Todas cierran el aviso de cuenta.
+  - El bot de `training` `conduccion` recorta cuando el defensa entra lanzado (1–2,7 m) y vuelve al centro en vez de irse a la banda. Con el balón pegado pasaba aunque el regate saliera mal.
+  - `scenarios` `tiros_especiales` pone al portero lejos (mide trayectorias).
+  - `lab.ball` expone el balón.
+- **Pendiente**:
+  - Si se quieren más goles por partido, subir algo las ganas de tirar de la IA.
+  - `training` `hueco` ya fallaba en `main`. `centro` falla: el portero para el remate de primeras a 13 m.
+- **No probado**: en un móvil real ni jugando con el dedo; las sensaciones del regate se han medido con bots y trazas, no a mano.

@@ -9,7 +9,7 @@ try {
  browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:process.env.CHROMIUM_ARGS?JSON.parse(process.env.CHROMIUM_ARGS):['--no-sandbox','--enable-unsafe-swiftshader']});
  const p=await browser.newPage({viewport:{width:844,height:390}}),errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- await p.goto('http://127.0.0.1:8765');await p.waitForFunction(()=>!!window.__game);
+ await p.goto('http://127.0.0.1:8765');await p.waitForFunction(()=>!!window.__game);await p.evaluate(()=>document.getElementById('account-dialog')?.close());
  await p.click('#t-quick');await p.click('#play');await p.click('#kickoff');await p.click('#intro');
  async function throwSetup(team,side,long=false,early=false) {
   return p.evaluate(({team,side,long,early})=>{
