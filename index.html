@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ER27">
 <title>Eleven Reign 27</title>
-<link rel="stylesheet" href="css/style.css?v=41">
+<link rel="stylesheet" href="css/style.css?v=42">
 <link rel="stylesheet" href="css/premium.css?v=4">
 </head>
 <body>
@@ -56,6 +56,7 @@
     <button class="tile t-modes" id="t-modes"><img class="tile-art" src="assets/menu/trophy.webp" alt="" decoding="async"><h3>MODOS DE JUEGO</h3><div class="tmodes"><span>▤ Liga</span><span>🏆 Copa</span><span>★ Campeones</span></div><p id="home-modes-sub">Liga · Copa · Copa de Campeones</p></button>
     <button class="tile t-ev" id="h-events"><img class="tile-art" src="assets/menu/trophy.webp" alt="" decoding="async"><h3>EVENTOS</h3><div class="tbig"><b id="home-ev-coins"></b><small>monedas por ganar</small></div><p id="home-ev-sub"></p></button>
     <button class="tile t-sq" id="t-squads"><img class="tile-art" src="assets/menu/tunnel.webp" alt="" decoding="async"><h3>PLANTILLAS</h3><img class="tface" id="home-star" alt=""><div class="tstar"><b id="home-star-name"></b><small id="home-star-pos"></small></div><p>Los 96 clubes, con su once</p></button>
+    <button class="tile t-online" id="t-online"><img class="tile-art" src="assets/menu/match.webp" alt="" decoding="async"><h3>ONLINE</h3><div class="tbig"><b>⚡</b><small>contra un amigo</small></div><p>Crea una sala o únete con un código</p></button>
     <button class="tile t-tr" id="t-train"><img class="tile-art" src="assets/menu/training.webp" alt="" decoding="async"><h3>ENTRENAMIENTO</h3><div class="tbig"><b>◎</b><small>6 ejercicios</small></div><p>Tutorial y ejercicios</p></button>
     <div class="tile t-shop"><img class="tile-art" src="assets/menu/trophy.webp" alt="" decoding="async"><h3>TIENDA</h3><button id="t-packs">▱ Sobres<small>Tu próxima estrella</small></button><button id="t-market">⇄ Mercado<small>Ficha a quien quieras</small></button></div>
   </main>
@@ -185,6 +186,19 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 <div id="htm" class="hide"><div class="htcard"><h3 id="httitle">DESCANSO</h3><p id="htscore"></p><table id="htstats"></table><div class="htbtns"><button id="ht-subs" class="cta ghost">⇄ Cambios</button><button id="ht-go" class="cta">Continuar ▶</button></div></div></div>
 <div id="intro" class="hide"><div class="introbar"><img id="in0" alt=""><div><small id="inleague"></small><b id="invs"></b><i>Toca para empezar</i></div><img id="in1" alt=""></div></div>
 
+<div id="onlinem" class="screen hide" role="dialog" aria-labelledby="on-title"><div class="card on-card">
+  <h2 id="on-title">⚡ ONLINE CONTRA UN AMIGO</h2>
+  <label class="on-row">Tu nombre <input id="on-name" maxlength="16" autocomplete="nickname"></label>
+  <label class="on-row">Tu equipo <select id="on-team"></select></label>
+  <div id="on-pick">
+    <button id="on-create" class="cta">Crear sala</button>
+    <p class="on-or">o únete a la de tu amigo</p>
+    <div class="on-join"><input id="on-code" maxlength="8" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off" inputmode="text"><button id="on-join" class="cta">Unirse</button></div>
+  </div>
+  <div id="on-wait" class="hide"><p>Pásale este código a tu amigo:</p><div id="on-codebox"></div><button id="on-share" class="cta ghost">Compartir código</button></div>
+  <p id="on-status" aria-live="polite"></p>
+  <button id="on-close" class="cta ghost">Cerrar</button>
+</div></div>
 <div id="squadm" class="screen hide"><div class="card wide">
   <h2 id="sqtitle"></h2>
   <div class="tblwrap"><table id="sqtable"></table></div>
@@ -275,6 +289,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=41"></script>
+<script type="module" src="js/main.js?v=42"></script>
 </body>
 </html>
