@@ -944,3 +944,26 @@ IDs separados del conjunto de sobres y mercado. Ficha visual histórica, nuevo p
   - Banquillos con techo.
   - Gradas con escalones y pasillos.
 - **No probado**: en un iPhone real; rendimiento del relieve del césped en móviles viejos.
+
+## Cámara Pro, súper cartas y efectos (rama claude/pro-cartas)
+- **Cámara Pro**:
+  - Va más baja, detrás de la jugada y en diagonal desde la banda cercana, mirando hacia la portería que se ataca. Se acerca al encarar.
+  - Es la cámara por defecto para quien no había elegido otra; bajo Playwright sigue la de retransmisión.
+  - En Pausa hay un botón "Cámara" que cambia entre Pro, Retransmisión, Táctica y Cercana sin salir del partido.
+  - Prueba en `tests/camera.test.js`.
+- **Súper cartas** (`js/special-cards.js`, `super:true`):
+  - Atributos por encima de 99, sin tope:
+    - Messi 115: VEL 106, TIR 114, PAS 112, REG 125, FIS 98.
+    - Antony 104: VEL 105, TIR 98, PAS 96, REG 110.
+  - La química ya no los recorta a 99.
+  - La precisión del pase usa `max(0, 100 − pase)` para que más de 100 no meta error.
+  - Las fórmulas de regate, tiro y control ya eran lineales: un regate de 125 se nota (gana casi todos los duelos).
+  - La carta está animada: borde de luz que gira, brillo holográfico, destellos que suben y los atributos de más de 99 en azul. Muestra 2 habilidades.
+  - En el partido llevan un aro dorado que late bajo los pies; los regates buenos y la conducción echan chispas.
+- **Efectos** (`js/fx.js`):
+  - Estela del balón en tiros y pases fuertes (más de 17 m/s).
+  - Césped y tierra que saltan al golpear.
+  - La red se hunde y vibra donde entra el balón.
+  - Chispas en el gol.
+  - Se desactivan en calidad baja.
+- **No probado**: en un iPhone real. La estela y la red sólo se vieron en capturas de un navegador sin pantalla, que va a pocos fotogramas.

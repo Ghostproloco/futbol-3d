@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ER27">
 <title>Eleven Reign 27</title>
-<link rel="stylesheet" href="css/style.css?v=38">
+<link rel="stylesheet" href="css/style.css?v=39">
 <link rel="stylesheet" href="css/premium.css?v=4">
 </head>
 <body>
@@ -107,7 +107,7 @@
       <div class="pmvs" id="pmvs"></div>
       <small>Dificultad</small>
       <div class="diff" id="diff"><button data-d="0">Fácil</button><button data-d="1" class="on">Normal</button><button data-d="2">Difícil</button></div>
-      <div class="match-options"><label>Plan de juego<select id="tactic"><option value="balanced">Equilibrado</option><option value="possession">Posesión</option><option value="counter">Contraataque</option></select></label><label>Formación<select id="form-sel"></select></label><label>Cámara<select id="camera-mode"><option value="broadcast">Retransmisión</option><option value="tactical">Táctica</option><option value="close">Cercana</option></select></label><label>Clima<select id="clima"><option value="noche">Noche</option><option value="dia">Tarde</option><option value="lluvia">Lluvia</option><option value="azar">Al azar</option></select></label></div>
+      <div class="match-options"><label>Plan de juego<select id="tactic"><option value="balanced">Equilibrado</option><option value="possession">Posesión</option><option value="counter">Contraataque</option></select></label><label>Formación<select id="form-sel"></select></label><label>Cámara<select id="camera-mode"><option value="pro">Pro (detrás de la jugada)</option><option value="broadcast">Retransmisión</option><option value="tactical">Táctica</option><option value="close">Cercana</option></select></label><label>Clima<select id="clima"><option value="noche">Noche</option><option value="dia">Tarde</option><option value="lluvia">Lluvia</option><option value="azar">Al azar</option></select></label></div>
       <small>Duración</small>
       <div class="diff" id="dur"><button data-m="3">3 min</button><button data-m="4" class="on">4 min</button><button data-m="6">6 min</button><button data-m="8">8 min</button></div>
       <button id="kickoff" class="cta">Entrar al estadio ↗</button>
@@ -194,6 +194,7 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
   <h2>Pausa</h2>
   <button id="resume" class="cta">Seguir</button>
   <button id="subs" class="cta ghost">Cambios</button>
+  <button id="camcycle" class="cta ghost">Cámara: <span id="camname"></span></button>
   <button id="quit" class="cta ghost">Salir al menú</button>
 </div></div>
 
@@ -248,6 +249,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=38"></script>
+<script type="module" src="js/main.js?v=39"></script>
 </body>
 </html>

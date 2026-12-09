@@ -26,6 +26,12 @@ export function cameraFrame(s) {
     if (s.replayAngle === 1) return { pos: [sg * (HL + 9), 4.2, clamp(ball.z * 0.4, -8, 8)], look: [ball.x, 1, ball.z] };
     return { pos: [ball.x - sg * 13, 6.5, ball.z + 12], look: [ball.x, 1, ball.z] };
   }
+  // Pro: baja y detrás de la jugada, en diagonal desde la banda cercana, mirando hacia la portería que se ataca
+  if (s.mode === 'pro') {
+    const d = s.attackDir || 1, z = s.boxZoom || 0, tx = clamp(ball.x + ball.vx * 0.35, -HL + 4, HL - 4);
+    const back = (s.portrait ? 17 : 14) * (1 - 0.2 * z), h = (s.portrait ? 14 : 10.5) * (1 - 0.15 * z);
+    return { pos: [tx - d * back, h, ball.z * 0.55 + (s.portrait ? 21 : 17) * (1 - 0.15 * z)], look: [tx + d * 4, 0.4, ball.z * 0.95 + 2.5] };
+  }
   // Transmisión: sigue al balón también en profundidad (antes se quedaba atrás en la banda cercana y el balón
   // caía bajo el HUD) y mezcla un poco al jugador controlado si está cerca, para que no se salga de plano.
   const tx = clamp(ball.x + ball.vx * 0.28, -HL + 12, HL - 12);
