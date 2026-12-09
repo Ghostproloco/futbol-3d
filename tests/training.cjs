@@ -19,7 +19,7 @@ const PORT = 8783;
     const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => { window.__noStrike = true; });   // golpeo inmediato: estas pruebas miden el pase/tiro en el fotograma del botón (el armado se prueba en scenarios)
-    await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
+    await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game); await page.evaluate(() => document.getElementById("account-dialog")?.close());
 
     // 1) desde el menú: tarjeta → lista de ejercicios → empieza el primero
     await page.click('#t-train');
@@ -46,8 +46,9 @@ const PORT = 8783;
           for (let i = 0; i < 16 * 60 && !L.events.some(e => e.type === 'drill'); i++) {
             const p = G.ctrl, near = S().def.filter(q => q.x * d() > p.x * d() - 1.5).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
             const side = near ? (near.z > p.z ? -1 : 1) : 0, dd = near ? Math.hypot(near.x - p.x, near.z - p.z) : 99;
-            L.stick(d() * 0.8, dd < 7 ? side * 0.6 : 0); G.input.sprintBtn = dd > 8;
-            if (dd < 3.2 && i - sk > 40) { sk = i; L.stick(d() * 0.3, side); L.action('skill'); }
+            const rush = near ? -((near.vx * (near.x - p.x) + near.vz * (near.z - p.z)) / (dd || 1)) : 0;   // el defensor viene lanzado
+            L.stick(d() * 0.8, Math.abs(p.z) > 12 ? -Math.sign(p.z) * 0.6 : dd < 7 ? side * 0.6 : 0); G.input.sprintBtn = dd > 8;   // sin irse a la banda
+            if (dd < 2.7 && dd > 1.0 && rush > 1 && i - sk > 40) { sk = i; const fx = Math.cos(p.face), fz = Math.sin(p.face), sd = Math.sign((near.z - p.z) * fx - (near.x - p.x) * fz) > 0 ? -1 : 1; L.stick(-fz * sd + fx * 0.2, fx * sd + fz * 0.2); L.action('skill'); }   // recorte hacia el lado libre, de lado respecto a donde mira
             G.step(1 / 60); }
           G.input.sprintBtn = false; },
         pase: () => { for (let k = 0; k < 6 && !L.events.some(e => e.type === 'drill'); k++) {
@@ -66,7 +67,7 @@ const PORT = 8783;
       };
       const out = {}, { DRILLS } = await import('./js/situations.js');
       for (let i = 0; i < DRILLS.length; i++) {
-        const id = DRILLS[i].id, r = out[id] = { bien: 0, quieto: 0, n: id === 'centro' ? 10 : 6, porque: [] };   // (centro: el remate de primeras entra ~1 de cada 3, más intentos)
+        const id = DRILLS[i].id, r = out[id] = { bien: 0, quieto: 0, n: id === 'centro' || id === 'conduccion' ? 10 : 6, porque: [] };   // (centro: el remate de primeras entra ~1 de cada 3; conducción: con el balón suelto el regate sale ~1 de cada 4; más intentos)
         L.trainStart(i);
         for (let k = 0; k < r.n; k++) {
           L.trainReset(); L.stick(0, 0); L.clear(); PLAN[id](); const e = result(); L.stick(0, 0);

@@ -19,7 +19,7 @@ const PORT = 8781;
     await page.addInitScript(SEEDED(SEED));
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => { window.__noStrike = true; });   // golpeo inmediato: estas pruebas miden el pase/tiro en el fotograma del botón (el armado se prueba en scenarios)
-    await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game);
+    await page.goto(`http://127.0.0.1:${PORT}`); await page.waitForFunction(() => !!window.__game); await page.evaluate(() => document.getElementById("account-dialog")?.close());
     await page.click('#t-quick'); await page.click('#play'); await page.click('#kickoff'); await page.click('#intro');
     // reproducible: sin simulación en tiempo real (depende de lo rápido que dibuje la máquina) y la semilla otra vez desde cero
     await page.evaluate(() => __game.lab.hold(true)); await page.evaluate(SEEDED(SEED));
@@ -104,7 +104,7 @@ const PORT = 8781;
           else run(1.2);
           aim(a, G.ball); L.action('shootDown'); run(0.05); L.action('shootUp'); L.stick(0, 0); run(0.3);   // la entrada se resuelve en ~0,2 s
           if (settle(1.5) !== 'nuestro') return false;
-          const side = Math.sign(G.ctrl.z - v.z) || 1; L.stick(d() * 0.7, side * 0.7); run(0.7);
+          const side = Math.sign(G.ctrl.z - v.z) || 1; G.input.sprintBtn = true; L.stick(d() * 0.7, side * 0.7); run(0.4); G.input.sprintBtn = false;   // sale esprintando y pasa pronto: con el balón suelto, el que lo perdió lo vuelve a alcanzar si se entretiene
           if (!G.ball.owner || G.ball.owner.team !== 0) return false;
           // el delantero de ese lado (el rival que ha perdido el balón queda detrás, no en la línea de pase)
           const fw = [mate(S, 1), mate(S, 2)].sort((x, y) => (y.z - x.z) * side)[0];

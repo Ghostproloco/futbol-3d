@@ -391,9 +391,11 @@ export function animate(p, t, dt = 1 / 60) {
       other.rotation.z -= 0.35 * w; pv.rotation.y += sd * 0.6 * w; u.rotation.y += sd * 0.25 * w; sn.rotation.z += 0.08 * w; b.position.y -= 0.04 * w;
       al.rotation.x -= 0.45 * w; ar.rotation.x += 0.45 * w;
     } else if (p.tapT > 0 && sp > 0.35) {   // toque de conducción con el exterior/interior del pie del lado del balón
-      const k = Math.sin((1 - p.tapT / 0.16) * Math.PI), right = (p.tapSide || 1) > 0;
+      // empuje hacia delante con el empeine/interior: la pierna sale hacia el balón y vuelve (largo si va esprintando)
+      const k = Math.sin(clampN(1 - p.tapT / 0.22, 0, 1) * Math.PI), right = (p.tapSide || 1) > 0, L = p.tapLong ? 1.35 : 1;
       const leg = right ? hr : hl, ft = right ? fr : fl, knee = right ? kr : kl;
-      leg.rotation.z += 0.22 * k; knee.rotation.z += 0.15 * k; ft.rotation.y += (right ? -0.35 : 0.35) * k;
+      leg.rotation.z += 0.42 * k * L; knee.rotation.z = Math.min(0, knee.rotation.z + 0.32 * k); ft.rotation.z += 0.25 * k; ft.rotation.y += (right ? -0.3 : 0.3) * k;
+      leg.rotation.x += (right ? 0.1 : -0.1) * k; pv.rotation.y += (right ? -0.12 : 0.12) * k; u.rotation.y += (right ? 0.08 : -0.08) * k;
     }
   }
   // Acciones

@@ -280,7 +280,7 @@ const PORT = 8771;
         for (let k = 0; k < r.n; k++) {
           S.reset(false); const a = S.fw(0), g = S.gk(1); S.park([a, g]);
           const d = Math.sign(g.home.x) || 1, HL = 52.5;
-          S.L.place(a, d * (HL - 18), 7, d > 0 ? 0 : Math.PI); S.L.place(g, d * (HL - 6), 1.5, d > 0 ? Math.PI : 0); g.stun = 0;
+          S.L.place(a, d * (HL - 18), 7, d > 0 ? 0 : Math.PI); S.L.place(g, d * (HL - 6), 30, d > 0 ? Math.PI : 0); g.stun = 0;   // portero apartado: aquí se mide la trayectoria (el portero ya para estas roscas)
           S.L.takeBall(a); a.immune = 0; a.controlT = a.touchT = 0; S.L.setCtrl(a); __game.input.x = __game.input.z = 0;
           __game.action('shootDown'); __game.step(0.25); __game.action('shootUp', false, style);
           const b = __game.ball, z0 = b.z, x0 = b.x, vx0 = b.vx, vz0 = b.vz; let maxY = 0, yG = null, zG = null;
