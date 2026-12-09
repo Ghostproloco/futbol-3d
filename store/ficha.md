@@ -40,3 +40,15 @@ La versión Android incluye clubes y jugadores con nombres inventados. Puedes ju
 - Confirmar el canal de prueba y los requisitos que muestre Play Console para esta cuenta.
 - Probar entrada por código, desconexión y revancha con dos dispositivos y el servidor real.
 - La última release consultada es Android 1.0.3. Compilar una versión nueva desde main para incorporar los cambios posteriores antes de subirla.
+
+## Datos del modo online comprobados en el cliente
+
+| Datos enviados | Uso observado |
+| --- | --- |
+| Nombre elegido, código de sala y rol | Crear o entrar en la sala y mostrar al rival |
+| Equipo elegido y nombres de sus jugadores | Preparar ambos clientes con las mismas plantillas |
+| Posiciones, animaciones, balón, tiempo y marcador | Dibujar el partido del anfitrión en el dispositivo invitado |
+| Dirección del joystick, botones y gestos | Controlar el equipo del invitado en la simulación del anfitrión |
+| Petición de revancha y estado de conexión | Reanudar el encuentro o empezar otro |
+
+El servidor configurado es `wss://api.legendcourt.com`. Una conexión al servidor también permite al proveedor recibir información de conexión, como la dirección IP. La conservación de registros, sus plazos y los responsables del tratamiento deben confirmarse con el operador. Esta tabla documenta el cliente y sirve para preparar la revisión de privacidad y Seguridad de los datos.
