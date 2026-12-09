@@ -1088,3 +1088,10 @@ llamadas de dibujo). Herramientas en el scratchpad de la sesión, no en el repos
   donde podía cortar la trayectoria (volvía hacia el pasador y recibía delante de la defensa). Ahora corre al punto del
   hueco (`steerRun`, como la IA con `runTo`) y ataca el balón al final. attack "hueco" 3/4 bien y training "hueco" pasan.
   Sigue en rojo attack "cambio": el cambio bueno sale 10/10 pero la prueba también exige que la defensa intervenga alguna vez.
+
+## Organización del código del partido
+
+- `js/rules.js` contiene el fuera de juego, las faltas, las tarjetas, la ley de la ventaja y los reinicios.
+- `js/ai.js` contiene las decisiones de los jugadores y porteros, la presión, los apoyos, los desmarques y los niveles de dificultad.
+- `js/ui.js` gestiona la navegación entre pantallas, la presentación de los menús, el marcador, el radar, los avisos y el selector de celebraciones.
+- `js/main.js` coordina el partido, el estado compartido, la física y el renderizado 3D.
