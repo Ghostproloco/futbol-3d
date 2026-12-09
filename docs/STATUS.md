@@ -1,12 +1,13 @@
 # Estado de Eleven Reign 27
 
-Verificado sobre `main` en `2db7cd4` (9 de diciembre de 2026).
+Actualizado el 9 de diciembre de 2026.
 
 - La versión web carga el partido 3D con controles táctiles, teclado y mando. Incluye partido rápido, Mi Equipo, competiciones, carrera, eventos, tutorial y entrenamiento.
 - La cuenta de Google sincroniza el progreso mediante Firebase. El modo online por código usa Colyseus y ofrece revancha. El juego incluye repeticiones, opción de compartir vídeos de goles y empaquetado para Android.
 - Las reglas, la IA y la interfaz están extraídas a `rules.js`, `ai.js` y `ui.js`. En el cambio de interfaz pasaron 81 pruebas unitarias y las suites de Chromium de menús, modos, carrera, controles y reinicios. [PR #43](https://github.com/Ghostproloco/futbol-3d/pull/43)
 - `replay.js` concentra las repeticiones. Pasaron las 81 pruebas de `npm test` y `npm run test:clip` en Chromium.
 - La prueba de cambio de banda distingue el control libre del extremo de la recepción bajo presión del delantero. Registra el cierre defensivo cuando un rival se acerca por el lado de la portería, aunque no toque el balón.
+- `scene.js` concentra la inicialización de la escena y el estadio, el tamaño del renderizador, la iluminación y la lluvia.
 
 ## Verificación pendiente
 
