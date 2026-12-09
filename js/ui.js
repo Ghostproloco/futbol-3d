@@ -16,6 +16,8 @@ import { Ach, ACH } from './achievements.js';
 
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+export const SCREENS = ['achm', 'carm', 'sqvm', 'modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
+
 export function createMatchUI(view) {
   const { $, camera, players, ball, hostEv, onlineGuest, minuteStr, shortOf, clamp, QNAME } = view;
 
@@ -121,7 +123,6 @@ export function createMatchUI(view) {
 
   const rowsHTML = rows => `<tr><th>${esc(view.clubs[0].short)}</th><th></th><th>${esc(view.clubs[1].short)}</th></tr>` + rows.map(([k, a, b]) => `<tr><td>${a}</td><th>${k}</th><td>${b}</td></tr>`).join('');
 
-  const SCREENS = ['achm', 'carm', 'sqvm', 'modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
   function go(id) {
     if (id === 'mym') { view.openMyTab('club'); return; }
     for (const s of SCREENS) $(s).classList.toggle('hide', s !== id);
