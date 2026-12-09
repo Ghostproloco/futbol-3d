@@ -37,7 +37,7 @@ export function keeperAbility(gk = 70) {
     arm: 0.78 + gk / 600,                              // alcance de las manos desde el centro del cuerpo
     stand: 0.55 + gk / 600,                            // alcance lateral sin tirarse
     jump: 2.25 + gk / 350,                             // altura máxima de las manos
-    catchSpeed: 14 + gk * 0.11,                        // hasta qué velocidad bloca un balón bien recibido
+    catchSpeed: 11 + gk * 0.1,                         // hasta qué velocidad bloca un balón bien recibido (v43: más rechaces, antes 14+gk·0,11)
   };
 }
 // Estirada: posición de las manos en un instante (elapsed desde el impulso).

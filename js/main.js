@@ -22,6 +22,7 @@ import { Sound } from './audio.js';
 import { receptionPoint, receivingOverride, pressurePoint } from './assistance.js';
 import { Restart, RESTART_RULES, inwardAim, throwTrajectory, firstExit, offsideExempt } from './restarts.js';
 import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, cardFor, TACKLE } from './contact.js';
+import { clipStart, clipFrame, clipStop, clipShare, lastClip, clipReset } from './clip.js';
 import { crossing, keeperAbility, planSave, keeperContact, saveResult } from './keeper.js';
 import { DRILLS } from './situations.js';
 import { createOfficials } from './officials.js';
@@ -574,8 +575,11 @@ function cancelControl(id){if(id==='b-pass'){passHeld=false;passPow=0;}if(id==='
 //  TIRO: arriba = vaselina, abajo = raso, lado = con rosca · PASE: arriba = bombeado, abajo = raso fuerte · AL HUECO: arriba = bombeado
 //  skill: style = dirección del gesto {x, z} (deslizar por el campo)
 function action(kind, on, style = null) {
+  // justo tras marcar: cada botón es una celebración (para tu goleador)
+  if (state === 'goal' && on !== false && CELE_BTN[kind] != null && celebrant && humanTeam(celebrant.team) && (onlineGuest() ? false : celebrant.team === curSlot)) { celebrant.celeType = CELE_BTN[kind]; return; }
   if (onlineGuest()) { if (state === 'play' || state === 'freeze') guestAction(kind, on, style); return; }
   if (!ctrl || (state !== 'play' && state !== 'freeze')) return;
+  if (kind === 'switch') { if (!restart && ball.owner !== ctrl) switchPlayer(); return; }   // mando: L1/LB
   if (restart && state==='freeze') { restartInput(kind,on); return; }
   const attacking = ball.owner === ctrl;
   if(kind==='shootDown'&&!attacking&&!ball.owner&&ball.target!==ctrl&&ball.y>1.35&&Math.hypot(ball.x-ctrl.x,ball.z-ctrl.z)<5) {ctrl.wantHeader=0.7;return;}
@@ -967,6 +971,14 @@ function oneTouch(f) {
   p.windup = 0; logEvent('first_time', { by: p.name, kind: f.kind, direct: true, volley });
   if (p === ctrl) buzz(volley ? 40 : 25);
 }
+// pase al hueco a tu jugador: corre al punto del hueco (como la IA con runTo) y sólo al final ataca el balón.
+// Antes la asistencia iba al primer punto donde podía cortar la trayectoria: volvía hacia el pasador y recibía
+// delante de la defensa (pruebas attack/training "hueco" en rojo desde v3x).
+function steerRun(p,dt) {
+  const r=p.runTo;
+  if(r&&r.t>0&&ball.target===p&&ball.aerialIntent==='through'&&Math.hypot(r.x-p.x,r.z-p.z)>1.6&&Math.hypot(ball.x-p.x,ball.z-p.z)>2.2) {r.t-=dt;steer(p,r.x,r.z,8*spd(p),dt);return;}
+  steerReceiver(p,dt);
+}
 function steerReceiver(p,dt) {
   const target=recvPoint(p,dt);
   const v=receivingVelocity(p,target,7.8*spd(p));
@@ -1082,7 +1094,8 @@ function shotAim(p, aimZ, kind = 'normal') {
     if (dist < 16 && gk) z = (gk.z > p.z * 0.3 ? -1 : 1) * 2.3;
     else spread += 2;
   }
-  return { z: clamp(z, -5, 5), spread, gx };
+  if (!humanTeam(p.team) || autoplay) spread *= dist < 16 ? 1 : 1.35;   // IA: ~40–50% a puerta como en un partido real (antes casi todo entre palos)
+  return { z: clamp(z, -6, 6), spread, gx };
 }
 // kind: 'normal' | 'finesse' (con rosca: más colocado, menos fuerte, curva hacia dentro) | 'low' (raso) | 'chip' (vaselina)
 function doShot(p, power, aimZ, kind = 'normal') {
@@ -1094,13 +1107,14 @@ function doShot(p, power, aimZ, kind = 'normal') {
   const aim = shotAim(p, aimZ, kind);
   const spread = aim.spread * (kind === 'finesse' ? 0.75 + (90 - clamp(st(p, 'sho'), 60, 90)) / 60 : kind === 'trivela' ? 0.9 + (90 - clamp(st(p, 'sho'), 60, 90)) / 50 : kind === 'chip' ? 0.8 : kind === 'low' ? 0.9 : kind === 'power' ? 1.35 : 1);
   const laser = Admin.on && Admin.flags.laser && p.team === 0;   // admin: tiro láser, sin error, dentro de los palos y más fuerte
-  const tz = laser ? clamp(aim.z, -2.9, 2.9) : clamp(aim.z + rnd(-spread, spread), -5, 5);
+  const tz = laser ? clamp(aim.z, -2.9, 2.9) : clamp(aim.z + rnd(-spread, spread), -7, 7);
   let dx = gx - ball.x, dz = tz - ball.z; const m = Math.hypot(dx, dz) || 1;
   let v = (17 + power * 17 + (st(p, 'sho') - 70) * 0.08) * (laser ? 1.3 : 1);
   if (kind === 'finesse') v *= 0.8; else if (kind === 'trivela') v *= 0.9; else if (kind === 'power') v *= 1.14; else if (kind === 'low') v *= 0.94; else if (kind === 'chip') v = 9 + power * 5 + dist * 0.12;
   const T = m / (v * 0.96);
   let h = 0.45 + power * 1.45 + (power > 0.95 ? 0.7 : 0) + rnd(-0.2, 0.25) * (p.team === 0 || humanTeam(p.team) ? 1 : 2 - acc);
   if (kind === 'low') h = 0.15 + rnd(0, 0.15); else if (kind === 'chip') h = 1.6 + rnd(-0.3, 0.4); else if (kind === 'finesse' || kind === 'trivela') h = 0.7 + power * 0.9; else if (kind === 'power') h = 0.9 + power * 1.2 + rnd(0, 0.5);
+  if ((!humanTeam(p.team) || autoplay) && kind !== 'low' && kind !== 'chip' && dist > 11 && Math.random() < 0.06 + dist / 160) h += rnd(0.9, 1.8);   // IA: se le va por encima del larguero
   if (laser) h = Math.min(h, 1.7);
   const vy = kind === 'low' ? rnd(0.2, 0.9) : Math.max(0.5, (h - ball.y + 0.5 * G * T * T) / T);   // raso: pegado al césped
   // rosca: sale por fuera del palo y la curva (ball.curl, aceleración lateral) la mete hacia dentro
@@ -1570,7 +1584,7 @@ function aiDecide(p) {
   const consider = (s, f, info) => { const nz = noise(); if (dbg) dbg.push({ ...info, s: +s.toFixed(2), nz: +nz.toFixed(2) }); s += nz; if (s > best.s) best = { s, f, info }; };
   // tiro
   const distGoal = Math.hypot(gx - p.x, p.z);
-  if (x > HL - 30) {
+  if (x > HL - 32) {
     let block = 0;
     for (const o of teams[1 - p.team]) if (o.role !== 'GK') { const [dd, t] = segDist(o.x, o.z, p.x, p.z, gx, 0); if (dd < 1.4 && t > 0.05) block++; }
     const xg = goalAngle(p) * (0.6 + st(p, 'sho') / 160) - block * 0.12 - (distGoal > 22 ? 0.12 : 0);
@@ -1580,7 +1594,7 @@ function aiDecide(p) {
     const kind = gk && gkOut > 5 && distGoal > 11 && distGoal < 26 && Math.hypot(gk.x - p.x, gk.z - p.z) > 4 ? 'chip'
       : distGoal > 15 && distGoal < 25 && st(p, 'sho') >= 75 && Math.random() < 0.55 ? 'finesse'
       : distGoal < 12 && Math.random() < 0.4 ? 'low' : 'normal';
-    consider(xg * 14 - 2.2 + (distGoal < 11 ? 2 : 0) + (kind === 'chip' ? 0.6 : 0), () => doShot(p, clamp(distGoal / 26, 0.35, 0.9) + rnd(-0.1, 0.1), clamp(-p.z * d / 6, -1, 1) * 0.3 + rnd(-0.85, 0.85), kind), { k: 'tiro', dist: +distGoal.toFixed(1), block, kind });
+    consider(xg * 14 - 1.2 + (distGoal > 20 && distGoal < 31 && block === 0 ? 1.3 + (st(p, 'sho') - 75) * 0.03 : 0) + (distGoal < 11 ? 2 : 0) + (kind === 'chip' ? 0.6 : 0), () => doShot(p, clamp(distGoal / 26, 0.35, 0.9) + rnd(-0.1, 0.1), clamp(-p.z * d / 6, -1, 1) * 0.3 + rnd(-0.85, 0.85), kind), { k: 'tiro', dist: +distGoal.toFixed(1), block, kind });
   }
   // pases
   for (const t of teams[p.team]) {
@@ -1612,16 +1626,21 @@ function aiDecide(p) {
       let inBox = 0, defBox = 0;
       for (const q of teams[p.team]) if (q !== p && q.x * d > HL - 18 && Math.abs(q.z) < 12) inBox++;
       for (const q of teams[1 - p.team]) if (q.role !== 'GK' && q.x * d > HL - 18 && Math.abs(q.z) < 12) defBox++;
-      sc += (inBox >= 2 ? 1.6 : inBox ? 0.4 : -1.5) + Math.min(inBox, 3) * 0.55 - Math.max(0, defBox - inBox) * 0.25 + (x > HL - 14 ? 0.5 : 0) - Math.min(0, clr) * 0.6 + ((st(t, 'phy') || 70) - 70) * 0.01;
+      sc += 0.8 + (inBox >= 2 ? 1.6 : inBox ? 0.4 : -1.5) + Math.min(inBox, 3) * 0.55 - Math.max(0, defBox - inBox) * 0.25 + (x > HL - 14 ? 0.5 : 0) - Math.min(0, clr) * 0.6 + ((st(t, 'phy') || 70) - 70) * 0.01;
     }
     if (p.role === 'GK' || p.role === 'DF') sc += prog > 0 ? 0.3 : 0;
     consider(sc, () => passTo(p, t, lofted), { k: sw ? 'cambio' : cross ? 'centro' : lofted ? 'alto' : prog < -4 ? 'atras' : 'pie', to: t.name, L: +L.toFixed(1), prog: +prog.toFixed(1), clr: +clr.toFixed(2), recv: +recv.toFixed(2), op: +op.toFixed(1), press: +press.toFixed(2) });
     // al espacio: el punto de encuentro que elegiría el pase al hueco (carrera del compañero contra el rival más rápido)
-    if (t.role !== 'GK' && t.role !== 'DF' && t.x * d > x + 2 && t.x * d > ol - 7 && t.x * d < ol + 0.3 && L < 40) {
+    if (t.role !== 'GK' && t.role !== 'DF' && t.x * d > x + 2 && t.x * d > ol - 7 && t.x * d < ol + (Math.random() < 0.12 ? 1.6 : 0.3) && L < 40) {
       const tp = throughPoint(p, t);
       if (tp.sc > -0.1) consider(1.2 + T.through + Math.min(tp.sc, 1) * 2.5 + (tp.tx * d - x) * 0.09 + (st(p, 'pas') - 70) * 0.03 - (t.runCd > 0 || t.runT > 0 ? 0 : 0.3) + (t.runWhy === 'pared' && t.runT > 0 ? 0.7 : 0),
         () => doThrough(p, null, t), { k: t.runWhy === 'pared' && t.runT > 0 ? 'pared' : 'hueco', to: t.name, sc: +tp.sc.toFixed(2) });
     }
+  }
+  // despeje: apretado cerca de su área, la revienta lejos (hacia arriba y a la banda); así hay balones divididos y bandas
+  if (x < -HL + 28 && p.role !== 'GK' && od < 3.2) {
+    const side = Math.sign(p.z || rnd(-1, 1)) || 1;
+    consider(press * 2.6 + (x < -HL + 18 ? 0.8 : -0.4) - (p.role === 'FW' ? 1 : 0) - 0.6, () => strike(p, 'pass', () => { kick(p, d * rnd(16, 22), rnd(7, 10), side * rnd(5, 11), 0.9); logEvent('clear', { by: p.name, team: p.team }); }), { k: 'despeje' });
   }
   // conducir hacia el espacio
   let space = 30;
@@ -2322,11 +2341,11 @@ function controlUser(p, dt) {
   p.pressRead=0;
   if(!o && ball.target===p) {
     const queued=(firstTime&&firstTime.p===p)||p.wantHeader>0;
-    if(queued) {steerReceiver(p,dt);return;}
+    if(queued) {steerRun(p,dt);return;}
     if(!p.recvManual && p.recvAssist>0) {
       const change=receivingOverride(p.recvStick,{x:input.x,z:input.z},p.recvCancel||0,dt);
       p.recvCancel=change.time;
-      if(!change.cancel) {steerReceiver(p,dt);return;}
+      if(!change.cancel) {steerRun(p,dt);return;}
       p.recvManual=true;p.recvAssist=0;p.runTo=null;
     }
   }
@@ -2583,7 +2602,10 @@ function ballContacts(a,maxT=1) {
   } else {
     let nx = cx - p.x, nz = cz - p.z; if (Math.hypot(nx, nz) < 0.05) { nx = -ball.vx; nz = -ball.vz; }
     const v = deflectVelocity({ x: ball.vx, z: ball.vz }, nx, nz, 0.3, c.zone === 'foot' ? 0.45 : 0.32);
-    ball.vx = v.x; ball.vz = v.z; ball.vy = c.zone === 'foot' ? Math.abs(ball.vy) * 0.3 + 0.8 : 1.6;
+    if (wasShot && p.team !== ball.lastP?.team && Math.random() < 0.5) {   // rebote que se va hacia la línea de fondo: córner o balón suelto en el área
+      const side = Math.sign(ball.z - p.z || rnd(-1, 1)) || 1;
+      ball.vx *= rnd(0.4, 0.65); ball.vz = ball.vz * 0.5 + side * rnd(3, 7); ball.vy = rnd(1.5, 4.5);
+    } else { ball.vx = v.x; ball.vz = v.z; ball.vy = c.zone === 'foot' ? Math.abs(ball.vy) * 0.3 + 0.8 : 1.6; }
     ball.noPick = p; ball.noPickT = 0.2;
     logEvent('deflect', { who: p.name, team: p.team, speed: +speed.toFixed(1), shot: wasShot ? 1 : 0, zone: c.zone });
     if (wasShot && p.team !== ball.lastP?.team) { flash('¡BLOQUEADO!', 700); Sound.ooh(); Sound.say('tackle', 1); }
@@ -2651,7 +2673,8 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       Sound.say(gk, 3, clubs[scorer].renamed || clubs[scorer].real || (!clubs[scorer].mine && ti >= 40) ? undefined : ['team', ti]);
       addT[half - 1] += MATCH_SECONDS * 0.006;
       if (celebrant && celebrant.team === scorer) msOf(celebrant).g++;
-      if (celebrant) celebrant.celeType = (Math.random() * 8) | 0;
+      if (celebrant) celebrant.celeType = humanTeam(celebrant.team) && celePref >= 0 ? celePref : (Math.random() * 8) | 0;
+      if (celebrant && humanTeam(celebrant.team) && !autoplay) setTimeout(() => { if (state === 'goal') flash('CELEBRA · PASE ✈ · TIRO rodillazo · CENTRO al cielo · HUECO puño', 1600); }, 900);
       const min = minuteStr();
       stats.goals.push({ team: scorer, name: celebrant ? celebrant.name : '', min, id: celebrant && celebrant.team === scorer ? celebrant.info.id : null });
       showGoalInfo(scorer, celebrant, min);
@@ -2723,6 +2746,9 @@ function startReplay() {
   for (const p of roster) { p.kickT = p.slideT = p.diveT = 0; p.stun = 0; }
   rp = { idx, t: 0, t0: recT[idx[0]], dur: recT[idx[idx.length - 1]] - recT[idx[0]], k: 0 };
   state = 'replay'; replayAngle = 0; flash('REPETICIÓN', 9000);
+  // golazo para compartir: se graba la repetición de los goles de una persona (no en simulaciones ni del invitado online)
+  const g = stats.goals[stats.goals.length - 1];
+  if (g && humanTeam(g.team) && !autoplay && !onlineGuest() && !window.__noClip) clipStart(canvas, `${g.name || 'Gol'} ${g.min}' · ${clubs[0].short || ''} ${score[0]}-${score[1]} ${clubs[1].short || ''}`.trim());
 }
 function stepReplay(dt) {
   rp.t += dt * (replayAngle === 0 ? 0.75 : 0.5);
@@ -2741,7 +2767,11 @@ function stepReplay(dt) {
   ball.x = a[k] + (b[k] - a[k]) * w; ball.y = a[k + 1] + (b[k + 1] - a[k + 1]) * w; ball.z = a[k + 2] + (b[k + 2] - a[k + 2]) * w;
   const df = Math.max(1e-4, tb - ta); ball.vx = (b[k] - a[k]) / df; ball.vz = (b[k + 2] - a[k + 2]) / df;
 }
-function endReplay() { $('banner').classList.remove('on'); state = 'goal'; celebrate = 0; }
+function endReplay() { $('banner').classList.remove('on'); state = 'goal'; celebrate = 0; clipStop().then(c => { if (c) showShareGoal(); }); }
+// botón "Compartir golazo": aparece unos segundos al acabar la repetición y en el final del partido
+let shareT = 0;
+function showShareGoal() { const b = $('share-goal'); if (!b) return; b.hidden = false; clearTimeout(shareT); shareT = setTimeout(() => { b.hidden = true; }, 9000); }
+async function shareGoal(ev) { ev?.stopPropagation(); const r = await clipShare(); if (r === 'download') flash('VÍDEO DESCARGADO', 1500); else if (r === 'error') flash('NO SE PUDO COMPARTIR', 1500); }
 addEventListener('pointerdown', () => { if (state === 'replay') endReplay(); }, true);
 
 // temporizadores de las animaciones (también se usan en las simulaciones sin dibujo)
@@ -2848,6 +2878,7 @@ function render(dt) {
     let key = ''; for (const q of players) if (gold(q)) key += q.info.id + ':' + q.team + q.idx + ','; if (key !== auraKey) { auraKey = key; FX.setAuras(players.filter(gold)); } }
   if (state !== 'replay') FX.trail(ball, dt, Admin.on && Admin.flags.fire); FX.update(dt, { ball, visible: !showroom && state !== 'menu' && !lowDetail });
   renderer.render(scene, camera);
+  clipFrame();
   drawHUD();
   drawRestart();
 }
@@ -2931,6 +2962,7 @@ function go(id) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 let introT = 0;
 function startMatch() {
+  clipReset(); if ($('end-share')) $('end-share').hidden = true;
   if (tut) tutEnd(false);
   Sound.init(); restart=null; clearInput(); autoplay=false; accumulator=0;
   score = [0, 0]; clock = 0; half = 1; flip = 1; replayDone = false; recCount = 0; shootHeld = false; passHeld = false; firstTime = null;
@@ -3055,7 +3087,8 @@ function endMatch() {
   if (isComp(mode) && Comp.isKO && !autoplay && !shootout && !lastPens && score[0] === score[1]) { startShootout(); return; }   // copa: empate → penaltis
   if (mode === 'career' && Career.isKO && !autoplay && !shootout && !lastPens && score[0] === score[1]) { startShootout(); return; }
   state = 'end'; setPiece = null; Sound.whistle(3); Sound.say('end', 3);
-  if (onlineHost()) { online.net.send('end', { sc: score.slice() }); $('again').classList.add('hide'); }
+  $('end-share').hidden = !lastClip(); $('share-goal').hidden = true;
+  if (onlineHost()) { online.net.send('end', { sc: score.slice() }); $('again').classList.add('hide'); showRematch(); }
   if (autoplay) return;
   Music.setMatch(false); document.body.classList.remove('playing');
   const r = score[0] > score[1] ? '¡Victoria!' : score[0] < score[1] ? 'Derrota' : 'Empate';
@@ -3147,6 +3180,7 @@ const toMenu = () => {
   applyWeather('noche'); document.body.classList.remove('playing', 'training'); Music.setMatch(false); placeAll(0); state = 'menu'; go('home');
 };
 $('quit').onclick = toMenu; $('tomenu').onclick = toMenu;
+$('share-goal').onclick = shareGoal; $('end-share').onclick = shareGoal;
 $('again').onclick = () => (mode === 'my' ? myMatch() : mode === 'career' ? (toMenu(), openCareer()) : isComp(mode) ? (toMenu(), openComp(mode)) : mode === 'event' ? (toMenu(), go('evm')) : quickMatch());
 
 // --- Inicio ---
@@ -3469,8 +3503,14 @@ $('diff').addEventListener('click', e => {
 
 // --- Ajustes ---
 const VOICES = { a: 'Clásico', b: 'Épico', off: 'No' };
+// Celebraciones: la favorita (ajustes) o, justo tras marcar, la que elijas con los botones
+const CELES = ['Brazos arriba', 'De rodillas', 'Brazos en cruz', 'Saludo', 'Rodillazo', 'Avión', 'Al cielo', 'Puño y salto'];
+let celePref = -1; try { celePref = +(localStorage.getItem('gl_cele') ?? -1); } catch (_) {}
+if (!(celePref >= -1 && celePref < CELES.length)) celePref = -1;
+const CELE_BTN = { passDown: 5, shootDown: 4, cross: 6, long: 7, skill: 1 };
 function syncOpts() {
   const T = (id, on, txt) => { $(id).textContent = txt; $(id).classList.toggle('on', on); };
+  T('o-cele', celePref >= 0, celePref < 0 ? 'Aleatoria' : CELES[celePref]);
   T('o-snd', Sound.on, Sound.on ? 'Sí' : 'No');
   T('o-voice', Sound.voice !== 'off', VOICES[Sound.voice]);
   T('o-mus',Music.enabled,Music.enabled?'Sí':'No');
@@ -3488,6 +3528,7 @@ function setQuality(q) {
   pr = prFor(q); renderer.setPixelRatio(pr); resize(); setLowDetail(q === 'baja');
 }
 setLowDetail(quality === 'baja');
+$('o-cele').onclick = () => { celePref = celePref + 1 >= CELES.length ? -1 : celePref + 1; try { localStorage.setItem('gl_cele', celePref); } catch (_) {} syncOpts(); };
 $('o-q').onclick = () => { setQuality(QUALS[(QUALS.indexOf(quality) + 1) % QUALS.length]); syncOpts(); };
 $('o-lay').onclick = () => { $('setm').classList.add('hide'); openLayoutEditor(() => go('setm')); };
 setupLayout();
@@ -3686,7 +3727,7 @@ function guestEnd() {
   $('final').innerHTML = `<img src="${crestURL(clubs[0], 56)}" alt=""> <span>${sc[0]} - ${sc[1]}</span> <img src="${crestURL(clubs[1], 56)}" alt="">`;
   $('result').textContent = sc[1] > sc[0] ? '¡Victoria!' : sc[1] < sc[0] ? 'Derrota' : 'Empate';
   $('reward').innerHTML = '<small>Partido online contra ' + esc(online.peerName || 'tu amigo') + '</small>';
-  $('again').classList.add('hide'); $('endm').classList.remove('hide');
+  $('again').classList.add('hide'); $('endm').classList.remove('hide'); showRematch();
 }
 // ---- anfitrión: lo que llega del invitado ----
 function hostIn(m) {
@@ -3717,7 +3758,20 @@ function openOnline() {
 function onlineReset() {
   if (online && online.net) online.net.leave();
   wrapSounds(false); online = null; slots[1] = null; curSlot = 0; gSnaps = []; gFinal = null; gShown = false; gRestart = null; gFocus = null; netMsg('');
-  $('again').classList.remove('hide');
+  $('again').classList.remove('hide'); $('rematch').classList.add('hide');
+}
+// Revancha: los dos pulsan "Revancha" en la pantalla final y el anfitrión vuelve a empezar con los mismos equipos
+function showRematch() { if (!online) return; online.rmMe = online.rmPeer = false; const b = $('rematch'); b.textContent = '🔁 Revancha'; b.disabled = false; b.classList.remove('hide'); }
+function rematchClick() {
+  if (!online || !online.live) return;
+  online.rmMe = true; $('rematch').textContent = online.rmPeer ? 'Empezando…' : 'Esperando a tu amigo…'; $('rematch').disabled = true;
+  if (online.role === 'guest') online.net.send('rdy', { team: online.team, rm: 1 });
+  else { online.net.send('ev', { k: 'rm' }); if (online.rmPeer) hostRematch(); }
+}
+function hostRematch() {
+  online.rmMe = online.rmPeer = false; $('rematch').classList.add('hide'); $('endm').classList.add('hide');
+  slots[1] = newSlot(); startMatch();
+  online.net.send('cfg', { h: selHome, a: selAway, w: weatherPref, r: 1, n: teams.map(l => l.slice(0, 11).map(p => p.name)) });
 }
 async function onlineStart(role) {
   const name = ($('on-name').value || '').trim().slice(0, 16) || 'Jugador'; try { localStorage.setItem('er_on_name', name); } catch (_) {}
@@ -3742,7 +3796,7 @@ async function onlineStart(role) {
     $('on-pick').classList.add('hide'); $('on-wait').classList.remove('hide'); $('on-codebox').textContent = code;
     onStatus('Esperando a tu amigo…');
     net.on('rdy', m => {
-      if (online.live) return;
+      if (online.live) { if (m && m.rm && state === 'end') { online.rmPeer = true; if (online.rmMe) hostRematch(); else $('rematch').textContent = '🔁 Revancha (tu amigo está listo)'; } return; }
       const away = clamp(Math.floor(+m.team || 0), 0, CLUBS.length - 1);
       selHome = team; selAway = away; mode = 'quick'; 
       online.live = true; slots[1] = newSlot(); wrapSounds(true);
@@ -3754,6 +3808,7 @@ async function onlineStart(role) {
     onStatus('Conectado. Esperando a tu amigo…');
     net.on('cfg', m => {
       if (!online) return;
+      if (online.live && m.r) { gFinal = null; gShown = false; gSnaps = []; gRestart = null; $('rematch').classList.add('hide'); $('endm').classList.add('hide'); startMatch(); }
       if (!online.live) {
         selHome = clamp(+m.h || 0, 0, CLUBS.length - 1); selAway = clamp(+m.a || 0, 0, CLUBS.length - 1); mode = 'quick';
         if (typeof m.w === 'string') weatherPref = m.w;
@@ -3762,12 +3817,13 @@ async function onlineStart(role) {
       if (Array.isArray(m.n)) m.n.forEach((l, t) => Array.isArray(l) && l.forEach((nm, i) => { const p = teams[t] && teams[t][i]; if (p && typeof nm === 'string') p.name = nm.slice(0, 24); }));
     });
     net.on('st', d => { if (online && online.live && d && Array.isArray(d.p)) { gSnaps.push({ t: performance.now(), d }); if (gSnaps.length > 5) gSnaps.shift(); } });
-    net.on('ev', m => { if (!onlineGuest() || !m) return; if (m.k === 'f' && typeof m.t === 'string') flash(m.t.slice(0, 60), clamp(+m.ms || 1000, 300, 4000)); else if (m.k === 's' && SOUND_FWD.includes(m.n) && Array.isArray(m.a)) { try { Sound[m.n](...m.a); } catch (_) {} } });
+    net.on('ev', m => { if (!onlineGuest() || !m) return; if (m.k === 'rm') { if (online.rmMe) $('rematch').textContent = 'Empezando…'; else $('rematch').textContent = '🔁 Revancha (tu amigo está listo)'; return; } if (m.k === 'f' && typeof m.t === 'string') flash(m.t.slice(0, 60), clamp(+m.ms || 1000, 300, 4000)); else if (m.k === 's' && SOUND_FWD.includes(m.n) && Array.isArray(m.a)) { try { Sound[m.n](...m.a); } catch (_) {} } });
     net.on('end', m => { if (online && m && Array.isArray(m.sc)) gFinal = { sc: m.sc.map(v => clamp(Math.floor(+v || 0), 0, 99)) }; });
   }
 }
 $('t-online').onclick = openOnline;
 $('on-close').onclick = () => { if (online && !online.live) onlineReset(); $('onlinem').classList.add('hide'); };
+$('rematch').onclick = rematchClick;
 $('on-create').onclick = () => onlineStart('host');
 $('on-join').onclick = () => onlineStart('guest');
 $('on-code').addEventListener('keydown', e => { if (e.key === 'Enter') onlineStart('guest'); });
@@ -3811,7 +3867,7 @@ window.__game = { get net() { return { online, slots, curSlot, gSnaps: gSnaps.le
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },
-    get camera() { return camera; }, startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input, get tut() { return tut && { i: tut.i, done: tut.done }; }, startTutorial };
+    get camera() { return camera; }, get scene() { return scene; }, startTackle, startSkill, replacePlayer, My, get benches() { return benches; }, get mode() { return mode; }, Sound, t: { foul, freeKick, penalty, startHalftime, offLine, get half() { return half; }, get flip() { return flip; }, get clock() { return clock; }, set clock(v) { clock = v; }, get n() { return players.length; } },  get restart(){return restart;}, restartWith, checkBounds, takeBall, get state() { return state; }, ball, players, get score() { return score; }, get ctrl() { return ctrl; }, action, input, get tut() { return tut && { i: tut.i, done: tut.done }; }, startTutorial };
 
 // app de Android: botón atrás y notificaciones (js/native.js)
 if (NATIVE) {

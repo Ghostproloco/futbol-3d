@@ -167,6 +167,9 @@ const matCache = {};
 const mat = (c) => matCache[c] || (matCache[c] = L(new THREE.Color(c)));
 
 // info: { kit, num, gk(bool), skin 0-7, hair 0-15, hairCol 0-6, beard 0-4, height, build }
+// piezas pequeñas que sólo se dibujan de cerca (rizos y trenzas sueltos, orejas, cuello, moño): de lejos no se
+// distinguen y cada una es una llamada de dibujo más (v43: ~520 → menos por fotograma)
+const DETAIL_GEO = new Set([G.curl, G.braid, G.ear, G.collar, G.bun, G.goatee]);
 export function buildPlayer(info) {
   const { kit } = info;
   const shirt = mat(info.gk ? kit.gk : kit.c1), sleeve = mat(info.gk ? kit.gk : kit.pattern === 'sleeves' ? kit.c2 : kit.c1);
@@ -176,7 +179,7 @@ export function buildPlayer(info) {
   const detail = [];                                     // piezas pequeñas que se ocultan de lejos
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);        // raíz del cuerpo: saltos, caídas y estiradas
-  const add = (geo, m, x, y, z, parent, small) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); if (small) detail.push(o); return o; };
+  const add = (geo, m, x, y, z, parent, small) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); if (small || DETAIL_GEO.has(geo)) detail.push(o); return o; };
   const grp = (x, y, z, parent) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const build = info.build || 1;
 

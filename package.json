@@ -27,7 +27,9 @@
     "test:menu-guide": "node tests/menu-guide.cjs",
     "test:codes": "node tests/promo-codes.cjs",
     "test:admin": "node tests/admin.cjs",
-    "test:goalkeeper": "node tests/goalkeeper.cjs"
+    "test:goalkeeper": "node tests/goalkeeper.cjs",
+    "test:gamepad": "node tests/gamepad.cjs",
+    "test:clip": "node tests/clip.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",
