@@ -967,3 +967,25 @@ IDs separados del conjunto de sobres y mercado. Ficha visual histórica, nuevo p
   - Chispas en el gol.
   - Se desactivan en calidad baja.
 - **No probado**: en un iPhone real. La estela y la red sólo se vieron en capturas de un navegador sin pantalla, que va a pocos fotogramas.
+
+## Modo admin (rama claude/admin)
+- **Quién lo tiene**:
+  - Sólo quien entre con Google en la cuenta de la persona dueña del proyecto, si el correo está verificado.
+  - En el repositorio (público) no está el correo, sólo su huella SHA-256 (`js/admin.js`). Para añadir otra cuenta, se añade la huella de su correo en minúsculas.
+  - Va por el evento `gl-user`, que `account-ui.js` emite al cambiar la sesión. Al cerrar sesión se apaga y los poderes del partido vuelven a cero.
+  - La versión de tienda no monta cuentas, así que nunca tiene admin.
+- **Panel**:
+  - Se abre con el botón dorado "👑 ADMIN" junto a la cuenta, o con "Poderes de admin" en la pausa del partido.
+  - Tu club: +100.000 monedas, +10.000 gemas, súper cartas (Messi y Antony), estadio al máximo, once entrenado al máximo, División 1.
+  - En el partido:
+    - Cámara lenta (×0,45).
+    - Velocidad rayo (tu equipo ×1,3).
+    - Tiro láser: sin error, entre los palos, bajo el larguero y un 30 % más fuerte.
+    - Balón de fuego: estela naranja siempre.
+    - Aura dorada en todo tu equipo.
+    - Rivales congelados (×0,45).
+    - Abajo sale una píldora con los poderes activos.
+  - Acciones, sólo desde la pausa: "Gol para ti" y "Ganar ya" (termina el partido ganando, con su premio normal).
+- **Límites**: es un juego de un jugador, así que todo cambia sólo tu partida y tu club. La comprobación se hace en el navegador: no es seguridad de servidor, ni hace falta aquí.
+- **Prueba**: `npm run test:admin`. Comprueba que otro correo, uno sin verificar o sin sesión no lo ven; que tu correo sí, aunque lleve mayúsculas o espacios; los regalos; el gol; que 8 tiros láser van entre los palos; y "Ganar ya".
+- **No probado**: entrar de verdad con tu cuenta de Google (la prueba simula la sesión), ni en un iPhone.

@@ -38,7 +38,7 @@ export function mountAccount({canSwitch=()=>true,prepare=()=>{},reload=()=>locat
   $('account-continue').textContent=user?'Continuar jugando':'Jugar como invitado';
  }
  function state(s){latest=s;render();if(s.reload){reload();return;}if(s.phase==='account-changed')reload();if(s.phase==='conflict'&&canSwitch())open();}
- async function onUser(next){user=next;busy=true;render();try{if(next)await sync.connect(next.uid);else sync.guest();}catch(e){$('account-error').textContent=errorText(e);}finally{busy=false;render();}}
+ async function onUser(next){user=next;dispatchEvent(new CustomEvent('gl-user',{detail:next?{email:next.email,emailVerified:next.emailVerified}:null}));busy=true;render();try{if(next)await sync.connect(next.uid);else sync.guest();}catch(e){$('account-error').textContent=errorText(e);}finally{busy=false;render();}}
  async function boot(){
   if(!config||loadPromise)return loadPromise;
   booting=true;busy=true;render();

@@ -33,6 +33,7 @@ import { Ach, ACH } from './achievements.js';
 import { applyLayout, setupLayout, openLayoutEditor, layoutState } from './layout.js';
 import { judge as trainJudge } from './training.js';
 import { createFX } from './fx.js';
+import { Admin, adminTest } from './admin.js';
 import { moveVelocity, shapeTarget, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 
 // ---------- Constantes del campo (metros) ----------
@@ -69,7 +70,7 @@ const shortOf = t => clubs[t].short;
 let kits = null, squads = null, benches = [[], []], subsLeft = [5, 5];
 const st = (p, k) => (p && p.info ? p.info[k] : 70);
 // velocidad según el atributo VEL y la resistencia que le queda
-const spd = p => (0.86 + (st(p, 'pac') - 60) * 0.0055) * (0.84 + 0.16 * (p.sta ?? 1));
+const spd = p => (0.86 + (st(p, 'pac') - 60) * 0.0055) * (0.84 + 0.16 * (p.sta ?? 1)) * (Admin.on ? (p.team === 0 && Admin.flags.speed ? 1.3 : p.team === 1 && Admin.flags.wall ? 0.45 : 1) : 1);   // admin: velocidad rayo / rivales congelados
 // 4-4-2: x relativo (negativo = campo propio), z
 // formación de cada equipo (js/formations.js). La del rival es siempre 4-4-2; la tuya se elige (gl_form / Mi Equipo).
 let userForm = '4-4-2';
@@ -1030,13 +1031,15 @@ function doShot(p, power, aimZ, kind = 'normal') {
   const toGoal = Math.atan2(-p.z,gx-p.x), balance = Math.abs(Math.atan2(Math.sin(toGoal-p.face),Math.cos(toGoal-p.face)));
   const aim = shotAim(p, aimZ, kind);
   const spread = aim.spread * (kind === 'finesse' ? 0.75 + (90 - clamp(st(p, 'sho'), 60, 90)) / 60 : kind === 'trivela' ? 0.9 + (90 - clamp(st(p, 'sho'), 60, 90)) / 50 : kind === 'chip' ? 0.8 : kind === 'low' ? 0.9 : kind === 'power' ? 1.35 : 1);
-  const tz = clamp(aim.z + rnd(-spread, spread), -5, 5);
+  const laser = Admin.on && Admin.flags.laser && p.team === 0;   // admin: tiro láser, sin error, dentro de los palos y más fuerte
+  const tz = laser ? clamp(aim.z, -2.9, 2.9) : clamp(aim.z + rnd(-spread, spread), -5, 5);
   let dx = gx - ball.x, dz = tz - ball.z; const m = Math.hypot(dx, dz) || 1;
-  let v = 17 + power * 17 + (st(p, 'sho') - 70) * 0.08;
+  let v = (17 + power * 17 + (st(p, 'sho') - 70) * 0.08) * (laser ? 1.3 : 1);
   if (kind === 'finesse') v *= 0.8; else if (kind === 'trivela') v *= 0.9; else if (kind === 'power') v *= 1.14; else if (kind === 'low') v *= 0.94; else if (kind === 'chip') v = 9 + power * 5 + dist * 0.12;
   const T = m / (v * 0.96);
   let h = 0.45 + power * 1.45 + (power > 0.95 ? 0.7 : 0) + rnd(-0.2, 0.25) * (p.team === 0 ? 1 : 2 - acc);
   if (kind === 'low') h = 0.15 + rnd(0, 0.15); else if (kind === 'chip') h = 1.6 + rnd(-0.3, 0.4); else if (kind === 'finesse' || kind === 'trivela') h = 0.7 + power * 0.9; else if (kind === 'power') h = 0.9 + power * 1.2 + rnd(0, 0.5);
+  if (laser) h = Math.min(h, 1.7);
   const vy = kind === 'low' ? rnd(0.2, 0.9) : Math.max(0.5, (h - ball.y + 0.5 * G * T * T) / T);   // raso: pegado al césped
   // rosca: sale por fuera del palo y la curva (ball.curl, aceleración lateral) la mete hacia dentro
   let curl = 0;
@@ -2718,8 +2721,9 @@ function render(dt) {
   if (shake > 0) { shake -= dt; camera.position.x += rnd(-1, 1) * shake; camera.position.y += rnd(-1, 1) * shake; }
   camera.lookAt(camLook);
   rainTick(dt);
-  { let key = ''; for (const q of players) if (q.info && q.info.super) key += q.info.id + ':' + q.team + q.idx + ','; if (key !== auraKey) { auraKey = key; FX.setAuras(players.filter(q => q.info && q.info.super)); } }
-  if (state !== 'replay') FX.trail(ball, dt); FX.update(dt, { ball, visible: !showroom && state !== 'menu' && !lowDetail });
+  { const gold = q => q.info && (q.info.super || (Admin.on && Admin.flags.aura && q.team === 0));
+    let key = ''; for (const q of players) if (gold(q)) key += q.info.id + ':' + q.team + q.idx + ','; if (key !== auraKey) { auraKey = key; FX.setAuras(players.filter(gold)); } }
+  if (state !== 'replay') FX.trail(ball, dt, Admin.on && Admin.flags.fire); FX.update(dt, { ball, visible: !showroom && state !== 'menu' && !lowDetail });
   renderer.render(scene, camera);
   drawHUD();
   drawRestart();
@@ -3434,7 +3438,7 @@ let labHold = false, labCam = null;   // labCam: { pos:[x,y,z], look:[x,y,z] } p
 function loop(now) {
   const dt = Math.min(0.15, (now - last) / 1000); last = now;
   idleTick(now);
-  accumulator=labHold ? 0 : Math.min(accumulator+dt,0.15);    // labHold: pruebas visuales, dibuja sin simular
+  accumulator=labHold ? 0 : Math.min(accumulator+dt*(Admin.on&&Admin.flags.slow&&(state==='play'||state==='freeze')?0.45:1),0.15);   // admin: cámara lenta    // labHold: pruebas visuales, dibuja sin simular
   while(accumulator>=FIXED_DT) {
     update(FIXED_DT);
     if (state === 'play' || (state === 'goal' && celebrate > 2.2)) record(FIXED_DT);
@@ -3495,7 +3499,7 @@ window.__game = { weather: () => weather, applyWeather, step(seconds) { for(let 
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },
@@ -3523,3 +3527,34 @@ if (STORE) document.body.classList.add('store'); else mountAccount({canSwitch:()
 
 for(const [id,kind] of [['b-shoot','shot'],['b-pass','pass'],['b-long','through'],['b-sprint','sprint'],['b-cross','cross']]){const e=document.getElementById(id);e.insertAdjacentHTML('afterbegin',actionIcon(kind));}
 $('home-gems').onclick=()=>openMy(myMatch,renderHome,'wallet');
+
+// ---------- Panel de administrador (sólo cuentas admin: ver admin.js) ----------
+{
+  const note = t => { $('admin-note').textContent = t; };
+  const POW = { slow: '🐢', speed: '⚡', laser: '🎯', fire: '🔥', aura: '✨', wall: '🧊' };
+  const live = () => { $('adminlive').textContent = Admin.on ? Object.keys(POW).filter(k => Admin.flags[k]).map(k => POW[k]).join(' ') : ''; if ($('adminlive').textContent) $('adminlive').textContent = '👑 ' + $('adminlive').textContent; };
+  const paint = () => { for (const b of document.querySelectorAll('[data-power]')) b.setAttribute('aria-pressed', String(!!Admin.flags[b.dataset.power])); const inMatch = prevState === 'play' || prevState === 'freeze'; $('admin-goal').disabled = $('admin-win').disabled = !(state === 'pause' && inMatch); live(); };
+  const open = () => { if (!Admin.on) return; note(''); paint(); $('adminm').classList.remove('hide'); };
+  $('admin-open').onclick = open; $('admin-pause').onclick = open;
+  $('admin-close').onclick = () => $('adminm').classList.add('hide');
+  const GRANT = { coins: '+100.000 monedas', gems: '+10.000 gemas', stars: 'Súper cartas en tu plantilla', stadium: 'Estadio al máximo', train: 'Once entrenado al máximo', div1: '¡Ya estás en División 1!' };
+  for (const b of document.querySelectorAll('[data-grant]')) b.onclick = () => {
+    if (!Admin.on) return; const k = b.dataset.grant;
+    if (My.adminGrant(k)) { note('👑 ' + GRANT[k]); b.classList.remove('done'); void b.offsetWidth; b.classList.add('done'); renderHome(); }
+  };
+  for (const b of document.querySelectorAll('[data-power]')) b.onclick = () => {
+    if (!Admin.on) return; const k = b.dataset.power; Admin.flags[k] = !Admin.flags[k]; paint();
+    note((Admin.flags[k] ? 'Activado: ' : 'Apagado: ') + b.querySelector('span').textContent);
+  };
+  $('admin-goal').onclick = () => {
+    if (!Admin.on || state !== 'pause') return;
+    score[0]++; updateScore(); crowdJump = 3; Sound.roar(); stats.goals.push({ team: 0, name: ctrl ? ctrl.name : '', min: Math.round(clock / MATCH_SECONDS * 90), id: ctrl ? ctrl.info.id : null, admin: true });
+    note('⚽ ¡Gol! ' + score[0] + ' - ' + score[1]);
+  };
+  $('admin-win').onclick = () => {
+    if (!Admin.on || state !== 'pause') return;
+    if (score[0] <= score[1]) { score[0] = score[1] + 1; updateScore(); }
+    $('adminm').classList.add('hide'); $('pausem').classList.add('hide'); state = prevState; endMatch();
+  };
+  addEventListener('gl-admin', () => { if (!Admin.on) $('adminm').classList.add('hide'); paint(); auraKey = ''; });
+}
