@@ -1,7 +1,7 @@
 // Shared simulation/animation geometry. Metres and seconds; no renderer or input dependencies.
 import {clamp} from './engine.js';
 export const angleDelta=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
-export const STRIKE_FOLLOW={shot:.46,pass:.3};   // seguimiento visible tras el contacto
+export const STRIKE_FOLLOW={shot:.55,pass:.32};   // seguimiento visible tras el contacto
 export function strikeDuration(kind,speed=0,turn=0,charged=0){
  // A moving, badly oriented player needs an extra adjustment step. Charging already shows the backswing.
  return (kind==='shot'?.23:.13)+Math.min(speed,9)*(kind==='shot'?.009:.004)+Math.min(Math.abs(turn),Math.PI)*.035-Math.min(1,charged)*.035;

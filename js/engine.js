@@ -24,14 +24,15 @@ export function segmentDistance(px, pz, ax, az, bx, bz) {
   const t = len ? clamp(((px - ax) * dx + (pz - az) * dz) / len, 0, 1) : 0;
   return { distance: Math.hypot(px - ax - t * dx, pz - az - t * dz), t };
 }
-export function moveVelocity(p, vx, vz, dt, carrying) {
+export function moveVelocity(p, vx, vz, dt, carrying, boost = 1) {
   const speed = Math.hypot(p.vx, p.vz), target = Math.hypot(vx, vz);
   const agility = ((p.info?.dri ?? 70) + (p.info?.pac ?? 70)) / 2;
   const ax = vx - p.vx, az = vz - p.vz, delta = Math.hypot(ax, az);
   // Braking is stronger than acceleration; still allows a responsive standing turn.
   const dot = speed * target > 0.01 ? (p.vx * vx + p.vz * vz) / (speed * target) : 1;
   const brake = target < speed || dot < 0;
-  const limit = (brake ? 15 + agility * 0.065 : 7 + agility * 0.065) * (carrying ? 0.91 : 1) * dt;
+  // boost: el jugador que manejas responde más rápido (arranque y frenada), como en los juegos de fútbol de consola
+  const limit = (brake ? (15 + agility * 0.065) * (1 + (boost - 1) * 0.5) : (7 + agility * 0.065) * boost) * (carrying ? 0.91 : 1) * dt;
   const k = delta > 0 ? Math.min(1, limit / delta) : 1;
   p.vx += ax * k; p.vz += az * k;
 }
