@@ -32,6 +32,7 @@ import { Career, money, valueOf } from './career.js';
 import { Ach, ACH } from './achievements.js';
 import { applyLayout, setupLayout, openLayoutEditor, layoutState } from './layout.js';
 import { judge as trainJudge } from './training.js';
+import { createFX } from './fx.js';
 import { moveVelocity, shapeTarget, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 
 // ---------- Constantes del campo (metros) ----------
@@ -52,13 +53,13 @@ const DIFFS = [
   { name: 'Normal', react: 0.07, gkReact: 0.03, err: 0.1, cpuShot: 0.75 },
   { name: 'Difícil',react: 0, gkReact: 0, err: 0.03, cpuShot: 0.9 },
 ];
-let tactic = 'balanced', cameraMode = 'broadcast', vibOn = true;
+let tactic = 'balanced', cameraMode = navigator.webdriver ? 'broadcast' : 'pro', vibOn = true;   // cámara Pro por defecto (las pruebas siguen con la de retransmisión)
 try { vibOn = localStorage.getItem('gl_vib') !== '0'; } catch (_) {}
 // vibración (sólo donde el navegador la permite: Android; Safari en iPhone no tiene navigator.vibrate)
 function buzz(pattern) { if (vibOn && !autoplay && navigator.vibrate) try { navigator.vibrate(pattern); } catch (_) {} }
 try { tactic = localStorage.getItem('gl_tactic') || tactic; cameraMode = localStorage.getItem('gl_camera') || cameraMode; } catch (_) {}
 if (!TACTICS[tactic]) tactic = 'balanced';
-if (!['broadcast', 'tactical', 'close'].includes(cameraMode)) cameraMode = 'broadcast';
+if (!['broadcast', 'tactical', 'close', 'pro'].includes(cameraMode)) cameraMode = 'broadcast';
 let selHome = 5, selAway = 6;
 try { const h = localStorage.getItem('gl_home'), a = localStorage.getItem('gl_away'); if (h !== null) selHome = +h % CLUBS.length; if (a !== null) selAway = +a % CLUBS.length; } catch (e) {}
 if (selHome === selAway) selAway = (selHome + 1) % CLUBS.length;
@@ -199,6 +200,7 @@ function applyStadium() {
   } else { setCrowd(0.94, '#2b3342'); pitchMat.color.setRGB(1, 1, 1); }
 }
 
+const FX = createFX(scene); let auraKey = '';
 // Porterías
 function buildGoal(d) {
   const grp = new THREE.Group();
@@ -216,7 +218,7 @@ function buildGoal(d) {
   for (let j = 0; j <= 6; j++) { const x = j * depth / 6, y = GOAL_H - (GOAL_H * 0.25) * j / 6; pts.push(x, y, -GOAL_W, x, y, GOAL_W); for (const z of [-GOAL_W, GOAL_W]) pts.push(x, 0, z, x, y, z); }
   const net = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)),
     new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }));
-  grp.add(net);
+  grp.add(net); FX.addNet(net, d, depth);
   grp.position.x = d * HL;
   if (d < 0) grp.rotation.y = Math.PI;
   scene.add(grp);
@@ -662,6 +664,7 @@ function startSkill(p, gesture = null, forced = null) {
   const fit = forced ? skillFit(type, p, o, od) + 0.1 : 0;   // regate especial elegido a propósito: algo más de margen
   const sq = skillQuality(p, o, od) + fit, ok = sq > 0 || (!o && !!forced);
   p.skillT = SKILL_DUR[type] || 0.5; p.skillDur = p.skillT; p.skillCd = 0.8; p.skillDir = side; p.skillType = type; p.skillOk = ok;
+  if (ok && p.info && p.info.super) FX.sparkle(p.x, 0.4, p.z, 10);
   logEvent('skill', { by: p.name, team: p.team, move: type, ok, q: +sq.toFixed(2), od: o ? +od.toFixed(1) : null, dri: st(p, 'dri'), def: o ? st(o, 'def') : null });
   const px = -fz * side, pz = fx * side, q = ok ? 1 : 0.55;              // perpendicular hacia el lado elegido
   if (type === 'step') p.skillV = { x: fx * 1.5 + px * 2.5 * q, z: fz * 1.5 + pz * 2.5 * q };
@@ -731,6 +734,7 @@ function kick(p, vx, vy, vz, power) {
   else if (power < 0.5) p.passT = PASS_FOLLOW; else p.kickT = KICK_FOLLOW;
   p.windup = 0;
   Sound.kick(p.throwT > 0.3 || p.gkThrowT > 0.3 ? 0.15 : power);
+  if (!(p.throwT > 0.3 || p.gkThrowT > 0.3) && ball.y < 0.6) { const sp = Math.hypot(vx, vz) || 1; FX.kickBurst(ball.x, ball.z, vx / sp, vz / sp, power); }
   if (state === 'freeze') { state = 'play'; freeze = 0; }
 }
 // Golpeo con armado: la pierna va atrás y viene al balón ANTES de que salga (antes el balón salía al instante y sólo se
@@ -846,7 +850,7 @@ function passTo(p, t, lofted) {
     m: lofted ? null : +passMargin(ball.x, ball.z, tx, tz, teams[1 - p.team]).toFixed(2), feet: lofted ? null : +passMargin(ball.x, ball.z, t.x, t.z, teams[1 - p.team]).toFixed(2), pressed: +nearestOpp(p)[1].toFixed(1), ox: ball.x, oz: ball.z,
     tx: +tx.toFixed(1), tz: +tz.toFixed(1), rx: +t.x.toFixed(1), rz: +t.z.toFixed(1), rvx: +t.vx.toFixed(1), rvz: +t.vz.toFixed(1), face: +p.face.toFixed(2), thr: lofted ? null : passThreat(ball.x, ball.z, tx, tz, teams[1 - p.team]) });   // diagnóstico (tools/perdidas.cjs)
   let dx = tx - ball.x, dz = tz - ball.z; const d = Math.hypot(dx, dz) || 1;
-  { const err = (Math.random() * 2 - 1) * (100 - st(p, 'pas')) / 100 * (lofted ? 0.16 : 0.1), c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c];
+  { const err = (Math.random() * 2 - 1) * Math.max(0, 100 - st(p, 'pas')) / 100 * (lofted ? 0.16 : 0.1), c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c];
     if (window.__passLog && window.__passLog.length) window.__passLog[window.__passLog.length - 1].err = +err.toFixed(3); }
   if (lofted) {
     let T = airT(d);
@@ -989,7 +993,7 @@ function doThrough(p, dir, forced = null, lob = false) {
   // Antes: un solo punto 20 m por delante del delantero con el balón lento → lo cortaba el central o lo cogía el portero.
   const { tx, tz, ARR } = throughPoint(p, best);
   let dx = tx - ball.x, dz = tz - ball.z; const dist = Math.hypot(dx, dz) || 1;
-  { const err = (Math.random() * 2 - 1) * (100 - st(p, 'pas')) / 100 * 0.12, c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c]; }
+  { const err = (Math.random() * 2 - 1) * Math.max(0, 100 - st(p, 'pas')) / 100 * 0.12, c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c]; }
   let flight;
   if (lob) {                                // por encima de la defensa: cae en el hueco (más lento, pero no lo corta nadie a ras)
     const T = 0.75 + dist / 40, h = dist * 0.08 / (1 - Math.exp(-0.08 * T));
@@ -2515,6 +2519,7 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
   const invalidDirect=ball.restartOrigin?.kind==='throw'||ball.restartOrigin?.indirect;
   if(exit.axis==='x' && Math.abs(exit.z)+R<GOAL_W && exit.y+R<GOAL_H && !invalidDirect) {
       const scorer = dirOf(0) === s ? 0 : 1;
+      FX.netHit(s, exit.z, exit.y, Math.hypot(ball.vx, ball.vy, ball.vz)); FX.sparkle(exit.x ?? s * HL, 1, exit.z, 14);
       score[scorer]++; updateScore(); if (score[0] < score[1]) wasBehind = true;
       state = 'goal'; celebrate = 3.0; restartAct = 1 - scorer; replayDone = false;
       celebrant = (ball.lastP && ball.lastP.team === scorer && players.includes(ball.lastP)) ? ball.lastP : nearestOf(scorer, ball.x, ball.z);
@@ -2713,6 +2718,8 @@ function render(dt) {
   if (shake > 0) { shake -= dt; camera.position.x += rnd(-1, 1) * shake; camera.position.y += rnd(-1, 1) * shake; }
   camera.lookAt(camLook);
   rainTick(dt);
+  { let key = ''; for (const q of players) if (q.info && q.info.super) key += q.info.id + ':' + q.team + q.idx + ','; if (key !== auraKey) { auraKey = key; FX.setAuras(players.filter(q => q.info && q.info.super)); } }
+  if (state !== 'replay') FX.trail(ball, dt); FX.update(dt, { ball, visible: !showroom && state !== 'menu' && !lowDetail });
   renderer.render(scene, camera);
   drawHUD();
   drawRestart();
@@ -3281,7 +3288,12 @@ $('clima').onchange=e=>{ weatherPref=e.target.value; try{localStorage.setItem('g
 $('form-sel').innerHTML = FORM_NAMES.map(n => `<option>${n}</option>`).join(''); $('form-sel').value = FORMS[userForm] ? userForm : '4-4-2';
 $('form-sel').onchange = e => { userForm = e.target.value; try { localStorage.setItem('gl_form', userForm); } catch (_) {} if (!$('prem').classList.contains('hide') && mode !== 'my') openPrem(premBack); };
 $('tactic').onchange=e=>{ tactic=e.target.value; try{localStorage.setItem('gl_tactic',tactic);}catch(_){} };
-$('camera-mode').onchange=e=>{ cameraMode=e.target.value; try{localStorage.setItem('gl_camera',cameraMode);}catch(_){} };
+$('camera-mode').onchange=e=>{ cameraMode=e.target.value; try{localStorage.setItem('gl_camera',cameraMode);}catch(_){} camLabel(); };
+// en pausa: cambiar de cámara sin salir del partido
+const CAM_NAMES = { pro: 'Pro', broadcast: 'Retransmisión', tactical: 'Táctica', close: 'Cercana' };
+function camLabel() { $('camname').textContent = CAM_NAMES[cameraMode] || cameraMode; }
+$('camcycle').onclick = () => { const k = Object.keys(CAM_NAMES); cameraMode = k[(k.indexOf(cameraMode) + 1) % k.length]; $('camera-mode').value = cameraMode; try { localStorage.setItem('gl_camera', cameraMode); } catch (_) {} camLabel(); };
+camLabel();
 $('dur').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   MATCH_SECONDS = +b.dataset.m * 60; try { localStorage.setItem('gl_dur', b.dataset.m); } catch (er) {}
@@ -3483,7 +3495,7 @@ window.__game = { weather: () => weather, applyWeather, step(seconds) { for(let 
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },

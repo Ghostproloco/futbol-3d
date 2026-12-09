@@ -20,7 +20,7 @@ export function miniCard(p, o = {}) {
   const lv = o.lv ? `<sup>+${o.lv}</sup>` : '';
   const chem = o.chem != null ? `<i class="mchem c${Math.round(o.chem)}" title="Química ${o.chem}/3">${'●'.repeat(Math.floor(o.chem))}${'○'.repeat(3 - Math.floor(o.chem))}</i>` : '';
   const pos = o.label && o.label !== p.pos ? `<em class="${o.fit === 0 ? 'off' : 'near'}">${p.pos}</em>` : '';
-  return `<div class="mc ${tierOf(p.ovr)}${o.sel ? ' sel' : ''}${o.warn ? ' warn' : ''}" data-id="${p.id}"${o.slot != null ? ` data-slot="${o.slot}"` : ''}>
+  return `<div class="mc ${tierOf(p.ovr)}${p.super ? ' super' : ''}${o.sel ? ' sel' : ''}${o.warn ? ' warn' : ''}" data-id="${p.id}"${o.slot != null ? ` data-slot="${o.slot}"` : ''}>
     <b class="mo">${p.ovr}${lv}</b><img class="mcrest" src="${crestURL(cardClub(p), 24)}" alt="">
     <span class="mfw"><img class="mface" data-face="${faceKey(p)}" alt=""></span>
     <span class="mn">${esc(p.name.split(' ').slice(-1)[0])}</span>

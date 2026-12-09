@@ -22,3 +22,9 @@ test('balón parado: encuadra lanzador y destinatario', () => {
   const f = frame(0, 0, null, { state: 'freeze', restart: { taker: { x: 40, z: 30 }, selection: { x: 30, z: 10 } } });
   assert.ok(f.look[0] > 30 && f.look[0] < 40 && f.look[2] > 10 && f.look[2] < 22, JSON.stringify(f.look));
 });
+test('cámara pro: queda detrás de la jugada según hacia dónde se ataca y mira hacia delante', () => {
+  for (const d of [1, -1]) {
+    const f = frame(10, 5, null, { mode: 'pro', attackDir: d });
+    assert.ok((f.look[0] - f.pos[0]) * d > 10, JSON.stringify(f)); assert.ok(f.pos[1] < 15);
+  }
+});

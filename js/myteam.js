@@ -145,7 +145,7 @@ export const My = {
     // titulares con su química aplicada (−1 a +2 en todo); suplentes tal cual. Las mejoras de carta, en todos.
     const list = [...xi.filter(id => id != null), ...free.slice(0, 7)].map((id, i) => {
       let p = { ...cardOf(id), num: NUMS[i] };
-      if (i < 11) { const b = Math.round(ch[i] - 1); for (const k of STATS) p[k] = Math.max(1, Math.min(99, p[k] + b)); p.chem = ch[i]; }
+      if (i < 11) { const b = Math.round(ch[i] - 1); for (const k of STATS) p[k] = Math.max(1, Math.min(Math.max(99, p[k]), p[k] + b)); p.chem = ch[i]; }   // súper cartas: sin tope
       return p;
     });
     return list;
@@ -243,10 +243,10 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function cardHTML(p, extra = '') {
   const stats = p.pos === 'POR' ? [['POR', p.gk], ['REF', p.def], ['VEL', p.pac], ['PAS', p.pas]] : [['VEL', p.pac], ['TIR', p.sho], ['PAS', p.pas], ['REG', p.dri], ['DEF', p.def], ['FIS', p.sta]];
-  return `<div class="pc ${tier(p.ovr)}${p.special?' historic':''}"><div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt=""></div>
+  return `<div class="pc ${tier(p.ovr)}${p.special?' historic':''}${p.super?' super':''}">${p.super?'<i class="sfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>':''}<div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt=""></div>
     <img class="face" data-face="${faceKey(p)}" alt="">
     <div class="pn">${esc(p.name)}</div>${p.edition?`<div class="edition">${esc(p.edition)}</div>`:''}
-    <div class="ps">${stats.map(([k, v]) => `<span><b>${v}</b> ${k}</span>`).join('')}</div>${extra}</div>`;
+    <div class="ps">${stats.map(([k, v]) => `<span${v > 99 ? ' class="xs"' : ''}><b>${v}</b> ${k}</span>`).join('')}</div>${p.super && p.skills ? `<div class="skl">${p.skills.slice(0, 2).map(k => `<span class="sk">★ ${esc(k)}</span>`).join('')}</div>` : ''}${extra}</div>`;
 }
 const byKey = k => card(+k.split(':')[0]);
 export const faces = root => fillFaces(root, byKey);
