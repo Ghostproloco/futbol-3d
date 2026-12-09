@@ -922,3 +922,25 @@ IDs separados del conjunto de sobres y mercado. Ficha visual histórica, nuevo p
   - Si se quieren más goles por partido, subir algo las ganas de tirar de la IA.
   - `training` `hueco` ya fallaba en `main`. `centro` falla: el portero para el remate de primeras a 13 m.
 - **No probado**: en un móvil real ni jugando con el dedo; las sensaciones del regate se han medido con bots y trazas, no a mano.
+
+## Animaciones visibles, modo automático, MVP y estadio (rama claude/animaciones-partido)
+- **Tiro y pase** (`js/models.js`): la pierna sigue fotogramas clave (armado atrás, latigazo, golpeo y acompañamiento largo). Cadera, torso y brazos acompañan. Si el tiro se carga, el armado empieza más atrás. `STRIKE_FOLLOW` (motion.js) sube a 0,46 s (tiro) y 0,3 s (pase) para que el remate se vea.
+- **Modo automático**: tras 3 s sin tocar nada en el partido, la IA juega por ti. Sale un aviso "AUTO" abajo; cualquier toque o tecla te devuelve el control. Está desactivado bajo Playwright salvo `lab.idleAuto(true)`.
+- **Gol**: la cámara se acerca al goleador mientras celebra.
+- **MVP al final**: el jugador del partido sale de cerca saludando y aplaudiendo, con una tarjeta "JUGADOR DEL PARTIDO" (unos 4 s, o toca para saltar). Desactivado bajo Playwright salvo `lab.mvpTest(true)`.
+- **Estadio en Mi Equipo** (`js/stadium.js`, pestaña "Estadio"):
+  - Cuatro mejoras (gradas, tienda, césped, focos) con 5 niveles cada una, que se pagan con monedas.
+  - Cada partido de liga cobra la taquilla y la tienda. La cantidad sale en las notas del final.
+  - En el partido de Mi Equipo:
+    - los asientos son del color del club;
+    - la entrada depende del nivel (a nivel bajo se ven asientos vacíos);
+    - el césped se ve más vivo según su nivel.
+  - Las partidas antiguas se completan con nivel 0.
+  - `tests/stadium.test.js` lo cubre; `tests/browser.cjs` descuenta la taquilla al medir el premio del empate.
+- **Campo**:
+  - Corte del césped en cuadros y relieve fino repetido (bumpMap).
+  - Desgaste en las bandas.
+  - Pista perimetral.
+  - Banquillos con techo.
+  - Gradas con escalones y pasillos.
+- **No probado**: en un iPhone real; rendimiento del relieve del césped en móviles viejos.

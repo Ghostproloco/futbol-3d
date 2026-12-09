@@ -85,10 +85,10 @@ const path = require('node:path');
       __game.t.clock=130;__game.step(1.4);__game.action('passDown');__game.action('passUp');__game.step(6);document.getElementById('ht-go').click();__game.step(1);
       __game.t.clock=260;__game.step(2);
       const daily=(__game.My.lastNotes||[]).filter(n=>n.startsWith('Objetivo:')).reduce((t,n)=>t+(+(n.match(/\+(\d+)$/)||[0,0])[1]),0);   // objetivos del día: cambian con la fecha
-      return {before,after:__game.My.coins-daily,state:__game.state};
+      return {before,after:__game.My.coins-daily-((__game.My.lastGate&&__game.My.lastGate.total)||0),state:__game.state};   // la taquilla del estadio se mide aparte
     });
     assert.equal(reward.state,'end');const achCoins=await page.evaluate(async(b)=>{const {Ach}=await import('./js/achievements.js');return Ach.list().filter(a=>a.done&&!b.includes(a.id)).reduce((t,a)=>t+a.coins,0);},achBefore);
-    assert.equal(reward.after-reward.before-achCoins,150,'one draw reward is saved');
+    assert.equal(reward.after-reward.before-achCoins,150,'one draw reward is saved (sin taquilla)');
     const simulations=[];
     for(const [tactic,difficulty] of [['balanced',0],['balanced',1],['possession',1],['counter',2]]) {
       await match(tactic,'broadcast');
