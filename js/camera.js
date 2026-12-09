@@ -4,6 +4,10 @@ const HL = 52.5;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // s: { state, mode, portrait, ball:{x,z,vx}, ctrl:{x,z}|null, restart:{taker,selection}|null, showroom, t }
 export function cameraFrame(s) {
+  // plano de tiro: tras un disparo del jugador la cámara se queda un instante con el que chuta (se ve el golpeo y la
+  // salida del balón) y luego vuelve a seguir al balón
+  if (s.shooter && s.state === 'play') { const k = clamp(s.shooter.k, 0, 1), b = s.ball;
+    s = { ...s, ball: { ...b, x: b.x + (s.shooter.x - b.x) * k * 0.6, z: b.z + (s.shooter.z - b.z) * k * 0.6, vx: b.vx * (1 - k) }, boxZoom: Math.max(s.boxZoom || 0, k * 0.7) }; }
   const { ball, ctrl } = s;
   const spread = (s.mode === 'tactical' ? 1.25 : s.mode === 'close' ? 0.85 : 1) * (1 - 0.28 * (s.boxZoom || 0));   // más cerca al encarar en el área
   if (s.restart && s.state === 'freeze') {          // balón parado: entre el lanzador y su objetivo
@@ -29,8 +33,9 @@ export function cameraFrame(s) {
   // Pro: baja y detrás de la jugada, en diagonal desde la banda cercana, mirando hacia la portería que se ataca
   if (s.mode === 'pro') {
     const d = s.attackDir || 1, z = s.boxZoom || 0, tx = clamp(ball.x + ball.vx * 0.35, -HL + 4, HL - 4);
-    const back = (s.portrait ? 17 : 14) * (1 - 0.2 * z), h = (s.portrait ? 14 : 10.5) * (1 - 0.15 * z);
-    return { pos: [tx - d * back, h, ball.z * 0.55 + (s.portrait ? 21 : 17) * (1 - 0.15 * z)], look: [tx + d * 4, 0.4, ball.z * 0.95 + 2.5] };
+    // más cerca que antes (14/10,5/17): los jugadores se ven el doble de grandes y se lee el gesto del golpeo
+    const back = (s.portrait ? 12 : 9) * (1 - 0.2 * z), h = (s.portrait ? 9.5 : 6.8) * (1 - 0.15 * z);
+    return { pos: [tx - d * back, h, ball.z * 0.6 + (s.portrait ? 15 : 11.5) * (1 - 0.15 * z)], look: [tx + d * 3.5, 0.6, ball.z * 0.95 + 1.8] };
   }
   // Transmisión: sigue al balón también en profundidad (antes se quedaba atrás en la banda cercana y el balón
   // caía bajo el HUD) y mezcla un poco al jugador controlado si está cerca, para que no se salga de plano.

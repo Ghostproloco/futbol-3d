@@ -402,7 +402,7 @@ export function animate(p, t, dt = 1 / 60) {
   const swing = p.swingK > 0 && !(p.kickT > 0) && !(p.passT > 0) ? p.swingK : 0;   // armado antes del golpeo (0→1)
   if (p.windup > 0 && !swing && !(p.kickT > 0) && !(p.passT > 0)) {   // cargando: pierna atrás, brazo contrario abierto
     const w = ease(Math.min(1, p.windup));
-    hr.rotation.z = -1.0 * w; kr.rotation.z = -1.7 * w; fr.rotation.z = -0.55 * w; hl.rotation.z = 0.15; kl.rotation.z = -0.35 * w;
+    hr.rotation.z = -1.15 * w; kr.rotation.z = -1.9 * w; fr.rotation.z = -0.55 * w; hl.rotation.z = 0.15; kl.rotation.z = -0.35 * w;
     al.rotation.z = -0.4 * w; al.rotation.x = -1.0 * w; ar.rotation.z = 0.7 * w; pv.rotation.y = 0.35 * w; sn.rotation.z = -0.1;
   }
   const shooting=p.kickT>0||swing&&p.strikeKind==='shot',passing=p.passT>0||swing&&p.strikeKind==='pass';
@@ -416,7 +416,7 @@ export function animate(p, t, dt = 1 / 60) {
     const cx=clampN(contact.x-.09,-.25,.68),cy=clampN(contact.y-.88,-.80,-.48);
     // Golpeo con fotogramas clave del pie (cadera = 0,0; suelo y = -0.86): armado amplio con el talón arriba,
     // latigazo hasta el balón y seguimiento alto (tiro) o corto con el interior (pase). La pierna se resuelve con IK.
-    const K=shooting?[[0,-.06,-.84],[.55,-.42,-.42],[1,cx,cy],[1.32,cx+.62,-.2],[2,.22,-.72]]
+    const K=shooting?[[0,-.06,-.84],[.55,-.5,-.34],[1,cx,cy],[1.32,cx+.66,-.1],[2,.22,-.72]]   // armado y seguimiento más amplios: se lee desde la cámara
                     :[[0,-.04,-.84],[.5,-.3,-.62],[1,cx,cy],[1.38,cx+.34,-.6],[2,.08,-.82]];
     const charged=clampN(p.strikeW0||0,0,1);
     if(charged>0&&progress<K[1][0]){K[0][1]+=(K[1][1]-K[0][1])*charged;K[0][2]+=(K[1][2]-K[0][2])*charged;}
@@ -434,10 +434,10 @@ export function animate(p, t, dt = 1 / 60) {
     // tronco: abre la cadera y se echa un poco atrás al armar; cierra y se inclina sobre el balón al golpear
     const S=shooting?1:.55;
     pv.rotation.y=sign*(.38*back-.3*thru)*S;u.rotation.y=sign*(.25*back-.35*thru)*S;
-    sn.rotation.z=(.06*back-.16*thru)*S-(shooting?.06:.03);u.rotation.z=(.04*back-.1*thru)*S;
+    sn.rotation.z=(.1*back-.22*thru)*S-(shooting?.06:.03);u.rotation.z=(.06*back-.14*thru)*S;
     // brazos: el contrario a la pierna se abre y va adelante (equilibrio); el del lado de la pierna, atrás
     const arm=Math.max(back,thru*.9)*S+.25;
-    al.rotation.x=-(.35+.55*arm);ar.rotation.x=.35+.55*arm;
+    al.rotation.x=-(.35+.75*arm);ar.rotation.x=.35+.75*arm;
     al.rotation.z=-sign*(.3+.9*back-.7*thru)*S;ar.rotation.z=sign*(.35+.9*back-.7*thru)*S;
     el.rotation.z=er.rotation.z=.35+.35*arm;curl=.3;
     if(p.kickStyle==='chip'){sn.rotation.z=.1;u.rotation.z=.08;}

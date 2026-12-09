@@ -485,7 +485,7 @@ let diff = DIFFS[1], state = 'menu', score = [0, 0], clock = 0, freeze = 0, ctrl
 let saveCount = 0, passCount = 0, kickoffLock = -1, half = 1, setPiece = null, celebrant = null, replayDone = false, lastTurnover = -99, talkT = 2, lastZone = '';
 let restartAct = null, restart = null;
 let stats = { poss: [0, 0], shots: [0, 0], goals: [] };   // función a ejecutar cuando termina la congelación
-let shake = 0;
+let shake = 0, hitStop = 0, shotCam = null;
 let replayAngle = 0, boxZoom = 0;   // repetición: 0 = lateral, 1 = detrás de la portería (cámara lenta) · zoom cercano al encarar en el área
 // Registro de eventos del partido (contactos, robos, faltas, paradas): lo usan las estadísticas y las pruebas
 const events = [];
@@ -537,9 +537,13 @@ function action(kind, on, style = null) {
   if(kind==='shootDown'&&!attacking&&!ball.owner&&ball.target!==ctrl&&ball.y>1.35&&Math.hypot(ball.x-ctrl.x,ball.z-ctrl.z)<5) {ctrl.wantHeader=0.7;return;}
   // Primer toque: si el balón viene hacia el jugador controlado (pase de un compañero), pulsar PASE o AL HUECO lo
   // deja preparado y sale al controlar, sin pararse (pared, combinaciones rápidas). Dirección: el stick al controlar.
-  const incoming = !ball.owner && ball.target === ctrl && ball.last === ctrl.team;
-  if (incoming && (kind === 'passDown' || (kind === 'long' && on))) { readInput(); firstTime = { p: ctrl, kind: kind === 'long' ? 'through' : 'pass', t: 1.6, dir: Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : null }; return; }
-  if (incoming && kind === 'shootDown') { firstTime = { p: ctrl, kind: 'shot', t: 1.6, held: 0 }; if(ball.y>1.65)ctrl.wantHeader=.7; return; }   // remate de primeras (antes: entrada a un balón de un compañero)
+  // también balones sueltos (rechaces, despejes, centros del rival) que pasan cerca del jugador en el próximo segundo y medio
+  const nearPath = (() => { if (ball.owner || !ctrl) return false; const v2 = ball.vx * ball.vx + ball.vz * ball.vz; if (v2 < 9) return false;
+    const t = ((ctrl.x - ball.x) * ball.vx + (ctrl.z - ball.z) * ball.vz) / v2; if (t < 0 || t > 1.5) return false;
+    return Math.hypot(ball.x + ball.vx * t - ctrl.x, ball.z + ball.vz * t - ctrl.z) < 2.4; })();
+  const passIn = !ball.owner && ball.target === ctrl && ball.last === ctrl.team, incoming = passIn || nearPath;
+  if (incoming && (kind === 'passDown' || (kind === 'long' && on))) { readInput(); firstTime = { p: ctrl, loose: !passIn, kind: kind === 'long' ? 'through' : 'pass', t: 1.6, dir: Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : null }; return; }
+  if (incoming && kind === 'shootDown') { firstTime = { p: ctrl, loose: !passIn, kind: 'shot', t: 1.6, held: 0 }; if(ball.y>1.65)ctrl.wantHeader=.7; return; }   // remate de primeras (antes: entrada a un balón de un compañero)
   if (kind === 'shootUp' && firstTime && firstTime.kind === 'shot') { firstTime.pow = Math.max(0.3, Math.min(1, 0.3 + firstTime.held * 1.25)); return; }
   if (kind === 'passUp' && firstTime) return;
   if (kind === 'passDown') {
@@ -905,6 +909,19 @@ function prepareReceiver(p,flightTime=2) {
   readInput();p.recvStick={x:input.x,z:input.z};p.recvCancel=0;p.recvManual=false;
   if(p.team===0 && p.role!=='GK'&&!autoplay)ctrl=p;
 }
+// Golpeo de primeras sin control: tiro, pase o al hueco directamente al llegar el balón.
+function oneTouch(f) {
+  const p = f.p; firstTime = null; readInput();
+  const fd = Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : f.dir || null;
+  ball.target = null; ball.noPick = null; ball.noPickT = 0; p.touchT = 0;
+  const volley = ball.y > 0.45;
+  if (f.kind === 'shot') { const gx = dirOf(p.team) * HL; p.face = Math.atan2(-p.z, gx - p.x); const inSp = Math.hypot(ball.vx, ball.vy, ball.vz);   // de primeras aprovecha la velocidad con la que llega el balón
+    doShot(p, f.pow ?? Math.min(0.92, Math.max(0.35 + f.held * 1.25, 0.6 + inSp * 0.012)), Math.abs(input.z) > 0.2 ? input.z : f.aimZ || 0, volley ? 'power' : 'normal'); }
+  else if (f.kind === 'through') { if (fd) p.face = Math.atan2(fd.z, fd.x); doThrough(p, fd); }
+  else { if (fd) p.face = Math.atan2(fd.z, fd.x); doPass(p, fd, false); }
+  p.windup = 0; logEvent('first_time', { by: p.name, kind: f.kind, direct: true, volley });
+  if (p === ctrl) buzz(volley ? 40 : 25);
+}
 function steerReceiver(p,dt) {
   const target=recvPoint(p,dt);
   const v=receivingVelocity(p,target,7.8*spd(p));
@@ -1050,6 +1067,8 @@ function doShot(p, power, aimZ, kind = 'normal') {
   ball.curl = curl; p.kickStyle = kind; if (p === ctrl) buzz(25);
   ball.shot = true; ball.shooter = p; logEvent('shot', { by: p.name, team: p.team, dist: +dist.toFixed(1), power: +power.toFixed(2), tz: +tz.toFixed(1), kind }); stats.shots[p.team]++; msOf(p).s++; Sound.say(dist > 25 ? 'shot' : Math.random() < 0.5 ? 'shot' : 'danger', 1);
   shake = 0.15 * power;
+  // impacto: parón de ~0,1 s al golpear (cámara lenta casi total) y la cámara se queda con el que chuta un instante
+  if (p.team === 0 && p === ctrl && !autoplay) { hitStop = 0.06 + power * 0.06; shotCam = { p, t: 0.65 }; shake = 0.12 + 0.18 * power; }
 }
 
 // ---------- Reinicios ----------
@@ -1409,17 +1428,24 @@ function accel(p, vx, vz, dt) {
     const t = Math.hypot(vx, vz);
     if (t > 0.5) { p.wantDir = Math.atan2(vz, vx); p._wantTick = ballTick; }
     const bx = ball.x + ball.vx * 0.15 - p.x, bz = ball.z + ball.vz * 0.15 - p.z, bd = Math.hypot(bx, bz);
-    if (bd > 0.7 && p === ctrl) { const sp = t > 0.5 ? t : Math.min(2.2, bd * 1.5); vx = bx / bd * sp; vz = bz / bd * sp; }   // sin joystick: se acerca andando
+    if (bd > 0.7 && p === ctrl) {
+      // cambio de sentido: si el balón se aleja hacia donde ya no quiere ir, lo frena estirando la pierna (suela) en vez de
+      // perseguirlo dos metros (antes un giro de 180º con balón tardaba 1,6 s)
+      const bs = Math.hypot(ball.vx, ball.vz);
+      const rev = t > 0.5 && bs > 0.8 && bd < 1.7 && (ball.vx * vx + ball.vz * vz) / (bs * t) < -0.3; p.fetching = t > 0.5 && (bx * vx + bz * vz) < -0.3 * bd * t;   // el balón ha quedado detrás de donde quiere ir: vuelve a por él sin frenarse
+      if (rev && (p.touchT || 0) <= 0) { const k = Math.exp(-9 * dt); ball.vx *= k; ball.vz *= k; if (bs > 2.5) { p.tapT = 0.22; p.tapSide = 1; p.turnK = 1.2; } }
+      const sp = t > 0.5 ? t : Math.min(2.2, bd * 1.5); vx = bx / bd * sp; vz = bz / bd * sp;   // sin joystick: se acerca andando
+    } else p.fetching = false;
   }
   // con balón: si quiere ir hacia donde no está el balón (> 70º), primero frena y gira sobre él
-  if (ball.owner === p && p.ballDir != null && p._bdTick === ballTick) {
+  if (ball.owner === p && p.ballDir != null && p._bdTick === ballTick && !(p === ctrl && p.fetching)) {   // yendo a por el balón no se frena (ya va hacia él)
     const t = Math.hypot(vx, vz);
     if (t > 1) {
       const da = Math.abs(Math.atan2(Math.sin(Math.atan2(vz, vx) - p.ballDir), Math.cos(Math.atan2(vz, vx) - p.ballDir)));
       if (da > 1.2) { const cap = clamp(2.2 + st(p, 'dri') / 60 - (da - 1.2) * 0.8, 1.4, t) / t; vx *= cap; vz *= cap; }
     }
   }
-  moveVelocity(p, vx, vz, p.balanceT > 0 ? dt * 0.4 : dt, ball.owner === p);   // desequilibrado: reacciona con menos fuerza
+  moveVelocity(p, vx, vz, p.balanceT > 0 ? dt * 0.4 : dt, ball.owner === p, p === ctrl && !autoplay ? 1.5 : 1);   // desequilibrado: reacciona con menos fuerza
 }
 // All facing, gait and action timers belong to simulation, including headless matches.
 function stepPlayer(p, dt) {
@@ -2090,15 +2116,24 @@ function update(dt) {
 
   if (firstTime) {
     const f = firstTime; f.t -= dt; if (f.kind === 'shot' && f.pow == null) f.held += dt;
+    if (f.p === ctrl && Math.abs(input.z) > 0.2) f.aimZ = input.z;   // recuerda hacia dónde apuntabas mientras venía el balón
+    // golpeo de primeras de verdad: cuando el balón llega al pie, sale disparado sin controlarlo (volea si viene alto)
+    const bd = Math.hypot(ball.x - f.p.x, ball.z - f.p.z), sp = Math.hypot(ball.vx, ball.vz);
+    if (!ball.owner && f.p === ctrl && state === 'play' && f.kind !== 'wall') {
+      const tArr = sp > 0.5 ? Math.max(0, bd - 0.6) / sp : 9;
+      if (tArr < 0.28 && ball.y < 1.3) f.p.anticipate = (f.kind === 'shot' ? 0.9 : 0.6) * (1 - tArr / 0.28);   // anticipación: arma la pierna antes de que llegue
+      if (bd < 1.05 && ball.y < 1.25 && ball.noPick !== f.p && f.p.stun <= 0) { oneTouch(f); }
+    }
     if (ball.owner === f.p && f.p === ctrl && state === 'play') { firstTime = null; logEvent('first_time', { by: f.p.name, kind: f.kind }); const fd = (readInput(), Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : f.dir || inputDir(f.p));   // stick al controlar o, si ya lo soltó, el apuntado al pulsar
       if (f.kind === 'wall') { doThrough(f.p, null, f.back.sentOff ? null : f.back); }
       else if (f.kind === 'through') doThrough(f.p, fd); else if (f.kind === 'shot') { readInput(); doShot(f.p, f.pow ?? Math.min(1, 0.3 + f.held * 1.25), input.z); } else doPass(f.p, fd, false); }
-    else if (f.t <= 0 || f.p !== ctrl || ball.owner || ball.target !== f.p) firstTime = null;
+    else if (firstTime && (f.t <= 0 || f.p !== ctrl || ball.owner || (!f.loose && ball.target !== f.p))) firstTime = null;
   }
   if (shootHeld) { shootPow = Math.min(1, shootPow + dt * 1.25); }
   if (passHeld) { passPow = Math.min(1, passPow + dt * 1.3); }
   // armado visible de la pierna mientras la persona carga el tiro o el pase
   for (const q of players) q.windup = 0;
+  if (ctrl && ctrl.anticipate) { ctrl.windup = ctrl.anticipate; ctrl.anticipate = 0; }   // armando la pierna para el golpeo de primeras
   if (ctrl && ball.owner === ctrl) ctrl.windup = shootHeld ? Math.min(1, 0.35 + shootPow) : passHeld ? Math.min(0.8, 0.3 + passPow * 0.6) : 0;
   if (state === 'play') director(dt);
   if (ball.owner && state === 'play') stats.poss[ball.owner.team] += dt;
@@ -2223,7 +2258,7 @@ function controlUser(p, dt) {
     return;
   }
   const has = o === p;
-  const sp = ((has ? 5.6 : 6.2) + (input.sprint && p.sta > 0.18 ? (has ? 1.9 : 2.0) * (0.6 + 0.4 * p.sta) : 0)) * spd(p);
+  const sp = ((has ? 5.9 : 6.5) + (input.sprint && p.sta > 0.18 ? (has ? 1.9 : 2.0) * (0.6 + 0.4 * p.sta) : 0)) * spd(p);
   const pace = !has && input.jockey ? Math.min(3.8,sp) : sp;
   accel(p, input.x * pace, input.z * pace, dt);
 }
@@ -2289,7 +2324,7 @@ function ballPhysics(dt) {
     o._bdTick = ballTick;
     {
       const want = o.wantDir != null && o._wantTick >= ballTick - 2 ? o.wantDir : speed > 0.5 ? Math.atan2(o.vz, o.vx) : o.face, da = Math.atan2(Math.sin(want - o.ballDir), Math.cos(want - o.ballDir));
-      const rate = (3.2 + st(o, 'dri') / 22) * (speed > 7 ? 0.55 : speed > 4.5 ? 0.8 : 1);
+      const rate = (3.2 + st(o, 'dri') / 22) * (speed > 7 ? 0.55 : speed > 4.5 ? 0.8 : 1) * (o === ctrl && !autoplay ? 1.45 : 1);   // el tuyo gira el balón más rápido
       o.ballDir += clamp(da, -rate * dt, rate * dt);
       o.turnK = da; o.carryT = 0.12;                    // para la animación: giro con la suela / protección
     }
@@ -2442,6 +2477,8 @@ function ballContacts(a,maxT=1) {
       return;
     }
   }
+  // golpeo de primeras: con el botón ya pulsado no se controla, sale directo (también con balón suelto o rechace)
+  if (firstTime && firstTime.p === p && p === ctrl && firstTime.kind !== 'wall' && state === 'play' && cy < 1.3 && touchBall(p)) { ball.x = cx; ball.z = cz; ball.y = cy; oneTouch(firstTime); return; }
   const facing = hs > 0.5 ? -(Math.cos(p.face) * ball.vx + Math.sin(p.face) * ball.vz) / hs : 1;
   const pressure = clamp((3 - nearestOpp(p)[1]) / 2.5, 0, 1);
   const prepared = (p === ball.target || speed < 9) && !o;
@@ -2710,7 +2747,8 @@ function render(dt) {
     const lineOf = sgn => { const t = dirOf(0) === sgn ? 0 : 1; const ol = offLine(t); return ol < -1e8 ? sgn * 20 : sgn * ol; };
     officials.update(state === 'replay' ? 0 : dt, tNow, { ball, lineA: lineOf(1), lineB: lineOf(-1), live: state === 'play' || state === 'freeze', cam: camera });
   }
-  const fr = cameraFrame({ focus: state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null, state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
+  if (shotCam && (shotCam.t -= dt) <= 0) shotCam = null;
+  const fr = cameraFrame({ shooter: shotCam ? { x: shotCam.p.x, z: shotCam.p.z, k: Math.min(1, shotCam.t / 0.3) } : null, focus: state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null, state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
   let want = new THREE.Vector3(...fr.pos), look = new THREE.Vector3(...fr.look);
   if (labCam) { want = new THREE.Vector3(...labCam.pos); look = new THREE.Vector3(...labCam.look); camPos.copy(want); camLook.copy(look); }
   if(showroom) { camera.setViewOffset(innerWidth,innerHeight,-innerWidth*0.18,-innerHeight*0.08,innerWidth,innerHeight); }
@@ -3438,7 +3476,8 @@ let labHold = false, labCam = null;   // labCam: { pos:[x,y,z], look:[x,y,z] } p
 function loop(now) {
   const dt = Math.min(0.15, (now - last) / 1000); last = now;
   idleTick(now);
-  accumulator=labHold ? 0 : Math.min(accumulator+dt*(Admin.on&&Admin.flags.slow&&(state==='play'||state==='freeze')?0.45:1),0.15);   // admin: cámara lenta    // labHold: pruebas visuales, dibuja sin simular
+  if (hitStop > 0) hitStop -= dt;
+  accumulator=labHold ? 0 : Math.min(accumulator+dt*(hitStop > 0 ? 0.1 : 1)*(Admin.on&&Admin.flags.slow&&(state==='play'||state==='freeze')?0.45:1),0.15);   // admin: cámara lenta    // labHold: pruebas visuales, dibuja sin simular
   while(accumulator>=FIXED_DT) {
     update(FIXED_DT);
     if (state === 'play' || (state === 'goal' && celebrate > 2.2)) record(FIXED_DT);

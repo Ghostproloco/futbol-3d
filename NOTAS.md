@@ -989,3 +989,24 @@ IDs separados del conjunto de sobres y mercado. Ficha visual histórica, nuevo p
 - **Límites**: es un juego de un jugador, así que todo cambia sólo tu partida y tu club. La comprobación se hace en el navegador: no es seguridad de servidor, ni hace falta aquí.
 - **Prueba**: `npm run test:admin`. Comprueba que otro correo, uno sin verificar o sin sesión no lo ven; que tu correo sí, aunque lleve mayúsculas o espacios; los regalos; el gol; que 8 tiros láser van entre los palos; y "Ganar ya".
 - **No probado**: entrar de verdad con tu cuenta de Google (la prueba simula la sesión), ni en un iPhone.
+
+## Jugabilidad: golpeo de primeras, disparos visibles y manejo (rama claude/jugabilidad-fifa)
+- **Golpeo de primeras de verdad**: si pulsas TIRO / PASE / AL HUECO mientras te llega el balón (pase de un compañero,
+  balón suelto o rechace que pasa cerca), el jugador NO lo controla: arma la pierna antes de que llegue y sale directo
+  (volea si viene alto). Antes siempre controlaba y luego golpeaba. `oneTouch()` en main.js; también se engancha en el
+  contacto pie-balón para que un balón suelto no se controle antes.
+  El tiro de primeras aprovecha la velocidad con la que llega el balón (potencia mínima ~0,6–0,9) y recuerda hacia
+  dónde apuntabas mientras venía. Registra el evento `first_time` con `direct: true`.
+- **Disparos que se ven**: cámara Pro más cerca (jugadores ~2× más grandes), parón de ~0,1 s al golpear (hit-stop, sólo
+  tus tiros), la cámara se queda ~0,6 s con el que chuta y luego sigue al balón, temblor según la fuerza, armado y
+  seguimiento de la pierna más amplios y brazos/tronco más marcados (models.js), seguimiento 0,46→0,55 s.
+- **Manejo** (sólo el jugador que controlas; la IA sigue igual para no romper el equilibrio):
+  arranque 1,5× más rápido (90 % de velocidad en 0,30 s, antes 0,43 s), velocidad algo mayor (con balón 5,6→5,9, sin
+  balón 6,2→6,5), el balón gira 1,45× más rápido con el joystick y, al cambiar de sentido, frena el balón con la suela en
+  vez de perseguirlo: giro de 180º con balón 1,65 s → 0,72 s. Sólo vuelve a por el balón sin frenarse cuando ha quedado detrás de
+  donde quieres ir (si no, la conducción contra un defensa empeoraba: ejercicio de conducción 1→2–3 de 10). Corregido un fallo: al volver a por el balón tras girar, el
+  límite de "giro con balón" lo dejaba andando a 2 m/s.
+- Probado (Chromium, sin pantalla): golpeo de primeras con pase raso, balón suelto, balón alto y pase de primeras
+  (script ot.cjs); medidas de arranque/giro antes y después (mv.cjs); capturas del tiro con la cámara Pro; `npm test` y
+  todas las suites de navegador (ver resultado en el PR).
+- NO probado: en iPhone real (sensación del joystick y del parón al golpear).
