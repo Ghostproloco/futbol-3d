@@ -16,12 +16,12 @@ Los nombres de la tabla son archivos de `js/` salvo donde se indica otra ruta.
 | Modos | `competitions.js` mantiene torneos y clasificaciones; `career.js` reutiliza su simulación. `events.js` y `achievements.js` gestionan retos y logros. `situations.js` define ejercicios, `training.js` los evalúa y `tutorial.js` define los pasos del tutorial. |
 | Mi Equipo | `myteam.js` conecta plantillas y cartas con `economy.js`, `stadium.js`, `special-cards.js` y `promo-codes.js`. Persiste el progreso mediante `progress-store.js`. |
 | Cuenta y guardado | `account-ui.js` enlaza `firebase-config.js`, `firebase-backend.js` y `cloud-sync.js`. El adaptador y la sincronización usan `progress-store.js` para validar, guardar y restaurar partidas. `admin.js` gestiona el acceso al panel de administración. |
-| Online y empaquetado | `online.js` conecta salas con Colyseus. `main.js` conserva la simulación del anfitrión, el envío de estado y la interpolación del invitado. `../sw.js` y `../manifest.webmanifest` dan soporte a la app web instalable; `../app/` empaqueta Android con Capacitor y `native.js` conecta funciones nativas. |
+| Online y empaquetado | `online.js` conecta salas con Colyseus. `online-sync.js` empaqueta el estado del anfitrión y conserva e interpola las últimas instantáneas del invitado. `main.js` conserva la simulación del anfitrión, los controles y la revancha. `../sw.js` y `../manifest.webmanifest` dan soporte a la app web instalable; `../app/` empaqueta Android con Capacitor y `native.js` conecta funciones nativas. |
 
 ## Posibles extracciones de main.js
 
 | Bloque a localizar | Límite propuesto |
 | --- | --- |
-| `hostSnap`, `guestTick`, `guestFrame`, `hostIn`, `hostAc` y revancha | Separar la coordinación del partido en red del transporte de `online.js`. Preservar el protocolo, las ranuras de control y la autoridad del anfitrión. |
+| `hostIn`, `hostAc` y revancha | Separar la gestión de los controles y el ciclo de la sala. Preservar el protocolo, las ranuras de control y la autoridad del anfitrión. |
 | `render` | Separar, si hace falta, el dibujo de jugadores y balón de la coordinación de cámara y HUD. Preservar el orden de dibujo y los tiempos de simulación. |
 | `ballPhysics`, `ballContacts`, `keeperContacts`, `checkBounds` | Separar primero cálculos de trayectoria y colisión. La resolución muta la posesión y activa reglas, estadísticas y efectos. Conviene conservar el orden de contactos y salidas con pruebas de escenarios y reinicios. |

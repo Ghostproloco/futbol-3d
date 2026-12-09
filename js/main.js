@@ -36,6 +36,7 @@ import { applyLayout, setupLayout, openLayoutEditor, layoutState } from './layou
 import { judge as trainJudge } from './training.js';
 import { Admin, adminTest } from './admin.js';
 import { connect as netConnect, newCode, cleanCode } from './online.js';
+import { createOnlineSync, roundOnline as r2 } from './online-sync.js';
 import { moveVelocity, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 
 // ---------- Constantes del campo (metros) ----------
@@ -2412,23 +2413,13 @@ $('tut-skip').onclick = () => tutEnd(false);
 // ===================== ONLINE CONTRA UN AMIGO =====================
 // El anfitrión (quien crea la sala) lleva el equipo 0 y simula el partido; el invitado lleva el equipo 1, ve el campo
 // girado (su equipo ataca hacia delante en su pantalla) y sólo dibuja lo que llega del anfitrión, 20 veces por segundo.
-const ANIM_N = ['passT', 'kickT', 'diveT', 'slideT', 'swingK', 'skillT', 'catchT', 'tapT', 'punchT', 'getUpT', 'windup', 'throwT', 'stun', 'pokeT', 'headT', 'gkThrowT', 'carryT', 'turnK', 'heelT', 'controlT', 'blockT', 'restartWindup', 'lookYaw', 'lookPitch', 'tapSide', 'strikeW0', 'skillDur', 'diveDir', 'shield', 'kickingFoot', 'celeType', 'sta', 'tackleT'];
-const ANIM_B = ['holdBall', 'holdThrow', 'diveLow', 'diveHigh', 'gkReady', 'waving', 'dejected', 'celebrating', 'tapLong'];
-const ANIM_S = ['strikeKind', 'kickStyle', 'skillType', 'controlKind', 'catchKind'];
 const ONLINE_ACTIONS = new Set(['passDown', 'passUp', 'shootDown', 'shootUp', 'long', 'cross', 'skill', 'switch', 'tackle', 'press', 'jockey']);
-const r2 = v => Math.round((+v || 0) * 100) / 100;
-const ridx = p => p ? roster.indexOf(p) : -1;
-function snapPlayer(p) {
-  const a = {}; for (let i = 0; i < ANIM_N.length; i++) { const v = p[ANIM_N[i]]; if (v) a[i] = r2(v); }
-  let bits = 0; for (let i = 0; i < ANIM_B.length; i++) if (p[ANIM_B[i]]) bits |= 1 << i;
-  const s = {}; for (let i = 0; i < ANIM_S.length; i++) if (p[ANIM_S[i]]) s[i] = p[ANIM_S[i]];
-  return [r2(p.x), r2(p.z), r2(p.face), r2(p.vx), r2(p.vz), p.g.visible ? 1 : 0, a, bits, s,
-    p.skillDir ? [r2(p.skillDir.x), r2(p.skillDir.z)] : 0, p.strikeContact ? [r2(p.strikeContact.x), r2(p.strikeContact.y), r2(p.strikeContact.z)] : 0, p.celeMate ? ridx(p.celeMate) : -1];
-}
+const onlineSync = createOnlineSync({ roster, ball, clamp });
 function hostSnap() {
-  return { s: state === 'pause' ? prevState : state, c: r2(clock), h: half, f: flip, sc: score.slice(), b: [ball.x, ball.y, ball.z, ball.vx, ball.vy, ball.vz].map(r2),
-    o: ridx(ball.owner), k: ridx(slots[1] && slots[1].ctrl), sp: setPiece || 0, rs: restart ? [restart.team, ridx(restart.taker), ridx(restart.selection)] : 0,
-    fc: ridx(state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null), ra: replay.angle || 0, p: roster.map(snapPlayer) };
+  return onlineSync.snapshot({
+    state: state === 'pause' ? prevState : state, clock, half, flip, score, ctrl: slots[1] && slots[1].ctrl,
+    setPiece, restart, focus: state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null, replayAngle: replay.angle,
+  });
 }
 function hostEv(m) { if (onlineHost()) online.net.send('ev', m); }
 const SOUND_FWD = ['kick', 'whistle', 'roar', 'ooh', 'say', 'crowd'];
@@ -2439,13 +2430,8 @@ function wrapSounds(on) {
   }
 }
 // ---- invitado: lo que llega ----
-let gSnaps = [], gFinal = null, gShown = false, gRestart = null, gFocus = null, lastSendIn = 0, lastIn = '';
-function guestTick(dt) {
-  if (!gSnaps.length) return;
-  const now = performance.now() - 90;                      // se dibuja ~90 ms por detrás para poder interpolar
-  let a = gSnaps[0], b = gSnaps[gSnaps.length - 1];
-  for (let i = 0; i < gSnaps.length - 1; i++) if (gSnaps[i].t <= now && gSnaps[i + 1].t >= now) { a = gSnaps[i]; b = gSnaps[i + 1]; break; }
-  const k = b.t > a.t ? clamp((now - a.t) / (b.t - a.t), 0, 1) : 1, A = a.d, D = b.d, L = (x, y) => x + (y - x) * k;
+let gFinal = null, gShown = false, lastSendIn = 0, lastIn = '';
+function applyGuestState(D) {
   // estado del partido
   if (D.s !== state) {
     if (state === 'intro' && D.s !== 'intro') { $('intro').classList.add('hide'); $('hud').classList.remove('hide'); }
@@ -2454,21 +2440,11 @@ function guestTick(dt) {
   }
   clock = D.c; half = D.h; flip = D.f; setPiece = D.sp || null; replay.angle = D.ra;
   if (score[0] !== D.sc[0] || score[1] !== D.sc[1]) { score = D.sc.slice(); updateScore(); }
-  ball.x = L(A.b[0], D.b[0]); ball.y = L(A.b[1], D.b[1]); ball.z = L(A.b[2], D.b[2]); ball.vx = D.b[3]; ball.vy = D.b[4]; ball.vz = D.b[5];
-  ball.owner = roster[D.o] || null; ctrl = roster[D.k] || null;
-  gRestart = D.rs ? { team: D.rs[0], taker: roster[D.rs[1]] || ball, selection: roster[D.rs[2]] || null } : null;
-  gFocus = roster[D.fc] || null;
-  for (let i = 0; i < roster.length; i++) {
-    const p = roster[i], e = A.p[i], f = D.p[i]; if (!p || !f) continue;
-    const ea = e || f;
-    p.x = L(ea[0], f[0]); p.z = L(ea[1], f[1]); p.face = ea[2] + angleDelta(ea[2], f[2]) * k; p.vx = f[3]; p.vz = f[4];
-    p.g.visible = p.shadow.visible = !!f[5];
-    for (let j = 0; j < ANIM_N.length; j++) p[ANIM_N[j]] = f[6][j] || 0;
-    for (let j = 0; j < ANIM_B.length; j++) p[ANIM_B[j]] = !!(f[7] & (1 << j));
-    for (let j = 0; j < ANIM_S.length; j++) p[ANIM_S[j]] = f[8][j] || null;
-    p.skillDir = f[9] ? { x: f[9][0], z: f[9][1] } : null; p.strikeContact = f[10] ? { x: f[10][0], y: f[10][1], z: f[10][2] } : null; p.celeMate = roster[f[11]] || null;
-    const sp = Math.hypot(p.vx, p.vz); if (sp > 0.15) p.phase += dt * sp * stepRate(sp);
-  }
+}
+function guestTick(dt) {
+  const D = onlineSync.interpolate(dt, applyGuestState);
+  if (!D) return;
+  ctrl = roster[D.k] || null;
   if (shootHeld) shootPow = Math.min(1, shootPow + dt * 1.25);
   if (passHeld) passPow = Math.min(1, passPow + dt * 1.3);
   if (D.s === 'end' && gFinal && !gShown) guestEnd();
@@ -2480,8 +2456,9 @@ function guestTick(dt) {
 // cámara del invitado: el mismo encuadre calculado en un campo girado 180º y devuelto al campo real
 function guestFrame(s) {
   const mir = o => o && { ...o, x: -o.x, z: -o.z, vx: -(o.vx || 0), vz: -(o.vz || 0) };
-  const m = cameraFrame({ ...s, ball: mir(ball), ctrl: mir(ctrl), focus: mir(gFocus), shooter: null,
-    restart: gRestart && { taker: mir(gRestart.taker), selection: mir(gRestart.selection) }, attackDir: -dirOf(1) });
+  const { focus, restart } = onlineSync;
+  const m = cameraFrame({ ...s, ball: mir(ball), ctrl: mir(ctrl), focus: mir(focus), shooter: null,
+    restart: restart && { taker: mir(restart.taker), selection: mir(restart.selection) }, attackDir: -dirOf(1) });
   return { pos: [-m.pos[0], m.pos[1], -m.pos[2]], look: [-m.look[0], m.look[1], -m.look[2]] };
 }
 function guestAction(kind, on, style) {
@@ -2525,7 +2502,7 @@ function openOnline() {
 }
 function onlineReset() {
   if (online && online.net) online.net.leave();
-  wrapSounds(false); online = null; slots[1] = null; curSlot = 0; gSnaps = []; gFinal = null; gShown = false; gRestart = null; gFocus = null; netMsg('');
+  wrapSounds(false); online = null; slots[1] = null; curSlot = 0; onlineSync.reset(); gFinal = null; gShown = false; netMsg('');
   $('again').classList.remove('hide'); $('rematch').classList.add('hide');
 }
 // Revancha: los dos pulsan "Revancha" en la pantalla final y el anfitrión vuelve a empezar con los mismos equipos
@@ -2576,7 +2553,7 @@ async function onlineStart(role) {
     onStatus('Conectado. Esperando a tu amigo…');
     net.on('cfg', m => {
       if (!online) return;
-      if (online.live && m.r) { gFinal = null; gShown = false; gSnaps = []; gRestart = null; $('rematch').classList.add('hide'); $('endm').classList.add('hide'); startMatch(); }
+      if (online.live && m.r) { gFinal = null; gShown = false; onlineSync.reset(false); $('rematch').classList.add('hide'); $('endm').classList.add('hide'); startMatch(); }
       if (!online.live) {
         selHome = clamp(+m.h || 0, 0, CLUBS.length - 1); selAway = clamp(+m.a || 0, 0, CLUBS.length - 1); mode = 'quick';
         if (typeof m.w === 'string') weatherPref = m.w;
@@ -2584,7 +2561,7 @@ async function onlineStart(role) {
       }
       if (Array.isArray(m.n)) m.n.forEach((l, t) => Array.isArray(l) && l.forEach((nm, i) => { const p = teams[t] && teams[t][i]; if (p && typeof nm === 'string') p.name = nm.slice(0, 24); }));
     });
-    net.on('st', d => { if (online && online.live && d && Array.isArray(d.p)) { gSnaps.push({ t: performance.now(), d }); if (gSnaps.length > 5) gSnaps.shift(); } });
+    net.on('st', d => { if (online && online.live) onlineSync.receive(d); });
     net.on('ev', m => { if (!onlineGuest() || !m) return; if (m.k === 'rm') { if (online.rmMe) $('rematch').textContent = 'Empezando…'; else $('rematch').textContent = '🔁 Revancha (tu amigo está listo)'; return; } if (m.k === 'f' && typeof m.t === 'string') flash(m.t.slice(0, 60), clamp(+m.ms || 1000, 300, 4000)); else if (m.k === 's' && SOUND_FWD.includes(m.n) && Array.isArray(m.a)) { try { Sound[m.n](...m.a); } catch (_) {} } });
     net.on('end', m => { if (online && m && Array.isArray(m.sc)) gFinal = { sc: m.sc.map(v => clamp(Math.floor(+v || 0), 0, 99)) }; });
   }
@@ -2598,7 +2575,7 @@ $('on-code').addEventListener('keydown', e => { if (e.key === 'Enter') onlineSta
 $('on-share').onclick = () => { const c = online && online.code; if (!c) return; const txt = 'Juega conmigo a Eleven Reign 27: entra en ONLINE y pon el código ' + c + ' · ' + location.origin + location.pathname;
   if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else navigator.clipboard?.writeText(txt).then(() => onStatus('Copiado'), () => {}); };
 
-window.__game = { get net() { return { online, slots, curSlot, gSnaps: gSnaps.length }; }, weather: () => matchScene.weather, applyWeather, step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*60));i++){update(1/60);if(state==='play'||state==='goal')record(1/60);} }, get diagnostics(){ return { models:modelResources(), drawCalls:renderer.info.render.calls, triangles:renderer.info.render.triangles, textures:renderer.info.memory.textures, cameraMode, tactic }; }, sim(sec, di) { if (di != null) diff = DIFFS[di]; passCount = 0; saveCount = 0; autoplay = true; ctrl = null; let turn = 0, lastOT = -1, lastSP = null; const tm = {}, sp = {}; const zone = [0, 0, 0]; const n = sec * 60, ev = []; let lastB = { x: 0, z: 0 }, still = 0, lastState = state, stT = 0;
+window.__game = { get net() { return { online, slots, curSlot, gSnaps: onlineSync.frameCount }; }, weather: () => matchScene.weather, applyWeather, step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*60));i++){update(1/60);if(state==='play'||state==='goal')record(1/60);} }, get diagnostics(){ return { models:modelResources(), drawCalls:renderer.info.render.calls, triangles:renderer.info.render.triangles, textures:renderer.info.memory.textures, cameraMode, tactic }; }, sim(sec, di) { if (di != null) diff = DIFFS[di]; passCount = 0; saveCount = 0; autoplay = true; ctrl = null; let turn = 0, lastOT = -1, lastSP = null; const tm = {}, sp = {}; const zone = [0, 0, 0]; const n = sec * 60, ev = []; let lastB = { x: 0, z: 0 }, still = 0, lastState = state, stT = 0;
     for (let i = 0; i < n; i++) { update(1 / 60); if (state === 'goal' || state === 'replay') { if (state === 'replay') endReplay(); }
       const mv = Math.hypot(ball.x - lastB.x, ball.z - lastB.z); lastB = { x: ball.x, z: ball.z }; still = mv < 0.002 ? still + 1 / 60 : 0;
       if (still > 8) { ev.push({ t: clock.toFixed(1), stuck: state, owner: ball.owner && (ball.owner.team + ball.owner.role), set: setPiece, x: ball.x.toFixed(1), z: ball.z.toFixed(1), y: ball.y.toFixed(2) }); still = 0; }
