@@ -69,9 +69,22 @@ const PORT = 8781;
           return r; },
         hueco: (S, bien) => { const a = mate(S, 0); run(bien ? 0.5 : 0.05); aim(a, bien ? W(34, -6) : W(30, 1)); if (bien) { hold('long', true); run(0.05); hold('long', false); } else tap('pass');
           return settle(3.5) === 'nuestro' && ahead() > 25; },
-        cambio: (S, bien) => { const a = mate(S, 0); /* mal: raso al delantero rodeado de centrales */ aim(a, bien ? mate(S, 2) : mate(S, 3)); tap('pass', bien ? 0.6 : 0.05);
-          // el cambio sirve si el receptor queda con espacio (ningún defensor a menos de 3 m), no sólo si la conserva
-          if (settle(4) !== 'nuestro') return false; const o = G.ball.owner; return Math.min(...S.def.map(q => Math.hypot(q.x - o.x, q.z - o.z))) > 3; },
+        cambio: (S, bien) => {
+          const passer = mate(S, 0), receiver = mate(S, bien ? 2 : 3);
+          const defenderStarts = S.def.map(({ x, z }) => ({ x, z }));
+          aim(passer, receiver);
+          tap('pass', bien ? 0.6 : 0.05);
+          if (settle(4) !== 'nuestro' || G.ball.owner !== receiver) return false;
+          // El cambio funciona cuando el extremo recibe libre. El pase raso deja al delantero rodeado.
+          const distanceToReceiver = q => Math.hypot(q.x - receiver.x, q.z - receiver.z);
+          // Cuenta al defensor que se acercó y cerró el avance hacia portería aunque no robara el balón.
+          contained = S.def.some((q, i) => {
+            const distance = distanceToReceiver(q);
+            return distance <= 3 && (q.x - receiver.x) * d() > 0
+              && distanceToReceiver(defenderStarts[i]) - distance >= 0.5;
+          });
+          return S.def.every(q => distanceToReceiver(q) > 3);
+        },
         dos_contra_uno: (S, bien) => { const a = mate(S, 0), b = mate(S, 1); L.stick(d(), 0.1);
           if (bien) { for (let i = 0; i < 90; i++) { G.step(1 / 60); const df = S.def[0]; if (Math.hypot(df.x - a.x, df.z - a.z) < 4.5) break; } aim(a, b); tap('pass'); }
           else { run(2.0); }
