@@ -26,7 +26,8 @@
     "test:premium": "node tests/premium.cjs",
     "test:menu-guide": "node tests/menu-guide.cjs",
     "test:codes": "node tests/promo-codes.cjs",
-    "test:admin": "node tests/admin.cjs"
+    "test:admin": "node tests/admin.cjs",
+    "test:goalkeeper": "node tests/goalkeeper.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",

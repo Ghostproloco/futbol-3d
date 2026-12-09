@@ -1010,3 +1010,43 @@ IDs separados del conjunto de sobres y mercado. Ficha visual histórica, nuevo p
   (script ot.cjs); medidas de arranque/giro antes y después (mv.cjs); capturas del tiro con la cámara Pro; `npm test` y
   todas las suites de navegador (ver resultado en el PR).
 - NO probado: en iPhone real (sensación del joystick y del parón al golpear).
+
+## Online contra un amigo (rama claude/online)
+- **Cómo se juega**: inicio → ONLINE → "Crear sala" da un código de 4 letras; tu amigo entra en ONLINE, pone el código y
+  "Unirse". Cada uno elige su equipo. Quien crea la sala lleva el equipo de casa.
+- **Servidor**: sala `futbol` del servidor de Legend Court (`api.legendcourt.com`, repositorio Basketball-game,
+  `server/src/rooms/FutbolRoom.js`). Sólo empareja por código y reenvía mensajes; no hay cuentas ni premios. El token de
+  Cloudflare no permitía Workers, por eso se reutiliza ese servidor. `?srv=ws://127.0.0.1:2599` usa un servidor local.
+- **Cómo funciona**: el anfitrión simula el partido entero; su jugador usa la "ranura 0" y el del invitado la "ranura 1"
+  (`withSlot` cambia controlado, joystick y pulsaciones mientras corre su código: así se reutilizan todos los controles,
+  golpeo de primeras, saques, cambios de jugador y presión sin duplicarlos). Manda el estado 20 veces por segundo
+  (posiciones, balón, marcador, reloj y los temporizadores de animación) y los textos/sonidos. El invitado no simula:
+  interpola lo que llega (~90 ms de retraso), ve el campo girado 180º (su equipo ataca hacia delante), su joystick va
+  relativo a su pantalla y manda joystick (≤ 30/s) y botones al anfitrión.
+- **Joystick relativo a la cámara** también con la cámara Pro en un jugador (antes iba en ejes del campo: con la Pro, que
+  mira en diagonal, "arriba" no era "hacia delante").
+- **Caídas**: si uno se desconecta, el partido se para y espera 20 s; si no vuelve, se acaba y vuelve al menú. La pausa no
+  para el partido online (sólo abre el menú). En el descanso no hay cambios.
+- Probado (Chromium, dos navegadores contra un servidor local): crear/unirse, código incorrecto, saque, el invitado mueve
+  a su jugador y chuta (parada del portero), final del partido en los dos, salir, desconexión (espera y vuelta al menú).
+  Contra el servidor real: la sala `futbol` responde. NO probado: dos móviles reales ni con mala conexión (4G).
+- Pendiente/limitaciones: el invitado no ve la flecha de apuntar en los saques ni la repetición multicámara exacta;
+  si el anfitrión cierra la app o la manda al fondo, el partido se para para los dos (el navegador deja de dibujar).
+
+## Portero controlable, saque de puerta largo/corto y la IA ya no le roba al portero (v42)
+- **Tu portero**: cuando bloca el balón con las manos pasas a manejarlo tú (antes lo sacaba siempre la IA). Te mueves
+  por el área (no sale de ella con el balón en las manos, va algo más lento) y apuntas con el joystick. PASE = saque con
+  la mano (mantén para más lejos), TIRO = despeje largo de volea (`gkLong`: busca al compañero más adelantado hacia
+  donde apuntas, o manda el balón largo a esa zona). Regla de los 6 s: si no haces nada, saca solo. Al soltarlo vuelves
+  al compañero que lo recibe o al más cercano. La guía de botones explica los controles del portero.
+- **Saque de puerta**: el letrero dice "PASE corto · TIRO largo". PASE = al defensa abierto; TIRO (o CENTRO) = saque
+  largo de verdad a ~45–50 m (antes TIRO era un "chut a puerta" desde tu área y CENTRO un bombeado al defensa de al lado).
+- **La IA robaba al portero y marcaba**: cuando el portero controlaba con los pies (cesión) se quedaba parado 1,4 s mirando
+  y el delantero le hacía la entrada. Ahora (1) nadie hace entradas ni mete el pie a un portero con el balón dentro de su
+  área (`keeperSafe`, en `aiTackle`, `tackles` y `ballContacts`), y (2) con el balón en los pies despeja enseguida si hay un
+  rival cerca, apuntando hacia donde no haya nadie tapando, o pasa corto si nadie aprieta.
+- Prueba nueva `npm run test:goalkeeper` (`tests/goalkeeper.cjs`): control al blocar, movimiento dentro del área, despeje
+  largo, regla de 6 s, saque corto (llega al defensa) y largo (> 40 m), y 12 cesiones con un rival a 2,5–6 m sin robos ni
+  goles. Antes del arreglo: 1–2 robos por tanda y a veces gol. `menu-guide` ahora espera 8 tarjetas (nueva: Online).
+- NO probado en un móvil real. En el online, el portero del invitado también lo maneja el invitado (misma lógica de
+  ranuras), pero eso no lo he probado con dos navegadores.
