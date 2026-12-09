@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ER27">
 <title>Eleven Reign 27</title>
-<link rel="stylesheet" href="css/style.css?v=42">
+<link rel="stylesheet" href="css/style.css?v=43">
 <link rel="stylesheet" href="css/premium.css?v=4">
 </head>
 <body>
@@ -40,6 +40,7 @@
   <div id="banner"></div>
   <div id="laybar" class="hide"><b id="lay-name">Toca un botón</b><button id="lay-minus">−</button><button id="lay-plus">+</button><button id="lay-reset">Restablecer</button><button id="lay-cancel">Cancelar</button><button id="lay-ok" class="ok">Guardar</button><small>Arrastra para mover · − / + para el tamaño</small></div>
   <div id="goalinfo"></div>
+  <button id="share-goal" hidden>📤 Compartir golazo</button>
 </div>
 
 <div id="home" class="screen menu2">
@@ -167,6 +168,7 @@
     <div class="setrow"><span>Música durante el partido</span><button id="o-musm" class="tog"></button></div>
     <div class="setrow"><span>Posición y tamaño de los botones</span><button id="o-lay" class="tog on">Editar</button></div>
     <div class="setrow"><span>Calidad gráfica</span><button id="o-q" class="tog on"></button></div>
+    <div class="setrow"><span>Mi celebración de gol</span><button id="o-cele" class="tog on"></button></div>
     <div class="setrow"><span>Vibración (Android; el iPhone no la permite en la web)</span><button id="o-vib" class="tog"></button></div>
     <div class="setrow native-only"><span>Notificaciones (partidos, objetivos y eventos)</span><button id="o-notif" class="tog"></button></div>
     <p class="help">Controles: PASE (toque corto, mantener = largo) · AL HUECO · TIRO (mantener para cargar) · SPRINT (mantener; toque con balón = regate).
@@ -246,6 +248,8 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
   <p id="reward" class="reward"></p>
   <table id="stats"></table>
   <div id="mvp" class="mvp"></div>
+  <button id="end-share" class="cta ghost" hidden>📤 Compartir mi golazo</button>
+  <button id="rematch" class="cta hide">🔁 Revancha</button>
   <button id="again" class="cta">Otra vez</button>
   <button id="tomenu" class="cta ghost">Menú</button>
 </div></div>
@@ -289,6 +293,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=42"></script>
+<script type="module" src="js/main.js?v=43"></script>
 </body>
 </html>

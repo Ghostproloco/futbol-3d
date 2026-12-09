@@ -754,3 +754,22 @@ body.is-admin #hud .admin-live{display:block}
 #on-status{min-height:20px;font-size:14px;margin:0}
 #on-status.err{color:#ff7b6b}
 #netpill{position:absolute;top:calc(env(safe-area-inset-top) + 40px);left:50%;transform:translateX(-50%);background:#000a;color:#fff;font-size:12px;padding:3px 10px;border-radius:10px;z-index:30;pointer-events:none}
+/* v43: rejilla del inicio con la tarjeta Online (9 huecos): 5 columnas, la tienda ocupa dos filas; en vertical la
+   tienda va a lo ancho y la rejilla crece (antes se montaba encima de "Guardar con Google") */
+.homebody.tiles{grid-template-columns:repeat(5,1fr)}
+.homebody.tiles .t-shop{grid-column:5;grid-row:1 / span 2}
+@media(max-width:700px) and (orientation:portrait){.homebody.tiles{grid-template-columns:1fr 1fr;flex:none;min-height:auto;grid-auto-rows:minmax(150px,auto)}.homebody.tiles .t-shop{grid-column:span 2;grid-row:auto}}
+/* botones de música y ajustes: área táctil de al menos 40 px */
+.homebar .ico,#t-music,#h-set{min-width:40px;min-height:40px}
+/* online: la tarjeta se puede desplazar entera (antes, centrada, "Cerrar" quedaba fuera en horizontal) */
+#onlinem{align-items:flex-start;justify-content:center}#onlinem .on-card{margin:auto}
+@media(max-height:500px){.on-card{padding:10px 14px;gap:6px}.on-card h2{font-size:15px;margin:0}.on-row input,.on-row select,.on-join input{padding:6px}.on-card .cta{min-height:36px;padding:6px 12px}.on-or{margin:0}}
+/* entrenamiento: los ejercicios no se salen de la pantalla en vertical */
+.trlist{width:100%;box-sizing:border-box;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
+/* con mando conectado: fuera el joystick y los botones táctiles; foco visible en los menús */
+body.pad #joy,body.pad #btns{display:none!important}
+body.pad :focus-visible,body.pad button:focus{outline:3px solid #d8ff5a;outline-offset:2px}
+.padtoast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;background:#0b1422ee;color:#fff;border:1px solid #d8ff5a66;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;pointer-events:none;max-width:92vw;text-align:center;animation:padin .3s ease-out}
+@keyframes padin{from{opacity:0;transform:translate(-50%,10px)}}
+#share-goal{position:absolute;top:calc(env(safe-area-inset-top) + 52px);right:calc(env(safe-area-inset-right) + 12px);z-index:25;padding:8px 14px;border-radius:20px;border:1px solid #d8ff5a88;background:#0b1422e6;color:#fff;font-weight:800;font-size:13px;animation:padin .3s ease-out}
+#share-goal[hidden],#end-share[hidden]{display:none}

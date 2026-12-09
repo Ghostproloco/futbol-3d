@@ -1050,3 +1050,41 @@ IDs separados del conjunto de sobres y mercado. Ficha visual histórica, nuevo p
   goles. Antes del arreglo: 1–2 robos por tanda y a veces gol. `menu-guide` ahora espera 8 tarjetas (nueva: Online).
 - NO probado en un móvil real. En el online, el portero del invitado también lo maneja el invitado (misma lógica de
   ranuras), pero eso no lo he probado con dos navegadores.
+
+## v43: investigación de fallos + mando, compartir golazo, revancha, celebraciones, partidos más vivos
+Investigación (4–12 partidos IA contra IA por medida, capturas del menú en móvil horizontal/vertical, recuento de
+llamadas de dibujo). Herramientas en el scratchpad de la sesión, no en el repositorio.
+- **Menú en móvil (arreglado)**: con la tarjeta Online había 9 huecos en una rejilla de 4×2: la tienda caía a una 3.ª fila
+  y en horizontal todas las tarjetas se aplastaban (títulos cortados); en vertical la tienda se montaba encima de
+  "Guardar con Google". Ahora 5 columnas con la tienda a dos filas; en vertical la rejilla crece y la tienda va a lo ancho.
+  También: "Cerrar" del online cortado en horizontal, ejercicios de entrenamiento salidos por la derecha en vertical,
+  botones de música/ajustes de 30 px (ahora 40).
+- **Partidos más vivos**: los tiros de la IA iban ~95 % entre los tres palos y nunca por encima del larguero → 0 córners y
+  casi ningún saque de puerta en 4 partidos. Ahora la IA falla más lejos (dispersión ×1,35 de lejos), a veces se le va
+  alta, un tiro bloqueado por un defensa sale a menudo hacia la línea de fondo, los defensas apretados en su área
+  despejan, tira más desde 20–30 m con la línea limpia, prefiere más los centros y algún pase al hueco sale con el
+  delantero adelantado (fuera de juego). El portero bloca menos los tiros fuertes (más rechaces).
+  Medido (media de 12 partidos de 4 min, IA contra IA): antes 1,5 goles · 9,8 tiros · 0 córners · 0,3 saques de puerta ·
+  1,3 bandas · 0 cabezazos. Ahora ~1,1 goles · 10–12 tiros · ~1 córner · ~1,5 saques de puerta · 1–3 bandas · 0,3 cabezazos.
+- **Mando** (`js/input.js`, Gamepad API): PlayStation/Xbox por Bluetooth o USB. ✕/A pase, ○/B tiro, □/X centro,
+  △/Y al hueco, R1/R2 sprint (toque = regate), L1 cambiar jugador, L2 o stick derecho = regate, OPTIONS pausa. En los
+  menús, cruceta/stick mueven el foco, ✕ pulsa, ○ vuelve. Con mando se ocultan joystick y botones táctiles. Prueba
+  `npm run test:gamepad` (mando simulado).
+- **Compartir golazo** (`js/clip.js`): la repetición de tu gol se graba en vídeo (MediaRecorder sobre un canvas 2D que copia
+  cada fotograma y pone el rótulo "ELEVEN REIGN 27 · goleador minuto · marcador"). Al acabar la repetición sale
+  "📤 Compartir golazo" unos segundos y también en el final del partido: abre el menú de compartir del móvil
+  (WhatsApp, TikTok…) o descarga el vídeo. Prueba `npm run test:clip` (Chromium graba MP4).
+- **Online: revancha**: en el final los dos ven "🔁 Revancha"; cuando los dos pulsan, el anfitrión empieza otro partido con
+  los mismos equipos (sin tocar el servidor: reutiliza los mensajes `rdy`, `ev` y `cfg`).
+- **Celebraciones**: en Ajustes "Mi celebración de gol" (aleatoria o una de 8). Justo tras marcar puedes elegirla con los
+  botones: PASE avión, TIRO rodillazo, CENTRO al cielo, AL HUECO puño, SPRINT de rodillas.
+- **Rendimiento**: rizos, trenzas, orejas, cuello y moño sólo se dibujan de cerca: 522 → 441 llamadas de dibujo por
+  fotograma en la cámara de retransmisión. La música (4,3 MB) ya se cargaba en streaming (`preload=none`): no bloquea; no se
+  recodifica porque es la canción original del creador.
+- NO probado en un iPhone real: mando por Bluetooth, grabar/compartir vídeo en Safari (iOS graba MP4 con MediaRecorder
+  desde 14.5, pero no lo he podido comprobar), revancha con dos móviles.
+- Pendiente de la lista de ideas: torneo con amigos por código, ranking online, modo calle 3 contra 3, pase de temporada.
+- **Pase al hueco (arreglado)**: cuando el receptor era tu jugador, la asistencia de recepción lo llevaba al primer punto
+  donde podía cortar la trayectoria (volvía hacia el pasador y recibía delante de la defensa). Ahora corre al punto del
+  hueco (`steerRun`, como la IA con `runTo`) y ataca el balón al final. attack "hueco" 3/4 bien y training "hueco" pasan.
+  Sigue en rojo attack "cambio": el cambio bueno sale 10/10 pero la prueba también exige que la defensa intervenga alguna vez.
