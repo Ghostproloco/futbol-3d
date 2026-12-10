@@ -1318,3 +1318,15 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
   torres, videomarcador y palcos). En tus partidos de Mi Equipo el estadio también se ve así (`setLevels`).
 - **Pruebas v51**: `npm test` (con la prueba nueva del estadio) y las 23 suites en verde. NO probado: cómo suenan en
   un móvil real (sólo se comprobó que se reproducen sin errores), iPhone real.
+
+## v52: cada club tiene su entrenador y en Mi Equipo puedes fichar uno
+- **Entrenadores** (`js/coaches.js`): cada club tiene un entrenador inventado y fijo (nombre, edad, nota 60-92 y
+  estilo). Los estilos son equilibrado, posesión, contragolpe y presión (`TACTICS.press` nuevo en `js/engine.js`). El
+  estilo cambia cómo juega la IA (`teamSystem` en `js/ai.js`). La nota da un plus a los jugadores
+  (`coachBoost`, de -2 a +3) en partido. En pruebas con navegador automático el plus está apagado salvo con
+  `globalThis.__coachTest`, para no cambiar las pruebas con semilla.
+- **Mi Equipo**: bloque «Entrenador» en la pestaña Club con 6 entrenadores para fichar (de gratis a 50.000 monedas).
+  El elegido se guarda en `My.data.coach` y los fichados en `coachesOwned`.
+- **Previa del partido**: debajo del escudo de cada equipo sale su entrenador, su estilo y el plus que da.
+- **Pruebas v52**: `tests/coaches.test.js` nuevo, `npm test` y las 23 suites en verde; fichaje probado en el
+  navegador (30.000 → 18.000 monedas). NO probado en iPhone real.
