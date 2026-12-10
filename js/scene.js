@@ -1,6 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { createPitchTexture, createGrassDetail } from './pitch.js';
 import { createFX } from './fx.js';
+import { buildStadium } from './stadium3d.js';
 
 export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -100,13 +101,13 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
     }
   }
   // Mi Equipo: el estadio que mejoras se ve en el partido (entrada y estado del césped)
-  function applyStadium(stadium, seat) {
+  function applyStadium(stadium, seat, home) {
     if (stadium) {
       const fill = Math.min(1, 0.3 + stadium.stands * 0.12 + stadium.lights * 0.04);
-      setCrowd(fill, seat || '#2b3342');
+      setCrowd(fill, seat || '#2b3342', home || seat);
       pitchMat.color.setRGB(0.86 + stadium.pitch * 0.028, 0.86 + stadium.pitch * 0.028, 0.8 + stadium.pitch * 0.04);
     } else {
-      setCrowd(0.94, '#2b3342');
+      setCrowd(0.94, '#2b3342', home);
       pitchMat.color.setRGB(1, 1, 1);
     }
   }
@@ -136,49 +137,10 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
   }
   buildGoal(1); buildGoal(-1);
 
-  // Gradas con público
-  const stands = [];
-  function crowdTexture(fill = 0.94, seat = '#2b3342') {
-    // v47: público dibujado persona a persona (cabeza, hombros, a veces brazos en alto o bufanda), con escalones de
-    // hormigón, asientos del color del club en los huecos, pasillos y escaleras. Todo generado aquí (sin recursos externos).
-    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256;
-    const g = cv.getContext('2d'); g.fillStyle = '#1a1f27'; g.fillRect(0, 0, 1024, 256);
-    const shirts = ['#263446', '#3f5068', '#6b5650', '#8a9092', '#a3927f', '#343b47', '#1f2a37', '#8a2b2b', '#d9d2c0', '#2f5f8a', '#c7a43a', '#1c1c1c'];
-    const skins = ['#f1c9a5', '#e0ac82', '#c98f62', '#a8714a', '#7a4b30', '#4a2a19'];
-    const scarves = ['#d6262b', '#ffd23c', '#ffffff', '#2d7dd2'];
-    let seed = 7331; const r = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-    for (let y = 6; y < 256; y += 16) {
-      const gr = g.createLinearGradient(0, y + 8, 0, y + 16); gr.addColorStop(0, '#2a2f38'); gr.addColorStop(1, '#0d1015');
-      g.fillStyle = gr; g.fillRect(0, y + 8, 1024, 8);                       // escalón
-      for (let x = 3; x < 1024; x += 9) {
-        if (x % 256 < 14) continue;                                         // pasillo con escalera
-        const jx = x + (r() * 2 - 1);
-        if (r() > fill) { g.fillStyle = seat; g.fillRect(jx, y + 6, 7, 5); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(jx, y + 6, 7, 1); continue; }
-        const shirt = shirts[(r() * shirts.length) | 0], up = r() < 0.12;
-        g.fillStyle = shirt; g.fillRect(jx, y + 3, 7, 7);                   // hombros y pecho
-        if (r() < 0.18) { g.fillStyle = scarves[(r() * scarves.length) | 0]; g.fillRect(jx + 1, y + 3, 5, 2); }
-        if (up) { g.fillStyle = shirt; g.fillRect(jx - 1, y - 5, 2, 8); g.fillRect(jx + 6, y - 5, 2, 8); }
-        g.fillStyle = skins[(r() * skins.length) | 0]; g.beginPath(); g.arc(jx + 3.5, y + 1, 2.6, 0, Math.PI * 2); g.fill();
-        if (r() < 0.5) { g.fillStyle = 'rgba(20,14,10,.85)'; g.fillRect(jx + 1, y - 2, 5, 1.6); }   // pelo / gorro
-      }
-    }
-    for (let x = 0; x < 1024; x += 256) { g.fillStyle = '#4b525d'; g.fillRect(x, 0, 12, 256); g.fillStyle = '#2b3038'; for (let y = 0; y < 256; y += 8) g.fillRect(x, y, 12, 2); }   // escaleras
-    const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-  }
-  let crowdKey = '';
-  function setCrowd(fill, seat) {
-    const key = fill.toFixed(2) + seat; if (key === crowdKey) return; crowdKey = key;
-    const tex = crowdTexture(fill, seat);
-    for (const m of stands) { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(m.userData.w / 30, 1); const old = m.material.map; m.material.map = t; m.material.needsUpdate = true; old && old.dispose(); }
-  }
+  // v51: estadio 3D (js/stadium3d.js): gradas de dos anillos, público en 3D, techo y focos
+  let stadium = null;
+  function setCrowd(fill, seat, home) { stadium && stadium.setFill(fill, seat, home); }
   {
-    const tex = crowdTexture();
-    const mk = (len, rep) => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(rep, 1); return new THREE.MeshLambertMaterial({ map: t }); };
-    const stand = (w, x, z, ry) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 16), mk(w, w / 30)); m.userData.w = w;
-      m.position.set(x, 6, z); m.rotation.set(-0.75, ry, 0, 'YXZ'); scene.add(m); stands.push(m);
-    };
-    stand(130, 0, -48, 0); stand(130, 0, 48, Math.PI); stand(84, -65, 0, Math.PI / 2); stand(84, 65, 0, -Math.PI / 2);
     // v47: túnel de vestuarios entre los banquillos (de aquí salen los equipos en la presentación); hueco en las vallas
     {
       const g = new THREE.Group(); g.position.set(0, 0, -40.6);
@@ -200,21 +162,9 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
       const t = adTex.clone(); t.needsUpdate = true; t.repeat.set(w / 40, 1);
       const b = new THREE.Mesh(new THREE.PlaneGeometry(w, 1), new THREE.MeshBasicMaterial({ map: t })); b.position.set(x, 0.5, z); b.rotation.y = ry; scene.add(b);
     }
-    // techo de las gradas
-    const roofM = new THREE.MeshLambertMaterial({ color: 0x1c2230 });
-    for (const [w, d, x, z] of [[134, 10, 0, -55], [134, 10, 0, 55], [10, 92, -72, 0], [10, 92, 72, 0]]) {
-      const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, d), roofM); r.position.set(x, 16, z); scene.add(r);
-    }
-    // torres de focos con halo
-    const glowCv = document.createElement('canvas'); glowCv.width = glowCv.height = 64;
-    { const g = glowCv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(0.25, 'rgba(255,250,220,.5)'); gr.addColorStop(1, 'rgba(255,250,220,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
-    const glowM = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(glowCv), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-    const poleM = new THREE.MeshLambertMaterial({ color: 0x6b7280 }), panelM = new THREE.MeshBasicMaterial({ color: 0xfffbe6 });
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 30, 8), poleM); pole.position.set(sx * 66, 15, sz * 50); scene.add(pole);
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 0.6), panelM); panel.position.set(sx * 65, 31, sz * 49); panel.lookAt(0, 0, 0); scene.add(panel);
-      const glow = new THREE.Sprite(glowM); glow.position.copy(panel.position); glow.scale.set(26, 26, 1); scene.add(glow); glows.push(glow);
-    }
+    stadium = buildStadium(scene, { HL, HW, adTex });
+    glows.push(...stadium.glows);
+    const poleM = new THREE.MeshLambertMaterial({ color: 0x6b7280 });
     // banderines de córner
     const flagM = new THREE.MeshBasicMaterial({ color: 0xffd23c, side: THREE.DoubleSide });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -223,16 +173,13 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
     }
   }
 
-  function animateCrowd(tNow, crowdJump) {
-    for (const m of stands) m.material.map.offset.y = crowdJump > 0 ? Math.abs(Math.sin(tNow * 13 + m.position.x)) * 0.025 * Math.min(1, crowdJump) : 0;
-  }
-
-  function setStandsVisible(visible) {
-    for (const m of stands) m.visible = visible;
-  }
+  function animateCrowd(tNow, crowdJump) { stadium.animate(tNow, crowdJump); }
+  // calidad baja: el público 3D se queda (son 2 llamadas de dibujo), pero con la mitad de gente
+  function setStandsVisible(visible) { stadium.setDetail(visible ? 1 : 0.5); }
+  function setScreen(a, b, c) { stadium.setScreen(a, b, c); }
 
   return {
-    renderer, scene, camera, FX, resize, applyWeather, rainTick, applyStadium, animateCrowd, setStandsVisible,
+    renderer, scene, camera, FX, resize, applyWeather, rainTick, applyStadium, animateCrowd, setStandsVisible, setScreen,
     get weather() { return weather; },
   };
 }

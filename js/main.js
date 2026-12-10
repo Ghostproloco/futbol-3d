@@ -102,11 +102,11 @@ let weatherPref = 'noche'; try { weatherPref = localStorage.getItem('gl_clima') 
 if (!WEATHERS.includes(weatherPref)) weatherPref = 'noche';
 
 let auraKey = '';
-let crowdJump = 0;
+let crowdJump = 0, screenKey = '';
 
 function applyStadium() {
   if (mode === 'my') matchScene.applyStadium(My.stadium, My.club().c1);
-  else matchScene.applyStadium();
+  else matchScene.applyStadium(null, null, clubs[0] && clubs[0].c1);
 }
 
 // Sombras redondas (más baratas que shadow maps en móvil)
@@ -2116,6 +2116,10 @@ function render(dt) {
     boxZoom += ((on ? 1 : 0) - boxZoom) * (1 - Math.exp(-dt * (on ? 1.6 : 3))); }
   animateCrowd(tNow, crowdJump);
   crowdJump = Math.max(0, crowdJump - dt);
+  // v51: videomarcador del estadio (sólo se redibuja cuando cambia el texto)
+  { const goal = state === 'goal' && celebrant, min = Math.min(120, Math.floor(clock / MATCH_SECONDS * 90));
+    const a = goal ? '¡GOOOL!' : `${clubs[0].short}  ${score[0]} - ${score[1]}  ${clubs[1].short}`, b = goal ? celebrant.name : state === 'menu' ? '' : min + "'";
+    const k = a + '|' + b; if (k !== screenKey) { screenKey = k; matchScene.setScreen(a, b, goal ? '#ffd23c' : '#3ddc84'); } }
   officials.setVisible(!showroom && state !== 'menu' && !train, !lowDetail);
   if (!showroom && state !== 'menu' && !train) {
     const lineOf = sgn => { const t = dirOf(0) === sgn ? 0 : 1; const ol = offLine(t); return ol < -1e8 ? sgn * 20 : sgn * ol; };

@@ -361,7 +361,18 @@ export function createPlayerAI(match) {
     if (ch.press === p) {
       if (o && aiTackle(p, o, dt)) return;
       if (o) { // entra por delante (lado de su portería), sin lanzarse por detrás
-        const k = clamp(Math.hypot(o.x - p.x, o.z - p.z) / 6, 0, 1);
+        const od = Math.hypot(o.x - p.x, o.z - p.z);
+        // v50: el portador casi parado tapando el balón con el cuerpo: lo rodea hacia el lado del balón (antes se quedaba
+        // pegado a su espalda 8 s sin entrar). Va por el lado en el que ya está, hasta quedar por delante del balón.
+        if (od < 3 && Math.hypot(o.vx, o.vz) < 1.5) {
+          let ux = ball.x - o.x, uz = ball.z - o.z; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+          const rx = p.x - o.x, rz = p.z - o.z;
+          if ((rx * ux + rz * uz) / (od || 1) < 0.5) {
+            const side = Math.sign(ux * rz - uz * rx) || 1;
+            steer(p, o.x + ux * 1.1 - uz * side * 0.8, o.z + uz * 1.1 + ux * side * 0.8, 5.5 * sm, dt); return;
+          }
+        }
+        const k = clamp(od / 6, 0, 1);
         steer(p, o.x + o.vx * 0.3 - d * (0.9 + k), o.z + o.vz * 0.3, (k > 0.4 ? 7.6 : 6.2) * sm, dt);
       } else { const l = chasePoint(p); steer(p, l.x, l.z, 7.8 * sm, dt); }
       return;
