@@ -1330,3 +1330,44 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
 - **Previa del partido**: debajo del escudo de cada equipo sale su entrenador, su estilo y el plus que da.
 - **Pruebas v52**: `tests/coaches.test.js` nuevo, `npm test` y las 23 suites en verde; fichaje probado en el
   navegador (30.000 → 18.000 monedas). NO probado en iPhone real.
+## v53: país real de cada jugador (Wikipedia) y balón pegado al pie
+- **Nacionalidades** (`js/real-nat.js`, generado): el país de los 1.728 jugadores reales de `js/real.js` se sacó de
+  las plantillas de Wikipedia en inglés (`{{Fs player|nat=…}}`, código FIFA → ISO) en diciembre de 2026. Se
+  descargaron los artículos con `?action=raw` (la API daba 429) despacio, uno cada 2,5 s. Coincidencia por nombre
+  (completo, por palabras o apellido único en el club); sólo Dela (Levante) se puso a mano (España). `country(p)` en
+  `js/data.js` da bandera y nombre del país en español (`Intl.DisplayNames`, Inglaterra/Escocia/Gales con su bandera).
+  Las banderas salen en las cartas pequeñas (esquina, bajo la media), carta grande, plantillas, carrera, jugador
+  seleccionado en Mi Equipo, jugador del partido y alineaciones del final. Las cartas especiales con código ISO
+  (Messi `ar`) también. En la versión de tienda se borra con `real.js`.
+- **Conducción pegada al pie** (`carryBall` en `js/main.js`): el balón ya no rueda suelto entre toques. Va respecto
+  al jugador: cada toque (sincronizado con la zancada) lo adelanta un poco y el pie lo vuelve a alcanzar. Andando
+  ~0,55 m, trotando ~0,66, corriendo ~0,82, esprintando ~1,05 con rival cerca y ~1,65 con espacio; mejor regate =
+  más corto. Sin stick lo pisa con la suela. Sombrero y caño siguen con el balón suelto (`looseCarry`).
+- **Duelo 1 contra 1** (`carryBall`, `strengthOf`, `loseTo` en `js/main.js`): con el balón pegado ya no hay robos
+  por balón suelto. (a) Si conduces de frente contra el cuerpo de un defensor plantado (va a menos de 3,5 m/s, el
+  balón a menos de 0,42 m de sus pies y casi en línea), gana el regate frente a su defensa más la fuerza; si pierdes
+  rebota y es suyo (`steal`, `kind: 'block'`), si ganas lo proteges pero frenas. El que llega lanzado tiene que meter
+  el pie (entradas de siempre; con el balón pegado sólo roba si entra cuando el balón está separado del pie tras el
+  toque). (b) Forcejeo corriendo a la par en la misma dirección: los dos se empujan y a los 0,7 s gana el más fuerte
+  (complexión y altura del aspecto, defensa y resistencia; `kind: 'shoulder'`) o el poseedor desequilibra al rival.
+  Un regate bien hecho da unos instantes de protección (`immune`).
+- **La IA contiene** (`js/ai.js`, el que presiona): si el portador cruza de lado (hacia dentro o fuera) se adelanta a
+  su camino en vez de perseguirlo por el costado; si encara hacia la portería, entra como antes. Ajustado con
+  `test:attack` (centro_remate «mal»: 10/10 → 5/10) y `test:training` (conducción 7/10). Probado y descartado: que
+  la IA vuelva a leer la entrada más rápido (robaba demasiado: conducción 0/10) y alargar el toque al girar cerca de
+  un rival (conducción 0/10).
+- **Control orientado** (`takeBall`): si al recibir un pase raso empujas el stick, el primer toque lleva el balón
+  hacia ahí y sales conduciendo (evento `first_touch`); sin stick lo paras como antes. Sólo con pases de un
+  compañero: un rechace del rival se controla normal (si no, `test:attack` centro_remate «mal» salía siempre bien). Medido: stick delante/atrás →
+  balón a 3,4 m en esa dirección 0,5 s después y sigue siendo tuyo; neutro → parado.
+- **Cada jugador se nota**: lo lejos que se lleva el balón depende más del regate (×1,3-0,5·regate) y al esprintar
+  con espacio también de la velocidad. El giro con balón ya dependía del regate.
+- **Regate según el rival** (`startSkill`): con el stick suelto, el botón de regate elige el gesto: croqueta si el
+  rival viene lanzado, arrastre hacia dentro si te encierra contra la banda, bicicleta si espera delante. Cada regate
+  suena y, si sale, vibra (sólo Android; Safari en iPhone no vibra).
+- **Autopase**: antes lanzaba el balón a 9-11 m/s y se escapaba; ahora se lo adelanta 1-1,6 m y sigue siendo suyo.
+- **Regates con el pie** (`SKILL_KF` en `js/motion.js`): bicicleta, croqueta, arrastre y autopase con fotogramas
+  clave del pie (IK de la pierna, `legPose`) y el balón movido por el mismo fotograma (el balón va donde está el
+  pie). El cuerpo no gira durante el amago y sale rápido al final (perfil de velocidad `prof`).
+- **Medido** (`carry53.cjs` en el scratchpad, sin rivales cerca; distancia media/máxima cuerpo-balón y pérdidas):
+  trote 0,88/1,16 → 0,40/0,54 m; esprint 1,31/2,18 → 0,77/1,23; regate hacia delante perdía el balón 3 de 3 → 0 de 3.

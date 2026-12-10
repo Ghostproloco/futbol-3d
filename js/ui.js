@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { setControlGuideContext } from './gesture-guide.js';
-import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, crestURL } from './data.js';
+import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, crestURL, flagHTML } from './data.js';
 import { My, faces, TOTW_ON } from './myteam.js';
 import { pitchHTML, miniCard } from './lineup.js';
 import { faceKey } from './portrait.js';
@@ -270,7 +270,7 @@ export function createMatchUI(view) {
       const sq = st.squad, tag = p => `<small class="age">${p.age} años · ${p.apps} PJ · ${p.goals} G</small>`;
       body = `<p class="help">Toca dos jugadores para cambiarlos de sitio (titular ↔ suplente). Los porteros sólo se cambian entre ellos.</p>
         <div class="carplant">${pitchHTML(sq, '4-4-2', { per: (i, p) => ({ sel: carSel === p.id }) })}<div class="bench">${sq.slice(11).map(p => miniCard(p, { sel: carSel === p.id })).join('')}</div></div>
-        <div class="carlist">${sq.map(p => `<span><b>${p.pos}</b> ${esc(p.name)} <em>${p.ovr}</em> ${tag(p)}</span>`).join('')}</div>`;
+        <div class="carlist">${sq.map(p => `<span><b>${p.pos}</b> ${flagHTML(p)} ${esc(p.name)} <em>${p.ovr}</em> ${tag(p)}</span>`).join('')}</div>`;
     } else if (carTab === 'merc') {
       const m = Career.market();
       if (carSign) {
@@ -392,7 +392,7 @@ export function createMatchUI(view) {
       el.querySelector('.lines').textContent = `ATQ ${lr.atq} · MED ${lr.med} · DEF ${lr.def}`;
       el.querySelector('.lg').textContent = LEAGUES[c.league].name + ' ⇄';
       const top = sq.slice(0, 11).slice().sort((a, b) => b.ovr - a.ovr).slice(0, 3);
-      el.querySelector('.keys').innerHTML = '⭐ ' + top.map(p => `<em>${p.ovr}</em> ${esc(p.name)}`).join(' · ');
+      el.querySelector('.keys').innerHTML = '⭐ ' + top.map(p => `<em>${p.ovr}</em> ${flagHTML(p)}${esc(p.name)}`).join(' · ');
     }
     renderHome();
     try { localStorage.setItem('gl_home', selHome); localStorage.setItem('gl_away', selAway); } catch (e) {}
@@ -403,7 +403,7 @@ export function createMatchUI(view) {
     const ci = t === 0 ? selHome : selAway, sq = squad(ci);
     $('sqtitle').textContent = CLUBS[ci].name;
     $('sqtable').innerHTML = '<tr><th>Pos</th><th class="l">Jugador <small>(toca ✎ para renombrar)</small></th><th>Media</th><th>VEL</th><th>TIR</th><th>PAS</th><th>REG</th><th>DEF</th><th>FIS</th></tr>' +
-      sq.map((p, i) => `<tr class="${i === 11 ? 'sub' : ''}"><td>${p.pos}</td><td class="l">${p.num} · <span class="nm">${esc(p.name)}</span></td><td><b>${p.ovr}</b></td><td>${p.pac}</td><td>${p.pos === 'POR' ? p.gk : p.sho}</td><td>${p.pas}</td><td>${p.dri}</td><td>${p.def}</td><td>${p.sta}</td></tr>`).join('');
+      sq.map((p, i) => `<tr class="${i === 11 ? 'sub' : ''}"><td>${p.pos}</td><td class="l">${p.num} · ${flagHTML(p)} <span class="nm">${esc(p.name)}</span></td><td><b>${p.ovr}</b></td><td>${p.pac}</td><td>${p.pos === 'POR' ? p.gk : p.sho}</td><td>${p.pas}</td><td>${p.dri}</td><td>${p.def}</td><td>${p.sta}</td></tr>`).join('');
     $('squadm').classList.remove('hide');
   }
 

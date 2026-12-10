@@ -462,9 +462,11 @@ body.editlay #joy{outline:2px dashed #ffffff30;outline-offset:-2px}
 .mc.sel{outline:3px solid #d5ff5f;outline-offset:2px;transform:translateY(-3px)}
 .mc.warn{box-shadow:0 0 0 3px #ff5b5b,0 4px 10px #0008}
 .mc .mo{position:absolute;left:3px;top:2px;font-size:15px;font-weight:900;line-height:1;z-index:2}.mc .mo sup{font-size:8px;color:#0a7a2c}
+.mc .mflag{position:absolute;left:3px;top:19px;z-index:2;font-style:normal;font-size:11px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}.pitch.small .mc .mflag,.prepitch .pitch .mc .mflag{top:13px;font-size:8px}
 .mc .mcrest{position:absolute;right:3px;top:3px;width:14px;height:14px;z-index:2}
 .mc .mface{display:block;width:56px;height:56px;margin:2px auto 0;object-fit:cover;object-position:50% 12%;border-radius:6px 6px 0 0}
 .mc .mn{display:block;font-size:9px;font-weight:900;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#0006;color:#fff;border-radius:3px;padding:1px 2px}
+.mc .mn .flag,.carlist .flag,.selp .flag,td .flag,.keys .flag,#mvp .flag,#mvpshow .flag{font-style:normal;margin-right:2px;text-transform:none}
 .mc .mp{display:flex;align-items:center;justify-content:center;gap:3px;font-size:8px;font-weight:900;margin-top:1px}
 .mc .mp em{font-style:normal;font-size:7px;padding:0 2px;border-radius:2px;background:#ffd23c;color:#111}.mc .mp em.off{background:#ff5b5b;color:#fff}
 .mchem{font-style:normal;letter-spacing:-1px}.mchem.c3,.mchem.c2{color:#0a7a2c}.mchem.c1{color:#b07a00}.mchem.c0{color:#b00}

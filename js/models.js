@@ -1,7 +1,7 @@
 // Modelos de jugador low-poly con esqueleto completo: pelvis, columna (2 tramos), cuello, cabeza, hombros, codos,
 // muñecas, dedos (2 falanges + pulgar), caderas, rodillas, tobillos y punta del pie. Cada jugador tiene su propio
 // aspecto (piel, pelo, color de pelo, barba, altura y complexión). Animaciones procedurales por capas.
-import {legPose,STRIKE_FOLLOW} from './motion.js';
+import {legPose,STRIKE_FOLLOW,SKILL_KF,skillKey} from './motion.js';
 import * as THREE from '../lib/three.module.min.js';
 import {PARTS} from './bodyparts.js';
 import { attachSkin, driveSkin, skinLoaded, dirW } from './skinned.js';
@@ -490,15 +490,18 @@ export function animate(p, t, dt = 1 / 60) {
   if (p.skillT > 0) {                       // regates: bicicleta, croqueta, cola de vaca/arrastre, autopase
     const k = clampN(1 - p.skillT / (p.skillDur || 0.5), 0, 1), sd = p.skillDir || 1, ty = p.skillType || 'step';
     const leg = sd > 0 ? hr : hl, knee = sd > 0 ? kr : kl, ft = sd > 0 ? fr : fl, other = sd > 0 ? hl : hr;
-    if (ty === 'step') {                    // bicicleta: la pierna rodea el balón por encima
-      leg.rotation.x = sd * 0.8 * Math.sin(k * Math.PI * 2); leg.rotation.z = 0.45 * Math.sin(k * Math.PI); knee.rotation.z = -0.8;
-      b.rotation.x = -sd * 0.25 * Math.sin(k * Math.PI); u.rotation.y = sd * 0.45 * Math.sin(k * Math.PI);
-    } else if (ty === 'croq') {             // croqueta: balón de un pie a otro con un saltito lateral
-      hl.rotation.x = -0.35 * Math.sin(k * Math.PI); hr.rotation.x = 0.35 * Math.sin(k * Math.PI);
-      b.position.y += 0.08 * Math.sin(k * Math.PI); b.rotation.x = sd * 0.2 * Math.sin(k * Math.PI); kl.rotation.z = kr.rotation.z = -0.5;
-    } else if (ty === 'drag') {             // arrastre: suela sobre el balón y giro de cadera
-      leg.rotation.z = 0.5 - k * 0.9; knee.rotation.z = -0.4 - k * 0.6; ft.rotation.z = 0.5; other.rotation.z = -0.1;
-      pv.rotation.y = sd * 0.9 * ease(k); u.rotation.y = sd * 0.3; sn.rotation.z = 0.12;
+    const KF = SKILL_KF[ty];
+    if (KF && KF.A) {                       // v53: bicicleta, croqueta, arrastre y autopase con fotogramas del pie (SKILL_KF)
+      // pierna A = la del gesto (lado KF.a respecto a la salida), B = la otra; "lado" positivo = hacia la salida
+      const rightA = KF.a * sd > 0, legA = rightA ? hr : hl, kneeA = rightA ? kr : kl, ftA = rightA ? fr : fl;
+      const legB = rightA ? hl : hr, kneeB = rightA ? kl : kr, ftB = rightA ? fl : fr;
+      const put = (leg, knee, ft, right, K, sole) => { const [x, y, l] = skillKey(K, k), P = legPose(x, y), h = right ? 0.1 : -0.1;
+        leg.rotation.set(-Math.asin(clampN((l * sd - h) / 0.86, -0.75, 0.75)), 0, P.hip); knee.rotation.z = P.knee; ft.rotation.set(0, 0, -P.hip - P.knee + (sole || 0)); };
+      put(legA, kneeA, ftA, rightA, KF.A, KF.sole ? skillKey(KF.sole, k)[0] : 0); put(legB, kneeB, ftB, !rightA, KF.B, 0);
+      const ln = skillKey(KF.lean, k)[0] * sd;   // se inclina hacia el lado del amago (-) y luego hacia la salida (+)
+      b.rotation.x = -0.22 * ln; u.rotation.y = 0.3 * ln; pv.rotation.y = -0.2 * ln; sn.rotation.z = 0.14;
+      b.position.y -= 0.05 + 0.03 * Math.abs(ln);
+      al.rotation.z = 0.35 + 0.35 * Math.max(0, -ln); ar.rotation.z = 0.35 + 0.35 * Math.max(0, ln);   // brazos abiertos para equilibrarse
     } else if (ty === 'roulette') {         // ruleta: pisa con un pie, gira de espaldas 360º y la arrastra con el otro
       b.rotation.y = sd * Math.PI * 2 * ease(k); leg.rotation.z = 0.55 * Math.sin(k * Math.PI * 2); ft.rotation.z = 0.5;
       other.rotation.z = 0.4 * Math.sin(Math.max(0, k - 0.5) * Math.PI * 2); knee.rotation.z = -0.5; b.position.y -= 0.05; sn.rotation.z = -0.1;

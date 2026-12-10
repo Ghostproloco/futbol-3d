@@ -374,7 +374,10 @@ export function createPlayerAI(match) {
           }
         }
         const k = clamp(od / 6, 0, 1);
-        steer(p, o.x + o.vx * 0.3 - d * (0.9 + k), o.z + o.vz * 0.3, (k > 0.4 ? 7.6 : 6.2) * sm, dt);
+        // v53: CONTENER. Si el portador cruza de lado (hacia dentro o hacia fuera), se adelanta a su camino en vez de
+        // perseguirlo por el costado: con el balón pegado al pie hay que taparle el paso.
+        const zl = Math.abs(o.vz) > 1.5 * Math.abs(o.vx) ? 0.3 + Math.min(0.45, od / 10) : 0.3;   // sólo si cruza de lado (no si encara hacia la portería)
+        steer(p, o.x + o.vx * 0.3 - d * (0.9 + k), o.z + o.vz * zl, (k > 0.4 ? 7.6 : 6.2) * sm, dt);
       } else { const l = chasePoint(p); steer(p, l.x, l.z, 7.8 * sm, dt); }
       return;
     }

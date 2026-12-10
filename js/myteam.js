@@ -9,7 +9,7 @@ import {START_GEMS,TRAINING_MAX,GEM_OFFERS,migrateWallet,trainingCost,trainingLi
 import {money} from './ui-art.js';
 import {writeProgress} from './progress-store.js';
 // Mi Equipo: plantilla propia con monedas, sobres, mercado y once titular (se guarda en este móvil).
-import { CLUBS, POS, ALL_IDS, card, cardClub, crestURL, country } from './data.js';
+import { CLUBS, POS, ALL_IDS, card, cardClub, crestURL, country, flagHTML } from './data.js';
 import { fillFaces, faceKey } from './portrait.js';
 import { FORMS, FORM_NAMES, fit } from './formations.js';
 import { pitchHTML, miniCard } from './lineup.js';
@@ -402,7 +402,7 @@ function render() {
     const pitch = pitchHTML(xi.map(cardOf), s.form, { per: (i, p) => ({ chem: ch.per[i], lv: up[p.id] || 0, sel: p.id === selId, fit: fit(p.pos, LAB[i]), warn: (LAB[i] === 'POR') !== (p.pos === 'POR') }) });
     const sel = selId != null ? cardOf(selId) : null, lv = sel ? up[selId] || 0 : 0, starter = sel && xi.includes(selId);
     const stats = sel ? (sel.pos === 'POR' ? [['POR', sel.gk], ['REF', sel.def], ['VEL', sel.pac], ['PAS', sel.pas]] : [['VEL', sel.pac], ['TIR', sel.sho], ['PAS', sel.pas], ['REG', sel.dri], ['DEF', sel.def], ['FIS', sel.sta]]) : [];
-    const info = sel ? `<div class="selp"><b>${esc(sel.name)}</b><small>${sel.pos} · ${esc(cardClub(sel).short)} · ${sel.ovr}${lv ? ' (+' + lv + ')' : ''}</small>
+    const info = sel ? `<div class="selp"><b>${flagHTML(sel)} ${esc(sel.name)}</b><small>${sel.pos} · ${esc(cardClub(sel).short)} · ${sel.ovr}${lv ? ' (+' + lv + ')' : ''}</small>
         <div class="sst">${stats.map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('')}</div>
         <button class="mini up academy-open" data-open-training="${selId}">${lv<trainingLimit(card(selId).ovr)?'Entrenar jugador '+money(upCost(selId,lv),'gem'):'Ver entrenamiento · Máximo'}</button>
         ${starter ? '' : `<button class="mini sell" data-sell="${selId}">Vender ${My.sellValue(selId)}</button>`}

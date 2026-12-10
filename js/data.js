@@ -49,6 +49,7 @@ const EN = [
 ];
 import { appearanceFor } from './appearance.js';
 import { REAL, REAL_ON, realSquad } from './real.js';
+import { REAL_NAT } from './real-nat.js';
 const IT = [
   ["Milano Nerazzurro", "MNE", 84, "#0068a8", "#111111", "#111111", "#111111", "stripes", ["#f6f6f6", "#0068a8", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
   ["Napoli Azzurro", "NAZ", 83, "#12a0d7", "#ffffff", "#ffffff", "#12a0d7", "solid", ["#f6f6f6", "#12a0d7", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
@@ -198,15 +199,33 @@ const NAT = {
   nl: [['Daan', 'Sem', 'Bram', 'Thijs', 'Jesse', 'Lars', 'Ruben', 'Stijn', 'Wout', 'Joep', 'Teun', 'Luuk'], ['de Vries', 'van Dijk', 'Jansen', 'de Boer', 'Bakker', 'Visser', 'Smit', 'Meijer', 'van Leeuwen', 'Kuipers', 'Hendriks', 'Verbeek', 'Postma']],
   af: [['Amadou', 'Cheikh', 'Kwame', 'Kofi', 'Yaw', 'Chidi', 'Emeka', 'Ousmane', 'Seydou', 'Tunde'], ['Camara', 'Diop', 'Ndiaye', 'Mensah', 'Owusu', 'Okonkwo', 'Nwosu', 'Abubakar', 'Asante', 'Oyelaran']],
 };
-// v48: bandera del país (solo jugadores inventados; los reales no llevan bandera para no inventar su país)
+// v48: bandera del país de los jugadores inventados. v53: los reales llevan la de su selección según Wikipedia (real-nat.js)
 const AFN = { Diop: 'sn', Ndiaye: 'sn', Camara: 'sn', Mensah: 'gh', Owusu: 'gh', Asante: 'gh' };
 const FL = { es: '🇪🇸', br: '🇧🇷', fr: '🇫🇷', en: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', de: '🇩🇪', sa: '🇦🇷', pt: '🇵🇹', it: '🇮🇹', nl: '🇳🇱', sn: '🇸🇳', gh: '🇬🇭', ng: '🇳🇬' };
 const NATNAME = { es: 'España', br: 'Brasil', fr: 'Francia', en: 'Inglaterra', de: 'Alemania', sa: 'Argentina', pt: 'Portugal', it: 'Italia', nl: 'Países Bajos', sn: 'Senegal', gh: 'Ghana', ng: 'Nigeria' };
-export function country(p) {
-  if (!p || !p.nat || p.realName) return null;
-  let c = p.nat; if (c === 'af') c = AFN[(p.name || '').split(' ').pop()] || 'ng';
-  return FL[c] ? { flag: FL[c], name: NATNAME[c] } : null;
+const SUBFLAG = { 'gb-eng': '🏴󠁧󠁢󠁥󠁮󠁧󠁿', 'gb-sct': '🏴󠁧󠁢󠁳󠁣󠁴󠁿', 'gb-wls': '🏴󠁧󠁢󠁷󠁬󠁳󠁿', 'gb-nir': '🇬🇧' };
+const SUBNAME = { 'gb-eng': 'Inglaterra', 'gb-sct': 'Escocia', 'gb-wls': 'Gales', 'gb-nir': 'Irlanda del Norte', xk: 'Kosovo' };
+let DN = null;
+const isoName = c => { if (SUBNAME[c]) return SUBNAME[c]; try { DN = DN || new Intl.DisplayNames(['es'], { type: 'region' }); return DN.of(c.toUpperCase()); } catch { return c.toUpperCase(); } };
+const isoFlag = c => SUBFLAG[c] || String.fromCodePoint(...[...c.toUpperCase()].map(ch => 0x1F1A5 + ch.charCodeAt(0)));
+// código del país de un jugador real: por club y puesto en la plantilla, o por nombre (cartas guardadas, Equipo de la Semana)
+const natAt = (ci, i) => REAL_ON && REAL_NAT[ci] ? REAL_NAT[ci].split(',')[i] || '' : '';
+let NATBY = null;
+export function realNat(name) {
+  if (!REAL_ON || !name) return '';
+  if (!NATBY) { NATBY = new Map(); REAL.forEach((R, ci) => { const q = realSquad(ci) || []; q.forEach((x, i) => { const c = x && natAt(ci, i); if (c && !NATBY.has(x.name)) NATBY.set(x.name, c); }); }); }
+  return NATBY.get(name) || '';
 }
+export function country(p) {
+  if (!p) return null;
+  if (p.realName || p.cc) { const c = p.cc || realNat(p.name); return c ? { flag: isoFlag(c), name: isoName(c) } : null; }
+  if (!p.nat) return null;
+  let c = p.nat; if (c === 'af') c = AFN[(p.name || '').split(' ').pop()] || 'ng';
+  if (FL[c]) return { flag: FL[c], name: NATNAME[c] };
+  return /^[a-z]{2}$/.test(c) ? { flag: isoFlag(c), name: isoName(c) } : null;   // cartas especiales con código ISO (Messi: 'ar')
+}
+// bandera lista para pintar junto al nombre ('' si no se sabe)
+export const flagHTML = p => { const c = country(p); return c ? `<i class="flag" title="${c.name}">${c.flag}</i>` : ''; };
 const MIX = [
   { es: 62, br: 8, fr: 8, sa: 10, pt: 5, af: 7 },
   { en: 38, br: 10, fr: 13, pt: 9, de: 12, af: 10, es: 4, sa: 4 },
@@ -271,7 +290,7 @@ export function squad(ci) {
   for (const pos of SUBS) list.push(makePlayer(r, pos, c.rating - 7 + ((r() * 5) | 0), used, mix));
   const nums = [1, 3, 4, 5, 2, 11, 8, 6, 7, 9, 10, 13, 15, 12, 16, 14, 19, 18];
   const rq = realSquad(ci);
-  if (rq) list.forEach((p, i) => { const q = rq[i]; if (!q) return; const d = q.ovr - p.ovr; p.name = q.name; p.ovr = q.ovr; p.realName = true;
+  if (rq) list.forEach((p, i) => { const q = rq[i]; if (!q) return; const d = q.ovr - p.ovr; p.name = q.name; p.ovr = q.ovr; p.realName = true; p.cc = natAt(ci, i) || undefined;
     for (const k of ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk']) p[k] = cl(p[k] + d); });
   list.forEach((p, i) => { p.num = nums[i]; p.id = ci * 100 + i; p.club = ci; Object.assign(p, REAL_ON && ci < 96 ? appearanceFor(p.id) : lookFor(p.id, p.nat)); });
   cache.set(ci, list);
