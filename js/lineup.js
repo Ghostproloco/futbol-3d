@@ -2,7 +2,7 @@
 // nombre, posición y química) y los suplentes en una columna al lado. Sirve para Mi Equipo y para la previa.
 import { FORMS } from './formations.js';
 import { faceKey } from './portrait.js';
-import { CLUBS, crestURL, cardClub } from './data.js';
+import { CLUBS, crestURL, cardClub, flagHTML } from './data.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const tierOf = o => (o >= 86 ? 'star' : o >= 80 ? 'gold' : o >= 70 ? 'silver' : 'bronze');
@@ -21,7 +21,7 @@ export function miniCard(p, o = {}) {
   const chem = o.chem != null ? `<i class="mchem c${Math.round(o.chem)}" title="Química ${o.chem}/3">${'●'.repeat(Math.floor(o.chem))}${'○'.repeat(3 - Math.floor(o.chem))}</i>` : '';
   const pos = o.label && o.label !== p.pos ? `<em class="${o.fit === 0 ? 'off' : 'near'}">${p.pos}</em>` : '';
   return `<div class="mc ${tierOf(p.ovr)}${p.super ? ' super' : ''}${o.sel ? ' sel' : ''}${o.warn ? ' warn' : ''}" data-id="${p.id}"${o.slot != null ? ` data-slot="${o.slot}"` : ''}>
-    <b class="mo">${p.ovr}${lv}</b><img class="mcrest" src="${crestURL(cardClub(p), 24)}" alt="">
+    <b class="mo">${p.ovr}${lv}</b><img class="mcrest" src="${crestURL(cardClub(p), 24)}" alt="">${flagHTML(p).replace('class="flag"', 'class="flag mflag"')}
     <span class="mfw"><img class="mface" data-face="${faceKey(p)}" alt=""></span>
     <span class="mn">${esc(p.name.split(' ').slice(-1)[0])}</span>
     <span class="mp"><small>${o.label || p.pos}</small>${pos}${chem}</span>${o.sta != null ? `<i class="msta"><i style="width:${Math.round(o.sta * 100)}%;background:${o.sta > 0.6 ? '#3ddc84' : o.sta > 0.35 ? '#ffd23c' : '#ff4b4b'}"></i></i>` : ''}</div>`;
