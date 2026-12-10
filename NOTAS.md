@@ -1260,3 +1260,9 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
 - **Economía**: revisada y sin cambios (los sobres siguen igual; ahora salen también jugadores de las ligas nuevas).
 - **Pendiente**: animaciones de regate y estiramiento hechas a mano (no hay clips libres de licencia con balón que
   encajen), césped y estadio más realistas, tutorial nuevo, modo manager más profundo, probar en iPhone real.
+- **Partidas guardadas** (`js/progress-store.js`): el validador solo aceptaba cartas de los clubes 0-95; ahora usa
+  `CLUB_COUNT = 172` (prueba unitaria nueva que comprueba que es igual a `CLUBS.length`). Si se añaden más clubes, subir
+  ese número o las partidas con esas cartas se rechazarán. Las copias de `app/` (Android) no se tocaron.
+- **Pruebas v48**: `npm test` (85) y las 23 suites de navegador en verde. `test:gamepad` falló una vez en "L1 cambia
+  de jugador" (intermitente conocido) y pasó al repetir. NO probado: iPhone real, online, la pausa de hidratación en un
+  partido completo jugado a mano (solo con `__waterTest`).
