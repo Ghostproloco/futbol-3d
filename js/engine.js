@@ -7,6 +7,8 @@ export const TACTICS = {
   possession: { name: 'Posesión', width: 1.15, depth: 4, support: 8, tempo: 0.95, block: 5, outlet: 0, prog: 0.85, safe: 1.3, through: -0.7, carry: 0, back: 0.75, press: 1 },
   counter: { name: 'Contraataque', width: 0.9, depth: -2, support: 14, tempo: 0.7, block: -9, outlet: 7, prog: 2.2, safe: 0.7, through: 2, carry: 0.9, back: 2, press: 0 },
   // v52: presión alta (estilo de algunos entrenadores): bloque alto, ritmo rápido, va al espacio
+  // v56: juego directo: balón largo a la espalda de la defensa y segundas jugadas
+  direct: { name: 'Juego directo', width: 1.05, depth: 2, support: 13, tempo: 0.8, block: -2, outlet: 4, prog: 2, safe: 0.75, through: 1.8, carry: 0.2, back: 1.4, press: 1 },
   press: { name: 'Presión alta', width: 1.05, depth: 3, support: 10, tempo: 0.8, block: 7, outlet: 0, prog: 1.3, safe: 0.9, through: 0.8, carry: 0.3, back: 0.9, press: 1 },
   // mentalidad de la IA según el marcador (no se eligen en la previa)
   allout: { name: 'Al ataque', width: 1.1, depth: 6, support: 10, tempo: 0.85, block: 8, outlet: 0, prog: 1.5, safe: 0.8, through: 1, carry: 0.5, back: 0.7, press: 1 },
@@ -41,23 +43,29 @@ export function moveVelocity(p, vx, vz, dt, carrying, boost = 1) {
   const k = delta > 0 ? Math.min(1, limit / delta) : 1;
   p.vx += ax * k; p.vz += az * k;
 }
-export function shapeTarget(role, index, bx, bz, possession, offsideLine, tactic = 'balanced') {
+// slot (v56): puesto de la formación [papel, x, z] cuando no es el 4-4-2 de serie. Da el carril (z) y adelanta o
+// retrasa al jugador respecto a su línea (un mediocentro defensivo va por detrás, un mediapunta por delante).
+const ROLE_X = { GK: -50, DF: -35, MF: -20, FW: -9 };
+export function shapeTarget(role, index, bx, bz, possession, offsideLine, tactic = 'balanced', slot = null) {
   const t = TACTICS[tactic] || TACTICS.balanced;
   const lanes = [0, -23, -8, 8, 23, -25, -8, 8, 25, -7, 7];
+  const lane = slot ? slot[2] * (Math.abs(slot[2]) > 18 ? 1.08 : 1.1) : lanes[index], dx = slot ? (slot[1] - (ROLE_X[role] ?? slot[1])) * 0.7 : 0;
+  const fullback = slot ? role === 'DF' && Math.abs(slot[2]) > 18 : role === 'DF' && (index === 1 || index === 4);
   let x;
   if (possession) {
     x = role === 'DF' ? clamp(bx - 26, -36, 10) : role === 'MF' ? clamp(bx - 7, -21, 31) : clamp(bx + 15, 5, 44);
-    if (role === 'DF' && (index === 1 || index === 4) && bx > -8) x += 8;
+    x += dx;
+    if (fullback && bx > -8) x += 8;
     x += t.depth;
     x = Math.min(x, Math.max(offsideLine, bx, 0) - 1.5);
   } else {
     const line = clamp(bx - 15 + t.block, -43, -9);
-    x = line + (role === 'DF' ? 0 : role === 'MF' ? 12 : 25 + t.outlet);
+    x = line + (role === 'DF' ? 0 : role === 'MF' ? 12 : 25 + t.outlet) + dx * 0.6;
     // Two banks with staggered midfielders instead of eleven players chasing the ball.
-    if (role === 'MF' && (index === 6 || index === 7)) x -= 2;
+    if (!slot && role === 'MF' && (index === 6 || index === 7)) x -= 2;
   }
   const width = possession ? t.width : 0.78;
-  const z = lanes[index] * width + clamp(bz * (possession ? 0.14 : 0.28), -8, 8);
+  const z = lane * width + clamp(bz * (possession ? 0.14 : 0.28), -8, 8);
   return { x: clamp(x, -46, 47), z: clamp(z, -30.5, 30.5) };
 }
 // Punto donde un jugador puede llegar antes al balón: avanza el vuelo (parábola) y luego la rodada con

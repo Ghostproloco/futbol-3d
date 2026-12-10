@@ -26,6 +26,12 @@ export function lineupFor(s) {
     const a = { ...L[j], num: L[i].num, pos: L[i].pos }, b = { ...L[i], num: L[j].num, pos: L[j].pos };
     L[i] = a; L[j] = b;
   }
+  // v56: el suplente al que le prometiste minutos sale de titular en lugar del titular más flojo de su tipo
+  for (let k = 11; k < L.length; k++) {
+    const q = L[k]; if (!(q.promise > 0) || q.inj > 0) continue;
+    let w = -1; for (let i = 1; i < 11; i++) if ((L[i].role === 'GK') === (q.role === 'GK') && (w < 0 || L[i].ovr < L[w].ovr)) w = i;
+    if (w > 0) { const a = { ...q, num: L[w].num, pos: L[w].pos }, b = { ...L[w], num: q.num, pos: q.pos }; L[w] = a; L[k] = b; }
+  }
   return L;
 }
 // moral (0-100): sube con las victorias y las buenas decisiones. Da un pequeño empujón a las medias del partido.
@@ -43,7 +49,9 @@ export function afterMatch(s, last, scorers = [], { played = [], hurt = [] } = {
   const pl = new Set(played);
   for (const p of s.squad) {
     const f = fitOf(p); delete p.hurt;
-    p.fit = Math.round(Math.max(30, Math.min(100, pl.has(p.id) ? f + 3 - (p.role === 'GK' ? 4 : 9 + Math.max(0, (p.age || 26) - 29) * 1.5) : f + 15)));   // +3: los días entre partidos
+    const fis = s.train === 'fis' ? 3 : 0;   // v56: semana de físico: cansan menos y recuperan más
+    p.fit = Math.round(Math.max(30, Math.min(100, pl.has(p.id) ? f + 3 + fis - (p.role === 'GK' ? 4 : 9 + Math.max(0, (p.age || 26) - 29) * 1.5) : f + 15 + fis)));
+    p.idle = pl.has(p.id) ? 0 : (p.idle || 0) + 1;   // partidos seguidos sin jugar   // +3: los días entre partidos
   }
   for (const p of s.squad) if (p.inj > 0) { p.inj--; if (!p.inj) { delete p.inj; add(s, { kind: 'alta', icon: '💪', title: nm(p) + ' recibe el alta médica', text: 'Vuelve a estar disponible para el próximo partido.' }); } }
   const w = won(last), l = lost(last);
@@ -72,8 +80,23 @@ export function afterMatch(s, last, scorers = [], { played = [], hurt = [] } = {
     if (cand.length) { const p = cand.slice().sort((a, b) => fitOf(a) - fitOf(b) + (Math.random() - 0.5) * 40)[0], n = 1 + ((Math.random() * 3) | 0); p.inj = n;
       add(s, { kind: 'lesion', icon: '🚑', title: nm(p) + ' se lesiona', text: `${pick(['Molestias en el isquiotibial', 'Esguince de tobillo', 'Golpe en la rodilla', 'Sobrecarga en el gemelo'])}: baja ${n === 1 ? 'un partido' : n + ' partidos'}. Juega el suplente.` }); }
   }
+  // v56: semana de técnica: algún joven progresa
+  if (s.train === 'tec' && Math.random() < 0.3) {
+    const kids = s.squad.filter(p => (p.age || 26) <= 23 && p.ovr < 90);
+    if (kids.length) { const p = pick(kids); p.ovr++; for (const k of ['pac', 'sho', 'pas', 'dri', 'def', 'phy']) if (p[k] != null && Math.random() < 0.5) p[k]++;
+      add(s, { kind: 'progreso', icon: '📈', title: nm(p) + ' progresa en los entrenamientos', text: 'Sube a ' + p.ovr + ' de media gracias a la semana de técnica.' }); }
+  }
+  // v56: promesas de minutos: si no juega, se enfada el vestuario
+  for (const p of s.squad) if (p.promise > 0) {
+    if (pl.has(p.id)) delete p.promise;
+    else if (--p.promise <= 0) { delete p.promise; s.morale = Math.max(0, s.morale - 6); add(s, { kind: 'queja', icon: '😠', title: nm(p) + ' se siente engañado', text: 'Le prometiste minutos y no ha jugado. La moral del vestuario baja.' }); }
+  }
   // decisiones (una pendiente como mucho)
   if (!s.pending) {
+    // v56: un buen suplente que lleva 3 partidos sin jugar pide minutos
+    const xi = s.squad.slice(0, 11), avg = xi.reduce((a, p) => a + p.ovr, 0) / Math.max(1, xi.length);
+    const angry = s.squad.slice(11).find(p => (p.idle || 0) >= 3 && p.ovr >= avg - 3 && !(p.inj > 0) && !p.promise && p.role !== 'GK');
+    if (angry && Math.random() < 0.5) { complain(s, angry); return; }
     const r = Math.random();
     if (r < 0.16) offer(s);
     else if (r < 0.34) press(s, w, l);
@@ -89,6 +112,11 @@ function offer(s) {
   const by = pick(buyers), price = +(Math.max(1, (p.ovr - 55) ** 2 / 60) * (p.age <= 24 ? 1.6 : 1.1)).toFixed(1);
   const it = add(s, { kind: 'oferta', icon: '💼', title: `El ${club(by)} ofrece ${price} M por ${nm(p)}`, text: `Quieren cerrar el traspaso antes del próximo partido. Si aceptas, sube un juvenil de la cantera a su puesto.`,
     dec: [['acepta', 'Aceptar ' + price + ' M'], ['rechaza', 'Rechazar']], data: { pid: p.id, by, price } });
+  s.pending = it.id;
+}
+function complain(s, p) {
+  const it = add(s, { kind: 'queja', icon: '🗣️', title: nm(p) + ' pide minutos', text: `Lleva ${p.idle} partidos sin jugar y cree que merece una oportunidad.`,
+    dec: [['promete', 'Prometer minutos'], ['banquillo', 'Tendrá que ganárselo']], data: { pid: p.id } });
   s.pending = it.id;
 }
 function press(s, w, l) {
@@ -116,6 +144,10 @@ export function decide(s, k, youthFor) {
     const eff = { ambicion: [4, 3], humilde: [2, 1], defiende: [6, -2], exige: [-5, 3] }[k];
     s.morale = Math.max(0, Math.min(100, s.morale + eff[0])); s.conf = Math.max(1, Math.min(100, s.conf + eff[1]));
     msg = { ambicion: 'La afición se ilusiona y la directiva aplaude la ambición.', humilde: 'Mensaje de calma: todos contentos.', defiende: 'El vestuario se siente respaldado (moral +6), aunque la directiva esperaba más autocrítica.', exige: 'La directiva valora la exigencia, pero algunos jugadores no lo encajan bien.' }[k];
+  } else if (it.kind === 'queja') {
+    const p = s.squad.find(q => q.id === it.data.pid);
+    if (k === 'promete' && p) { p.promise = 1; s.morale = Math.min(100, s.morale + 2); msg = `${p.name} será titular en el próximo partido (moral +2).`; }
+    else { s.morale = Math.max(0, s.morale - 3); msg = 'Se lo toma mal y el vestuario lo nota (moral −3).'; }
   } else if (it.kind === 'tactica') {
     s.tactic = k; msg = 'Plan para el próximo partido: ' + { press: 'presión alta', counter: 'contraataque', balanced: 'equilibrado' }[k] + '.';
   }

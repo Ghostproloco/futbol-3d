@@ -403,7 +403,7 @@ export function createPlayerAI(match) {
     }
     const bx = ball.x * d, ol = offLine(p.team), attacking = poss === p.team || (poss === -1 && !!ball.target && ball.target.team === p.team);
     const system = teamSystem(p.team);
-    const target = shapeTarget(p.role,p.idx,bx,ball.z*d,attacking,ol,system);
+    const target = shapeTarget(p.role,p.idx,bx,ball.z*d,attacking,ol,system,match.shapeSlot ? match.shapeSlot(p) : null);
     let lx = target.x, lz = target.z*d, speed = attacking ? 5.7 : 6.3;
     const job = attacking && ch.plan && ch.plan.get(p);
     if (job) {

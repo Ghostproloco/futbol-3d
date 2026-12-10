@@ -83,10 +83,13 @@ export const Career = {
   club() { const s = load(); return s ? CLUBS[s.club] : null; },
   // la plantilla que juega: 11 titulares (4-4-2 del juego) + suplentes, con sus números
   // v54: sin los lesionados (los cubre un suplente) y con el empujón de la moral del vestuario
-  squad() { if (!load()) return []; const b = moraleBoost(S), L = lineupFor(S); return b ? L.map(p => { const q = { ...p, ovr: cl(p.ovr + b) }; for (const k of STATS) if (q[k] != null) q[k] = cl(q[k] + b); return q; }) : L; },
+  squad() { if (!load()) return []; const b = moraleBoost(S) + (S.train === 'tac' ? 1 : 0), L = lineupFor(S);   /* v56: semana táctica +1 */ return b ? L.map(p => { const q = { ...p, ovr: cl(p.ovr + b) }; for (const k of STATS) if (q[k] != null) q[k] = cl(q[k] + b); return q; }) : L; },
   get news() { const s = load(); return s ? s.news || [] : []; },
   get pendingNews() { const s = load(); return s && s.pending ? (s.news || []).find(n => n.id === s.pending) || null : null; },
   get morale() { const s = load(); return s ? s.morale ?? MORALE0 : MORALE0; },
+  // v56: plan de entrenamiento de la semana: 'fis' (físico), 'tac' (táctico), 'tec' (técnica)
+  get train() { const s = load(); return s ? s.train || 'fis' : 'fis'; },
+  setTrain(k) { const s = load(); if (!s || !['fis', 'tac', 'tec'].includes(k)) return; s.train = k; save(); },
   addMorale(d) { const s = load(); if (!s) return; s.morale = Math.max(0, Math.min(100, (s.morale ?? MORALE0) + d)); save(); },
   readNews() { const s = load(); if (s && s.unread) { s.unread = 0; save(); } },
   decide(k) { const s = load(); if (!s) return null; const r = decide(s, k, youthFor); save(); return r; },

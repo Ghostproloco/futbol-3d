@@ -80,7 +80,7 @@ export function createMatchRules(match) {
         if(q===taker)continue;
         const d=dirOf(q.team),own=q.team===team;
         if(q.role==='GK'){q.x=-d*(HL-2.2);q.z=clamp(spot.z*.08,-3,3);continue;}
-        const shape=shapeTarget(q.role,q.idx,spot.x*d,spot.z*d,own,clamp(spot.x*d+15,-10,HL-2),q.team===0?match.tactic:'balanced');
+        const shape=shapeTarget(q.role,q.idx,spot.x*d,spot.z*d,own,clamp(spot.x*d+15,-10,HL-2),q.team===0?match.tactic:'balanced',match.shapeSlot?match.shapeSlot(q):null);
         q.x=clamp(shape.x*d,-HL+1.5,HL-1.5);q.z=clamp(shape.z*d,-HW+1.5,HW-1.5);q.face=Math.atan2(spot.z-q.z,spot.x-q.x);
       }
       arrangeSetPiece(taker,spot.x,spot.z);

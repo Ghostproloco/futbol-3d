@@ -23,7 +23,7 @@ export function createReplay(match) {
     if (idx.length < 20) { afterGoal(); return; }
     for (const p of roster) { p.kickT = p.slideT = p.diveT = 0; p.stun = 0; }
     rp = { idx, t: 0, t0: recT[idx[0]], dur: recT[idx[idx.length - 1]] - recT[idx[0]], k: 0 };
-    setState('replay'); replayAngle = 0; flash('REPETICIÓN', 9000);
+    setState('replay'); replayAngle = 0; flash(match.replayTitle || 'REPETICIÓN', 9000);
     // golazo para compartir: se graba la repetición de los goles de una persona (no en simulaciones ni del invitado online)
     const g = match.goals[match.goals.length - 1];
     if (g && humanTeam(g.team) && !match.autoplay && !onlineGuest() && !window.__noClip) {

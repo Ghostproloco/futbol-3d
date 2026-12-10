@@ -270,7 +270,9 @@ export function createMatchUI(view) {
       const cup = st.cupWon ? '🏆 Campeón de copa' : st.cupOut ? 'Eliminado de la copa' : ['Cuartos', 'Semifinal', 'Final'][st.cround] + ' de copa';
       const res = st.results.map(r => `<span>${r.cup ? '🏆 ' : ''}${esc(CLUBS[r.rival].short)} ${r.gf}-${r.ga}${r.pens ? ' (pen. ' + r.pens[0] + '-' + r.pens[1] + ')' : ''}</span>`).join('');
       const inj = st.squad.filter(p => p.inj > 0), low = st.squad.slice(0, 11).filter(p => !(p.inj > 0) && p.role !== 'GK' && (p.fit ?? 100) < 75);
-      body = decHTML + morTxt + (inj.length ? `<p class="help">🚑 Lesionados: ${inj.map(p => esc(p.name) + ' (' + p.inj + ')').join(', ')}</p>` : '') + (low.length ? `<p class="help">🔋 Cansados: ${low.map(p => esc(p.name) + ' ' + p.fit + '%').join(', ')}${low.some(p => p.fit < 65) ? ' · los de menos de 65% rotan' : ''}</p>` : '') + (nx ? `<div class="compnext">${crest(st.club, 40)}<div><small>${esc(nx.label)}</small><b>${esc(CLUBS[st.club].name)} vs ${esc(CLUBS[nx.rival].name)}</b></div>${crest(nx.rival, 40)}</div><button class="cta" id="car-play">Jugar</button>` : '')
+      // v56: plan de entrenamiento de la semana
+      const tr = Career.train, trHTML = `<div class="trainrow"><span>🏋️ Entrenamiento:</span>${[['fis', '💪 Físico', 'Cansan menos y recuperan antes'], ['tac', '📋 Táctico', '+1 a todo el equipo en el partido'], ['tec', '⚽ Técnica', 'Los jóvenes progresan']].map(([k, t, d]) => `<button data-train="${k}" class="${tr === k ? 'on' : ''}" title="${d}">${t}</button>`).join('')}</div>`;
+      body = decHTML + morTxt + trHTML + (inj.length ? `<p class="help">🚑 Lesionados: ${inj.map(p => esc(p.name) + ' (' + p.inj + ')').join(', ')}</p>` : '') + (low.length ? `<p class="help">🔋 Cansados: ${low.map(p => esc(p.name) + ' ' + p.fit + '%').join(', ')}${low.some(p => p.fit < 65) ? ' · los de menos de 65% rotan' : ''}</p>` : '') + (nx ? `<div class="compnext">${crest(st.club, 40)}<div><small>${esc(nx.label)}</small><b>${esc(CLUBS[st.club].name)} vs ${esc(CLUBS[nx.rival].name)}</b></div>${crest(nx.rival, 40)}</div><button class="cta" id="car-play">Jugar</button>` : '')
         + `<div class="tblwrap">${tbl}</div><p class="help">Copa: ${cup}${res ? '<br>Tus partidos: ' + res : ''}</p>`;
     } else if (carTab === 'plant') {
       const sq = st.squad, tag = p => `<small class="age">${p.age} años · ${p.apps} PJ · ${p.goals} G</small>`;
@@ -328,7 +330,7 @@ export function createMatchUI(view) {
   function lineupPitchHTML(club, list, form, coach) {
     // v52: entrenador del equipo (estilo y nota; el plus que da a los jugadores)
     const b = coach ? coachBoost(coach.rating) : 0, S = coach && STYLES[coach.style];
-    const ch = coach ? `<div class="coachrow" title="${esc(S.desc)}"><span class="cicon">🧑‍💼</span><b>${esc(coach.name)}</b><span class="cstyle">${S.icon} ${S.name}</span><span class="crat">${coach.rating}${b ? ` <i>${b > 0 ? '+' : ''}${b}</i>` : ''}</span></div>` : '';
+    const ch = coach ? `<div class="coachrow" title="${esc(S.desc)}"><span class="cicon">🧑‍💼</span><b>${esc(coach.name)}</b><span class="cstyle">${S.icon} ${S.name}</span><span class="crat">${coach.rating}${b ? ` <i>${b > 0 ? '+' : ''}${b}</i>` : ''}</span></div>${coach.note ? `<div class="coachnote">📋 ${esc(form)} · ${esc(coach.note)}</div>` : `<div class="coachnote">📋 ${esc(form)}</div>`}` : '';
     return `<h4><img src="${crestURL(club, 48)}" alt="">${esc(club.name)}<em class="lovr">${teamOvr(list)}</em></h4>${ch}<div class="prepitch">${pitchHTML(list, FORMS[form] ? form : '4-4-2', { small: true })}</div>`;
   }
   const coachOf = (club, my) => my ? hireable(My.data.coach) : coachFor(Math.max(0, CLUBS.indexOf(club)), club.rating || 72);
@@ -338,7 +340,9 @@ export function createMatchUI(view) {
     view.premBack = back;
     const h = mode === 'my' ? { club: My.club(), list: My.lineup() } : mode === 'career' && Career.state ? { club: Career.club(), list: Career.squad() } : { club: CLUBS[selHome], list: squad(selHome) };
     const a = { club: CLUBS[selAway], list: squad(selAway) };
-    $('lu0').innerHTML = lineupPitchHTML(h.club, h.list, mode === 'my' ? My.form : userForm, coachOf(h.club, mode === 'my')); $('lu1').innerHTML = lineupPitchHTML(a.club, a.list, '4-4-2', coachOf(a.club, false));
+    // v56: cada equipo con la formación de su entrenador (la tuya, la elegida o "Del entrenador") y su once colocado
+    const f0 = view.formFor(0), f1 = view.formFor(1);
+    $('lu0').innerHTML = lineupPitchHTML(h.club, mode === 'my' ? h.list : view.arrangeXI(h.list, f0), f0, coachOf(h.club, mode === 'my')); $('lu1').innerHTML = lineupPitchHTML(a.club, view.arrangeXI(a.list, f1), f1, coachOf(a.club, false));
     faces($('lu0')); faces($('lu1'));
     $('pmvs').innerHTML = `<img src="${crestURL(h.club, 64)}" alt=""><span>VS</span><img src="${crestURL(a.club, 64)}" alt="">`;
     for (const x of $('dur').children) x.classList.toggle('on', +x.dataset.m * 60 === MATCH_SECONDS);
