@@ -1,0 +1,8 @@
+{
+"target": "tmp/k1e.glb",
+"clips": [
+{"name": "Stop_CMU", "file": "tmp/16_08-run-jog-sudden-stop.glb", "start": 0.4, "end": 1.8, "inPlace": true, "loop": false, "face": "hips", "fps": 30},
+{"name": "TurnL_CMU", "file": "tmp/16_41-run-jog-90-degree-left-turn.glb", "start": 0.3, "end": 1.25, "inPlace": true, "loop": false, "face": "track", "fps": 30},
+{"name": "TurnR_CMU", "file": "tmp/16_43-run-jog-90-degree-right-turn.glb", "start": 0.3, "end": 1.5, "inPlace": true, "loop": false, "face": "track", "fps": 30}
+]
+}

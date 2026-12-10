@@ -299,6 +299,7 @@ function rigWorld(p) {
 const hashN = (p, k) => ((((p.num || 0) * 7 + (p.team || 0) * 13 + k) % 997) + 997) % 997;
 // Acción capturada que toca ahora: { name, time } (tiempo dentro del clip) o null
 function actionFor(p, S, dt) {
+  if (p.forceAct) return p.forceAct;                     // pruebas: fija una acción y un instante
   const kick = p.swingK > 0 || p.kickT > 0 || p.passT > 0;
   if (kick && !(p.headT > 0) && !p.holdBall) {
     const shot = p.strikeKind === 'shot' || p.kickT > 0;
@@ -334,13 +335,49 @@ function actionFor(p, S, dt) {
   }
   if (p.dejected) return { name: 'Idle_No_Loop', time: null, weight: 1 };
   if (p.introAct && BASE.clips[p.introAct]) return { name: p.introAct, time: p.introActT ?? null, weight: 1 };   // v47: calentamiento de la presentación
+  return moveAct(p, S, dt);
+}
+// v54: frenada en seco y giro brusco con captura real (CMU 16_08 y 16_41/16_43; en los giros se quitó el giro del
+// cuerpo al convertirlos: queda el gesto de apoyar, inclinarse y empujar, y la orientación la sigue poniendo el juego).
+// El tiempo del clip avanza con lo que ha frenado o girado el jugador, no con el reloj: los pies van con el cuerpo.
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+const STOP_V = 3.6, STOP_DEC = 5, TURN_RATE = 2.4;
+function moveAct(p, S, dt) {
+  const sp = Math.hypot(p.vx || 0, p.vz || 0), M0 = S.mo || (S.mo = { lsp: sp, lhd: null, st: null, tu: null });
+  if (!(S.nowT - (M0.t ?? -9) < 0.5)) { M0.lsp = M0.lspHi = sp; M0.lhd = null; M0.st = M0.tu = null; }   // venía de otra acción: sin historia
+  M0.t = S.nowT;
+  const hd = sp > 1.2 ? Math.atan2(p.vz, p.vx) : null, rate = hd != null && M0.lhd != null && dt > 0 ? wrapA(hd - M0.lhd) / dt : 0;
+  const dec = dt > 0 ? (M0.lsp - sp) / dt : 0;
+  M0.lsp = sp; M0.lhd = hd;
+  const busy = procWanted(p, sp);
+  if (busy) { M0.st = M0.tu = null; return null; }
+  // giro brusco a media velocidad (antes que la frenada: al girar el juego también frena un poco)
+  if (!M0.tu && !M0.st && sp > 2 && sp < 7.5 && Math.abs(rate) > TURN_RATE) M0.tu = { sd: Math.sign(rate), a: 0, slow: 0, e: 0, u: 0 };
+  if (M0.tu) {
+    const tu = M0.tu; tu.e += dt; tu.a += Math.max(0, rate * tu.sd) * dt;
+    tu.slow = Math.abs(rate) < 0.9 || rate * tu.sd < 0 ? tu.slow + dt : 0;
+    const clip = BASE.clips[tu.sd > 0 ? 'TurnR_CMU' : 'TurnL_CMU'];
+    tu.u = Math.min(1, tu.u + Math.max(0, Math.min(Math.max(tu.a / (Math.PI / 2), tu.e / 0.95) - tu.u, dt / 0.45)));   // como mucho ~2x
+    if (tu.u >= 1 || sp < 0.6 && tu.e > 0.3) M0.tu = null;
+    else return { name: clip.name, time: tu.u * clip.duration, weight: 1 };
+  }
+  // frenada: venía corriendo y frena fuerte sin girar
+  if (!M0.st && M0.lspHi > STOP_V && dec > STOP_DEC && sp < M0.lspHi * 0.7 && Math.abs(rate) < 1.5) M0.st = { u: 0, e: 0, lo: sp, v0: M0.lspHi };
+  M0.lspHi = Math.max(sp, (M0.lspHi || 0) * Math.exp(-dt * 3));
+  if (M0.st) {
+    const st = M0.st; st.e += dt; st.lo = Math.min(st.lo, sp);
+    // el juego frena en ~0,3 s: el gesto (último apoyo, flexión y recuperación) dura al menos ~0,6 s
+    st.u = Math.min(1, st.u + Math.max(0, Math.min(Math.max(1 - sp / st.v0, st.e / 1.1) - st.u, dt / 0.6)));
+    if (sp > st.lo + 1.2 || st.u >= 1) M0.st = null;   // vuelve a arrancar, o terminó el gesto
+    else return { name: 'Stop_CMU', time: st.u * BASE.clips.Stop_CMU.duration, weight: 1 };
+  }
   return null;
 }
 function procWanted(p, sp) {
   if (p.skillT > 0 || p.controlT > 0 || p.heelT > 0 || p.blockT > 0 || p.windup > 0) return 1;
   if (p.headT > 0 || p.throwT > 0 || p.holdThrow || p.holdBall || p.catchT > 0 || p.punchT > 0) return 1;
   if (p.pokeT > 0 || p.diveT > 0 || p.getUpT > 0 || (p.slideT > 0 && p.role === 'GK')) return 1;
-  if (p.celebrating || p.waving || p.celeMate || p.drinking) return 1;
+  if (p.celebrating || p.waving || p.celeMate || p.drinking || p.lifting > 0) return 1;
   if (p.gkReady || (p.shield || 0) > 0 || (p.carryT > 0 && Math.abs(p.turnK || 0) > 0.9 && sp < 6)) return 1;
   // v49: hacia atrás y de lado ya no pasan al muñeco procedural: hay clips de captura para eso
   return 0;
@@ -361,6 +398,7 @@ export function driveSkin(p, t, dt) {
   const near = (p._camD || 0) < 22; if (S.smallOn !== near) { S.smallOn = near; for (const o of S.small) o.visible = near; }
   const sp = Math.hypot(p.vx || 0, p.vz || 0);
   // capa 2: acción capturada
+  S.nowT = t;
   const A = actionFor(p, S, dt);
   if (A) {
     if (S.cur !== A.name) { S.prevAct = S.cur; S.cur = A.name; S.aT = 0; }

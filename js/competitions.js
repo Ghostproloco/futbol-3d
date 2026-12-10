@@ -1,6 +1,6 @@
 import {writeProgress} from './progress-store.js';
 // Competiciones con un club. Cada una se guarda por separado en este móvil (gl_comp2), así puedes llevar a la vez
-// una liga, una copa y una Copa de Campeones.
+// una liga, una copa y una Copa de Europa.
 //  LIGA: 8 equipos de tu liga, todos contra todos a una vuelta (7 jornadas) con clasificación.
 //  COPA: 8 equipos, eliminatorias a partido único; empate = tanda de penaltis jugada.
 //  COPA DE CAMPEONES: tu club y los 15 mejores de las 5 ligas. 4 grupos de 4 (3 jornadas, pasan 2), luego
@@ -10,7 +10,7 @@ import { CLUBS } from './data.js';
 
 const KEY = 'gl_comp2', OLD = 'gl_comp';
 export const KINDS = ['league', 'cup', 'champ'];
-export const COMP_NAME = { league: 'Liga', cup: 'Copa', champ: 'Copa de Campeones' };
+export const COMP_NAME = { league: 'Liga', cup: 'Copa', champ: 'Copa de Europa' };
 export const COMP_PRIZE = { league: [1500, 800, 400], cup: 1200, champ: 3000 };   // monedas de Mi Equipo
 let all = null, kind = 'league';
 function loadAll() {
@@ -128,7 +128,7 @@ export const Comp = {
       if (!win) { s.done = true; s.out = true; s.pos = s.round; }
       else if (s.round === 2) { s.done = true; s.champion = true; }
       else { s.bracket.push(pairUp(winners)); s.round++; }
-    } else if (s.round < 3) {                                  // Copa de Campeones, fase de grupos
+    } else if (s.round < 3) {                                  // Copa de Europa, fase de grupos
       s.groups.forEach((g, gi) => {
         for (const [a, b] of s.grounds[gi][s.round]) {
           if (a === s.me || b === s.me) { a === s.me ? addResult(s.gtables[gi], a, b, gf, ga) : addResult(s.gtables[gi], a, b, ga, gf); continue; }
@@ -145,7 +145,7 @@ export const Comp = {
         if (pos > 2) { s.done = true; s.out = true; s.pos = 'grupos'; }
         lines.push('Pasan: ' + T.map((t, i) => GROUPS[i] + ' ' + CLUBS[t[0].id].short + ', ' + CLUBS[t[1].id].short).join(' · '));
       }
-    } else {                                                   // Copa de Campeones, eliminatorias
+    } else {                                                   // Copa de Europa, eliminatorias
       const r = s.round - 3, winners = playKO(s.bracket[r], s.me, win, lines);
       s.results.push({ round: s.round, rival: nx.rival, gf, ga, pens });
       if (!win) { s.done = true; s.out = true; s.pos = r; }

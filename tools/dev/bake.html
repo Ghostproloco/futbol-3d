@@ -8,7 +8,7 @@ import * as THREE from '../../lib/three.module.min.js';
 import { GLTFLoader } from '../../lib/addons/GLTFLoader.js';
 import { MeshoptDecoder } from './tmp/meshopt_decoder.module.js';
 const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const JOBS = await (await fetch('bake-jobs.json?' + Date.now())).json();
+const JOBS = await (await fetch((new URLSearchParams(location.search).get('jobs') || 'bake-jobs.json') + '?' + Date.now())).json();   // v54: ?jobs= otro fichero (sólo clips nuevos)
 const BODY = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
 const RIGIFY = { pelvis: 'DEF-hips', spine_01: 'DEF-spine001', spine_02: 'DEF-spine002', spine_03: 'DEF-spine003', neck_01: 'DEF-neck', Head: 'DEF-head',
   clavicle_l: 'DEF-shoulderL', upperarm_l: 'DEF-upper_armL', lowerarm_l: 'DEF-forearmL', hand_l: 'DEF-handL', clavicle_r: 'DEF-shoulderR', upperarm_r: 'DEF-upper_armR', lowerarm_r: 'DEF-forearmR', hand_r: 'DEF-handR',
@@ -54,12 +54,23 @@ for (const job of JOBS.clips) {
     const f = new THREE.Vector3().crossVectors(l, new THREE.Vector3(0, 0, 1)).normalize();   // delante = izquierda × arriba (marco raíz: arriba es z)
     yaw.setFromUnitVectors(f, new THREE.Vector3(0, -1, 0));
   }
+  // v54: giros: la orientación sigue a las caderas fotograma a fotograma (media de ±0,17 s para quitar el vaivén del paso),
+  // así se quita el giro del cuerpo y queda sólo el gesto (apoyo, inclinación, empuje); el giro lo pone el juego
+  let yawAt = null;
+  if (job.face === 'track') {
+    const tl = src.scene.getObjectByName(sname('thigh_l')), tr = src.scene.getObjectByName(sname('thigh_r')), a = new THREE.Vector3(), b = new THREE.Vector3();
+    const lineAt = t => { pose(t); frameRoot(); const ri = rootQ.clone().invert(); tl.getWorldPosition(a).sub(rootP).applyQuaternion(ri); tr.getWorldPosition(b).sub(rootP).applyQuaternion(ri); const v = a.clone().sub(b); v.z = 0; return v.normalize(); };
+    yawAt = [];
+    for (let i = 0; i < n; i++) { const l = new THREE.Vector3(); for (let j = -4; j <= 4; j++) l.add(lineAt(t0 + i / fps + j * 0.0425)); l.z = 0; l.normalize();
+      const f = new THREE.Vector3().crossVectors(l, new THREE.Vector3(0, 0, 1)).normalize(); yawAt.push(new THREE.Quaternion().setFromUnitVectors(f, new THREE.Vector3(0, -1, 0))); }
+  }
   const rootRestQI = SR.root ? SR.root.q.clone().invert() : new THREE.Quaternion();
   const tRootRestQI = TR.root.q.clone().invert();
   let hs = TR.pelvis.p.y / SR[sname('pelvis')].p.y;           // escala de altura entre esqueletos
   if (!(hs > 0.6 && hs < 1.6)) hs = 1;                        // (algunos GLB traen la pose de unión en otras unidades)
   const Q = [], P = [];
   for (let i = 0; i < n; i++) {
+    if (yawAt) yaw = yawAt[i];
     pose(t0 + i / fps); frameRoot();
     const rqi = rootQ.clone().invert();
     const W = {};                                              // rotación deseada de cada hueso destino (marco raíz)
