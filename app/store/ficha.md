@@ -47,10 +47,14 @@ Sin anuncios y sin compras con dinero real. Todos los clubes y jugadores son inv
 - **Política de privacidad**: la URL de arriba.
 - **Anuncios**: No, la app no contiene anuncios.
 - **Acceso a la app**: Toda la funcionalidad está disponible sin restricciones (no hay inicio de sesión).
-- **Clasificación de contenido**: categoría "Juego". Violencia: no. Miedo: no. Sexo: no. Lenguaje: no. Drogas: no. Apuestas o juegos de azar con dinero: no. ⚠️ Pregunta de "elementos aleatorios" (sobres): sí hay sobres con jugadores al azar, pero se compran sólo con monedas del juego, nunca con dinero real. Interacción entre usuarios: no. Compras digitales: no.
+- **Clasificación de contenido**: categoría "Juego". Violencia: no. Miedo: no. Sexo: no. Lenguaje: no. Drogas: no. Apuestas o juegos de azar con dinero: no. ⚠️ Pregunta de "elementos aleatorios" (sobres): sí hay sobres con jugadores al azar, pero se compran sólo con monedas del juego, nunca con dinero real. Las probabilidades de cada sobre se ven en Mi Equipo → Sobres → "Probabilidades" (v60). Interacción entre usuarios: no. Compras digitales: no.
 - **Público objetivo**: 13 años o más (evita los requisitos extra de apps para niños).
 - **Seguridad de los datos**: ¿Recoge o comparte datos? **No**. (Todo se guarda en el dispositivo; no hay cuentas ni analítica. Las notificaciones son locales, programadas en el propio móvil.)
 - **App gubernamental / financiera / de salud**: No.
+- **Pagos (Google Play Billing)**: no hace falta: la app no vende nada con dinero real (monedas y gemas se ganan jugando). Si algún día se venden gemas, hay que usar Google Play Billing (no Stripe) y cambiar las respuestas de "Compras digitales" y de los sobres (con dinero real, PEGI añade "Compras en el juego (incluye elementos aleatorios)").
+- **Conexiones**: comprobado (v60) que la versión de tienda no hace ninguna petición a internet: sin cuenta, sin Firebase, sin analítica.
+- **Borrar cuenta**: no aplica (no hay cuentas en la versión de tienda).
+- **Nombres**: los clubes son inventados y los jugadores llevan nombres inventados que recuerdan a los reales (v59, `tools/store-names.cjs`). La app no lleva dentro nombres reales de jugadores, entrenadores ni súper cartas: `app/build-www.sh` los quita y falla si queda alguno.
 
 ## Prueba cerrada (antes de producción)
 Las cuentas de desarrollador personales nuevas deben hacer una **prueba cerrada con al menos 12 testers durante 14 días seguidos** antes de poder pedir acceso a producción.

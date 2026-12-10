@@ -244,7 +244,7 @@ export function buildPlayer(info) {
     add(G.quiff,hair,.075,.025,0,head).scale.set(.65,.5,1.3);
   }
 
-  // Messi's 2012 medium brown cut: swept fringe, covered sides and short nape.
+  // Super-card medium brown cut: swept fringe, covered sides and short nape.
   if(hs===16){
     cap(G.hairShort,.008).scale.set(1.02,1.08,1.06);
     const fringe=add(G.quiff,hair,.065,.065,-.02,head);fringe.scale.set(.95,.55,1.2);fringe.rotation.x=.25;

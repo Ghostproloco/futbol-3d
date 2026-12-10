@@ -138,3 +138,12 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 #btns .b.down::after{content:'';position:absolute;inset:-2px;border-radius:inherit;border:2px solid #fff8;animation:bpress .35s ease-out forwards;pointer-events:none}
 @keyframes bpress{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.25)}}
 #knob{transition:box-shadow .1s}#joy.active #knob,#knob:active{box-shadow:0 0 16px #8fd8ff99,0 4px 10px #0007,inset 0 1px 4px #fff9}
+/* v60: probabilidades de los sobres */
+.packs-odds{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0 4px}
+.packs-odds h4{margin:0 0 4px;font-size:13px;opacity:.85}
+.odds{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:6px 10px;font-size:12px}
+.odds summary{cursor:pointer;font-weight:700;color:#f5c542}
+.odds div{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.odds div b{width:100%;font-size:11px;opacity:.75}
+.odds span strong{font-variant-numeric:tabular-nums}
+.odds .t-star{color:#f5c542}.odds .t-gold{color:#e8c66a}.odds .t-silver{color:#c9d1d9}.odds .t-bronze{color:#d0925a}
