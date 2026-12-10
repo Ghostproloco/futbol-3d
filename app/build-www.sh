@@ -7,4 +7,15 @@ for f in index.html manifest.webmanifest; do cp ../$f www/; done
 for d in js css lib assets audio icons; do [ -d ../$d ] && cp -r ../$d www/; done
 sed -i 's/export const STORE = false;/export const STORE = true;/' www/js/store-build.js
 grep -q 'export const STORE = true;' www/js/store-build.js || { echo "No se pudo activar STORE"; exit 1; }
+# Sin datos reales dentro de la app: nombres de jugadores, países por jugador, entrenadores y Equipo de la Semana
+cat > www/js/real.js <<'JS'
+// Versión de tienda: sin nombres reales (los inventados están en store-names.js).
+export const REAL_ON = false;
+export const REAL = [];
+export const realSquad = () => null;
+JS
+echo 'export const REAL_NAT = [];' > www/js/real-nat.js
+echo 'export const REAL_COACHES = [];' > www/js/real-coaches.js
+node -e "const f='www/js/totw-data.js',fs=require('fs');let s=fs.readFileSync(f,'utf8');s=s.replace(/export const TOTW_LIST = Object\.freeze\(\[[\s\S]*?\n\]\);/,'export const TOTW_LIST = Object.freeze([]);');if(!/TOTW_LIST = Object\.freeze\(\[\]\)/.test(s)){console.error('No se pudo vaciar TOTW_LIST');process.exit(1)}fs.writeFileSync(f,s)"
+for n in Mbappé Bellingham "Lamine Yamal" Haaland Courtois Vinícius Kvaratskhelia; do if grep -rqF "$n" www/js; then echo "Queda un nombre real en www/js: $n"; grep -rlF "$n" www/js; exit 1; fi; done
 echo "www listo: $(du -sh www | cut -f1)"

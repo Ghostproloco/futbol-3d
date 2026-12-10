@@ -50,6 +50,7 @@ const EN = [
 import { appearanceFor } from './appearance.js';
 import { REAL, REAL_ON, realSquad } from './real.js';
 import { REAL_NAT } from './real-nat.js';
+import { STORE_SQ } from './store-names.js';
 const IT = [
   ["Milano Navigli", "MNA", 84, "#0068a8", "#111111", "#111111", "#111111", "stripes", ["#f6f6f6", "#0068a8", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
   ["Napoli Vesubio", "NVE", 83, "#12a0d7", "#ffffff", "#ffffff", "#12a0d7", "solid", ["#f6f6f6", "#12a0d7", "#f6f6f6", "#f6f6f6", "solid"], "#2ecc71"],
@@ -171,6 +172,9 @@ export const CLUBS = [...ES.map(a => mk(a, 0)), ...EN.map(a => mk(a, 1)), ...IT.
 if (REAL_ON) CLUBS.forEach((c, i) => { const R = REAL[i], q = realSquad(i); if (!R) return; c.name = R[0]; c.short = R[1]; c.real = true;
   if (R[3]) [c.c1, c.c2, c.shorts, c.socks, c.pattern] = R[3];
   if (q) c.rating = Math.round(q.slice(0, 11).reduce((a, p) => a + p.ovr, 0) / 11); });
+// Versión de tienda: plantillas con nombres inventados que recuerdan a los reales (js/store-names.js, tools/store-names.cjs)
+const storeSquad = ci => !REAL_ON && STORE_SQ[ci] ? STORE_SQ[ci].split(', ').map(s => { const m = s.match(/^(.*\S)\s+(\d+)\s+([a-z-]*)$/); return m ? { name: m[1], ovr: +m[2], cc: m[3] } : null; }) : null;
+if (!REAL_ON) CLUBS.forEach((c, i) => { const q = storeSquad(i); if (q) c.rating = Math.round(q.slice(0, 11).reduce((a, p) => a + p.ovr, 0) / 11); });
 // La identidad se define en los datos del juego, sin ediciones locales de clubes.
 const LG = (n, f, t) => ({ name: n, from: f, to: t });
 export const LEAGUES = REAL_ON
@@ -292,7 +296,10 @@ export function squad(ci) {
   const rq = realSquad(ci);
   if (rq) list.forEach((p, i) => { const q = rq[i]; if (!q) return; const d = q.ovr - p.ovr; p.name = q.name; p.ovr = q.ovr; p.realName = true; p.cc = natAt(ci, i) || undefined;
     for (const k of ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk']) p[k] = cl(p[k] + d); });
-  list.forEach((p, i) => { p.num = nums[i]; p.id = ci * 100 + i; p.club = ci; Object.assign(p, REAL_ON && ci < 96 ? appearanceFor(p.id) : lookFor(p.id, p.nat)); });
+  const sq = rq ? null : storeSquad(ci);
+  if (sq) list.forEach((p, i) => { const q = sq[i]; if (!q) return; const d = q.ovr - p.ovr; p.name = q.name; p.ovr = q.ovr; p.cc = q.cc || undefined;
+    for (const k of ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk']) p[k] = cl(p[k] + d); });
+  list.forEach((p, i) => { p.num = nums[i]; p.id = ci * 100 + i; p.club = ci; Object.assign(p, (rq || sq) && ci < 96 ? appearanceFor(p.id) : lookFor(p.id, p.nat)); });
   cache.set(ci, list);
   return list;
 }

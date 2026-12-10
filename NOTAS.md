@@ -1535,3 +1535,19 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   (la "cesión": un despeje del portero rebota en el delantero pegado y marca). Es intermitente y ya pasaba en la v57
   (repetido aislado: v57 también encaja ese gol alguna vez); al repetir la suite, pasa. Pendiente: que el portero no
   despeje contra un rival a menos de 6 m.
+
+## v59: nombres de la versión de tienda (Google Play) que recuerdan a los reales
+- **Qué**: en la versión de tienda (`STORE = true`) los 96 clubes de las 5 grandes ligas llevan la plantilla real
+  (posición, media, país, aspecto, dorsal) con un nombre inventado: misma inicial, que suene de su país, pero otro
+  nombre y apellido (p. ej. Courtois → Corbeel, Lamine Yamal → Lamar Yanes). 1.728 jugadores, ningún nombre repetido.
+  Los clubes siguen con su nombre inventado (Madrid Monarcas…). La web pública sigue con los nombres reales (modo prueba).
+- **Cómo**: `tools/store-names.cjs` genera `js/store-names.js` desde `real.js` + `real-nat.js`. Reglas: distancia
+  mínima con el real (nunca una o dos letras cambiadas ni contenido dentro), nunca el apellido de otro jugador real
+  del juego, lista de futbolistas famosos de antes fuera, sin "Jr" ni apodos; los 54 de la muestra que vio el dueño
+  van fijos. Si se cambian plantillas en `real.js`: `node tools/store-names.cjs` y subir el `store-names.js` nuevo.
+- **App Android sin datos reales dentro**: `app/build-www.sh` sustituye en la copia de la app `real.js`, `real-nat.js`,
+  `real-coaches.js` y la lista del Equipo de la Semana por versiones vacías, y falla si encuentra un nombre real.
+- **Probado**: generador sin errores (1.728 nombres distintos); la copia de la app abre sin errores y muestra las
+  plantillas con los nombres nuevos, banderas y medias; unitarias.
+- **No probado**: la app instalada en un Android real. **Pendiente**: las cartas especiales (Messi, Antony) siguen
+  dentro de los archivos de la app aunque la tienda no las muestra; quitarlas también de la copia.
