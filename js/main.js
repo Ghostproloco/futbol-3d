@@ -21,6 +21,7 @@ import { receptionPoint, receivingOverride, pressurePoint } from './assistance.j
 import { firstExit, offsideExempt, throwTrajectory } from './restarts.js';
 import { createMatchRules } from './rules.js';
 import { createPlayerAI, DIFFS } from './ai.js';
+import { coachFor, coachBoost, hireable, STYLES } from './coaches.js';
 import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, TACKLE } from './contact.js';
 import { clipFrame, lastClip, clipReset } from './clip.js';
 import { createReplay } from './replay.js';
@@ -70,7 +71,10 @@ let mode = 'quick';                     // 'quick' (dos clubes) | 'my' (Mi Equip
 let clubs = [CLUBS[selHome], CLUBS[selAway]];
 const shortOf = t => clubs[t].short;
 let kits = null, squads = null, benches = [[], []], subsLeft = [5, 5];
-const st = (p, k) => (p && p.info ? p.info[k] : 70);
+// v52: entrenadores. Cada equipo lleva el suyo (js/coaches.js): su nota suma o resta a los atributos y su estilo
+// marca cómo juega la IA. Desactivado en las pruebas automáticas (salvo __coachTest) para no cambiar sus semillas.
+let coaches = [null, null], coachLive = !navigator.webdriver;
+const st = (p, k) => (p && p.info ? p.info[k] + (coachLive && coaches[p.team] ? coaches[p.team].boost : 0) : 70);
 // velocidad según el atributo VEL y la resistencia que le queda
 const spd = p => (0.86 + (st(p, 'pac') - 60) * 0.0055) * (0.84 + 0.16 * (p.sta ?? 1)) * (Admin.on ? (p.team === 0 && Admin.flags.speed ? 1.3 : p.team === 1 && Admin.flags.wall ? 0.45 : 1) : 1);   // admin: velocidad rayo / rivales congelados
 // 4-4-2: x relativo (negativo = campo propio), z
@@ -135,6 +139,11 @@ function makeTeams() {
   players.length = 0; roster.length = 0; teams = [[], []];
   const d0 = teamData(0), d1 = teamData(1);
   clubs = [d0.club, d1.club]; kits = kitsFor(d0.club, d1.club); squads = [d0.list, d1.list];
+  coachLive = !navigator.webdriver || !!globalThis.__coachTest;
+  coaches = clubs.map((c, t) => {
+    const k = t === 0 && mode === 'my' ? hireable(My.data.coach) : coachFor(Math.max(0, CLUBS.indexOf(c)), c.rating || 72);
+    return { ...k, boost: coachBoost(k.rating) };
+  });
   benches = [d0.list.slice(11), d1.list.slice(11)]; subsLeft = [5, 5];
   for (let t = 0; t < 2; t++) {
     forms[t].forEach(([role, hx, hz], i) => {
@@ -1255,6 +1264,7 @@ const { ownerAI, keeperAI, fieldAI, planSupport, pickChasers } = createPlayerAI(
   get state() { return state; },
   get setPiece() { return setPiece; },
   get tactic() { return tactic; },
+  get coachStyles() { return coachLive ? coaches.map(c => c && c.style) : [null, null]; },
   get score() { return score; },
   get matchSeconds() { return MATCH_SECONDS; },
   get half() { return half; },

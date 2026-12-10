@@ -6,6 +6,8 @@ export const TACTICS = {
   balanced: { name: 'Equilibrado', width: 1, depth: 0, support: 11, tempo: 1, block: 0, outlet: 0, prog: 1, safe: 1, through: 0, carry: 0, back: 1, press: 1 },
   possession: { name: 'Posesión', width: 1.15, depth: 4, support: 8, tempo: 0.95, block: 5, outlet: 0, prog: 0.85, safe: 1.3, through: -0.7, carry: 0, back: 0.75, press: 1 },
   counter: { name: 'Contraataque', width: 0.9, depth: -2, support: 14, tempo: 0.7, block: -9, outlet: 7, prog: 2.2, safe: 0.7, through: 2, carry: 0.9, back: 2, press: 0 },
+  // v52: presión alta (estilo de algunos entrenadores): bloque alto, ritmo rápido, va al espacio
+  press: { name: 'Presión alta', width: 1.05, depth: 3, support: 10, tempo: 0.8, block: 7, outlet: 0, prog: 1.3, safe: 0.9, through: 0.8, carry: 0.3, back: 0.9, press: 1 },
   // mentalidad de la IA según el marcador (no se eligen en la previa)
   allout: { name: 'Al ataque', width: 1.1, depth: 6, support: 10, tempo: 0.85, block: 8, outlet: 0, prog: 1.5, safe: 0.8, through: 1, carry: 0.5, back: 0.7, press: 1 },
   park: { name: 'Encerrarse', width: 0.85, depth: -4, support: 12, tempo: 1.15, block: -10, outlet: 0, prog: 0.7, safe: 1.35, through: -0.3, carry: 0, back: 1.2, press: 0 },

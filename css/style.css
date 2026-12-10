@@ -814,3 +814,17 @@ body.pad :focus-visible,body.pad button:focus{outline:3px solid #d8ff5a;outline-
 .stadium-art canvas.stadium3d{position:absolute;inset:0;width:100%;height:100%;display:block}
 .stadium-hero .stadium-split{margin-top:6px;font-size:.82em;color:#9fb3c8}
 @media (max-width:700px){.stadium-hero{grid-template-columns:1fr}.stadium-art.live3d{height:190px}}
+/* v52: entrenador en la previa y en Mi Equipo */
+.coachrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 6px;padding:5px 8px;border-radius:10px;background:linear-gradient(90deg,rgba(255,210,60,.14),rgba(255,255,255,.04));font-size:.8em;color:#dfe7f1}
+.coachrow b{color:#fff}.coachrow .cstyle{opacity:.85}.coachrow .crat{margin-left:auto;font-weight:900;color:#ffd23c}.coachrow .crat i{font-style:normal;color:#3ddc84;font-size:.9em}
+.coachhire{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:10px}
+.coachcard{position:relative;padding:12px;border-radius:14px;background:linear-gradient(160deg,#1c2a44,#0f1726);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);display:flex;flex-direction:column;gap:4px}
+.coachcard.on{box-shadow:inset 0 0 0 2px #ffd23c,0 0 18px rgba(255,210,60,.25)}
+.coachcard .cr{position:absolute;top:10px;right:12px;font-size:1.6em;font-weight:900;color:#ffd23c}
+.coachcard small{color:#9fb3c8}
+.lineup .coachrow,.coachbox .coachrow{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"i n r" "i s r";column-gap:8px;row-gap:0;text-align:left;align-items:center;white-space:nowrap}
+.coachrow .cicon{grid-area:i;font-size:1.4em}.coachrow b{grid-area:n;overflow:hidden;text-overflow:ellipsis;color:#fff!important}
+.coachrow .cstyle{grid-area:s;font-size:.9em;color:#cfd8e3}.coachrow .crat{grid-area:r;margin:0;font-size:1.25em}
+.coachbox{margin:8px 0}.coachbox summary{list-style:none;cursor:pointer}.coachbox summary::-webkit-details-marker{display:none}
+.coachbox summary small{grid-column:1/-1;color:#9fb3c8;font-size:.85em}
+.coachcard b{padding-right:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
