@@ -4,7 +4,7 @@
 import {legPose,STRIKE_FOLLOW} from './motion.js';
 import * as THREE from '../lib/three.module.min.js';
 import {PARTS} from './bodyparts.js';
-import { attachSkin, driveSkin, skinLoaded } from './skinned.js';
+import { attachSkin, driveSkin, skinLoaded, dirW } from './skinned.js';
 
 const L = c => new THREE.MeshStandardMaterial({ color: c,roughness:0.92,metalness:0 });
 export const SKIN_TONES = [0xf6d3b3, 0xeec39c, 0xe0ac82, 0xc98f62, 0xa8714a, 0x8a5636, 0x6b3f26, 0x4a2a19];
@@ -303,9 +303,19 @@ export function buildPlayer(info) {
 const ease = (k) => k * k * (3 - 2 * k);
 export const KICK_FOLLOW=STRIKE_FOLLOW.shot,PASS_FOLLOW=STRIKE_FOLLOW.pass;   // s de animación tras el contacto
 const LEG = 0.9;                                    // cadera al suelo (m) con escala 1
-// Radianes de fase por metro recorrido: pasos cortos y rápidos al andar, zancada larga al esprintar
-// (~2.6 pasos/s trotando a 4.5 m/s, ~4.5 pasos/s a 8.5 m/s). main.js avanza p.phase con esto.
-export const stepRate = sp => 1.65 + 2.4 * Math.exp(-sp / 1.6);
+// Radianes de fase por metro recorrido (main.js avanza p.phase con esto).
+// v49: longitud de un ciclo (dos pasos) según la velocidad, ajustada midiendo cuánto patina el pie apoyado (m/s) en el laboratorio de poses (tools/dev/skin-lab.html), v48 → v49:
+// andar 0,79→0,80, trotar 1,01→0,53, correr 2,62→0,89, 5,8 m/s 1,12→1,42, esprint 5,41→4,11, atrás 1,38→0,52, lado 1,58→0,67.
+// Al esprintar los clips tienen zancada más corta que un esprínter real (CMU no tiene esprint): término medio.
+const CYC = [[0, 1.2], [1.5, 1.95], [3, 2.16], [4.2, 2.52], [5.8, 2.45], [7.4, 3.0], [10, 3.5]];
+const lerpT = (T, x) => { if (x <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (x <= T[i][0]) { const [a, va] = T[i - 1], [b, vb] = T[i]; return va + (vb - va) * (x - a) / (b - a); } return T[T.length - 1][1]; };
+export const stepRate = sp => Math.PI * 2 / (lerpT(CYC, sp));
+// ciclo hacia atrás (1,0 m a 1,7 m/s) y de lado (0,85 m a 1,45 m/s) en los clips; mezclado con el de frente según la dirección
+const CYC_B = [[0, 0.8], [1.7, 1.0], [4, 1.6]], CYC_S = [[0, 0.7], [1.45, 0.85], [4, 1.5]];
+export function stepRateDir(p, sp) {
+  const w = dirW(p, sp);
+  return Math.PI * 2 / (w.f * lerpT(CYC, sp) + w.b * lerpT(CYC_B, sp) + (w.l + w.r) * lerpT(CYC_S, sp));
+}
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 // Mano: curl 0 = abierta (portero), 1 = puño; spread abre el pulgar
 function hand(p, i, curl, spread) {

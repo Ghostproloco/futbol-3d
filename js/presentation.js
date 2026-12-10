@@ -34,8 +34,9 @@ export function presentStep(teams, e, dt, spot, stepRate) {
       // calentamiento en su sitio: cada uno a lo suyo (según su dorsal), mirando a la portería contraria
       const s = spot(p), k = ((p.num || 0) + i + t) % 4, w = e - LINE_END;
       p.face = s.face; p.vx = p.vz = 0; p.x = s.x; p.z = s.z;
-      if (p.role === 'GK' || k === 0) { p.introAct = 'Jump_Loop'; p.introActT = (w * 0.9 + i * 0.13) % 0.6; }
-      else if (k === 1) { p.introAct = 'Crouch_Idle_Loop'; p.introActT = null; }
+      // v49: ejercicios de calentamiento con captura real (CMU 14_06): saltos de tijera, sentadillas, giros de tronco y estiramientos
+      const WU = ['WU_Jacks', 'WU_Squat', 'WU_Twist', 'WU_SideStretch', 'WU_ArmStretch'];
+      if (p.role === 'GK' || k !== 2) { p.introAct = WU[((p.num || 0) * 3 + i + t * 2) % WU.length]; p.introActT = null; }
       else if (k === 2) {                                   // trote corto adelante y atrás
         const v = Math.cos(w * 2.2 + i) * 3.2; p.x = s.x + Math.sin(w * 2.2 + i) * 1.45 * Math.cos(s.face); p.z = s.z + Math.sin(w * 2.2 + i) * 1.45 * Math.sin(s.face);
         p.vx = Math.cos(s.face) * v; p.vz = Math.sin(s.face) * v; p.phase = (p.phase || 0) + dt * Math.abs(v) * stepRate(Math.abs(v));
@@ -68,7 +69,9 @@ export function waterStep(teams, e) {
       const k = ((p.num || 0) + i) % 3, sip = ((e * 0.5 + i * 0.37) % 1) < 0.55;
       p.drink = k !== 2;                                     // lleva botella
       p.drinking = k !== 2 && sip ? 0.5 + 0.5 * Math.sin(e * 3 + i) : 0;   // la sube a la boca a ratos
-      p.introAct = k === 2 ? 'Idle_FoldArms_Loop' : null; p.introActT = null;
+      // v49: beben con un clip de captura real (CMU 13_09: dos tragos con la derecha); los que no beben, estiran o esperan
+      if (k !== 2) { p.introAct = 'Drink_CMU'; p.introActT = Math.max(0, e - (i % 4) * 0.35); }
+      else { p.introAct = i % 2 ? 'WU_ArmStretch' : 'Idle_FoldArms_Loop'; p.introActT = null; }
     });
   });
 }

@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><body><script type="module">
+// Busca en clips de mocap (CMU) el ciclo de zancada que mejor se repite: t0..t1 con la pose de piernas casi igual.
+// Devuelve también la velocidad de avance y su dirección respecto a donde mira la pelvis (adelante / atrás / lateral).
+import * as THREE from '../../lib/three.module.min.js';
+import { GLTFLoader } from '../../lib/addons/GLTFLoader.js';
+import { MeshoptDecoder } from './tmp/meshopt_decoder.module.js';
+const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const Q = new URLSearchParams(location.search), FILES = Q.get('f').split(','), MIN = +(Q.get('min') || 0.5), MAX = +(Q.get('max') || 1.6), MINV = +(Q.get('minv') || 0), RA = +(Q.get('a') || 0), RB = +(Q.get('b') || 1e9);
+const LEGS = ['thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r', 'pelvis', 'spine_02', 'upperarm_l', 'upperarm_r'];
+const res = [];
+for (const f of FILES) {
+  const g = await L.loadAsync('tmp/' + f + '.glb'), clip = g.animations[0];
+  const mx = new THREE.AnimationMixer(g.scene), act = mx.clipAction(clip); act.play();
+  const B = Object.fromEntries(LEGS.map(n => [n, g.scene.getObjectByName(n)]));
+  const fps = 60, n = Math.floor(clip.duration * fps);
+  const fr = [];
+  for (let i = 0; i < n; i++) {
+    act.time = i / fps; mx.update(0); g.scene.updateMatrixWorld(true);
+    const pw = B.pelvis.getWorldPosition(new THREE.Vector3()), pq = B.pelvis.getWorldQuaternion(new THREE.Quaternion());
+    const loc = LEGS.filter(n => n !== 'pelvis').map(n => B[n].quaternion.clone());
+    // dirección a la que mira: el eje "delante" de la pelvis proyectado al suelo (se calibra abajo con el avance)
+    const fl = B.foot_l.getWorldPosition(new THREE.Vector3()), frr = B.foot_r.getWorldPosition(new THREE.Vector3());
+    fr.push({ pw, pq, loc, fl, fr: frr });
+  }
+  let best = null;
+  for (let i = Math.round(RA * fps); i < Math.min(n, RB * fps); i++) for (let j = i + Math.round(MIN * fps); j <= Math.min(n - 1, i + Math.round(MAX * fps), Math.round(RB * fps)); j++) {
+    let d = 0; for (let k = 0; k < fr[i].loc.length; k++) d += fr[i].loc[k].angleTo(fr[j].loc[k]) * (k < 6 ? 1 : 0.4);
+    d += Math.abs(fr[i].pw.y - fr[j].pw.y) * 8;
+    if (MINV) { const m = fr[j].pw.clone().sub(fr[i].pw); m.y = 0; if (m.length() / ((j - i) / fps) < MINV) continue; }
+    if (!best || d < best.d) best = { i, j, d };
+  }
+  if (!best) { res.push({ f, none: true }); continue; }
+  const a = fr[best.i], b = fr[best.j], dt = (best.j - best.i) / fps;
+  const mv = b.pw.clone().sub(a.pw); mv.y = 0;
+  // lado: vector entre caderas (pie izq - pie der promediado en el ciclo) para saber hacia dónde mira el cuerpo
+  const side = new THREE.Vector3(); for (let k = best.i; k < best.j; k++) side.add(fr[k].fl).sub(fr[k].fr); side.y = 0; side.normalize();
+  const fwd = new THREE.Vector3(0, 1, 0).cross(side).normalize();   // izquierda × arriba = delante
+  const v = mv.length() / dt, along = mv.dot(fwd) / (mv.length() || 1), lat = mv.dot(side) / (mv.length() || 1);
+  res.push({ f, t0: +(best.i / fps).toFixed(3), t1: +(best.j / fps).toFixed(3), period: +dt.toFixed(3), err: +best.d.toFixed(3), speed: +v.toFixed(2), along: +along.toFixed(2), left: +lat.toFixed(2), dur: +clip.duration.toFixed(2) });
+}
+window.OUT = res;
+</script>

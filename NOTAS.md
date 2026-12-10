@@ -1266,3 +1266,22 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
 - **Pruebas v48**: `npm test` (85) y las 23 suites de navegador en verde. `test:gamepad` falló una vez en "L1 cambia
   de jugador" (intermitente conocido) y pasó al repetir. NO probado: iPhone real, online, la pausa de hidratación en un
   partido completo jugado a mano (solo con `__waterTest`).
+
+## v49: correr y andar con captura de movimiento real (CMU), de lado y hacia atrás, calentamiento y beber
+- **Clips nuevos** (`assets/players/anims.json`, 51 clips; `tools/dev/bake-jobs.json`): andar, trotar y correr de la
+  base de datos de captura CMU (libre), más andar hacia atrás y de lado (izquierda y su espejo). Se recortó un ciclo
+  limpio de cada toma con `tools/dev/cycles.html` (busca el tramo donde el pie apoyado patina menos) y la opción nueva
+  `face:'hips'` del horneado orienta el clip por la línea de las caderas (los actores CMU no andan hacia +z).
+- **Mezcla** (`js/skinned.js`): andar 1,5 · trotar 3 · correr 4,2 · esprint (el de antes) a 10,5 m/s, así a 7,8 m/s se
+  ve sobre todo la carrera CMU, más atlética. Nuevo `dirW(p, sp)`: peso adelante/atrás/izquierda/derecha según hacia
+  dónde se mueve respecto a dónde mira; ya no cae al muñeco procedimental al ir de lado o hacia atrás.
+- **Zancada** (`js/models.js` `stepRate`/`stepRateDir`): longitud del ciclo según velocidad y dirección, ajustada
+  midiendo el patinazo del pie apoyado (m/s, menos es mejor), v48 → v49: andar 0,79→0,80, trotar 1,01→0,53,
+  correr 2,62→0,89, 5,8 m/s 1,12→1,42, esprint 5,41→4,11, atrás 1,38→0,52, de lado 1,58→0,67.
+- **Calentamiento** (`js/presentation.js`): los que no trotan hacen saltos, sentadillas, giros y estiramientos reales
+  (toma CMU 14_06). **Pausa de hidratación**: beben con la toma CMU 13_09 y la botella sigue la mano derecha.
+- **Pendiente**: paradas en seco y giros de 90º (tomas ya localizadas: 16_08, 127_05, 16_41, 16_43); el esprint sigue
+  patinando (CMU no tiene esprint real).
+- **Pruebas v49**: `npm test` y las 23 suites de navegador en verde. Visto en capturas: laboratorio (andar, trotar,
+  correr, esprint, atrás, lado) y primeros planos de un partido IA contra IA y de la pausa de hidratación. NO probado:
+  iPhone real, online, partido completo jugado a mano.

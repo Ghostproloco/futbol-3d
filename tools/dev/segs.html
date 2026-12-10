@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><body><script type="module">
+// por tramos de 0,5 s: salto de la pelvis, altura de las manos, mano derecha junto a la cabeza, desplazamiento y flexión
+import * as THREE from '../../lib/three.module.min.js';
+import { GLTFLoader } from '../../lib/addons/GLTFLoader.js';
+import { MeshoptDecoder } from './tmp/meshopt_decoder.module.js';
+const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), f = new URLSearchParams(location.search).get('f');
+const g = await L.loadAsync('tmp/' + f + '.glb'), clip = g.animations[0], mx = new THREE.AnimationMixer(g.scene), act = mx.clipAction(clip); act.play();
+const B = n => g.scene.getObjectByName(n), V = o => o.getWorldPosition(new THREE.Vector3());
+const rows = [];
+for (let t0 = 0; t0 < clip.duration - 0.25; t0 += 0.5) {
+  let py = [], hl = [], hr = [], near = 9, mv = 0, prev = null, bend = 0;
+  for (let t = t0; t < t0 + 0.5; t += 1 / 30) { act.time = t; mx.update(0); g.scene.updateMatrixWorld(true);
+    const p = V(B('pelvis')), h = V(B('Head')), a = V(B('hand_l')), b = V(B('hand_r'));
+    py.push(p.y); hl.push(a.y - p.y); hr.push(b.y - p.y); near = Math.min(near, b.distanceTo(h), a.distanceTo(h)); if (prev) mv += Math.hypot(p.x - prev.x, p.z - prev.z); prev = p;
+    bend = Math.max(bend, 1 - (h.y - p.y) / 0.6); }
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  rows.push([t0, +(Math.max(...py) - Math.min(...py)).toFixed(2), +avg(py).toFixed(2), +avg(hl).toFixed(2), +avg(hr).toFixed(2), +near.toFixed(2), +(mv / 0.5).toFixed(2), +bend.toFixed(2)]);
+}
+window.OUT = { dur: clip.duration, rows };
+</script>

@@ -46,6 +46,14 @@ for (const job of JOBS.clips) {
     // delante del personaje en ese marco: +z del mundo = -y de la raíz
     yaw.setFromUnitVectors(d, new THREE.Vector3(0, -1, 0));
   }
+  if (job.face === 'hips') {   // v49: locomoción CMU: el sujeto anda en cualquier dirección de la sala; mira hacia delante según la línea de caderas
+    const tl = src.scene.getObjectByName(sname('thigh_l')), tr = src.scene.getObjectByName(sname('thigh_r')), l = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+    for (let i = 0, m = 12; i < m; i++) { pose(t0 + (t1 - t0) * i / m); frameRoot(); const ri = rootQ.clone().invert();
+      tl.getWorldPosition(a).sub(rootP).applyQuaternion(ri); tr.getWorldPosition(b).sub(rootP).applyQuaternion(ri); l.add(a.sub(b)); }
+    l.z = 0; l.normalize();
+    const f = new THREE.Vector3().crossVectors(l, new THREE.Vector3(0, 0, 1)).normalize();   // delante = izquierda × arriba (marco raíz: arriba es z)
+    yaw.setFromUnitVectors(f, new THREE.Vector3(0, -1, 0));
+  }
   const rootRestQI = SR.root ? SR.root.q.clone().invert() : new THREE.Quaternion();
   const tRootRestQI = TR.root.q.clone().invert();
   let hs = TR.pelvis.p.y / SR[sname('pelvis')].p.y;           // escala de altura entre esqueletos

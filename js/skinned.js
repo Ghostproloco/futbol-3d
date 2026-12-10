@@ -31,8 +31,10 @@ const MAP = [
   ['thigh_l', 'legs0'], ['calf_l', 'knees0'], ['foot_l', 'feet0'], ['ball_l', 'toes0'],
   ['thigh_r', 'legs1'], ['calf_r', 'knees1'], ['foot_r', 'feet1'], ['ball_r', 'toes1'],
 ];
-const LOCO = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
-const LOCO_SPEED = [0, 1.5, 4.3, 7.4];
+// v49: andar, trotar y correr con captura real (CMU 07_01, 16_35, 09_01); el esprint sigue siendo el de Quaternius.
+// Hacia atrás y de lado también con captura (143_39, 141_33 y su reflejo), mezclados según la dirección de marcha.
+const LOCO = ['Idle_Loop', 'Walk_CMU', 'Jog_CMU', 'Run_CMU', 'Sprint_Loop', 'Back_CMU', 'SideL_CMU', 'SideR_CMU'];
+const LOCO_SPEED = [0, 1.5, 3, 4.2, 10.5], NF = LOCO_SPEED.length;
 const KICKS = ['10_01', '10_02', '10_03', '10_05', '10_06', '11_01'];
 const SHOT_KICKS = ['10_02', '10_03', '10_05', '10_06', '11_01'], PASS_KICKS = ['10_01', '10_05', '10_03'];
 
@@ -340,11 +342,15 @@ function procWanted(p, sp) {
   if (p.pokeT > 0 || p.diveT > 0 || p.getUpT > 0 || (p.slideT > 0 && p.role === 'GK')) return 1;
   if (p.celebrating || p.waving || p.celeMate || p.drinking) return 1;
   if (p.gkReady || (p.shield || 0) > 0 || (p.carryT > 0 && Math.abs(p.turnK || 0) > 0.9 && sp < 6)) return 1;
-  if (sp > 0.35) {
-    const fx = Math.cos(p.face), fz = Math.sin(p.face), fwd = (p.vx * fx + p.vz * fz) / sp, lat = (p.vz * fx - p.vx * fz) / sp;
-    if (fwd < -0.35 || (Math.abs(lat) > 0.6)) return 1;
-  }
+  // v49: hacia atrás y de lado ya no pasan al muñeco procedural: hay clips de captura para eso
   return 0;
+}
+// v49: peso de cada dirección de marcha respecto a donde mira (delante, atrás, izquierda, derecha; suman 1)
+export function dirW(p, sp) {
+  if (sp < 0.4) return { f: 1, b: 0, l: 0, r: 0 };
+  const fx = Math.cos(p.face || 0), fz = Math.sin(p.face || 0), fwd = (p.vx * fx + p.vz * fz) / sp, lat = (p.vz * fx - p.vx * fz) / sp;
+  const k = Math.min(1, (sp - 0.4) / 0.5), f = Math.max(0, fwd) ** 2, b = Math.max(0, -fwd) ** 2, l = Math.max(0, -lat) ** 2, r = Math.max(0, lat) ** 2;   // (lat > 0 = hacia la derecha del jugador; medido: el pie apoyado debe ir al revés que la marcha)
+  return { f: 1 - k + k * f, b: k * b, l: k * l, r: k * r };
 }
 const TAU = Math.PI * 2, frac = x => x - Math.floor(x);
 export function driveSkin(p, t, dt) {
@@ -370,13 +376,18 @@ export function driveSkin(p, t, dt) {
   const w = S.w, wa = S.wa;
   // capas 1+2 en el mezclador
   if (w < 1) {
-    let a = 0, b = 0, k = 0;
-    if (sp <= LOCO_SPEED[1]) { a = 0; b = 1; k = Math.max(0, (sp - 0.35) / (LOCO_SPEED[1] - 0.35)); }
-    else if (sp <= LOCO_SPEED[2]) { a = 1; b = 2; k = (sp - LOCO_SPEED[1]) / (LOCO_SPEED[2] - LOCO_SPEED[1]); }
-    else { a = 2; b = 3; k = Math.min(1, (sp - LOCO_SPEED[2]) / (LOCO_SPEED[3] - LOCO_SPEED[2])); }
+    let a = 0, b = 1, k = 0;
+    if (sp <= LOCO_SPEED[1]) k = Math.max(0, (sp - 0.35) / (LOCO_SPEED[1] - 0.35));
+    else { for (a = 1; a < NF - 2 && sp > LOCO_SPEED[a + 1]; a++); b = a + 1; k = Math.min(1, (sp - LOCO_SPEED[a]) / (LOCO_SPEED[b] - LOCO_SPEED[a])); }
     const ph = frac((p.phase || 0) / TAU - 0.25), lw = 1 - wa;
+    // dirección de marcha, suavizada para que no parpadee al cambiar
+    const dw = dirW(p, sp), D = S.dw || (S.dw = { f: 1, b: 0, l: 0, r: 0 }), ek = 1 - Math.exp(-dt * 9);
+    for (const q in D) D[q] += (dw[q] - D[q]) * ek;
+    const dk = Math.min(1, sp / 1.2);   // parado: el idle va en la mezcla de frente
+    const fW = 1 - dk * (D.b + D.l + D.r);
     S.loco.forEach((act, i) => {
-      act.setEffectiveWeight((i === a ? 1 - k : i === b ? k : 0) * lw);
+      const wv = i < NF ? (i === a ? 1 - k : i === b ? k : 0) * fW : dk * (i === NF ? D.b : i === NF + 1 ? D.l : D.r);
+      act.setEffectiveWeight(wv * lw);
       const c = act.getClip();
       act.time = i === 0 ? (t * 0.9 + (p.num || 0) * 0.37) % c.duration : frac(ph + BASE.phaseOff[c.name]) * c.duration;
     });

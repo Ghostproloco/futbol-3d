@@ -15,7 +15,7 @@ import { Music } from './music.js';
 import { cameraFrame } from './camera.js';
 import { passLane, passThreat, passOptions, passMargin, summarize, laneMargin } from './support.js';
 import { input, readInput, setupControls, resetControls, setStick } from './input.js';
-import { buildPlayer, animate, stepRate, KICK_FOLLOW, PASS_FOLLOW, setDetail, releasePlayer, modelResources } from './models.js';
+import { buildPlayer, animate, stepRate, stepRateDir, KICK_FOLLOW, PASS_FOLLOW, setDetail, releasePlayer, modelResources } from './models.js';
 import { Sound } from './audio.js';
 import { receptionPoint, receivingOverride, pressurePoint } from './assistance.js';
 import { firstExit, offsideExempt, throwTrajectory } from './restarts.js';
@@ -203,7 +203,7 @@ let varCase = null, varT = 0;
 let waterDone = [false, false], waterT = 0, waterSave = null;
 const bottleM = [new THREE.MeshStandardMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.75, roughness: 0.2 }), new THREE.MeshStandardMaterial({ color: 0xf4f4f4 })];
 const bottleGeo = [new THREE.CylinderGeometry(0.033, 0.036, 0.2, 10), new THREE.CylinderGeometry(0.018, 0.018, 0.04, 8)];
-const bottles = [];
+const bottles = [], bottleRot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2);
 function bottleFor(i) {
   if (!bottles[i]) { const g = new THREE.Group(), b = new THREE.Mesh(bottleGeo[0], bottleM[0]), c = new THREE.Mesh(bottleGeo[1], bottleM[1]); c.position.y = 0.12; g.add(b, c); g.visible = false; scene.add(g); bottles[i] = g; }
   return bottles[i];
@@ -1155,7 +1155,7 @@ function stepPlayer(p, dt) {
     p.face += delta * (1-Math.exp(-dt*(watch || jockey || receiving ? 12 : o===p ? 11 : 13)));
   }
   // Phase follows distance travelled: planted feet no longer keep running while stationary.
-  if (sp > 0.15) p.phase += dt * sp * stepRate(sp);
+  if (sp > 0.15) p.phase += dt * sp * stepRateDir(p, sp);   // v49: según la dirección (de frente, atrás, de lado)
   if (p.phaseNudge) { const k = Math.min(1, dt / 0.1), n = p.phaseNudge * k; p.phase += n; p.phaseNudge -= n; if (Math.abs(p.phaseNudge) < 0.01) p.phaseNudge = 0; }   // v48: zancada al toque
   tickTimers(p, dt);
 }
@@ -2062,7 +2062,9 @@ function render(dt) {
   ballMesh.position.set(ball.x, ball.y - R * (1 - bSc), ball.z);
   if (state === 'water') players.forEach((p, i) => {   // botellas en la mano derecha
     const b = bottleFor(i), H = p.skin && p.skin.bones && p.skin.bones.hand_r; b.visible = !!(p.drink && H);
-    if (b.visible) { H.updateWorldMatrix(true, false); const e = H.matrixWorld.elements; b.position.set(e[12], e[13], e[14]); b.rotation.set(0, -p.face, (p.drinking || 0) * 1.6 + 0.2); }
+    if (b.visible) { H.updateWorldMatrix(true, false); const e = H.matrixWorld.elements; b.position.set(e[12], e[13], e[14]);
+      // v49: la botella sigue el giro de la mano del clip de beber (eje de la botella = eje X del hueso de la mano)
+      H.getWorldQuaternion(b.quaternion); b.quaternion.multiply(bottleRot); b.translateY(0.06); }
   });
   // v48: el portero lo tiene de verdad en las manos: el balón se dibuja entre las dos manos del modelo (blocaje, abrazo
   // y saque con la mano). Sólo el dibujo: la física sigue con su punto fijo delante del cuerpo.
