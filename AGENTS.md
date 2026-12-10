@@ -15,6 +15,7 @@ Para documentación, revisa enlaces, rutas y comandos. Para cambios de código, 
 | Física, contactos, IA o dificultad | `test:scenarios`; `test:realism` para golpeo y movimiento |
 | Saques, faltas, fuera de juego o penaltis | `test:restarts`; `test:scenarios` para faltas y tarjetas, `test:modes` para la tanda |
 | Tiro, elección de pase, recepción o portero | `test:attack`, `test:reception` o `test:goalkeeper`, según la acción |
+| Centros, cabezazos, duelos aéreos y rechaces | `test:aerial` |
 | Controles, gestos y mando | `test:controls`; `test:touch`, `test:menu-guide` o `test:gamepad` según el dispositivo o flujo |
 | Arranque, menús, HUD, cámara o clima | `test:browser` para arranque y partido; `test:menu-guide`, `test:camera` o `test:weather` según el cambio |
 | Competiciones, carrera, tutorial o entrenamiento | `test:modes`, `test:career`, `test:tutorial` o `test:training` para el modo afectado |

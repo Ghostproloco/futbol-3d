@@ -1095,3 +1095,44 @@ llamadas de dibujo). Herramientas en el scratchpad de la sesión, no en el repos
 - `js/ai.js` contiene las decisiones de los jugadores y porteros, la presión, los apoyos, los desmarques y los niveles de dificultad.
 - `js/ui.js` gestiona la navegación entre pantallas, la presentación de los menús, el marcador, el radar, los avisos y el selector de celebraciones.
 - `js/main.js` coordina el partido, el estado compartido, la física y el renderizado 3D.
+
+## v44: juego aéreo, rechaces, IA según el marcador y Equipo de la Semana
+
+**Juego aéreo** (`js/main.js`, `js/ai.js`)
+- En un centro, el rematador ataca el balón en el aire: va al punto donde baja a la altura de la cabeza (`passTo`, 70 % de los centros). Antes esperaba a que cayera y lo controlaba.
+- Un balón alto que llega al pecho o a la cabeza en un centro, o en el área propia, se cabecea en vez de bajarse.
+- Duelo aéreo (`aerialDuel`): si un rival llega a menos de 1,45 m, saltan los dos. Cuentan la altura, el físico, el remate o la defensa y quién esperaba el balón. A veces chocan y el balón queda suelto. El que pierde queda aturdido 0,2 s.
+- Remate de cabeza (`doHeader`): hacia abajo y al lado contrario del portero. La precisión depende del tiro y de la distancia. La persona elige el lado con el stick.
+- Despeje de cabeza en el área propia: lejos y hacia la banda.
+- Defensa en los centros (`fieldAI`): cada defensa del área marca al rematador más cercano por el lado de la portería. El más cercano al punto de caída va a por el balón.
+- Despeje de volea de la IA: un centro rival con un delantero a menos de 3 m se despeja. Un 30 % (más con poca defensa) son malos despejes que quedan en la frontal, para que haya segundas jugadas.
+- La IA centra algo más: bonificación del centro de 0,8 a 1,3.
+
+**Rechaces** (`keeperContacts`, `followShot`)
+- Un tiro fuerte o mal blocado a veces queda delante de la portería, entre el 10 y el 50 % según la velocidad y la calidad del contacto. Antes salía siempre hacia fuera.
+- Tras cada tiro, dos atacantes siguen la jugada hacia el rechace y dos defensores los acompañan.
+
+**IA según el marcador** (`teamSystem` en `js/ai.js`, `TACTICS.allout` y `TACTICS.park` en `js/engine.js`)
+- Desde el 62 % del partido, la IA que va perdiendo se va al ataque. La que gana se encierra a partir del 75 %.
+- En la pausa, el botón "Plan" cambia tu plan durante el partido: Equilibrado, Posesión, Contraataque, Al ataque o Encerrarse. Los dos últimos solo duran ese partido.
+
+**Equipo de la Semana (EDLS)** (`js/totw-data.js`, `data.js`, `myteam.js`)
+- Once cartas de la jornada 6 de la fase de liga de la Copa de Europa (8 y 9 de diciembre de 2026). La selección es del juego, hecha con resultados publicados (Al Jazeera/AFP, CBS Sports, UEFA.com y beIN, vistos en buscadores). No es la lista oficial de UEFA, que aún no había salido.
+- Cartas: Svilar 87 (Roma 0-0 Sporting), Jurásek 81 (Bayern 3-5 Slavia), Pacho 88 (Aston Villa 1-1 PSG), Alberto Costa 81 (asistencia en el Liverpool 1-2 Porto), Fermín López 86 y De Bruyne 88 (Barça 2-1 City, Napoli 2-1 Brujas), Bellingham 92 y Mbappé 96 (Arsenal 2-4 Real Madrid), Nmecha 85 (Dortmund 2-1 Inter), Pepê 86 (jugador del partido en Anfield) y Thauvin 84 (Lens 4-0 Bodø/Glimt).
+- Las cartas con jugador en `real.js` copian su carta y suben la media y los atributos. Pepê, Alberto Costa y Jurásek (Porto y Slavia no están en el juego) tienen ficha propia y club histórico.
+- Cada carta se gana con un reto en los partidos de liga de Mi Equipo. Los retos van acumulando: ganar sin encajar, marcar de cabeza, pases, tiros, entradas, remontar, doblete, golear… También hay un "Sobre EDLS" por 90 gemas, con un jugador que no tengas. Completar el once da 6000 monedas y 40 gemas.
+- Pestaña "★ EDLS" en Mi Equipo, aviso en Club y línea en la tarjeta de inicio. Solo existe con nombres reales: se oculta en la versión de tienda (`TOTW_ON = REAL_ON`).
+- Partidas guardadas: las ids 9916xx cuentan como cartas especiales válidas (`isSpecialCardId`). El progreso se guarda en `gl_my.totw` y se reinicia cuando cambia la jornada.
+- **Para una semana nueva**: edita `js/totw-data.js` (TOTW_WEEK, TOTW_LIST con ids nuevas) y pasa las ids anteriores a TOTW_OLD para que las cartas ya ganadas sigan siendo válidas.
+
+**Medido** (IA contra IA, 7 min simulados, `scratchpad/aer.cjs`; antes, con 12 partidos; después, con 16 a 32)
+- Goles: 1,1 → 1,3–1,5.
+- Cabezazos: 0,2 → 1,0. Remates de cabeza: 0,35. Duelos aéreos: 0,5–0,8. Rechaces del portero: 0,8–1,5.
+- Prueba nueva `npm run test:aerial`: en 36 centros a un rematador marcado salen remates, despejes de cabeza y duelos. Algunos tiros fuertes al portero acaban en rechace.
+
+**No hecho**
+- Faltas directas con barrera elegible y efecto: siguen como estaban (barrera automática).
+- Penaltis: sin cambios.
+- Presión en pareja: ya existía, al mantener "presionar" va un compañero.
+
+**No probado**: en móvil real; el reto "marca de cabeza" jugando a mano.

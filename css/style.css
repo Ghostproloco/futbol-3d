@@ -773,3 +773,33 @@ body.pad :focus-visible,body.pad button:focus{outline:3px solid #d8ff5a;outline-
 @keyframes padin{from{opacity:0;transform:translate(-50%,10px)}}
 #share-goal{position:absolute;top:calc(env(safe-area-inset-top) + 52px);right:calc(env(safe-area-inset-right) + 12px);z-index:25;padding:8px 14px;border-radius:20px;border:1px solid #d8ff5a88;background:#0b1422e6;color:#fff;font-weight:800;font-size:13px;animation:padin .3s ease-out}
 #share-goal[hidden],#end-share[hidden]{display:none}
+/* v44 · Equipo de la Semana (cartas EDLS) */
+.pc.totw{background:linear-gradient(160deg,#101418 0%,#1d2530 45%,#07090c 100%);color:#f4e7b8;box-shadow:0 0 0 2px #c9a64a,0 0 16px #c9a64a55,0 8px 20px #000a}
+.pc.totw .pt b{color:#ffd96a;text-shadow:0 0 8px #c9a64a99}
+.pc.totw .pn{background:linear-gradient(90deg,#c9a64a22,#c9a64a55,#c9a64a22);color:#fff}
+.pc.totw .edition{color:#ffd96a;font-weight:700}
+.pc.totw .ps b{color:#fff}
+.tabs .tab-totw{color:#ffd96a}
+.totw-hero{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:14px;border-radius:14px;background:linear-gradient(135deg,#0d1117,#1d2530 60%,#2b2208);border:1px solid #c9a64a66;margin-bottom:12px}
+.totw-hero h2{margin:2px 0 4px;color:#ffd96a}
+.totw-hero p{margin:0 0 6px;max-width:520px;opacity:.9}
+.totw-count{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.totw-count b{font-size:20px;color:#ffd96a}
+.pack.totw-pack{background:linear-gradient(165deg,#1d2530,#07090c);border:2px solid #c9a64a;color:#f4e7b8;min-width:150px}
+.totw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:12px}
+.totw-item{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border-radius:12px;background:#ffffff0a}
+.totw-item:not(.got) .pc{filter:saturate(.55) brightness(.8)}
+.totw-item.got{background:#c9a64a1f;outline:1px solid #c9a64a66}
+.totw-fact{margin:0;font-size:12px;text-align:center;opacity:.85;min-height:2.4em}
+.totw-goal{width:100%;display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;font-size:12px}
+.totw-goal span{grid-column:1/-1;font-weight:700}
+.totw-goal>i{height:6px;border-radius:3px;background:#ffffff22;overflow:hidden;display:block}
+.totw-goal>i>i{display:block;height:100%;background:linear-gradient(90deg,#c9a64a,#ffd96a)}
+.totw-goal em{font-style:normal;opacity:.8}
+.totw-teaser{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;width:100%;text-align:left;padding:10px 12px;margin:8px 0;border-radius:12px;border:1px solid #c9a64a88;background:linear-gradient(135deg,#0d1117,#2b2208);color:#f4e7b8;cursor:pointer}
+.totw-teaser span{font-size:20px;color:#ffd96a}
+.totw-teaser small{flex-basis:100%;opacity:.85}
+.totw-item .pc{width:100%;max-width:180px}
+@media (max-width:600px){.totw-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.totw-item{padding:6px}.totw-hero{padding:10px}.pack.totw-pack{width:100%}
+ #mytabs{display:flex!important;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}#mytabs::-webkit-scrollbar{display:none}#mytabs{gap:6px}#mytabs button{flex:0 0 auto!important;padding:7px 12px!important;min-width:max-content}}
+.home-totw span,.home-totw b{color:#ffd96a}

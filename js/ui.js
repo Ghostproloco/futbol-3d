@@ -1,7 +1,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { setControlGuideContext } from './gesture-guide.js';
 import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, crestURL } from './data.js';
-import { My, faces } from './myteam.js';
+import { My, faces, TOTW_ON } from './myteam.js';
 import { pitchHTML, miniCard } from './lineup.js';
 import { faceKey } from './portrait.js';
 import { Music } from './music.js';
@@ -141,7 +141,7 @@ export function createMatchUI(view) {
     $('home-mycrest').src = crestURL(mc, 96); $('home-myname').textContent = mc.name;
     $('home-mystars').textContent = '★'.repeat(starsOf(o)) + '☆'.repeat(5 - starsOf(o));
     $('t-my-sub').textContent = 'Media ' + o + ' · Química ' + My.chem;
-    $('home-myinfo').innerHTML = `<li><span>División ${My.div}</span><b>${se.pts} pts</b></li><li><span>Temporada</span><b>Partido ${Math.min(7, se.p + 1)} de 7</b></li><li><span>Objetivos de hoy</span><b>${dl.list.filter(x => x.done).length}/${dl.list.length}</b></li>`;
+    $('home-myinfo').innerHTML = `<li><span>División ${My.div}</span><b>${se.pts} pts</b></li><li><span>Temporada</span><b>Partido ${Math.min(7, se.p + 1)} de 7</b></li><li><span>Objetivos de hoy</span><b>${dl.list.filter(x => x.done).length}/${dl.list.length}</b></li>${TOTW_ON ? `<li class="home-totw"><span>★ Equipo de la Semana</span><b>${My.totw.filter(x => x.got).length}/${My.totw.length}</b></li>` : ''}`;
     // partido rápido
     $('featured-home').src = crestURL(CLUBS[selHome], 96); $('featured-away').src = crestURL(CLUBS[selAway], 96);
     $('featured-names').textContent = CLUBS[selHome].short + ' contra ' + CLUBS[selAway].short;

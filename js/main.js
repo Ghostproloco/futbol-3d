@@ -729,6 +729,13 @@ function passTo(p, t, lofted) {
     kick(p, dx / d * h, G * T / 2, dz / d * h, 0.7);
     // el receptor ataca el punto de caída (como en las jugadas a balón parado), no la trayectoria por arriba
     t.runTo = { x: tx, z: tz, t: T + 0.3 };
+    // centro: el rematador ataca el balón en el aire, donde baja a la altura de la cabeza (antes esperaba a que cayera y
+    // la controlaba con el pie o el pecho, y casi no había remates de cabeza)
+    if (isCross && Math.random() < 0.7) {
+      const vy0 = G * T / 2, disc = vy0 * vy0 - 2 * G * 1.75;
+      if (disc > 0) { const th = (vy0 + Math.sqrt(disc)) / G, f = clamp(th / T, 0.6, 0.97);
+        t.runTo = { x: ball.x + (tx - ball.x) * f, z: ball.z + (tz - ball.z) * f, t: th + 0.2 }; t.wantHeader = th + 0.3; }
+    }
     const dd = dirOf(p.team);
     if (Math.abs(p.z) > 18 && t.x * dd > HL - 20 && Math.abs(t.z) < 16) Sound.say('cross', 1);
     else if (d > 32) Sound.say('longball', 1);
@@ -750,6 +757,7 @@ function passTo(p, t, lofted) {
     if (Math.hypot(tx - t.x, tz - t.z) > 2 || Math.hypot(t.vx, t.vz) > 1.5) t.runTo = { x: tx, z: tz, t: travelTime(d, v) + 0.3 };   // (al pie de uno que corre: frena y viene)
   }
   ball.aerialIntent=lofted&&Math.abs(p.z)>16&&p.x*dirOf(p.team)>HL-25?'cross':'pass';
+  if(ball.aerialIntent==='cross')logEvent('cross',{by:p.name,team:p.team,to:t.name,ax:+(p.x*dirOf(p.team)).toFixed(1),z:+p.z.toFixed(1),tx:+(tx*dirOf(p.team)).toFixed(1),tz:+tz.toFixed(1),rx:+(t.x*dirOf(p.team)).toFixed(1)});
   ball.target = t; ball.offside = exempt ? null : offsideMark(p, t);
   const flightTime=lofted?airT(d):travelTime(d,Math.hypot(ball.vx,ball.vz)||12);
   prepareReceiver(t,flightTime);
@@ -927,6 +935,7 @@ function doShot(p, power, aimZ, kind = 'normal') {
   kick(p, dx / m * v, vy, dz / m * v, 0.6 + power * 0.4);
   ball.curl = curl; p.kickStyle = kind; if (p === ctrl) buzz(25);
   ball.shot = true; ball.shooter = p; logEvent('shot', { by: p.name, team: p.team, dist: +dist.toFixed(1), power: +power.toFixed(2), tz: +tz.toFixed(1), kind }); stats.shots[p.team]++; msOf(p).s++; Sound.say(dist > 25 ? 'shot' : Math.random() < 0.5 ? 'shot' : 'danger', 1);
+  followShot(p);
   shake = 0.15 * power;
   // impacto: parón de ~0,1 s al golpear (cámara lenta casi total) y la cámara se queda con el que chuta un instante
   if (p.team === 0 && p === ctrl && !autoplay) { hitStop = 0.06 + power * 0.06; shotCam = { p, t: 0.65 }; shake = 0.12 + 0.18 * power; }
@@ -1199,6 +1208,9 @@ const { ownerAI, keeperAI, fieldAI, planSupport, pickChasers } = createPlayerAI(
   get state() { return state; },
   get setPiece() { return setPiece; },
   get tactic() { return tactic; },
+  get score() { return score; },
+  get matchSeconds() { return MATCH_SECONDS; },
+  get half() { return half; },
   get simT() { return simT; },
   get supportOn() { return supportOn; },
   get kickoffLock() { return kickoffLock; },
@@ -1656,17 +1668,64 @@ function ballPhysics(dt) {
   if (ball.target && Math.hypot(ball.vx, ball.vz) < 1 && !ball.owner) ball.target = null;
 }
 
+// Seguir el tiro: dos atacantes van al rechace delante de la portería y dos defensores los acompañan
+function followShot(p) {
+  const d = dirOf(p.team), gz = clamp(ball.z * 0.3, -4, 4);
+  const pickNear = (team, roles) => teams[team].filter(q => q !== p && q.role !== 'GK' && !q.sentOff && q.stun <= 0 && q !== ball.target && roles.includes(q.role) && !(humanTeam(team) && q === ctrlOf(team)))
+    .map(q => [q, Math.hypot(q.x - d * (HL - 6), q.z - gz)]).filter(a => a[1] < 26).sort((a, b) => a[1] - b[1]).slice(0, 2).map(a => a[0]);
+  pickNear(p.team, ['FW', 'MF']).forEach((q, i) => { q.runTo = { x: d * (HL - 5 - i * 3), z: gz + (i ? -1 : 1) * rnd(1, 3.5), t: 1.6 }; });
+  pickNear(1 - p.team, ['DF']).forEach((q, i) => { q.runTo = { x: d * (HL - 4 - i * 2.5), z: gz + (i ? 1 : -1) * rnd(0.5, 2.5), t: 1.3 }; });
+}
+// Puntuación para ganar un balón dividido por arriba: altura, físico, salto (defensa o remate) y quién lo esperaba
+function aerialScore(q) {
+  const atk = ball.last === q.team, base = (q.info && q.info.height) || 1;
+  return base * 38 + st(q, 'sta') * 0.25 + st(q, atk ? 'sho' : 'def') * 0.3 + (q === ball.target ? 6 : 0) + (q.runTo ? 2 : 0) + rnd(0, 24);
+}
+// Duelo aéreo: si un rival llega a la vez al balón alto, salta también. Gana uno; a veces chocan y el balón queda suelto.
+function aerialDuel(p, cx, cz) {
+  const rival = players.filter(q => q.team !== p.team && q.role !== 'GK' && !q.sentOff && q.stun <= 0 && q.tackleT <= 0 && Math.hypot(q.x - cx, q.z - cz) < 1.45)
+    .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
+  if (!rival) return p;
+  const a = aerialScore(p), b = aerialScore(rival);
+  p.headT = rival.headT = 0.6;
+  if (Math.abs(a - b) < 4 && Math.random() < 0.55) {   // choque: nadie la toca limpia
+    for (const q of [p, rival]) q.stun = Math.max(q.stun, 0.3);
+    ball.vx = ball.vx * 0.25 + rnd(-3, 3); ball.vz = ball.vz * 0.25 + rnd(-3, 3); ball.vy = rnd(1.5, 3.5);
+    ball.target = null; ball.shot = false; ball.aerialIntent = null; ball.noPick = null;
+    logEvent('duel', { a: p.name, b: rival.name, win: 'none' }); Sound.kick(0.3); if (Math.random() < 0.5) Sound.ooh();
+    return null;
+  }
+  const w = a >= b ? p : rival, l = w === p ? rival : p;
+  l.stun = Math.max(l.stun, 0.22);
+  logEvent('duel', { a: p.name, b: rival.name, win: w.name, team: w.team });
+  return w;
+}
 function doHeader(p) {
   if(secondTouch(p)) return; touchRestart(p);
   const d = dirOf(p.team), gx = d * (HL + 0.5), dist = Math.hypot(gx - p.x, p.z);
+  const inSpeed = Math.hypot(ball.vx, ball.vy, ball.vz);
   p.headT = 0.6; ball.delivery='head'; ball.noPick = p; ball.noPickT = 0.35;
-  if (dist < 17 && Math.abs(p.z) < 12 && p.x * d > 0) {   // remate de cabeza
-    const tz = clamp(rnd(-3.2, 3.2), -3.4, 3.4), dx = gx - ball.x, dz = tz - ball.z, m = Math.hypot(dx, dz) || 1;
-    const v = 12 + st(p, 'sho') * 0.06, T = m / v, h = rnd(0.2, 2.2);
+  const ownBox = p.x * d < -HL + 18 && Math.abs(p.z) < 22;
+  if (dist < 17 && Math.abs(p.z) < 12 && p.x * d > 0) {   // remate de cabeza: hacia abajo y al lado contrario del portero
+    const gk = teams[1 - p.team].find(q => q.role === 'GK' && !q.sentOff);
+    const q = clamp((st(p, 'sho') - 50) / 45, 0.15, 1) * clamp(1.25 - dist / 22, 0.45, 1);
+    let side = gk ? (gk.z > 0.3 ? -1 : gk.z < -0.3 ? 1 : (Math.random() < 0.5 ? -1 : 1)) : (Math.random() < 0.5 ? -1 : 1);
+    const human = humanTeam(p.team) && p === ctrlOf(p.team) && !autoplay;
+    if (human) { const iz = withSlot(slotOf(p), () => input.z); if (Math.abs(iz) > 0.3) side = Math.sign(iz); }
+    const tz = clamp(side * rnd(0.9, 3.3) + rnd(-1, 1) * (1.6 - q * 1.3), -4.2, 4.2), dx = gx - ball.x, dz = tz - ball.z, m = Math.hypot(dx, dz) || 1;
+    const v = 11 + st(p, 'sho') * 0.05 + Math.min(5, inSpeed * 0.2), T = m / v;
+    const h = Math.random() < 0.12 * (1.2 - q) ? rnd(2.5, 3.4) : rnd(0.15, 1.1 + (1 - q) * 0.9);   // a veces se va por encima
     p.face = Math.atan2(dz, dx);
     kick(p, dx / m * v, (h - ball.y + 0.5 * G * T * T) / T, dz / m * v, 0.55); p.kickT = 0; p.passT = 0; p.headT = 0.6; ball.delivery='head';
-    ball.shot = true; stats.shots[p.team]++; msOf(p).s++; Sound.say('header', 2);
-  } else {                                               // despeje o pase de cabeza
+    ball.shot = true; ball.shooter = p; stats.shots[p.team]++; msOf(p).s++; Sound.say('header', 2);
+    logEvent('head_shot', { who: p.name, team: p.team, dist: +dist.toFixed(1), tz: +tz.toFixed(1), h: +h.toFixed(2) });
+    followShot(p);
+  } else if (ownBox && ball.last !== p.team) {             // despeje de cabeza en su área: lejos y hacia fuera
+    const side = Math.sign(p.z || rnd(-1, 1)) || 1, v = rnd(14, 19);
+    const ang = Math.atan2(side * rnd(0.4, 1.1), d);
+    kick(p, Math.cos(ang) * v, rnd(5, 7.5), Math.sin(ang) * v, 0.45); p.passT = 0; p.kickT = 0; p.headT = 0.6; ball.delivery='head';
+    logEvent('clear', { who: p.name, team: p.team, head: 1 }); if (Math.random() < 0.5) Sound.say('header', 1);
+  } else {                                               // pase de cabeza
     const t = bestReceiver(p, { x: d, z: 0 }, true);
     let dx = d * 10, dz = rnd(-4, 4);
     if (t && Math.random() < 0.6) { dx = t.x - ball.x; dz = t.z - ball.z; }
@@ -1700,14 +1759,30 @@ function ballContacts(a,maxT=1) {
   const { p, c } = first;
   const cx = a.x + (b.x - a.x) * c.t, cz = a.z + (b.z - a.z) * c.t, cy = Math.max(R, c.y);
   // cabezazo: sólo si lo pide el usuario, es un despeje en su área o un remate de un centro
-  if (c.zone === 'head') {
+  // (también con el pecho si el balón llega alto: salta y la cabecea en vez de bajarla, en un centro o en su área)
+  const highBall = c.zone === 'head' || (c.zone !== 'foot' && cy > 1.2 && ball.vy < 1 && hs > 6);
+  if (highBall) {
     const defensive = ball.last !== p.team && p.x * dirOf(p.team) < -HL + 23;
     const finish = ball.last === p.team && ball.aerialIntent === 'cross' && p.x * dirOf(p.team) > HL - 20;
-    if (p.wantHeader > 0 || defensive || finish || speed > 14) {
+    if ((c.zone === 'head' && (p.wantHeader > 0 || speed > 14)) || defensive || finish || (c.zone !== 'foot' && p.wantHeader > 0)) {
       ball.x = cx; ball.z = cz; ball.y = cy;
-      if (touchBall(p)) { logEvent('header', { who: p.name, team: p.team }); doHeader(p); }
+      const w = (defensive || finish) ? aerialDuel(p, cx, cz) : p;
+      if (!w) return;
+      if (touchBall(w)) { logEvent('header', { who: w.name, team: w.team }); doHeader(w); }
       return;
     }
+  }
+  // despeje de volea: un defensa (de la IA) que llega a un centro rival en su área no la baja, la quita de ahí
+  if (!o && ball.aerialIntent === 'cross' && ball.last !== p.team && cy > 0.3 && p.x * dirOf(p.team) < -HL + 18 && Math.abs(p.z) < 20
+      && !(humanTeam(p.team) && p === ctrlOf(p.team) && !autoplay) && nearestOpp(p)[1] < 3) {
+    ball.x = cx; ball.z = cz; ball.y = cy;
+    if (touchBall(p)) {
+      const d = dirOf(p.team), side = Math.sign(p.z || rnd(-1, 1)) || 1, bad = Math.random() < 0.3 + Math.max(0, 70 - st(p, 'def')) * 0.01;
+      const v = bad ? rnd(8, 12) : rnd(15, 21), ang = bad ? Math.atan2(rnd(-0.5, 0.5), d) : Math.atan2(side * rnd(0.3, 1), d);   // mal despeje: queda en la frontal
+      kick(p, Math.cos(ang) * v, bad ? rnd(2.5, 4.5) : rnd(4, 8), Math.sin(ang) * v, 0.5); p.kickT = 0; p.passT = 0;
+      logEvent('clear', { who: p.name, team: p.team, volley: 1, bad: bad ? 1 : 0 }); Sound.kick(0.5);
+    }
+    return;
   }
   // golpeo de primeras: con el botón ya pulsado no se controla, sale directo (también con balón suelto o rechace)
   if (withSlot(slotOf(p), () => { if (firstTime && firstTime.p === p && p === ctrl && firstTime.kind !== 'wall' && state === 'play' && cy < 1.3 && touchBall(p)) { ball.x = cx; ball.z = cz; ball.y = cy; oneTouch(firstTime); return true; } return false; })) return;
@@ -1732,7 +1807,7 @@ function ballContacts(a,maxT=1) {
     const v = 2.4 + out.excess * 0.45;
     ball.vx = dx / L * v; ball.vz = dz / L * v; ball.vy = c.zone === 'foot' ? 0.4 : 1.6;
     ball.noPick = p; ball.noPickT = 0.1;
-    logEvent('heavy', { who: p.name, team: p.team, speed: +speed.toFixed(1) });
+    logEvent('heavy', { who: p.name, team: p.team, speed: +speed.toFixed(1), zone: c.zone, y: +cy.toFixed(2), ax: +(p.x * dirOf(p.team)).toFixed(1), ai: ball.aerialIntent, own: ball.last === p.team ? 1 : 0, vy: +ball.vy.toFixed(1) });
   } else {
     let nx = cx - p.x, nz = cz - p.z; if (Math.hypot(nx, nz) < 0.05) { nx = -ball.vx; nz = -ball.vz; }
     const v = deflectVelocity({ x: ball.vx, z: ball.vz }, nx, nz, 0.3, c.zone === 'foot' ? 0.45 : 0.32);
@@ -1778,9 +1853,16 @@ function keeperContacts(a,maxT=1) {
     if (!touchBall(p)) return;
     // desvío: hacia fuera de la portería, por el lado en que toca; por alto, puñetazo hacia arriba
     const side = Math.sign(ball.z - p.z) || Math.sign(ball.z) || 1, high = ball.y > 1.6;
-    ball.vx = d * (Math.abs(ball.vx) * 0.22 + 2.5);
-    ball.vz = side * (2.5 + speed * (c.part === 'hands' ? 0.2 : 0.1));
-    ball.vy = high ? 3.5 + speed * 0.08 : 1.2 + speed * 0.05;
+    // rechace: un tiro fuerte o mal blocado a veces cae delante, en zona de remate (segunda jugada)
+    const front = wasShot && (!high || dive) && Math.random() < clamp(0.18 + (speed - 16) * 0.025 + (1 - c.quality) * 0.25, 0.1, 0.5) * (high ? 0.6 : 1);
+    if (front) {
+      ball.vx = d * rnd(3.5, 6.5); ball.vz = side * rnd(0.3, 2.6) - p.z * 0.05; ball.vy = rnd(0.8, 2.6);
+      logEvent('rebound', { by: p.name, team: p.team, speed: +speed.toFixed(1) });
+    } else {
+      ball.vx = d * (Math.abs(ball.vx) * 0.22 + 2.5);
+      ball.vz = side * (2.5 + speed * (c.part === 'hands' ? 0.2 : 0.1));
+      ball.vy = high ? 3.5 + speed * 0.08 : 1.2 + speed * 0.05;
+    }
     ball.noPick = p; ball.noPickT = 0.35; ball.shot = false; ball.target = null;
     flash(high && !dive ? '¡DESPEJE DE PUÑOS!' : '¡QUÉ PARADA!', 800); if (high && !dive) p.punchT = 0.4; else { p.catchKind = 'parry'; p.catchT = 0.3; } Sound.kick(0.6);
     return;
@@ -1809,7 +1891,8 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       if (celebrant) celebrant.celeType = humanTeam(celebrant.team) && matchUI.celePref >= 0 ? matchUI.celePref : (Math.random() * 8) | 0;
       if (celebrant && humanTeam(celebrant.team) && !autoplay) setTimeout(() => { if (state === 'goal') flash('CELEBRA · PASE ✈ · TIRO rodillazo · CENTRO al cielo · HUECO puño', 1600); }, 900);
       const min = minuteStr();
-      stats.goals.push({ team: scorer, name: celebrant ? celebrant.name : '', min, id: celebrant && celebrant.team === scorer ? celebrant.info.id : null });
+      stats.goals.push({ team: scorer, name: celebrant ? celebrant.name : '', min, id: celebrant && celebrant.team === scorer ? celebrant.info.id : null, head: ball.delivery === 'head' && ball.lastP === celebrant ? 1 : 0 });
+      if (ball.delivery === 'head' && ball.lastP === celebrant) logEvent('head_goal', { who: celebrant ? celebrant.name : '', team: scorer });
       showGoalInfo(scorer, celebrant, min);
       return;
   }
@@ -1972,6 +2055,7 @@ function render(dt) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
 let introT = 0;
 function startMatch() {
+  if (tactic === 'allout' || tactic === 'park') tactic = TACTICS[$('tactic').value] ? $('tactic').value : 'balanced';
   clipReset(); if ($('end-share')) $('end-share').hidden = true;
   if (tut) tutEnd(false);
   Sound.init(); restart=null; clearInput(); autoplay=false; accumulator=0;
@@ -2131,7 +2215,7 @@ function endMatch() {
     $('reward').innerHTML = (r.ok ? '<b>✅ Reto superado: ' + esc(ev.name) + '</b>' + (r.coins ? '<br>+' + r.coins + ' monedas para Mi Equipo' : '<br><small>Ya lo cobraste esta semana</small>') : '<b>❌ Reto no superado</b><br><small>' + esc(ev.desc) + '</small>');
   }
   { const sum = k => squads[0].reduce((a, i) => a + ((i.ms && i.ms[k]) || 0), 0);
-    if (mode === 'my') $('reward').innerHTML = '+' + My.reward(score[0], score[1], { tackles: sum('t'), passes: sum('pc'), shots: stats.shots[0] }) + ' monedas · total ' + My.coins.toLocaleString('es-ES')
+    if (mode === 'my') $('reward').innerHTML = '+' + My.reward(score[0], score[1], { tackles: sum('t'), passes: sum('pc'), shots: stats.shots[0], headers: stats.goals.filter(g => g.team === 0 && g.head).length, wasBehind, maxScorer: (() => { const by = {}; for (const g of stats.goals) if (g.team === 0 && g.name) by[g.name] = (by[g.name] || 0) + 1; return Math.max(0, ...Object.values(by)); })() }) + ' monedas · total ' + My.coins.toLocaleString('es-ES')
       + ' · '+walletMoney(My.lastGems,'gem')+ My.lastNotes.map(n => '<br><b>' + esc(n) + '</b>').join('') + '<br><small>Temporada: ' + My.season.pts + ' pts en ' + My.season.p + ' partidos · División ' + My.div + '</small>';
     else if (!isComp(mode) && mode !== 'event' && mode !== 'career') $('reward').innerHTML = ''; }
   if (!tut && !autoplay) setTimeout(() => Native.maybeAsk(), 2500);   // app: permiso de notificaciones tras el primer partido
@@ -2281,6 +2365,11 @@ $('clima').onchange=e=>{ weatherPref=e.target.value; try{localStorage.setItem('g
 $('form-sel').innerHTML = FORM_NAMES.map(n => `<option>${n}</option>`).join(''); $('form-sel').value = FORMS[userForm] ? userForm : '4-4-2';
 $('form-sel').onchange = e => { userForm = e.target.value; try { localStorage.setItem('gl_form', userForm); } catch (_) {} if (!$('prem').classList.contains('hide') && mode !== 'my') openPrem(premBack); };
 $('tactic').onchange=e=>{ tactic=e.target.value; try{localStorage.setItem('gl_tactic',tactic);}catch(_){} };
+// plan de juego durante el partido (pausa): también "al ataque" y "encerrarse", sólo para este partido
+const TAC_CYCLE=['balanced','possession','counter','allout','park'];
+const showTac=()=>{const n=document.getElementById('tacname');if(n)n.textContent=TACTICS[tactic].name;};
+showTac();document.getElementById('pause').addEventListener('click',showTac);
+$('taccycle').onclick=()=>{tactic=TAC_CYCLE[(TAC_CYCLE.indexOf(tactic)+1)%TAC_CYCLE.length];showTac();if(TAC_CYCLE.indexOf(tactic)<3){$('tactic').value=tactic;try{localStorage.setItem('gl_tactic',tactic);}catch(_){}}flash('PLAN: '+TACTICS[tactic].name.toUpperCase(),900);};
 $('camera-mode').onchange=e=>{ cameraMode=e.target.value; try{localStorage.setItem('gl_camera',cameraMode);}catch(_){} camLabel(); };
 // en pausa: cambiar de cámara sin salir del partido
 const CAM_NAMES = { pro: 'Pro', broadcast: 'Retransmisión', tactical: 'Táctica', close: 'Cercana' };

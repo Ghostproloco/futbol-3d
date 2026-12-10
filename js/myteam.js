@@ -1,4 +1,6 @@
 import {SPECIAL_CARDS} from './special-cards.js';
+import {TOTW_LIST,TOTW_WEEK,TOTW_PACK,TOTW_ALL,TOTW_IDS} from './totw-data.js';
+import {REAL_ON} from './real.js';
 import {redeemPromo} from './promo-codes.js';
 import {FACILITIES,STADIUM_MAX,migrateStadium,buyUpgrade,stadiumIncome,upgradeCost,capacity,stadiumLevel} from './stadium.js';
 import {START_GEMS,TRAINING_MAX,GEM_OFFERS,migrateWallet,trainingCost,trainingLimit,trainPlayer,exchangeGems,matchGems} from './economy.js';
@@ -44,7 +46,37 @@ function upgrade(s) {
   if (!s.form || !FORMS[s.form]) s.form = '4-4-2';
   if (!s.up) s.up = {}; if (!s.div) s.div = 10; if (!s.best) s.best = s.div;
   if (!s.season) s.season = { p: 0, pts: 0, w: 0, d: 0, l: 0 };
+  totwState(s);
   return s;
+}
+
+// ---------- Equipo de la Semana: cada carta se gana con su objetivo (partidos de liga de Mi Equipo) o en el sobre EDLS ----------
+export const TOTW_ON = REAL_ON;
+function totwState(s) {
+  if (!s.totw || typeof s.totw !== 'object' || s.totw.round !== TOTW_WEEK.round) s.totw = { round: TOTW_WEEK.round, prog: {}, all: false };
+  if (!s.totw.prog || typeof s.totw.prog !== 'object') s.totw.prog = {};
+  return s.totw;
+}
+// suma de un partido para cada tipo de objetivo
+export function totwAdd(gf, ga, st = {}) {
+  return { win: gf > ga ? 1 : 0, goals: gf, cleanwin: gf > ga && ga === 0 ? 1 : 0, big: gf - ga >= 3 ? 1 : 0, g3: gf >= 3 ? 1 : 0,
+    headers: st.headers || 0, passes: st.passes || 0, shots: st.shots || 0, tackles: st.tackles || 0,
+    comeback: gf > ga && st.wasBehind ? 1 : 0, brace: (st.maxScorer || 0) >= 2 ? 1 : 0 };
+}
+function totwProgress(s, add, notes) {
+  if (!TOTW_ON) return;
+  const t = totwState(s);
+  for (const e of TOTW_LIST) {
+    if (s.cards.includes(e.id)) continue;
+    const have = Math.min(e.n, (t.prog[e.id] || 0) + (add[e.k] || 0)); t.prog[e.id] = have;
+    if (have >= e.n) { s.cards.push(e.id); notes.push('¡Carta EDLS conseguida: ' + card(e.id).name + ' ' + e.ovr + '!'); }
+  }
+  totwAllCheck(s, notes);
+}
+function totwAllCheck(s, notes) {
+  const t = totwState(s);
+  if (!t.all && TOTW_LIST.every(e => s.cards.includes(e.id))) { t.all = true; s.coins += TOTW_ALL.coins; s.gems += TOTW_ALL.gems; notes && notes.push('¡Equipo de la Semana completo! +' + TOTW_ALL.coins + ' monedas +' + TOTW_ALL.gems + ' gemas'); return true; }
+  return false;
 }
 
 // ---------- Divisiones: 10 (la más baja) a 1. Temporada de 7 partidos: 13+ puntos asciende, menos de 7 desciende ----------
@@ -181,7 +213,7 @@ export const My = {
     }
     const d = dailyOf(s), add = { win: gf > ga ? 1 : 0, goals: gf, clean: ga === 0 ? 1 : 0, tackles: st.tackles || 0, passes: st.passes || 0, shots: st.shots || 0, played: 1 };
     for (const o of d.list) if (!o.done) { o.have = Math.min(o.n, o.have + (add[o.k] || 0)); if (o.have >= o.n) { o.done = true; total += o.coins;gems+=3; notes.push('Objetivo: ' + o.txt + ' +' + o.coins); } }
-    s.coins+=total;s.gems+=gems;this.lastGems=gems;s.market=null;save();
+    s.coins+=total;s.gems+=gems;totwProgress(s,totwAdd(gf,ga,st),notes);this.lastGems=gems;s.market=null;save();
     this.lastNotes = notes;
     return total;
   },
@@ -209,6 +241,17 @@ export const My = {
     out.sort((a, b) => a.p.ovr - b.p.ovr);   // el mejor se revela el último
     save();
     return out;
+  },
+  get totw() { const s = load(), t = totwState(s); return TOTW_LIST.map(e => ({ ...e, card: card(e.id), have: s.cards.includes(e.id) ? e.n : (t.prog[e.id] || 0), got: s.cards.includes(e.id) })); },
+  // sobre EDLS: un jugador de la semana que no tengas; si ya los tienes todos, monedas
+  openTotwPack() {
+    const s = load(); if (!TOTW_ON || s.gems < TOTW_PACK.gems) return null;
+    s.gems -= TOTW_PACK.gems;
+    const miss = TOTW_LIST.filter(e => !s.cards.includes(e.id)), notes = [];
+    let out;
+    if (miss.length) { const e = pick(miss); s.cards.push(e.id); out = { p: card(e.id), dup: 0 }; }
+    else { s.coins += TOTW_PACK.dupCoins; out = { p: card(pick(TOTW_LIST).id), dup: TOTW_PACK.dupCoins }; }
+    totwAllCheck(s, notes); out.notes = notes; save(); return [out];
   },
   market() { if (!load().market) refreshMarket(); return S.market; },
   buy(id) {
@@ -241,7 +284,7 @@ export const My = {
     const s = load();
     if (kind === 'coins') s.coins += 100000;
     else if (kind === 'gems') s.gems += 10000;
-    else if (kind === 'stars') { for (const id of Object.keys(SPECIAL_CARDS).map(Number)) if (!s.cards.includes(id)) s.cards.push(id); }
+    else if (kind === 'stars') { for (const id of [...Object.keys(SPECIAL_CARDS).map(Number), ...TOTW_IDS]) if (!s.cards.includes(id)) s.cards.push(id); }
     else if (kind === 'stadium') { for (const f of FACILITIES) s.stadium[f.id] = STADIUM_MAX; }
     else if (kind === 'train') { for (const id of s.xi) s.up[id] = trainingLimit(card(id).ovr); }
     else if (kind === 'div1') { s.div = 1; s.best = 1; }
@@ -256,7 +299,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function cardHTML(p, extra = '') {
   const stats = p.pos === 'POR' ? [['POR', p.gk], ['REF', p.def], ['VEL', p.pac], ['PAS', p.pas]] : [['VEL', p.pac], ['TIR', p.sho], ['PAS', p.pas], ['REG', p.dri], ['DEF', p.def], ['FIS', p.sta]];
-  return `<div class="pc ${tier(p.ovr)}${p.special?' historic':''}${p.super?' super':''}">${p.super?'<i class="sfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>':''}<div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt=""></div>
+  return `<div class="pc ${tier(p.ovr)}${p.special&&!p.totw?' historic':''}${p.totw?' totw':''}${p.super?' super':''}">${p.super?'<i class="sfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>':''}<div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt=""></div>
     <img class="face" data-face="${faceKey(p)}" alt="">
     <div class="pn">${esc(p.name)}</div>${p.edition?`<div class="edition">${esc(p.edition)}</div>`:''}
     <div class="ps">${stats.map(([k, v]) => `<span${v > 99 ? ' class="xs"' : ''}><b>${v}</b> ${k}</span>`).join('')}</div>${p.super && p.skills ? `<div class="skl">${p.skills.slice(0, 2).map(k => `<span class="sk">★ ${esc(k)}</span>`).join('')}</div>` : ''}${extra}</div>`;
@@ -276,6 +319,7 @@ function head() {
   $('myname').textContent = s.name; $('myshort').textContent = s.short;
   $('mycoins').textContent=s.coins.toLocaleString('es-ES');$('mygems').textContent=s.gems.toLocaleString('es-ES');
   $('myovr').textContent = 'Media ' + My.ovr() + ' · Química ' + My.chem + ' · División ' + s.div + ` · ${s.w}V ${s.d}E ${s.l}D`;
+  $('mytabs').querySelector('.tab-totw')?.classList.toggle('hide',!TOTW_ON);
   for(const b of $('mytabs').children){const selected=b.dataset.v===view;b.classList.toggle('on',selected);b.setAttribute('aria-pressed',String(selected));}
 }
 function academyHTML(s){
@@ -311,6 +355,17 @@ function stadiumHTML(s){
    <div class="stadium-grid">${FACILITIES.map(f=>{const l=st[f.id],full=l>=STADIUM_MAX,c=upgradeCost(f.id,l);return `<div class="facility"><span class="ficon">${f.icon}</span><b>${f.name}</b><small>${f.desc}</small><div class="flv">${Array.from({length:STADIUM_MAX},(_,i)=>`<i class="${i<l?'on':''}"></i>`).join('')}</div><button class="cta ghost" data-stadium="${f.id}" ${full||s.coins<c?'disabled':''}>${full?'Nivel máximo':'Mejorar '+money(c)}</button></div>`;}).join('')}</div>
    <p class="training-notice" role="status" aria-live="polite">${esc(notice)}</p><p class="help">Cada partido de liga de Mi Equipo cobra la taquilla y la tienda. Ganar llena más el estadio. Las gradas y el césped se ven en tus partidos.</p>`;
 }
+function totwHTML(s){
+  if(!TOTW_ON)return '<p class="help">El Equipo de la Semana sólo está en la versión con nombres reales.</p>';
+  const L=My.totw,got=L.filter(e=>e.got).length;
+  return `<section class="totw-hero"><div><small class="overline">COPA DE EUROPA · ${esc(TOTW_WEEK.label.toUpperCase())} · ${esc(TOTW_WEEK.dates)}</small><h2>Equipo de la Semana</h2>
+    <p>Los once mejores de la jornada, con carta nueva y media subida. Consíguelos cumpliendo su reto en los partidos de liga de Mi Equipo o en el sobre EDLS.</p>
+    <div class="totw-count"><b>${got}/${L.length}</b> conseguidos · Completa el once: ${money(TOTW_ALL.coins)} ${money(TOTW_ALL.gems,'gem')}</div></div>
+    <button class="pack totw-pack" data-totw-pack="1" ${s.gems<TOTW_PACK.gems||got===L.length?'disabled':''}><img class="pack-art" src="assets/ui/player-pack.webp" alt="" width="110" height="165"><b>Sobre EDLS</b><small>1 jugador de la semana que no tengas</small>${money(TOTW_PACK.gems,'gem')}</button></section>
+   <div class="totw-grid">${L.map(e=>`<div class="totw-item${e.got?' got':''}">${cardHTML(e.card)}<p class="totw-fact">${esc(e.fact)}</p>
+     <div class="totw-goal"><span>${e.got?'✓ Conseguido':esc(e.txt)}</span>${e.got?'':`<i><i style="width:${Math.round(e.have/e.n*100)}%"></i></i><em>${e.have}/${e.n}</em>`}</div></div>`).join('')}</div>
+   <p class="help">Selección del juego con los resultados de la ${esc(TOTW_WEEK.label.toLowerCase())} (no es la lista oficial). Los retos cuentan en los partidos de liga de Mi Equipo.</p>`;
+}
 function render() {
   head();$('mym').classList.toggle('xiview',view==='xi');$('mym').classList.toggle('academyview',view==='training');$('mym').classList.toggle('walletview',view==='wallet');$('mym').classList.toggle('stadiumview',view==='stadium');
   const v = $('myview'), s = load();
@@ -322,6 +377,7 @@ function render() {
         <small>${s.div > 1 ? (need === 0 ? '¡Ascenso asegurado!' : need > left * 3 ? 'Ya no llegas al ascenso: evita bajar (' + STAY + ' pts)' : 'Ascenso con ' + PROMOTE + ' pts · te faltan ' + need) : 'División 1: ' + PROMOTE + ' pts = campeón'}</small></div></div>
       <button class="cta" id="myplay">Jugar partido de liga</button>
       <button class="stadium-teaser" data-view="stadium"><span>🏟️</span><b>Tu estadio · ${capacity(s.stadium).toLocaleString('es-ES')} plazas</b><small>Taquilla ~${stadiumIncome(s.stadium,1,0).total} monedas por partido · Mejorar →</small></button>
+      ${TOTW_ON?`<button class="totw-teaser" data-view="totw"><span>★</span><b>Equipo de la Semana · ${esc(TOTW_WEEK.label)}</b><small>${My.totw.filter(e=>e.got).length}/${TOTW_LIST.length} cartas · Cumple retos y consíguelas →</small></button>`:''}
       <p class="help">Rivales de la División ${s.div} (media ~${divTarget(s.div)}). Victoria 300 · empate 150 · derrota 80 · +25 por gol, ×${(1 + (10 - s.div) * 0.08).toFixed(2)} en esta división.</p>
       <div class="objs"><b>Objetivos de hoy</b>${d.list.map(o => `<div class="obj${o.done ? ' done' : ''}"><span>${o.done ? '✓' : '○'} ${o.txt}</span><em>${o.done ? 'hecho' : o.have + '/' + o.n} · ${money(o.coins)} + ${money(3,'gem')}</em></div>`).join('')}</div>
       <div class="academy-teaser"><div><small>CENTRO DE RENDIMIENTO</small><b>Tu próximo salto de nivel</b><p>Entrena a tus jugadores con gemas y aumenta su overall.</p></div><button class="cta gem-cta" data-view="training">Ir a entrenar →</button></div>
@@ -332,7 +388,7 @@ function render() {
     const pitch = pitchHTML(xi.map(cardOf), s.form, { per: (i, p) => ({ chem: ch.per[i], lv: up[p.id] || 0, sel: p.id === selId, fit: fit(p.pos, LAB[i]), warn: (LAB[i] === 'POR') !== (p.pos === 'POR') }) });
     const sel = selId != null ? cardOf(selId) : null, lv = sel ? up[selId] || 0 : 0, starter = sel && xi.includes(selId);
     const stats = sel ? (sel.pos === 'POR' ? [['POR', sel.gk], ['REF', sel.def], ['VEL', sel.pac], ['PAS', sel.pas]] : [['VEL', sel.pac], ['TIR', sel.sho], ['PAS', sel.pas], ['REG', sel.dri], ['DEF', sel.def], ['FIS', sel.sta]]) : [];
-    const info = sel ? `<div class="selp"><b>${esc(sel.name)}</b><small>${sel.pos} · ${esc(CLUBS[sel.club].short)} · ${sel.ovr}${lv ? ' (+' + lv + ')' : ''}</small>
+    const info = sel ? `<div class="selp"><b>${esc(sel.name)}</b><small>${sel.pos} · ${esc(cardClub(sel).short)} · ${sel.ovr}${lv ? ' (+' + lv + ')' : ''}</small>
         <div class="sst">${stats.map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('')}</div>
         <button class="mini up academy-open" data-open-training="${selId}">${lv<trainingLimit(card(selId).ovr)?'Entrenar jugador '+money(upCost(selId,lv),'gem'):'Ver entrenamiento · Máximo'}</button>
         ${starter ? '' : `<button class="mini sell" data-sell="${selId}">Vender ${My.sellValue(selId)}</button>`}
@@ -347,6 +403,7 @@ function render() {
   } else if(view==='stadium'){v.innerHTML=stadiumHTML(s);
   } else if(view==='training'){v.innerHTML=academyHTML(s);
   } else if(view==='codes'){v.innerHTML=codesHTML(s);
+  } else if(view==='totw'){v.innerHTML=totwHTML(s);
   } else if(view==='wallet'){v.innerHTML=walletHTML(s);
   } else if (view === 'packs') {
     v.innerHTML = `<div class="packs">${PACKS.map(p => `<button class="pack ${p.cls}" data-pack="${p.id}" ${s.coins < p.price ? 'disabled' : ''}>
@@ -360,13 +417,14 @@ function render() {
   faces(v);
 }
 // Sobre: se abre, las cartas salen de una en una (la mejor, la última y más grande, con destello según su nivel)
-function openPackAnim(id) {
-  const out = My.openPack(id); if (!out) return;
+function openPackAnim(id, given) {
+  const out = given || My.openPack(id); if (!out) return;
   out.sort((a, b) => a.p.ovr - b.p.ovr);
   const o = $('packo'), box = $('packcards'), n = out.length, best = out[n - 1].p;
   box.innerHTML = out.map(({ p, dup }, i) => `<div class="flip${i === n - 1 ? ' top' : ''}" data-t="${tier(p.ovr)}" style="--d:${1.1 + i * 0.55 + (i === n - 1 ? 0.6 : 0)}s">${cardHTML(p, dup ? `<div class="dup">Repetido +${money(dup)}</div>` : '<div class="new">¡NUEVO!</div>')}</div>`).join('');
-  o.className = 'screen ' + PACKS.find(p => p.id === id).cls;
-  $('packbag').className = 'bag ' + PACKS.find(p => p.id === id).cls; $('packbag').innerHTML='<img src="assets/ui/player-pack.webp" alt="">';
+  const cls = id === 'totw' ? 'star totwpk' : PACKS.find(p => p.id === id).cls;
+  o.className = 'screen ' + cls;
+  $('packbag').className = 'bag ' + cls; $('packbag').innerHTML='<img src="assets/ui/player-pack.webp" alt="">';
   $('packbest').textContent = best.ovr >= 80 ? '¡' + best.name + ' · ' + best.ovr + '!' : '';
   o.classList.remove('hide'); o.classList.remove('go'); void o.offsetWidth; o.classList.add('go');
   o.style.setProperty('--n', n); faces(box);
@@ -413,6 +471,7 @@ function bind() {
     if (t.id === 'myplay') { $('mym').classList.add('hide'); onPlay && onPlay(); return; }
     if (t.id === 'myreset') { if (confirm('¿Seguro? Pierdes tu plantilla, monedas y gemas.')) { My.reset(); render(); } return; }
     if (t.dataset.pack) { openPackAnim(t.dataset.pack); return; }
+    if (t.dataset.totwPack) { const out = My.openTotwPack(); if (out) openPackAnim('totw', out); return; }
     if (t.dataset.buy) { if (My.buy(+t.dataset.buy)) render(); return; }
     if (t.dataset.sell) { if (!My.sell(+t.dataset.sell)) alert('No puedes vender a un titular ni bajar de 14 jugadores.'); render(); return; }
     const tr = t.closest('tr[data-id]');
