@@ -830,3 +830,28 @@ body.pad :focus-visible,body.pad button:focus{outline:3px solid #d8ff5a;outline-
 .coachbox{margin:8px 0}.coachbox summary{list-style:none;cursor:pointer}.coachbox summary::-webkit-details-marker{display:none}
 .coachbox summary small{grid-column:1/-1;color:#9fb3c8;font-size:.85em}
 .coachcard b{padding-right:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* v54: sorteo animado de la Copa de Europa */
+.drawshow{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 8px);
+  background:radial-gradient(ellipse at 50% 30%,#1f3f9e 0%,#0a1440 55%,#040820 100%);color:#fff;opacity:0;transition:opacity .35s;overflow:hidden}
+.drawshow.on{opacity:1}
+.drawshow::before{content:'';position:absolute;inset:-50%;background:conic-gradient(from 0deg,transparent 0 10deg,rgba(255,210,60,.07) 10deg 20deg,transparent 20deg 40deg);animation:drspin 30s linear infinite;pointer-events:none}
+@keyframes drspin{to{transform:rotate(360deg)}}
+.dr-head{text-align:center;position:relative}.dr-head small{display:block;letter-spacing:.3em;color:#ffd23c;font-weight:800;font-size:11px}.dr-head b{font-size:17px;letter-spacing:.06em}
+.dr-pots{display:flex;gap:10px;position:relative}
+.dr-pot{display:flex;align-items:center;gap:4px;padding:4px 8px;border-radius:20px;background:rgba(255,255,255,.08);border:1px solid rgba(255,210,60,.35)}
+.dr-pot small{font-size:9px;color:#ffd23c;font-weight:800;margin-right:3px}
+.dr-ball{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c9d2e8 60%,#8995b8);display:grid;place-items:center;transition:transform .4s,opacity .4s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.dr-ball img{width:20px;height:20px}
+.dr-ball.out{transform:translateY(40px) scale(.3);opacity:0}
+.dr-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(100%,760px);position:relative}
+.dr-g{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border:1px solid rgba(255,210,60,.5);border-radius:12px;padding:6px}
+.dr-g>small{display:block;text-align:center;font-weight:900;color:#ffd23c;letter-spacing:.15em;font-size:11px;margin-bottom:4px}
+.dr-slot{height:26px;margin:3px 0;border-radius:7px;background:rgba(0,0,0,.25);display:flex;align-items:center;gap:6px;padding:0 6px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden}
+.dr-slot img{width:20px;height:20px;flex:none}
+.dr-slot.in{background:rgba(255,255,255,.14)}
+.dr-slot.me{background:linear-gradient(90deg,#ffd23c,#f5a623);color:#1a1200}
+.dr-slot.pop{animation:drpop .5s ease-out}
+@keyframes drpop{0%{transform:scale(1.5);box-shadow:0 0 24px #ffd23c}100%{transform:scale(1);box-shadow:none}}
+.dr-skip{font-size:11px;opacity:.7;position:relative}
+#mvpshow.top{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 12px)}
+body.eu-final #intro .introbar{background:linear-gradient(90deg,#0b1a4a,#1d3c9e,#0b1a4a);border:2px solid #ffd23c;box-shadow:0 0 24px rgba(255,210,60,.45)}body.eu-final #intro #inleague{color:#ffd23c}

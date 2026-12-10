@@ -377,7 +377,7 @@ function procWanted(p, sp) {
   if (p.skillT > 0 || p.controlT > 0 || p.heelT > 0 || p.blockT > 0 || p.windup > 0) return 1;
   if (p.headT > 0 || p.throwT > 0 || p.holdThrow || p.holdBall || p.catchT > 0 || p.punchT > 0) return 1;
   if (p.pokeT > 0 || p.diveT > 0 || p.getUpT > 0 || (p.slideT > 0 && p.role === 'GK')) return 1;
-  if (p.celebrating || p.waving || p.celeMate || p.drinking) return 1;
+  if (p.celebrating || p.waving || p.celeMate || p.drinking || p.lifting > 0) return 1;
   if (p.gkReady || (p.shield || 0) > 0 || (p.carryT > 0 && Math.abs(p.turnK || 0) > 0.9 && sp < 6)) return 1;
   // v49: hacia atrás y de lado ya no pasan al muñeco procedural: hay clips de captura para eso
   return 0;

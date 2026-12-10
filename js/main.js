@@ -29,7 +29,7 @@ import { keeperAbility, keeperContact, saveResult } from './keeper.js';
 import { DRILLS } from './situations.js';
 import { createOfficials } from './officials.js';
 import { FORMS, FORM_NAMES } from './formations.js';
-import { Comp } from './competitions.js';
+import { Comp, COMP_NAME } from './competitions.js';
 import { Events } from './events.js';
 import { Career, money } from './career.js';
 import { Ach } from './achievements.js';
@@ -41,6 +41,7 @@ import { createOnlineSync, roundOnline as r2 } from './online-sync.js';
 import { moveVelocity, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 import { skinReady } from './skinned.js';
 import { INTRO_T, presentStep, presentCam, introPhase, WATER_T, waterStep, waterCam } from './presentation.js';
+import { buildTrophy, createShow, trophyStep, TROPHY_T, showDraw } from './europa.js';
 // El futbolista con huesos (1 MB) se carga antes de crear a los jugadores; si tarda o falla, quedan los de siempre.
 await Promise.race([skinReady, new Promise(r => setTimeout(r, 8000))]);
 globalThis.__boot && globalThis.__boot.set(0.88, 'Preparando el estadio…');
@@ -101,6 +102,8 @@ const prFor = q => q === 'baja' ? Math.min(devicePixelRatio, 0.85) : q === 'medi
 let pr = prFor(quality);
 const matchScene = createStadiumScene({ canvas, pixelRatio: pr, HL, HW, GOAL_W, GOAL_H });
 const { renderer, scene, camera, FX, resize, applyWeather, rainTick, animateCrowd, setStandsVisible } = matchScene;
+// v54: Copa de Europa: fuegos, confeti, adornos de la final y el trofeo
+const show = createShow(scene); let trophy = null, trophyE = 0, trophyCap = null, europaFinal = false;
 const WEATHERS = ['noche', 'dia', 'lluvia', 'azar'];
 let weatherPref = 'noche'; try { weatherPref = localStorage.getItem('gl_clima') || 'noche'; } catch (_) {}
 if (!WEATHERS.includes(weatherPref)) weatherPref = 'noche';
@@ -1434,6 +1437,13 @@ function update(dt) {
     const ph = $('inphase'); if (ph) { const n = introPhase(e); if (ph.textContent !== n) ph.textContent = n; }
     if (introT <= 0) endIntro(); return;
   }
+  if (state === 'trophy') {   // v54: el capitán levanta la Copa de Europa
+    trophyE += dt; for (const q of players) stepPlayer(q, dt);
+    if (trophyE > 3.2 && trophyE - dt <= 3.2) { show.confetti(0, 0, 11); Sound.roar(); crowdJump = 4; for (let i = 0; i < 8; i++) setTimeout(() => show.rocket((i - 3.5) * 12, (i % 2 ? 1 : -1) * 46), i * 220); }
+    if (trophyE > 6.5 && trophyE - dt <= 6.5) for (let i = 0; i < 6; i++) setTimeout(() => show.rocket((i - 2.5) * 15, (i % 2 ? -1 : 1) * 46), i * 300);
+    if (trophyE >= TROPHY_T) endTrophy();
+    return;
+  }
   if (state === 'mvp') {   // el MVP mira a la cámara y saluda; los demás se quedan donde acabaron
     mvpT -= dt; const p = mvpP;
     for (const q of players) stepPlayer(q, dt);
@@ -2152,10 +2162,10 @@ function render(dt) {
   ballMesh.visible=ballShadow.visible=!showroom;
   for (const p of players) {
     const sp = Math.hypot(p.vx, p.vz);
-    p.celebrating = state === 'goal' && p === celebrant;
+    p.celebrating = state === 'goal' && p === celebrant || state === 'trophy' && !!p.trophyCele;
     { const g = state === 'goal' && celebrant && p !== celebrant, sp = Math.hypot(p.vx, p.vz);
       p.celeMate = g && p.team === celebrant.team && Math.hypot(p.x - celebrant.x, p.z - celebrant.z) < 7;
-      p.dejected = g && p.team !== celebrant.team && sp < 1.5; }
+      p.dejected = g && p.team !== celebrant.team && sp < 1.5 || state === 'trophy' && p.team === 1; }
     // la cabeza sigue al balón
     const bdx = ball.x - p.x, bdz = ball.z - p.z, bd = Math.hypot(bdx, bdz);
     let la = Math.atan2(bdz, bdx) - p.face; while (la > Math.PI) la -= Math.PI * 2; while (la < -Math.PI) la += Math.PI * 2;
@@ -2199,7 +2209,7 @@ function render(dt) {
 
   $('tag').classList.toggle('hide', !ctrl || !(state === 'play' || state === 'freeze'));
   if (ctrl) {
-    ring.visible = arrow.visible = state !== 'menu' && state !== 'replay' && state !== 'intro';
+    ring.visible = arrow.visible = state !== 'menu' && state !== 'replay' && state !== 'intro' && state !== 'trophy' && state !== 'mvp';
     ring.position.x = ctrl.x; ring.position.z = ctrl.z;
     placeTag();
     arrow.position.set(ctrl.x, 2.35 + Math.sin(performance.now() / 160) * 0.08, ctrl.z);
@@ -2254,6 +2264,7 @@ function render(dt) {
     if (pc) { want.set(...pc.pos); look.set(...pc.look); }
     if (cut !== introCut) { introCut = cut; camPos.copy(want); camLook.copy(look); }
   }
+  if (state === 'trophy' && trophyCap) { const pc = trophyStep(teams[0], trophyCap, trophy, trophyE, dt); want.set(...pc.pos); look.set(...pc.look); if (introCut !== 'trophy') { introCut = 'trophy'; camPos.copy(want); camLook.copy(look); } }
   if (labCam) { want = new THREE.Vector3(...labCam.pos); look = new THREE.Vector3(...labCam.look); camPos.copy(want); camLook.copy(look); }
   if(showroom) { camera.setViewOffset(innerWidth,innerHeight,-innerWidth*0.18,-innerHeight*0.08,innerWidth,innerHeight); }
   else if(camera.view?.enabled) camera.clearViewOffset();
@@ -2268,6 +2279,7 @@ function render(dt) {
   rainTick(dt, camLook, lowDetail);
   { const gold = q => q.info && (q.info.super || (Admin.on && Admin.flags.aura && q.team === 0));
     let key = ''; for (const q of players) if (gold(q)) key += q.info.id + ':' + q.team + q.idx + ','; if (key !== auraKey) { auraKey = key; FX.setAuras(players.filter(gold)); } }
+  show.update(dt);
   if (state !== 'replay') FX.trail(ball, dt, Admin.on && Admin.flags.fire); FX.update(dt, { ball, visible: !showroom && state !== 'menu' && !lowDetail });
   renderer.render(scene, camera);
   clipFrame();
@@ -2301,11 +2313,15 @@ function startMatch() {
   for (const s of SCREENS) $(s).classList.add('hide');
   document.body.classList.add('playing'); Music.setMatch(true);
   applyEventSetup();
-  applyWeather(weatherPref);
+  { const nx = mode === 'champ' ? (Comp.use('champ'), Comp.next()) : null; europaFinal = !!(nx && /FINAL/.test(nx.label)); }
+  applyWeather(europaFinal ? 'noche' : weatherPref);   // v54: la final de la Copa de Europa, siempre de noche y con su estadio
+  show.clear(); show.finalDress(europaFinal);
+  if (mode === 'champ') { Sound.anthem(europaFinal ? 1 : 0.75); if (europaFinal) for (let i = 0; i < 8; i++) setTimeout(() => { if (state === 'intro') show.fountain((i % 4 - 1.5) * 14, (i < 4 ? -1 : 1) * 35, 1.6); }, 6600 + i * 180); }
   placeAll(0);
   // Presentación: cámara alrededor del estadio con los escudos
   $('in0').src = crestURL(clubs[0], 96); $('in1').src = crestURL(clubs[1], 96);
-  $('inleague').textContent = clubs[0].mine ? 'MI EQUIPO' : (LEAGUES[clubs[1].league] || LEAGUES[0]).name.toUpperCase();
+  $('inleague').textContent = mode === 'champ' ? (europaFinal ? '★ FINAL · COPA DE EUROPA ★' : 'COPA DE EUROPA') : clubs[0].mine ? 'MI EQUIPO' : (LEAGUES[clubs[1].league] || LEAGUES[0]).name.toUpperCase();
+  document.body.classList.toggle('eu-final', europaFinal);
   $('invs').textContent = clubs[0].name + ' vs ' + clubs[1].name;
   $('intro').classList.remove('hide'); state = 'intro'; introT = INTRO_T; introCut = ''; Sound.roar();
   if ($('inphase')) $('inphase').textContent = introPhase(0);
@@ -2334,7 +2350,8 @@ function endIntro() {
   if (state !== 'intro' || onlineGuest()) return;
   $('intro').classList.add('hide'); $('hud').classList.remove('hide');
   for (const p of players) { p.introAct = null; p.introActT = null; }
-  placeAll(0); Sound.whistle(1);
+  placeAll(0); Sound.whistle(1); Sound.stopAnthem();
+  if (europaFinal) for (let i = 0; i < 6; i++) setTimeout(() => show.rocket((i - 2.5) * 16, (i % 2 ? 1 : -1) * 46), i * 260);
   const ik = introKey();
   if (!ik || !Sound.say(ik, 2, ['kickoff', null])) Sound.say('kickoff', 2);
 }
@@ -2469,8 +2486,26 @@ function endMatch() {
   $('hud').classList.add('hide');
   // jugador del partido: antes del resumen, la cámara va a él y saluda a la grada (toca para saltar)
   const mp = best && !tut && (!navigator.webdriver || mvpTest) ? players.find(q => q.info === best.i && q.g.visible) : null;
-  if (mp) startMvp(mp, best); else $('endm').classList.remove('hide');
+  const stc = mode === 'champ' && Comp.use('champ').state;
+  if (stc && stc.done && stc.champion && !tut && (!navigator.webdriver || mvpTest)) startTrophy();   // v54: campeón de Europa: ceremonia del trofeo
+  else if (mp) startMvp(mp, best); else $('endm').classList.remove('hide');
 }
+function startTrophy() {
+  const team = teams[0].filter(q => q.g.visible);
+  trophyCap = team.filter(q => q.role !== 'GK').sort((a, b) => (b.info?.ovr || b.ovr || 0) - (a.info?.ovr || a.ovr || 0))[0] || team[0];
+  if (!trophy) { trophy = buildTrophy(); trophy.scale.setScalar(1.15); scene.add(trophy); }
+  trophyE = 0; state = 'trophy'; introCut = ''; ball.owner = null; ball.vx = ball.vz = ball.vy = 0; ball.y = -5;
+  for (const q of players) { q.vx = q.vz = 0; q.kickT = q.passT = q.strikeT = q.swingK = q.skillT = q.slideT = q.diveT = q.stun = 0; q.waving = false; }
+  for (const q of teams[1]) { q.x = clamp(q.x, -40, 40); q.z = clamp(q.z, -30, 30); if (Math.hypot(q.x, q.z) < 9) { const a = Math.atan2(q.z, q.x); q.x = Math.cos(a) * 10; q.z = Math.sin(a) * 10; } }
+  $('mvpshow').innerHTML = `<small>COPA DE EUROPA</small><b>🏆 ¡CAMPEONES DE EUROPA!</b><span><img src="${crestURL(clubs[0], 28)}" alt=""> ${esc(clubs[0].name)}</span>`;
+  $('mvpshow').classList.remove('hide'); $('mvpshow').classList.add('top'); Sound.anthem(1); show.fountain(-6, 4, 2.5); show.fountain(6, 4, 2.5);
+}
+function endTrophy() {
+  if (state !== 'trophy') return; state = 'end'; Sound.stopAnthem();
+  if (trophy) trophy.visible = false; for (const q of players) { q.lifting = 0; q.trophyCele = false; }
+  trophyCap = null; $('mvpshow').classList.add('hide'); $('mvpshow').classList.remove('top'); $('endm').classList.remove('hide');
+}
+addEventListener('pointerdown', () => { if (state === 'trophy' && trophyE > 4) endTrophy(); }, true);
 let mvpP = null, mvpT = 0, mvpTest = false;
 function startMvp(p, best) {
   mvpP = p; mvpT = 4.2; state = 'mvp'; ball.owner = null; ball.vx = ball.vz = ball.vy = 0; ball.y = -5;
@@ -2495,6 +2530,7 @@ $('pause').onclick = pauseGame;
 $('resume').onclick = () => { if (online && online.live) { $('pausem').classList.add('hide'); return; } state = prevState; $('pausem').classList.add('hide'); $('subm').classList.add('hide'); };
 const toMenu = () => {
   if (online) onlineReset();
+  if (state === 'trophy') endTrophy(); Sound.stopAnthem(); show.clear(); show.finalDress(false); europaFinal = false;
   clearInput(); restart=null; autoplay=false; state = 'menu'; ['hud', 'htm', 'intro', 'trainbar'].forEach(id => $(id).classList.add('hide'));
   if (mode === 'train') { mode = 'quick'; train = null; }
   shootout = null; drawShootout();
@@ -2549,7 +2585,8 @@ $('t-events').onclick = () => go('evm');
 $('compview').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   Comp.use(compKind);
-  if (t.id === 'comp-start') { Comp.start(compKind, +$('comp-club').value); renderComp(); }
+  if (t.id === 'comp-start') { Comp.start(compKind, +$('comp-club').value); renderComp();
+    if (compKind === 'champ' && !navigator.webdriver) { Sound.init(); Sound.anthem(0.7); showDraw(Comp.state, CLUBS, crestURL, () => Sound.stopAnthem()); } }   // v54: sorteo animado con el himno
   else if (t.id === 'comp-quit') { if (Comp.state.done || confirm('¿Abandonar la competición?')) { Comp.quit(); renderComp(); } }
   else if (t.id === 'comp-play') { const nx = Comp.next(); if (!nx) return; mode = compKind; selHome = nx.me; selAway = nx.rival; openPrem('compm'); }
 });

@@ -148,7 +148,7 @@ export function createMatchUI(view) {
     $('featured-names').textContent = CLUBS[selHome].short + ' contra ' + CLUBS[selAway].short;
     // modos: lo que tengas a medias
     const act = ['league', 'cup', 'champ'].map(k => [k, Comp.stateOf(k)]).filter(([, st]) => st && !st.done);
-    $('home-modes-sub').textContent = act.length ? act.map(([k]) => COMP_NAME[k] + ': ' + ((Comp.use(k).next() || {}).label || '')).join(' · ') : 'Liga · Copa · Copa de Campeones';
+    $('home-modes-sub').textContent = act.length ? act.map(([k]) => COMP_NAME[k] + ': ' + ((Comp.use(k).next() || {}).label || '')).join(' · ') : 'Liga · Copa · Copa de Europa';
     // eventos
     const ev = Events.list(), left = ev.filter(e => !e.done);
     $('home-ev-coins').textContent = left.reduce((a, e) => a + e.reward, 0).toLocaleString('es-ES');

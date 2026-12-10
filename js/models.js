@@ -607,6 +607,11 @@ export function animate(p, t, dt = 1 / 60) {
     b.rotation.set((p.diveDir || 1) * 1.3 * (1 - ease(k)), 0, 0); b.position.y = -0.5 * (1 - ease(k));
     kl.rotation.z = kr.rotation.z = -1.2 * (1 - k); hl.rotation.z = hr.rotation.z = 0.8 * (1 - k);
   }
+  if (p.lifting > 0) {                     // v54: levanta el trofeo: los dos brazos arriba, codos algo doblados, manos juntas
+    const k = Math.min(1, p.lifting);
+    al.rotation.z = ar.rotation.z = 2.95 * k; al.rotation.x = -0.32 * k; ar.rotation.x = 0.32 * k; el.rotation.z = er.rotation.z = 0.55 * k;
+    u.rotation.z = -0.12 * k; p.head.rotation.z = -0.35 * k; curl = 1;
+  }
   if (p.celebrating) {
     const ty = p.celeType | 0;
     if (ty === 0) { al.rotation.z = ar.rotation.z = 2.8; el.rotation.z = er.rotation.z = 0.15; b.position.y = Math.abs(Math.sin(t * 9)) * 0.35; curl = 1; }

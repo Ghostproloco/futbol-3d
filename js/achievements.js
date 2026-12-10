@@ -15,7 +15,7 @@ export const ACH = [
   { id: 'p50', icon: '🏟', name: 'Veterano', desc: 'Juega 50 partidos.', coins: 600, t: c => c.played >= 50 },
   { id: 'liga', icon: '▤', name: 'Campeón de liga', desc: 'Gana una liga (modo Liga o Carrera).', coins: 500, t: c => c.title === 'league' },
   { id: 'copa', icon: '🏆', name: 'Campeón de copa', desc: 'Gana una copa (modo Copa o Carrera).', coins: 500, t: c => c.title === 'cup' },
-  { id: 'champ', icon: '★', name: 'Rey de campeones', desc: 'Gana la Copa de Campeones.', coins: 1000, t: c => c.title === 'champ' },
+  { id: 'champ', icon: '★', name: 'Rey de campeones', desc: 'Gana la Copa de Europa.', coins: 1000, t: c => c.title === 'champ' },
   { id: 'temp', icon: '👔', name: 'Temporada completa', desc: 'Termina una temporada en Carrera sin que te despidan.', coins: 300, t: c => c.seasonDone },
   { id: 'doblete', icon: '👑', name: 'Doblete', desc: 'Gana liga y copa en la misma temporada de Carrera.', coins: 1000, t: c => c.double },
   { id: 'tuto', icon: '🎓', name: 'Alumno aplicado', desc: 'Completa el tutorial.', coins: 0, t: c => c.tutorial },

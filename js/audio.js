@@ -80,7 +80,64 @@ const FX = {
   coin() { osc('square', 988, 988, 0.05, 0.002, 0.07); osc('square', 1319, 1319, 0.05, 0.002, 0.25, 0.07); },
 };
 
+// v54: himno original de la Copa de Europa (sintetizado, composición propia): coro "ah" (sierras desafinadas por dos
+// filtros de formante), metales con la melodía, timbales y reverberación. ~20 s; devuelve una función para pararlo.
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+// acordes (notas MIDI) y melodía: dos notas por acorde; el último acorde se mantiene
+const ANTHEM = [
+  [[50, 57, 62, 66], [69, 74]], [[47, 59, 62, 66], [78, 74]], [[43, 59, 62, 67], [71, 74]], [[45, 57, 61, 64], [76, 73]],
+  [[50, 57, 62, 66], [69, 78]], [[42, 57, 61, 66], [81, 78]], [[43, 59, 62, 67], [79, 71]], [[45, 57, 61, 64], [73, 76]],
+  [[47, 59, 62, 66], [74, 78]], [[43, 59, 62, 67], [79, 76]], [[45, 57, 61, 64], [76, 73]], [[38, 57, 62, 66, 69], [74]],
+];
+let reverb = null;
+function hall() {
+  if (reverb) return reverb;
+  const n = ac.sampleRate * 2.6, ir = ac.createBuffer(2, n, ac.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); }
+  reverb = ac.createConvolver(); reverb.buffer = ir; const g = ac.createGain(); g.gain.value = 0.55; reverb.connect(g).connect(master); return reverb;
+}
+function anthem(vol = 1) {
+  const t0 = ac.currentTime + 0.05, BAR = 1.62, out = ac.createGain(); out.gain.value = 0.8 * vol;
+  out.connect(master); out.connect(hall());
+  const nodes = [];
+  const env = (g, a, peak, t, len, rel = 0.6) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + len - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + len + rel); };
+  // coro: cada voz, tres sierras desafinadas → formantes de "a" (≈ 730 y 1090 Hz) con vibrato lento
+  const choir = ac.createGain(); choir.gain.value = 0.9;
+  const f1 = ac.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 730; f1.Q.value = 4;
+  const f2 = ac.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1090; f2.Q.value = 5;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+  choir.connect(f1).connect(out); choir.connect(f2).connect(out); choir.connect(lp); const lpg = ac.createGain(); lpg.gain.value = 0.25; lp.connect(lpg).connect(out);
+  const vib = ac.createOscillator(), vibG = ac.createGain(); vib.frequency.value = 5.2; vibG.gain.value = 4; vib.connect(vibG); vib.start(t0); nodes.push(vib);
+  ANTHEM.forEach(([ch, mel], i) => {
+    const t = t0 + i * BAR, last = i === ANTHEM.length - 1, len = last ? 3.4 : BAR + 0.05, swell = 0.5 + 0.5 * (i / (ANTHEM.length - 1));
+    for (const m of ch) for (const det of [-7, 0, 7]) {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = mtof(m + 12 * (m < 48 ? 1 : 0)); o.detune.value = det; vibG.connect(o.detune);
+      env(g, last ? 0.4 : 0.25, (m < 48 ? 0.035 : 0.05) * swell, t, len, last ? 1.6 : 0.35); o.connect(g).connect(choir); o.start(t); o.stop(t + len + 1.8); nodes.push(o);
+    }
+    // bajo de cuerda y timbal en cada parte fuerte
+    { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = mtof(ch[0] - 12); env(g, 0.08, 0.22 * swell, t, len, 0.5); o.connect(g).connect(out); o.start(t); o.stop(t + len + 1); nodes.push(o); }
+    if (i % 2 === 0 || last) for (const [dt, k] of last ? [[0, 1], [0.18, 0.7], [0.36, 1.2]] : [[0, 0.8]]) {
+      const tt = t + dt, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(mtof(ch[0] - 12) * 1.5, tt); o.frequency.exponentialRampToValueAtTime(mtof(ch[0] - 12), tt + 0.25);
+      g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.5 * k * swell, tt + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.9); o.connect(g).connect(out); o.start(tt); o.stop(tt + 1); nodes.push(o);
+    }
+    // metales: melodía con ataque brillante (filtro que abre y cierra)
+    mel.forEach((m, j) => {
+      const tt = t + j * BAR / 2, ln = last ? 3.2 : BAR / 2, o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+      o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = o2.frequency.value = mtof(m); o2.detune.value = 5; f.type = 'lowpass'; f.Q.value = 2;
+      f.frequency.setValueAtTime(500, tt); f.frequency.exponentialRampToValueAtTime(3200 * (0.7 + 0.3 * swell), tt + 0.07); f.frequency.exponentialRampToValueAtTime(1300, tt + 0.4);
+      env(g, 0.04, 0.09 * (0.6 + 0.4 * swell), tt, ln, last ? 1.5 : 0.18); o.connect(f); o2.connect(f); f.connect(g).connect(out);
+      o.start(tt); o2.start(tt); o.stop(tt + ln + 1.6); o2.stop(tt + ln + 1.6); nodes.push(o, o2);
+    });
+  });
+  const total = ANTHEM.length * BAR + 3.4;
+  return { dur: total, stop() { const t = ac.currentTime; out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0, t + 0.8); setTimeout(() => { for (const n of nodes) try { n.stop(); } catch (e) {} out.disconnect(); }, 900); } };
+}
+let anthemNow = null;
+
 export const Sound = {
+  // v54: himno de la Copa de Europa (para en stopAnthem o al acabar)
+  anthem(vol = 1) { if (!ac || !master || ac.state !== 'running') return 0; this.stopAnthem(); try { anthemNow = anthem(vol); return anthemNow.dur; } catch (e) { return 0; } },
+  stopAnthem() { if (anthemNow) { anthemNow.stop(); anthemNow = null; } },
   // efecto sintetizado por nombre (ver FX)
   fx(name, ...a) { if (!ac || !master || !FX[name] || ac.state !== 'running') return; try { FX[name](...a); } catch (e) {} },
   // clic de interfaz con un mínimo de 60 ms entre clics
