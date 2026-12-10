@@ -2,7 +2,8 @@
 // dibujado de cintura para arriba en un lienzo aparte y guardado como imagen. Uno por fotograma para no frenar el menú.
 // Usa la misma ficha visual individual que el partido, sin depender del nombre mostrado.
 import * as THREE from '../lib/three.module.min.js';
-import { buildPlayer, releasePlayer, setDetail } from './models.js';
+import { buildPlayer, releasePlayer, setDetail, animate } from './models.js';
+import { skinReady, skinLoaded } from './skinned.js';
 import { CLUBS } from './data.js';
 
 const W = 150, H = 190;
@@ -25,12 +26,17 @@ export const faceKey = p => `${p.id}:${p.skin}:${p.hair}:${p.hairCol}:${p.beard}
 function draw(p) {
   if (!R) setup();
   const c = p.portraitKit || CLUBS[p.club] || CLUBS[0];
-  const m = buildPlayer({ kit: c, num: p.num || 10, gk: p.pos === 'POR', skin: p.skin, hair: p.hair, hairCol: p.hairCol, beard: p.beard, height: 1, build: p.build, legacy: true });
-  // de pie, brazos caídos y algo girado hacia la cámara
-  for (const a of m.arms || []) a.rotation.z = 0;
+  // v47: el mismo cuerpo con huesos del partido (si ya ha cargado), en pose de reposo, de medio muslo para arriba
+  const sk = skinLoaded();
+  const m = buildPlayer({ kit: c, num: p.num || 10, gk: p.pos === 'POR', skin: p.skin, hair: p.hair, hairCol: p.hairCol, beard: p.beard, height: 1, build: p.build, legacy: !sk });
+  if (sk) {
+    const q = Object.assign(m, { face: 0, vx: 0, vz: 0, phase: 0, lookYaw: 0, lookPitch: 0, num: p.num || 10, _camD: 0 });
+    for (let i = 0; i < 4; i++) animate(q, 0.4 + i / 30, 1 / 30);
+  } else for (const a of m.arms || []) a.rotation.z = 0;
   m.g.rotation.y = -0.35; setDetail(m, true);
   scene.add(m.g);
-  cam.position.set(2, 1.77, 0.7); cam.lookAt(0, 1.61, 0);
+  if (sk) { cam.position.set(2.55, 1.6, 0.88); cam.lookAt(0, 1.4, 0); }
+  else { cam.position.set(2, 1.77, 0.7); cam.lookAt(0, 1.61, 0); }
   R.render(scene, cam);
   const url = R.domElement.toDataURL('image/webp', 0.85);
   scene.remove(m.g); releasePlayer(m);
@@ -52,7 +58,7 @@ export function fillFaces(root, lookup) {
     if (want.has(k)) continue;
     const p = lookup(k); if (!p) continue;
     want.set(k, true); queue.push({ ...p, key: k });
-    if (queue.length === 1) requestAnimationFrame(pump);
+    if (queue.length === 1) skinReady.catch(() => {}).then(() => requestAnimationFrame(pump));
   }
 }
 export function portraitsDone() { return { hechos: done.size, pendientes: queue.length }; }

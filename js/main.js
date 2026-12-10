@@ -1111,7 +1111,7 @@ function accel(p, vx, vz, dt) {
     const t = Math.hypot(vx, vz);
     if (t > 1) {
       const da = Math.abs(Math.atan2(Math.sin(Math.atan2(vz, vx) - p.ballDir), Math.cos(Math.atan2(vz, vx) - p.ballDir)));
-      if (da > 1.2) { const cap = clamp(2.2 + st(p, 'dri') / 60 - (da - 1.2) * 0.8, 1.4, t) / t; vx *= cap; vz *= cap; }
+      if (da > 1.2) { const cap = clamp((p === ctrl ? 2.8 : 2.2) + st(p, 'dri') / 60 - (da - 1.2) * 0.8, 1.4, t) / t; vx *= cap; vz *= cap; }   // v47: el tuyo gira con balón sin frenarse tanto
     }
   }
   moveVelocity(p, vx, vz, p.balanceT > 0 ? dt * 0.4 : dt, ball.owner === p, p === ctrl && !autoplay ? 1.5 : 1);   // desequilibrado: reacciona con menos fuerza
@@ -1573,7 +1573,7 @@ function ballPhysics(dt) {
     o._bdTick = ballTick;
     {
       const want = o.wantDir != null && o._wantTick >= ballTick - 2 ? o.wantDir : speed > 0.5 ? Math.atan2(o.vz, o.vx) : o.face, da = Math.atan2(Math.sin(want - o.ballDir), Math.cos(want - o.ballDir));
-      const rate = (3.2 + st(o, 'dri') / 22) * (speed > 7 ? 0.55 : speed > 4.5 ? 0.8 : 1) * (isCtrl(o) && (o.team !== 0 || !autoplay) ? 1.45 : 1);   // el tuyo gira el balón más rápido
+      const rate = (3.2 + st(o, 'dri') / 22) * (speed > 7 ? (o === ctrl ? 0.7 : 0.55) : speed > 4.5 ? 0.85 : 1) * (isCtrl(o) && (o.team !== 0 || !autoplay) ? 1.45 : 1);   // el tuyo gira el balón más rápido
       o.ballDir += clamp(da, -rate * dt, rate * dt);
       o.turnK = da; o.carryT = 0.12;                    // para la animación: giro con la suela / protección
     }
@@ -1610,7 +1610,7 @@ function ballPhysics(dt) {
         } else {
         // ventaja que gana el balón al tocarlo (lo que se separa del pie): corto al trote, largo esprintando; el
         // buen regateador lo lleva más corto. Se frena con DRIB_DECEL y el jugador lo vuelve a alcanzar.
-        let sep = (sprinting ? 1.5 : speed > 4.5 ? 0.6 : speed > 1.5 ? 0.42 : 0.3) * (1.25 - control * 0.5);
+        let sep = (sprinting ? 1.5 : speed > 4.5 ? 0.5 : speed > 1.5 ? 0.36 : 0.28) * (1.25 - control * 0.5);   // v47: conducción más pegada al trote
         // con un rival cerca, toques cortos (el balón no se separa del pie); sin nadie delante, puede soltarlo largo
         const tight = near < 9 ? 0.12 + 0.88 * (Math.max(0, near - 1.2) / 7.8) ** 2 : 1;
         sep *= tight;

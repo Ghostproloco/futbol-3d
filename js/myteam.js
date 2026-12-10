@@ -284,7 +284,7 @@ export const My = {
     const s = load();
     if (kind === 'coins') s.coins += 100000;
     else if (kind === 'gems') s.gems += 10000;
-    else if (kind === 'stars') { for (const id of [...Object.keys(SPECIAL_CARDS).map(Number), ...TOTW_IDS]) if (!s.cards.includes(id)) s.cards.push(id); }
+    else if (kind === 'stars') { for (const id of [...Object.keys(SPECIAL_CARDS).map(Number), ...(TOTW_ON?TOTW_IDS:[])]) if (!s.cards.includes(id)) s.cards.push(id); }
     else if (kind === 'stadium') { for (const f of FACILITIES) s.stadium[f.id] = STADIUM_MAX; }
     else if (kind === 'train') { for (const id of s.xi) s.up[id] = trainingLimit(card(id).ovr); }
     else if (kind === 'div1') { s.div = 1; s.best = 1; }
