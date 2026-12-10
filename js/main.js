@@ -28,7 +28,8 @@ import { createReplay } from './replay.js';
 import { keeperAbility, keeperContact, saveResult } from './keeper.js';
 import { DRILLS } from './situations.js';
 import { createOfficials } from './officials.js';
-import { FORMS, FORM_NAMES } from './formations.js';
+import { FORMS, FORM_NAMES, arrangeXI } from './formations.js';
+import { identityFor } from './clubstyle.js';
 import { Comp, COMP_NAME } from './competitions.js';
 import { Events } from './events.js';
 import { Career, money } from './career.js';
@@ -80,10 +81,10 @@ const st = (p, k) => (p && p.info ? p.info[k] + (coachLive && coaches[p.team] ? 
 const spd = p => (0.86 + (st(p, 'pac') - 60) * 0.0055) * (0.84 + 0.16 * (p.sta ?? 1)) * (p.hurt ? 0.6 : 1) * (p.team === 0 ? talkSpd : 1) * (Admin.on ? (p.team === 0 && Admin.flags.speed ? 1.3 : p.team === 1 && Admin.flags.wall ? 0.45 : 1) : 1);   // admin: velocidad rayo / rivales congelados
 // 4-4-2: x relativo (negativo = campo propio), z
 // formación de cada equipo (js/formations.js). La del rival es siempre 4-4-2; la tuya se elige (gl_form / Mi Equipo).
-let userForm = '4-4-2';
+let userForm = 'auto';   // v56: 'auto' = la formación de tu entrenador
 try { userForm = localStorage.getItem('gl_form') || userForm; } catch (_) {}
 const forms = [FORMS['4-4-2'].slots, FORMS['4-4-2'].slots];
-let formName0 = '4-4-2', htWait = false;   // htWait: en el descanso se espera a que la persona pulse Continuar
+let formName0 = '4-4-2', formName1 = '4-4-2', htWait = false;   // htWait: en el descanso se espera a que la persona pulse Continuar
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -133,6 +134,16 @@ function blob(size) { const m = new THREE.Mesh(shadowGeo, shadowMat); m.scale.se
 // ---------- Jugadores ----------
 const players = [], roster = [];
 let teams = [[], []];
+// v56: formación de cada equipo. La tuya: la que elijas o, con "Del entrenador", la de tu club. La de la IA: la de su
+// entrenador. En línea, entrenamiento y pruebas automáticas (sin __coachTest) sigue el 4-4-2 de siempre.
+function formFor(t) {
+  if (t === 0 && mode === 'my') return FORMS[My.form] ? My.form : '4-4-2';
+  if (t === 0 && FORMS[userForm]) return userForm;
+  if (online || mode === 'train' || (navigator.webdriver && !globalThis.__coachTest)) return '4-4-2';
+  const ci = CLUBS.indexOf(teamData(t).club);
+  return ci >= 0 ? identityFor(ci).form : '4-4-2';
+}
+const shapeSlotOf = p => (p.team === 0 ? formName0 : formName1) !== '4-4-2' ? forms[p.team][p.idx] || null : null;
 function teamData(t) {
   if (t === 0 && mode === 'my') return { club: My.club(), list: My.lineup() };
   if (t === 0 && mode === 'career' && Career.state) return { club: Career.club(), list: Career.squad() };
@@ -144,6 +155,9 @@ function makeTeams() {
   for (const p of roster) { scene.remove(p.g); scene.remove(p.shadow); releasePlayer(p); }
   players.length = 0; roster.length = 0; teams = [[], []];
   const d0 = teamData(0), d1 = teamData(1);
+  // v56: el once se coloca para la formación de cada equipo (Mi Equipo ya viene colocado)
+  if (mode !== 'my') d0.list = arrangeXI(d0.list, formName0);
+  d1.list = arrangeXI(d1.list, formName1);
   clubs = [d0.club, d1.club]; kits = kitsFor(d0.club, d1.club); squads = [d0.list, d1.list];
   coachLive = !navigator.webdriver || !!globalThis.__coachTest;
   coaches = clubs.map((c, t) => {
@@ -190,7 +204,7 @@ function aiSubs(t) {
 }
 // v55: lesiones en el partido. Una entrada fuerte (sobre todo en plancha o con tarjeta) puede lesionar al que la recibe:
 // se levanta cojeando y, a los pocos segundos, entra un suplente de su línea (cambio obligado). Sin cambios: sigue cojo.
-let injTest = false, talkSpd = 1, wallTest = null; const penHist = new Map();
+let injTest = false, talkSpd = 1, wallTest = null, replayTitle = 'REPETICIÓN'; const penHist = new Map();
 const hurtQ = [];
 function injure(p, info = {}, card = null) {
   if (online || mode === 'train' || p.role === 'GK' || p.hurt || !players.includes(p)) return;
@@ -675,7 +689,10 @@ function kick(p, vx, vy, vz, power) {
 
   ball.restartOrigin=sourceKind ? {kind:sourceKind,taker:p,team:p.team} : null;
   // v55: la barrera salta cuando el tiro libre sale fuerte (por debajo puede colarse un tiro raso)
-  if (sourceKind === 'fk') for (const q of players) if (q.wall) { q.wall = false; if (Math.hypot(vx, vz) > 14 && (wallTest ?? Math.random() < 0.85)) q.wallJumpT = -Math.random() * 0.06; }
+  ball.fkWall = null;
+  if (sourceKind === 'fk') { const w = players.filter(q => q.wall); for (const q of w) { q.wall = false; if (Math.hypot(vx, vz) > 14 && (wallTest ?? Math.random() < 0.85)) q.wallJumpT = -Math.random() * 0.06; }
+    // v56: para la repetición: ¿el tiro pasó por encima o por debajo de la barrera?
+    if (w.length) ball.fkWall = { x: w.reduce((a, q) => a + q.x, 0) / w.length, z: w.reduce((a, q) => a + q.z, 0) / w.length, from: { x: p.x, z: p.z }, jumped: w.some(q => q.wallJumpT != null), how: null }; }
   ball.delivery='foot';ball.aerialIntent=null; restart=null;
   markOffsideAtKick(p, sourceKind);
   ball.owner = null; ball.curl = 0; ball.vx = vx; ball.vy = vy; ball.vz = vz; ball.last = p.team; ball.lastP = p; ball.lastTouch = p; ball.shooter = null; ball.offside = null; setPiece = null;
@@ -1070,7 +1087,7 @@ const matchUI = createMatchUI({
   get teams() { return teams; },
   get subsLeft() { return subsLeft; },
   get subSel() { return subSel; },
-  get formName0() { return formName0; },
+  get formName0() { return formName0; }, get formName1() { return formName1; }, formFor, arrangeXI,
   get benches() { return benches; },
   get vibOn() { return vibOn; },
   get quality() { return quality; }, get fpsOn() { return fpsOn; },
@@ -1096,6 +1113,7 @@ const {
   HL, HW, GOAL_W, GOAL_H, R, ball, players, forms, slots, input, officials,
   dirOf, clamp, rnd, msOf, shortOf, buzz, logEvent, flash, clearInput, setCtrl,
   humanTeam, nearestOf, bestReceiver, kick, ballPhysics, doShot, doThrough, injure,
+  shapeSlot: shapeSlotOf,
   passTo, doPass, prepareReceiver,
   get noVar() { return !!online || mode === 'train' || !!shootout; },
   get teams() { return teams; },
@@ -1318,7 +1336,8 @@ const { ownerAI, keeperAI, fieldAI, planSupport, pickChasers } = createPlayerAI(
   get state() { return state; },
   get setPiece() { return setPiece; },
   get tactic() { return tactic; },
-  get coachStyles() { return coachLive ? coaches.map(c => c && c.style) : [null, null]; },
+  get coachStyles() { return coachLive ? coaches.map(c => c && (c.tkey || c.style)) : [null, null]; },
+  shapeSlot: shapeSlotOf,
   get score() { return score; },
   get matchSeconds() { return MATCH_SECONDS; },
   get half() { return half; },
@@ -1513,6 +1532,10 @@ function update(dt) {
   if (state !== 'play' && state !== 'freeze') return;
   if (shootout && shootoutTick(dt)) return;
   if (hurtQ.length) hurtTick(dt);   // v55: cambio obligado del lesionado (también con el juego parado)
+  if (ball.fkWall && !ball.fkWall.how) {   // v56: el balón llega a la altura de la barrera
+    const W = ball.fkWall, dw = Math.hypot(W.x - W.from.x, W.z - W.from.z), db = Math.hypot(ball.x - W.from.x, ball.z - W.from.z);
+    if (db >= dw) W.how = ball.y < 0.9 && W.jumped ? 'under' : ball.y > 1.9 ? 'over' : 'around';
+  }
   for (const p of players) stepPlayer(p, dt);
   readIn();
   if (state === 'freeze' && restart && !waterDone[half - 1] && waterOn()) {
@@ -2109,6 +2132,8 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       FX.netHit(s, exit.z, exit.y, Math.hypot(ball.vx, ball.vy, ball.vz)); FX.sparkle(exit.x ?? s * HL, 1, exit.z, 14);
       score[scorer]++; updateScore(); if (score[0] < score[1]) wasBehind = true;
       state = 'goal'; celebrate = 3.0; restartAct = 1 - scorer; replay.resetGoal();
+      { const ro = ball.restartOrigin, direct = ro && ball.lastTouch === ro.taker;   // v56: título de la repetición
+        replayTitle = direct && ro.kind === 'fk' ? (ball.fkWall?.how === 'under' ? 'REPETICIÓN · ¡POR DEBAJO DE LA BARRERA!' : ball.fkWall?.how === 'over' ? 'REPETICIÓN · FALTA POR ENCIMA DE LA BARRERA' : 'REPETICIÓN · GOL DE FALTA DIRECTA') : direct && ro.kind === 'pen' ? 'REPETICIÓN · PENALTI' : direct && ro.kind === 'corner' ? 'REPETICIÓN · ¡GOL OLÍMPICO!' : 'REPETICIÓN'; }
       // v47 VAR: fuera de juego justo que el asistente no pitó → revisión; a veces, comprobación rápida de un gol limpio
       varCase = ball.varFlag && ball.varFlag.team === scorer ? { ...ball.varFlag, scorer } : (!autoplay && !online && !shootout && mode !== 'train' && Math.random() < 0.2 ? { check: true, scorer } : null); ball.varFlag = null;
       celebrant = (ball.lastP && ball.lastP.team === scorer && players.includes(ball.lastP)) ? ball.lastP : nearestOf(scorer, ball.x, ball.z);
@@ -2168,6 +2193,7 @@ const replay = createReplay({
   setState(value) { state = value; },
   endCelebration() { celebrate = 0; },
   get goals() { return stats.goals; },
+  get replayTitle() { return replayTitle; },
   get clubs() { return clubs; },
   get score() { return score; },
   get autoplay() { return autoplay; },
@@ -2344,8 +2370,8 @@ function startMatch() {
   wasBehind = false; lastTurnover = -99; talkT = 3; lastZone = ''; addShown = false;
   addT = [MATCH_SECONDS * (0.006 + Math.random() * 0.01), MATCH_SECONDS * (0.012 + Math.random() * 0.016)];
   stats = { poss: [0, 0], shots: [0, 0], goals: [] };
-  formName0 = FORMS[mode === 'my' ? My.form : userForm] ? (mode === 'my' ? My.form : userForm) : '4-4-2';
-  forms[0] = FORMS[formName0].slots; forms[1] = FORMS['4-4-2'].slots;
+  formName0 = formFor(0); formName1 = formFor(1);
+  forms[0] = FORMS[formName0].slots; forms[1] = FORMS[formName1].slots;
   makeTeams(); setHomes(); updateScore(); setScoreboard(); applyStadium();
   for (const l of squads) for (const i of l) { i.ms = { g: 0, s: 0, p: 0, pc: 0, t: 0, sv: 0 }; i.played = false; }
   for (const p of roster) p.info.played = true;
@@ -2403,7 +2429,7 @@ function startTraining(i) {
   Sound.init(); restart = null; clearInput(); autoplay = false; accumulator = 0; mode = 'train';
   score = [0, 0]; clock = 30; half = 1; flip = 1; replay.resetGoal(); replay.frameCount = 0; shootHeld = false; passHeld = false; firstTime = null;
   stats = { poss: [0, 0], shots: [0, 0], goals: [] }; addT = [0, 0]; addShown = true;
-  formName0 = '4-4-2'; forms[0] = forms[1] = FORMS['4-4-2'].slots;   // los ejercicios están pensados para 4-4-2
+  formName0 = formName1 = '4-4-2'; forms[0] = forms[1] = FORMS['4-4-2'].slots;   // los ejercicios están pensados para 4-4-2
   makeTeams(); setHomes(); updateScore(); setScoreboard();
   for (const l of squads) for (const q of l) q.ms = { g: 0, s: 0, p: 0, pc: 0, t: 0, sv: 0 };
   for (const s of SCREENS) $(s).classList.add('hide');
@@ -2628,6 +2654,7 @@ $('carview').addEventListener('click', e => {
   else if (t.id === 'car-next') { Career.nextSeason(); carTab = 'temp'; renderCareer(); }
   else if (t.id === 'car-play') { const nx = Career.next(); if (!nx) return; mode = 'career'; selHome = nx.me; selAway = nx.rival; openPrem('carm'); }
   else if (t.dataset.dec) { const r = Career.decide(t.dataset.dec); if (r) carMsg = r; renderCareer(); }
+  else if (t.dataset.train) { Career.setTrain(t.dataset.train); carMsg = { fis: 'Semana de físico: cansan menos y recuperan antes.', tac: 'Semana táctica: +1 a todo el equipo en el próximo partido.', tec: 'Semana de técnica: los jóvenes pueden progresar.' }[t.dataset.train]; renderCareer(); }
   else if (t.dataset.ctab) { carTab = t.dataset.ctab; carSel = carSign = null; renderCareer(); }
   else if (t.dataset.buy) { carSign = +t.dataset.buy; renderCareer(); }
   else if (t.id === 'car-cancel') { carSign = null; renderCareer(); }
@@ -2693,7 +2720,7 @@ $('play').onclick = () => { mode = 'quick'; openPrem('menu'); };
 $('kickoff').onclick = () => startMatch();
 $('tactic').value=tactic; $('camera-mode').value=cameraMode; $('clima').value=weatherPref;
 $('clima').onchange=e=>{ weatherPref=e.target.value; try{localStorage.setItem('gl_clima',weatherPref);}catch(_){} };
-$('form-sel').innerHTML = FORM_NAMES.map(n => `<option>${n}</option>`).join(''); $('form-sel').value = FORMS[userForm] ? userForm : '4-4-2';
+$('form-sel').innerHTML = '<option value="auto">Del entrenador</option>' + FORM_NAMES.map(n => `<option>${n}</option>`).join(''); $('form-sel').value = FORMS[userForm] ? userForm : 'auto';
 $('form-sel').onchange = e => { userForm = e.target.value; try { localStorage.setItem('gl_form', userForm); } catch (_) {} if (!$('prem').classList.contains('hide') && mode !== 'my') openPrem(premBack); };
 $('tactic').onchange=e=>{ tactic=e.target.value; try{localStorage.setItem('gl_tactic',tactic);}catch(_){} };
 // plan de juego durante el partido (pausa): también "al ataque" y "encerrarse", sólo para este partido

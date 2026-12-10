@@ -9,7 +9,7 @@ test('cada club tiene siempre el mismo entrenador, con estilo y nota válidos', 
     assert.deepEqual(a, b);
     assert.ok(STYLES[a.style]); assert.ok(a.rating >= 60 && a.rating <= 92); assert.match(a.name, /\S+ \S+/);
   }
-  const styles = new Set(CLUBS.map((c, i) => coachFor(i, c.rating).style)); assert.equal(styles.size, 4);
+  const styles = new Set(CLUBS.map((c, i) => coachFor(i, c.rating).style)); assert.equal(styles.size, Object.keys(STYLES).length);
 });
 test('la nota del entrenador da de -2 a +3 y los contratables suben de precio con la nota', () => {
   assert.equal(coachBoost(60), -2); assert.equal(coachBoost(75), 0); assert.equal(coachBoost(92), 3);

@@ -1433,3 +1433,27 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
 - **No probado**: en iPhone/Android reales (ni el rendimiento real del modo ahorro), cuánto se nota la charla jugando,
   el balance de lesiones en partidos largos con personas.
 - **Pendiente**: algunos nombres inventados siguen pareciéndose a los reales (p. ej. "Sevilla Verdiblanco", "Napoli Azzurro"): revisar antes de vender.
+
+## v56: identidad de cada club (entrenador, formación, táctica), nombres de tienda, mánager y repeticiones
+- **Cada club juega a lo suyo**: `js/club-tactics.js` tiene, para 96 clubes reales, formación, estilo, presión,
+  anchura, ritmo, altura del bloque y una nota ("salida de tres, laterales por dentro"…). `js/clubstyle.js`
+  (`identityFor`) lo convierte en una táctica propia (`TACTICS['c'+ci]`); los clubes sin datos reciben una identidad
+  fija por semilla. Formaciones nuevas: 3-4-3, 4-1-4-1, 4-3-1-2. Las cifras son estimación nuestra, no datos oficiales.
+- **Alineación**: `arrangeXI` (formations.js, algoritmo húngaro) coloca a cada jugador en el puesto de la formación que
+  mejor le encaja (puesto, posición natural y media; el portero solo de portero) y puede sacar a un suplente si encaja
+  mejor. `shapeTarget` usa el hueco exacto de la formación (carriles de 3 centrales, carrileros, mediapunta…).
+- **Entrenadores reales** (`js/real-coaches.js`, solo en modo prueba `REAL_ON`; la versión de tienda usa nombres
+  inventados): 96 entrenadores según Wikipedia a diciembre de 2026 (p. ej. Man City → Maresca, Guardiola ya no está ahí
+  según esos datos). Elche y Rennes tienen interinos. Su nota = media del club + 2 ± 2.
+- **Previa**: línea "📋 formación · nota" bajo el entrenador. En Ajustes la formación por defecto es "Del entrenador"
+  (auto); el jugador puede fijar otra. Online, entrenamiento y pruebas automáticas siguen en 4-4-2.
+- **Nombres de tienda**: 138 clubes renombrados a "ciudad + rasgo neutro" (Madrid Monarcas, Barcelona Mediterráneo,
+  Manchester Canal, Múnich Isar, París Sena…), con abreviaturas únicas, para alejarlos de las marcas reales.
+- **Mánager**: semana de entrenamiento (Físico +3 de forma; Táctico +1 de media en el partido; Técnico: 30 % de que un
+  joven ≤23 suba +1). Los suplentes buenos que no juegan 3 jornadas se quejan: prometerle minutos (titular la
+  próxima; si no cumples, −6 de moral) o mandarle al banquillo.
+- **Repeticiones**: títulos según la jugada ("FALTA DIRECTA · POR DEBAJO DE LA BARRERA", "POR ENCIMA DE LA BARRERA",
+  "PENALTI", "¡GOL OLÍMPICO!").
+- **Probado**: unitarias (88); en Chromium Betis–Real Sociedad (Pellegrini 4-2-3-1 / Matarazzo 4-4-2) y Man City–Inter
+  (Maresca 4-2-3-1 / Chivu 3-5-2, el Inter forma con 3 centrales y 5 medios en el partido), sin errores; suite completa.
+- **No probado**: en móvil real; si cada estilo se nota jugando contra personas; la exactitud de cada nota táctica.
