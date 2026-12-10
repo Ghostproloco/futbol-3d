@@ -1,4 +1,5 @@
 import {SPECIAL_CARDS} from './special-cards.js';
+import {TOTW_BY_ID,TOTW_WEEK} from './totw-data.js';
 // Club and squad data. REAL_ON selects the named squads in real.js; appearance.js supplies stable visual IDs.
 
 // [nombre, corto, media, color1, color2, pantalón, medias, dibujo, [2ª: color1, color2, pantalón, medias, dibujo], portero, nacionalidad base]
@@ -208,7 +209,25 @@ export function squad(ci) {
   cache.set(ci, list);
   return list;
 }
-export const card = (id) => ({ ...(SPECIAL_CARDS[id] || squad(Math.floor(id / 100))[id % 100]) });
+// Cartas del Equipo de la Semana: la carta normal del jugador real con su media subida (o su ficha propia)
+const totwCache = new Map();
+function totwCard(id) {
+  const e = TOTW_BY_ID[id]; if (!e) return null;
+  if (totwCache.has(id)) return totwCache.get(id);
+  let base = null;
+  if (e.base && REAL_ON) { const ci = CLUBS.findIndex(c => c.short === e.base[0]); if (ci >= 0) base = squad(ci).find(p => p.name === e.base[1]) || null; }
+  let p;
+  if (base) {
+    const d = e.ovr - base.ovr; p = { ...base, baseId: base.id, ovr: e.ovr };
+    for (const k of ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk']) p[k] = Math.max(1, Math.min(99, base[k] + (k === 'gk' && e.pos !== 'POR' ? 0 : d)));
+  } else {
+    const o = e.own || {}, ref = e.base ? 0 : 1;
+    p = { name: e.name || (e.base && e.base[1]) || 'Jugador', nat: 'es', pac: e.ovr, sho: e.ovr, pas: e.ovr, dri: e.ovr, def: e.ovr - 20, sta: e.ovr, gk: 10, skin: 1, hair: 1, hairCol: 0, beard: 0, height: 1, build: 1, ...o, club: o.historicalClub ? 0 : ref, clubKey: o.historicalClub ? 'h:' + o.historicalClub.short : undefined };
+  }
+  Object.assign(p, { id, ovr: e.ovr, pos: e.pos, role: ROLE[e.pos], num: p.num || 7, totw: true, special: true, edition: 'Equipo de la Semana · ' + TOTW_WEEK.label, fact: e.fact });
+  totwCache.set(id, Object.freeze(p)); return p;
+}
+export const card = (id) => ({ ...(SPECIAL_CARDS[id] || totwCard(id) || squad(Math.floor(id / 100))[id % 100]) });
 export const cardClub = p => p.historicalClub || CLUBS[p.club];
 export const teamOvr = (sq) => Math.round(sq.slice(0, 11).reduce((a, p) => a + p.ovr, 0) / 11);
 export function lineRatings(sq) {

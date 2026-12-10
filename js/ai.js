@@ -24,7 +24,17 @@ export function createPlayerAI(match) {
     const d = dirOf(p.team), dx = Math.max(0.5, (d * HL - p.x) * d);
     return Math.abs(Math.atan2(GOAL_W - p.z * d, dx) - Math.atan2(-GOAL_W - p.z * d, dx));
   }
-  function teamTactic(team) { return TACTICS[team === 0 ? match.tactic : 'balanced'] || TACTICS.balanced; }
+  // plan del equipo: el que eligió la persona; la IA cambia de actitud según el marcador en la última media hora
+  function teamSystem(team) {
+    if (humanTeam(team)) return team === 0 ? match.tactic : 'balanced';
+    const sc = match.score, frac = match.matchSeconds ? match.clock / match.matchSeconds : 0;
+    if (!sc || frac < 0.62) return 'balanced';
+    const diffG = sc[team] - sc[1 - team];
+    if (diffG < 0) return 'allout';
+    if (diffG > 0 && frac > 0.75) return 'park';
+    return 'balanced';
+  }
+  function teamTactic(team) { return TACTICS[teamSystem(team)] || TACTICS.balanced; }
   function aiDecide(p) {
     const d = dirOf(p.team), gx = d * HL, x = p.x * d, ol = offLine(p.team), T = teamTactic(p.team);
     const [opp, od] = nearestOpp(p), press = clamp((4 - od) / 3, 0, 1);
@@ -76,7 +86,7 @@ export function createPlayerAI(match) {
         let inBox = 0, defBox = 0;
         for (const q of match.teams[p.team]) if (q !== p && q.x * d > HL - 18 && Math.abs(q.z) < 12) inBox++;
         for (const q of match.teams[1 - p.team]) if (q.role !== 'GK' && q.x * d > HL - 18 && Math.abs(q.z) < 12) defBox++;
-        sc += 0.8 + (inBox >= 2 ? 1.6 : inBox ? 0.4 : -1.5) + Math.min(inBox, 3) * 0.55 - Math.max(0, defBox - inBox) * 0.25 + (x > HL - 14 ? 0.5 : 0) - Math.min(0, clr) * 0.6 + ((st(t, 'phy') || 70) - 70) * 0.01;
+        sc += 1.3 + (inBox >= 2 ? 1.6 : inBox ? 0.4 : -1.5) + Math.min(inBox, 3) * 0.55 - Math.max(0, defBox - inBox) * 0.25 + (x > HL - 14 ? 0.5 : 0) - Math.min(0, clr) * 0.6 + ((st(t, 'phy') || 70) - 70) * 0.01;
       }
       if (p.role === 'GK' || p.role === 'DF') sc += prog > 0 ? 0.3 : 0;
       consider(sc, () => passTo(p, t, lofted), { k: sw ? 'cambio' : cross ? 'centro' : lofted ? 'alto' : prog < -4 ? 'atras' : 'pie', to: t.name, L: +L.toFixed(1), prog: +prog.toFixed(1), clr: +clr.toFixed(2), recv: +recv.toFixed(2), op: +op.toFixed(1), press: +press.toFixed(2) });
@@ -323,6 +333,18 @@ export function createPlayerAI(match) {
     }
     if (p.runTo && p.runTo.t > 0) { p.runTo.t -= dt; steer(p, p.runTo.x, p.runTo.z, 8 * sm, dt); return; }
     if (ch.press2 === p && !o) { const l = chasePoint(p); steer(p, l.x, l.z, 7.6 * sm, dt); return; }
+    // centro rival en el aire hacia el área: cada defensa del área marca al rematador más cercano por el lado de la portería
+    // (y salta con él: el duelo se resuelve al llegar el balón). El más cercano al punto de caída va a por el balón.
+    if (!o && ball.aerialIntent === 'cross' && ball.last !== p.team && p.role !== 'GK' && p.x * d < -HL + 24 && Math.abs(p.z) < 20 && ball.y > 0.4) {
+      const r = ball.target && ball.target.runTo, land = r ? { x: r.x, z: r.z } : ball.target ? { x: ball.target.x, z: ball.target.z } : null;
+      const mates = match.teams[p.team].filter(q => q.role !== 'GK' && q.stun <= 0 && !q.sentOff && q.x * d < -HL + 24);
+      if (land && mates.length && mates.sort((a, b) => Math.hypot(a.x - land.x, a.z - land.z) - Math.hypot(b.x - land.x, b.z - land.z))[0] === p) {
+        steer(p, land.x - d * 0.4, land.z, 7.6 * sm, dt); return;
+      }
+      const thr = match.teams[1 - p.team].filter(a => a.role !== 'GK' && !a.sentOff && a.x * d < -HL + 22 && Math.abs(a.z) < 14)
+        .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      if (thr && Math.hypot(thr.x - p.x, thr.z - p.z) < 9) { steer(p, thr.x + thr.vx * 0.25 - d * 0.8, thr.z + thr.vz * 0.25 - Math.sign(thr.z) * 0.3, 7.2 * sm, dt); return; }
+    }
     if (ch.press === p) {
       if (o && aiTackle(p, o, dt)) return;
       if (o) { // entra por delante (lado de su portería), sin lanzarse por detrás
@@ -336,7 +358,7 @@ export function createPlayerAI(match) {
       steer(p, o.x + vx / L * 9, o.z + vz / L * 9, 7 * sm, dt); return;
     }
     const bx = ball.x * d, ol = offLine(p.team), attacking = poss === p.team || (poss === -1 && !!ball.target && ball.target.team === p.team);
-    const system = p.team === 0 ? match.tactic : 'balanced';
+    const system = teamSystem(p.team);
     const target = shapeTarget(p.role,p.idx,bx,ball.z*d,attacking,ol,system);
     let lx = target.x, lz = target.z*d, speed = attacking ? 5.7 : 6.3;
     const job = attacking && ch.plan && ch.plan.get(p);

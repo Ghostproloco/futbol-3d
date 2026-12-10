@@ -29,7 +29,8 @@
     "test:admin": "node tests/admin.cjs",
     "test:goalkeeper": "node tests/goalkeeper.cjs",
     "test:gamepad": "node tests/gamepad.cjs",
-    "test:clip": "node tests/clip.cjs"
+    "test:clip": "node tests/clip.cjs",
+    "test:aerial": "node tests/aerial.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",
