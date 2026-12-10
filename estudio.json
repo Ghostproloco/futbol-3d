@@ -1,23 +1,18 @@
 {
-  "actualizado": "2026-12-10T21:21:31Z",
+  "actualizado": "2026-12-10T21:23:31Z",
   "version": "v57",
-  "fase": "Pruebas finales",
-  "progreso": 87,
+  "fase": "Publicando en la web",
+  "progreso": 100,
   "trabajando": [
     {
       "n": "Claude",
       "r": "Director",
-      "t": "Revisando la v57"
+      "t": "Publicando la v57"
     },
     {
       "n": "Lucía",
       "r": "Pruebas",
-      "t": "20 de 23 tandas, todas bien"
-    },
-    {
-      "n": "Marco",
-      "r": "Jugabilidad",
-      "t": "v57 casi lista"
+      "t": "23 de 23 tandas, todas bien"
     }
   ],
   "siguiente": [
@@ -32,5 +27,5 @@
       "t": "Nombres, pagos de Google, PEGI"
     }
   ],
-  "ultimo": "Pared 5/10 → 10/10: el pase al hueco va hacia donde apuntas"
+  "ultimo": "v57 aprobada: 23/23 tandas y 88/88 unitarias"
 }
