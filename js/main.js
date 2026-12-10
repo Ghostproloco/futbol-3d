@@ -38,6 +38,9 @@ import { Admin, adminTest } from './admin.js';
 import { connect as netConnect, newCode, cleanCode } from './online.js';
 import { createOnlineSync, roundOnline as r2 } from './online-sync.js';
 import { moveVelocity, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
+import { skinReady } from './skinned.js';
+// El futbolista con huesos (1 MB) se carga antes de crear a los jugadores; si tarda o falla, quedan los de siempre.
+await Promise.race([skinReady, new Promise(r => setTimeout(r, 8000))]);
 
 // ---------- Constantes del campo (metros) ----------
 const HL = 52.5, HW = 34, GOAL_W = 3.66, GOAL_H = 2.44, R = 0.18, G = 9.8;

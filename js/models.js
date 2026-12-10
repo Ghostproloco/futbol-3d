@@ -4,6 +4,7 @@
 import {legPose,STRIKE_FOLLOW} from './motion.js';
 import * as THREE from '../lib/three.module.min.js';
 import {PARTS} from './bodyparts.js';
+import { attachSkin, driveSkin, skinLoaded } from './skinned.js';
 
 const L = c => new THREE.MeshStandardMaterial({ color: c,roughness:0.92,metalness:0 });
 export const SKIN_TONES = [0xf6d3b3, 0xeec39c, 0xe0ac82, 0xc98f62, 0xa8714a, 0x8a5636, 0x6b3f26, 0x4a2a19];
@@ -179,7 +180,13 @@ export function buildPlayer(info) {
   const detail = [];                                     // piezas pequeñas que se ocultan de lejos
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);        // raíz del cuerpo: saltos, caídas y estiradas
-  const add = (geo, m, x, y, z, parent, small) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); if (small || DETAIL_GEO.has(geo)) detail.push(o); return o; };
+  // Con el maniquí con huesos (skinned.js) el cuerpo es una sola malla: aquí sólo se crean la cabeza con cara y el
+  // pelo; el resto de piezas se quedan en objetos vacíos para que el código de abajo no cambie.
+  const SK = skinLoaded() && !info.legacy;
+  let headG = null;
+  const add = (geo, m, x, y, z, parent, small) => {
+    if (SK && parent !== headG) { const o = new THREE.Object3D(); o.position.set(x, y, z); return o; }
+    const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); if (small || DETAIL_GEO.has(geo)) detail.push(o); return o; };
   const grp = (x, y, z, parent) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const build = info.build || 1;
 
@@ -197,6 +204,7 @@ export function buildPlayer(info) {
   const neck = grp(0, 0.33, 0, upper);
   add(G.neck, skin, 0, 0, 0, neck);
   const head = grp(0.005, 0.2, 0, neck);
+  headG = head;
   const bdI = (info.beard ?? 0) % 5;
   add(G.head, faceMaterial((info.skin ?? 1) % SKIN_TONES.length, (info.hairCol ?? 0) % HAIR_COLORS.length, bdI), 0, -0.006, 0, head).scale.set(0.93, 1.13, 0.86);
   add(G.nose, skin, 0.104, -0.016, 0, head, true).scale.set(1.25, 1.45, 1.2);
@@ -276,7 +284,18 @@ export function buildPlayer(info) {
   const sc = info.height || (0.95 + ((info.num * 13 + (info.skin || 0) * 7) % 11) / 100);
   root.scale.setScalar(sc);
   kitM.map.userData.refs++; kitM2.map.userData.refs++;
-  return { ownedMaterials: [kitM,kitM2], g: root, body, pelvis, spine, upper, neck, head, legs, knees, feet, toes, arms, elbows, wrists, fingers, fingers2, thumbs, detail, _joints: null, _pv: null, _det: undefined };
+  const P = { ownedMaterials: [kitM,kitM2], g: root, body, pelvis, spine, upper, neck, head, legs, knees, feet, toes, arms, elbows, wrists, fingers, fingers2, thumbs, detail, _joints: null, _pv: null, _det: undefined };
+  if (SK) {
+    const gk = !!info.gk;
+    P.skin = attachSkin(P, {
+      c1: gk ? kit.gk : kit.c1, c2: gk ? '#111111' : kit.c2, pattern: gk ? 'solid' : kit.pattern,
+      shorts: gk ? '#1a1a1a' : kit.shorts, socks: gk ? '#1a1a1a' : kit.socks, boot: bootM.color.getHex(),
+      skin: SKIN_TONES[(info.skin ?? 1) % SKIN_TONES.length], glove: gk ? gloveM.color.getHex() : null,
+      sleeve: gk ? 0.95 : 0.42, num: info.num,
+    });
+    if (P.skin) { for (const o of [...head.children]) P.skin.head.add(o); P.ownedMaterials.push(P.skin.mesh.material); }
+  }
+  return P;
 }
 
 const ease = (k) => k * k * (3 - 2 * k);
@@ -612,6 +631,7 @@ export function animate(p, t, dt = 1 / 60) {
   hand(p, 0, curl, open); hand(p, 1, curl, open);
   blendPose(p,dt);
   if (p.diveT > 0 || p.getUpT > 0 || p.slideT > 0 || p.stun > 0.25 || p.catchT > 0) keepAboveGround(p);
+  if (p.skin) driveSkin(p, t, dt);
 }
 // En el suelo (estirada, levantarse, plancha, derribado): nada del cuerpo puede quedar bajo el césped.
 // Antes, al acabar la estirada el portero quedaba medio hundido y la salida a los pies lo metía entero bajo tierra.

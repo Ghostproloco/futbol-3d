@@ -25,7 +25,7 @@ export const faceKey = p => `${p.id}:${p.skin}:${p.hair}:${p.hairCol}:${p.beard}
 function draw(p) {
   if (!R) setup();
   const c = p.portraitKit || CLUBS[p.club] || CLUBS[0];
-  const m = buildPlayer({ kit: c, num: p.num || 10, gk: p.pos === 'POR', skin: p.skin, hair: p.hair, hairCol: p.hairCol, beard: p.beard, height: 1, build: p.build });
+  const m = buildPlayer({ kit: c, num: p.num || 10, gk: p.pos === 'POR', skin: p.skin, hair: p.hair, hairCol: p.hairCol, beard: p.beard, height: 1, build: p.build, legacy: true });
   // de pie, brazos caídos y algo girado hacia la cámara
   for (const a of m.arms || []) a.rotation.z = 0;
   m.g.rotation.y = -0.35; setDetail(m, true);
