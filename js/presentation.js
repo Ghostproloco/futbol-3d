@@ -53,3 +53,26 @@ export function presentCam(e, f) {
   return null;
 }
 export function introPhase(e) { let s = INTRO_PHASES[0][1]; for (const [t, n] of INTRO_PHASES) if (e >= t) s = n; return s; }
+
+// ---------- Pausa de hidratación (v48) ----------
+// Con el balón parado hacia el 30' y el 75', cada equipo se junta en la banda junto a su banquillo: unos beben (brazo a
+// la boca con la botella), otros charlan con los brazos cruzados. main.js guarda y devuelve las posiciones.
+export const WATER_T = 6.5;
+export function waterStep(teams, e) {
+  teams.forEach((list, t) => {
+    const cx = (t === 0 ? -1 : 1) * 12, cz = -31.6;
+    list.forEach((p, i) => {
+      const a = (i / list.length) * Math.PI * 2 + t, r = 1.6 + (i % 3) * 0.55;
+      p.x = cx + Math.cos(a) * r; p.z = cz + Math.sin(a) * r * 0.7; p.vx = p.vz = 0; p.ballDir = null;
+      p.face = Math.atan2(cz - p.z, cx - p.x);
+      const k = ((p.num || 0) + i) % 3, sip = ((e * 0.5 + i * 0.37) % 1) < 0.55;
+      p.drink = k !== 2;                                     // lleva botella
+      p.drinking = k !== 2 && sip ? 0.5 + 0.5 * Math.sin(e * 3 + i) : 0;   // la sube a la boca a ratos
+      p.introAct = k === 2 ? 'Idle_FoldArms_Loop' : null; p.introActT = null;
+    });
+  });
+}
+export function waterCam(e) {
+  const t = e < WATER_T / 2 ? 0 : 1, sx = t === 0 ? -1 : 1, k = (e % (WATER_T / 2)) / (WATER_T / 2);
+  return { pos: [sx * (12 - 6 + k * 3), 2.3, -24.5], look: [sx * 12, 1.25, -31.6], cut: 'water' + t };
+}

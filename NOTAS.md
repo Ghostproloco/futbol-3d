@@ -1233,3 +1233,36 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
   de esta sesión no llega a la API de sonidos); animaciones de estiramiento reales (ahora saltos/sentadilla); VAR de
   penaltis; probar en iPhone real.
 - **Pruebas v47**: `npm test` y 23 suites de navegador en verde; `test:gamepad` falló 2 de 3 veces en "L1 cambia de jugador" (fallo intermitente que ya existía antes, ver v46) y pasó en la tercera.
+
+## v48: balón que no se escapa, toques con el pie, portero con el balón en las manos, pantalla de carga, pausa de hidratación, tatuajes y 4 ligas nuevas
+- **Pases** (`js/main.js`): el pase raso sin receptor (al espacio) ya no sale a 16 m/s: sale a ≈8,3 m/s y se para
+  unos 20 m más allá. Medido con 60 pases en carrera apuntados al azar: buenos 31→36, perdidos 27→16, y los balones
+  sueltos ruedan 11-14 m (antes 51 m). Se probaron y se QUITARON dos cambios más porque rompían pruebas: un cono de
+  asistencia más ancho (hasta 70º; contradice la regla "sin nadie a menos de 45º, el pase va al espacio") y una
+  llegada más suave del pase raso (el rival que acababa de perder el balón lo interceptaba en `test:attack transicion`).
+- **Conducción** (`js/main.js`): cada toque ajusta la zancada (`footToBall`) para que el pie que toca esté adelantado
+  justo al tocar y elige ese pie para la animación (solo animación; el toque físico es el mismo). No se pudo medir una
+  mejora clara de la distancia pie-balón (≈0,3 m). Se probó un alcance de toque más corto: te robaban en el ejercicio
+  de conducción (0 de 10), así que el alcance sigue como en v47.
+- **Portero**: con el cuerpo con huesos, el balón se dibuja entre las manos al blocar y en la mano al sacar (solo
+  visual; la física no cambia).
+- **Pantalla de carga** (`index.html`): logo, balón botando, barra que sigue la descarga del modelo y consejos. Se
+  quita sola al terminar (o a los 20 s como seguridad).
+- **Pausa de hidratación** (`js/presentation.js`, `js/main.js`): 50 % de las partes, en una parada entre el 55 % y el
+  90 % del tiempo, los equipos van a la banda, beben de botellas (postura propia en `js/models.js`) y vuelven a su
+  sitio (6,5 s). No sale online, en entrenamiento, penaltis, tutorial ni en las pruebas automáticas.
+- **Tatuajes** (`js/skinned.js`): 1 de cada 5 jugadores lleva tinta en un brazo, los dos o el antebrazo.
+- **Ligas nuevas** (`js/data.js`): Segunda Ibérica (20), Segunda Inglesa (20), Liga Lusa (18) y Liga Neerlandesa (18);
+  76 clubes inventados, añadidos al final para que no cambien los id de las cartas guardadas. Nombres de jugadores
+  neerlandeses nuevos. Los nombres de clubes demasiado parecidos a los reales se cambiaron.
+- **Países**: las cartas de jugadores inventados llevan bandera (los jugadores con nombre real no llevan, para no
+  inventar su país). Las pestañas de ligas se desplazan de lado en el móvil.
+- **Economía**: revisada y sin cambios (los sobres siguen igual; ahora salen también jugadores de las ligas nuevas).
+- **Pendiente**: animaciones de regate y estiramiento hechas a mano (no hay clips libres de licencia con balón que
+  encajen), césped y estadio más realistas, tutorial nuevo, modo manager más profundo, probar en iPhone real.
+- **Partidas guardadas** (`js/progress-store.js`): el validador solo aceptaba cartas de los clubes 0-95; ahora usa
+  `CLUB_COUNT = 172` (prueba unitaria nueva que comprueba que es igual a `CLUBS.length`). Si se añaden más clubes, subir
+  ese número o las partidas con esas cartas se rechazarán. Las copias de `app/` (Android) no se tocaron.
+- **Pruebas v48**: `npm test` (85) y las 23 suites de navegador en verde. `test:gamepad` falló una vez en "L1 cambia
+  de jugador" (intermitente conocido) y pasó al repetir. NO probado: iPhone real, online, la pausa de hidratación en un
+  partido completo jugado a mano (solo con `__waterTest`).

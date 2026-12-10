@@ -7,7 +7,7 @@ import {START_GEMS,TRAINING_MAX,GEM_OFFERS,migrateWallet,trainingCost,trainingLi
 import {money} from './ui-art.js';
 import {writeProgress} from './progress-store.js';
 // Mi Equipo: plantilla propia con monedas, sobres, mercado y once titular (se guarda en este móvil).
-import { CLUBS, POS, ALL_IDS, card, cardClub, crestURL } from './data.js';
+import { CLUBS, POS, ALL_IDS, card, cardClub, crestURL, country } from './data.js';
 import { fillFaces, faceKey } from './portrait.js';
 import { FORMS, FORM_NAMES, fit } from './formations.js';
 import { pitchHTML, miniCard } from './lineup.js';
@@ -299,7 +299,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function cardHTML(p, extra = '') {
   const stats = p.pos === 'POR' ? [['POR', p.gk], ['REF', p.def], ['VEL', p.pac], ['PAS', p.pas]] : [['VEL', p.pac], ['TIR', p.sho], ['PAS', p.pas], ['REG', p.dri], ['DEF', p.def], ['FIS', p.sta]];
-  return `<div class="pc ${tier(p.ovr)}${p.special&&!p.totw?' historic':''}${p.totw?' totw':''}${p.super?' super':''}">${p.super?'<i class="sfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>':''}<div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt=""></div>
+  return `<div class="pc ${tier(p.ovr)}${p.special&&!p.totw?' historic':''}${p.totw?' totw':''}${p.super?' super':''}">${p.super?'<i class="sfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>':''}<div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt="">${(c => c ? `<i class="flag" title="${c.name}">${c.flag}</i>` : '')(country(p))}</div>
     <img class="face" data-face="${faceKey(p)}" alt="">
     <div class="pn">${esc(p.name)}</div>${p.edition?`<div class="edition">${esc(p.edition)}</div>`:''}
     <div class="ps">${stats.map(([k, v]) => `<span${v > 99 ? ' class="xs"' : ''}><b>${v}</b> ${k}</span>`).join('')}</div>${p.super && p.skills ? `<div class="skl">${p.skills.slice(0, 2).map(k => `<span class="sk">★ ${esc(k)}</span>`).join('')}</div>` : ''}${extra}</div>`;

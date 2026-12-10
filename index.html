@@ -12,10 +12,23 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ER27">
 <title>Eleven Reign 27</title>
-<link rel="stylesheet" href="css/style.css?v=47">
+<link rel="stylesheet" href="css/style.css?v=48">
 <link rel="stylesheet" href="css/premium.css?v=4">
 </head>
 <body>
+<!-- v48: pantalla de carga (estilos en línea para que salga al instante, antes que el CSS y los módulos) -->
+<div id="boot" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 30%,#14315a 0%,#081427 55%,#04080f 100%);color:#fff;font-family:system-ui,-apple-system,sans-serif;transition:opacity .45s ease">
+  <style>#boot .bl{font-weight:900;font-style:italic;letter-spacing:-1px;font-size:clamp(30px,7vw,58px);line-height:1;text-shadow:0 4px 30px #2d7dd288}#boot .bl b{color:#ffd23c}#boot .bs{font-size:11px;letter-spacing:6px;opacity:.7;font-weight:800}#boot .bb{width:min(320px,70vw);height:6px;border-radius:6px;background:#ffffff1c;overflow:hidden;box-shadow:inset 0 1px 2px #0008}#boot .bf{height:100%;width:6%;border-radius:6px;background:linear-gradient(90deg,#3ddc84,#ffd23c);box-shadow:0 0 12px #ffd23c99;transition:width .35s ease}#boot .bt{font-size:12px;opacity:.75;min-height:16px;text-align:center;max-width:80vw}#boot .ball{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cfd6df 55%,#7c8794);box-shadow:0 6px 14px #0008;animation:bootb 0.9s cubic-bezier(.5,0,.5,1) infinite alternate}@keyframes bootb{from{transform:translateY(-14px) rotate(0)}to{transform:translateY(10px) rotate(200deg)}}</style>
+  <div class="ball"></div><div class="bl">ELEVEN <b>REIGN</b> 27</div><div class="bs">CARGANDO</div>
+  <div class="bb"><div class="bf" id="boot-f"></div></div><div class="bt" id="boot-t">Consejo: suelta el joystick y el jugador para el balón con la suela.</div>
+</div>
+<script>
+(function(){var tips=['Consejo: suelta el joystick y el jugador para el balón con la suela.','Consejo: mantén PASE para dar más fuerza; desliza hacia arriba para un pase bombeado.','Consejo: SPRINT pega el balón largo; sin sprint lo llevas más cerca del pie.','Consejo: entra cuando el balón se separe del pie del rival, no antes.','Consejo: el VAR revisa los fueras de juego muy justos.','Consejo: tira colocado soltando TIRO antes de cargar del todo.'],i=0,el=document.getElementById('boot-t'),f=document.getElementById('boot-f'),p=0.06,
+t=setInterval(function(){i=(i+1)%tips.length;if(el)el.textContent=tips[i];},2600);
+window.__boot={set:function(v,msg){p=Math.max(p,Math.min(1,v));if(f)f.style.width=Math.round(p*100)+'%';if(msg&&el)el.textContent=msg;},
+done:function(){var b=document.getElementById('boot');if(!b||b.dataset.done)return;b.dataset.done=1;this.set(1);clearInterval(t);setTimeout(function(){b.style.opacity=0;setTimeout(function(){b.remove();},500);},250);}};
+setTimeout(function(){window.__boot.done();},20000);})();
+</script>
 <canvas id="c"></canvas>
 
 <div id="hud" class="hide">
@@ -294,6 +307,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=47"></script>
+<script type="module" src="js/main.js?v=48"></script>
 </body>
 </html>

@@ -130,8 +130,8 @@ tr.sel{background:#ffd23c33}tr.warn td:first-child{color:#ff8a8a}
 .coins{background:#0006;border-radius:20px;padding:6px 12px;color:#ffd23c;white-space:nowrap}
 .coins::after{content:' 🪙'}
 .x{width:40px;height:40px;border-radius:50%;background:#fff2;font-size:18px}
-.tabs{display:flex;gap:4px;margin-bottom:10px}
-.tabs button{flex:1;padding:9px 4px;border-radius:8px;background:#0005;min-height:42px}
+.tabs{display:flex;gap:4px;margin-bottom:10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}.tabs>button{white-space:nowrap}
+.tabs button{flex:1 0 auto;padding:9px 10px;border-radius:8px;background:#0005;min-height:42px}
 .tabs .on{background:#ffd23c;color:#111}
 .kit{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:10px 0}
 .sws{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-width:260px}
@@ -340,6 +340,7 @@ body.training #score,body.training #clock{display:none}
 .pc .pt{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1;z-index:2}
 .pc .pt b{font-size:26px;font-weight:900}.pc .pt small{font-size:11px;font-weight:900;letter-spacing:.5px}
 .pc .pt img{position:static;width:22px;height:22px;margin-top:4px}
+.pc .pt .flag{display:block;font-style:normal;font-size:15px;line-height:1;margin-top:3px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
 .pc img.face{position:static;height:auto;display:block;width:78%;aspect-ratio:150/190;margin:0 auto -4px 22%;object-fit:cover;filter:drop-shadow(0 4px 4px #0005);background:none}
 .pc img.face:not([src]){visibility:hidden}
 .pc .pn{position:relative;font-weight:900;font-size:13px;margin:0 -8px 4px;padding:3px 6px;background:#0000002a;border-top:1px solid #ffffff55;border-bottom:1px solid #00000022;text-transform:uppercase;letter-spacing:.3px}
