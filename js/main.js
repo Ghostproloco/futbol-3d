@@ -58,7 +58,7 @@ function minuteStr() {
   if (clock <= base) return String(Math.max(half === 1 ? 0 : 45, Math.min(cap, Math.floor(clock / MATCH_SECONDS * 90))));
   return cap + '+' + Math.max(1, Math.ceil((clock - base) / MATCH_SECONDS * 90));
 }
-let tactic = 'balanced', cameraMode = navigator.webdriver ? 'broadcast' : 'pro', vibOn = true;   // cámara Pro por defecto (las pruebas siguen con la de retransmisión)
+let tacticBefore = null, tactic = 'balanced', cameraMode = navigator.webdriver ? 'broadcast' : 'pro', vibOn = true;   // cámara Pro por defecto (las pruebas siguen con la de retransmisión)
 try { vibOn = localStorage.getItem('gl_vib') !== '0'; } catch (_) {}
 // vibración (sólo donde el navegador la permite: Android; Safari en iPhone no tiene navigator.vibrate)
 function buzz(pattern) { if (vibOn && !autoplay && navigator.vibrate) try { navigator.vibrate(pattern); } catch (_) {} }
@@ -2297,6 +2297,8 @@ let introT = 0, introCut = '';
 const introSpot = p => ({ x: Math.abs(p.home.x) < 10 ? -dirOf(p.team) * 10 : p.home.x, z: p.home.z, face: dirOf(p.team) > 0 ? 0 : Math.PI });
 function startMatch() {
   if (tactic === 'allout' || tactic === 'park') tactic = TACTICS[$('tactic').value] ? $('tactic').value : 'balanced';
+  if (tacticBefore) { tactic = tacticBefore; tacticBefore = null; }
+  if (mode === 'career') { const tt = Career.takeTactic(); if (tt && TACTICS[tt]) { tacticBefore = tactic; tactic = tt; } }   // v54: plan elegido en las noticias del mánager
   clipReset(); if ($('end-share')) $('end-share').hidden = true;
   if (tut) tutEnd(false);
   Sound.init(); restart=null; clearInput(); autoplay=false; accumulator=0;
@@ -2449,7 +2451,7 @@ function endMatch() {
   } else if (mode === 'career' && Career.state) {
     const sc = stats.goals.filter(g => g.team === 0 && g.id != null).map(g => g.id), pl = squads[0].filter(i => i.played).map(i => i.id);
     const lines = Career.result(score[0], score[1], lastPens, sc, pl) || [], st = Career.state;
-    let head = '<b>Confianza de la directiva: ' + st.conf + '%</b><br>';
+    let head = '<b>Confianza de la directiva: ' + st.conf + '%</b>' + (lines.news ? ' · 📰 ' + lines.news + (lines.news === 1 ? ' noticia nueva' : ' noticias nuevas') : '') + '<br>';
     if (lines.fired) head = '<b>❌ La directiva te ha despedido</b><br>';
     const last = st.results[st.results.length - 1];
     if (last && last.cup && (st.cupWon || st.cupOut) && st.results.filter(r => r.cup).length === st.cround + 1) Sound.say(st.cupWon ? 'k_champion' : 'k_out', 4);
@@ -2530,6 +2532,7 @@ $('pause').onclick = pauseGame;
 $('resume').onclick = () => { if (online && online.live) { $('pausem').classList.add('hide'); return; } state = prevState; $('pausem').classList.add('hide'); $('subm').classList.add('hide'); };
 const toMenu = () => {
   if (online) onlineReset();
+  if (tacticBefore) { tactic = tacticBefore; tacticBefore = null; }
   if (state === 'trophy') endTrophy(); Sound.stopAnthem(); show.clear(); show.finalDress(false); europaFinal = false;
   clearInput(); restart=null; autoplay=false; state = 'menu'; ['hud', 'htm', 'intro', 'trainbar'].forEach(id => $(id).classList.add('hide'));
   if (mode === 'train') { mode = 'quick'; train = null; }
@@ -2568,6 +2571,7 @@ $('carview').addEventListener('click', e => {
   else if (t.id === 'car-new' || (t.id === 'car-quit' && confirm('¿Abandonar la carrera? Se borra todo su progreso.'))) { Career.quit(); renderCareer(); }
   else if (t.id === 'car-next') { Career.nextSeason(); carTab = 'temp'; renderCareer(); }
   else if (t.id === 'car-play') { const nx = Career.next(); if (!nx) return; mode = 'career'; selHome = nx.me; selAway = nx.rival; openPrem('carm'); }
+  else if (t.dataset.dec) { const r = Career.decide(t.dataset.dec); if (r) carMsg = r; renderCareer(); }
   else if (t.dataset.ctab) { carTab = t.dataset.ctab; carSel = carSign = null; renderCareer(); }
   else if (t.dataset.buy) { carSign = +t.dataset.buy; renderCareer(); }
   else if (t.id === 'car-cancel') { carSign = null; renderCareer(); }

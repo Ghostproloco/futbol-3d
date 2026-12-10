@@ -901,3 +901,13 @@ body.eu-final #intro .introbar{background:linear-gradient(90deg,#0b1a4a,#1d3c9e,
 @keyframes tilesheen{0%,70%{background-position:150% 0}100%{background-position:-60% 0}}
 #home .tile:hover,#home .tile:focus-visible{box-shadow:0 0 0 2px #d5ff5f88,0 0 22px #d5ff5f44}
 @media (prefers-reduced-motion:reduce){#home .tile .tile-sheen{animation:none}}
+/* v54: noticias del mánager */
+.cartabs .badge{display:inline-block;min-width:16px;padding:0 4px;border-radius:8px;background:#ff4f6d;color:#fff;font-style:normal;font-size:10px;font-weight:900;line-height:16px;margin-left:3px}
+.newsdec{border:1px solid #ffd23c;background:linear-gradient(135deg,#ffd23c22,#ffd23c08);border-radius:12px;padding:10px 12px;margin:8px 0;display:flex;flex-direction:column;gap:4px;animation:slideup .35s}
+.newsdec b{font-size:15px}.newsdec small{opacity:.85}.newsdec div{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.morale{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;margin:6px 0}.morale i{flex:0 0 120px;height:7px;border-radius:4px;background:#ffffff22;overflow:hidden}.morale i b{display:block;height:100%}
+.newslist{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.newsit{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:#ffffff0d;border-left:3px solid #5fa8ff}
+.newsit>span{font-size:20px;line-height:1}.newsit div{display:flex;flex-direction:column;gap:2px}.newsit small{opacity:.8}.newsit em{font-style:normal;font-size:12px;color:#d5ff5f}
+.newsit.lesion{border-color:#ff4f6d}.newsit.oferta{border-color:#ffd23c}.newsit.racha{border-color:#ff9d00}.newsit.prensa{border-color:#c98bff}.newsit.tactica{border-color:#7dffb0}
+.newsit div{text-align:left;align-items:flex-start}.newsdec{text-align:left}

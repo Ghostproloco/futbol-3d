@@ -9,6 +9,7 @@ import {writeProgress} from './progress-store.js';
 // Tus partidos se juegan; los demás se simulan con la media de cada club (simMatch).
 import { CLUBS, squad } from './data.js';
 import { simMatch, rivals, roundRobin, newTable, addResult, sortTable, pairUp, shuffle } from './competitions.js';
+import { afterMatch, decide, lineupFor, moraleBoost, MORALE0 } from './news.js';
 
 const KEY = 'gl_career';
 const STATS = ['pac', 'sho', 'pas', 'dri', 'def', 'sta', 'gk'];
@@ -61,6 +62,17 @@ const nextFix = s => {
   return s.lround < s.rounds.length ? 'L' : null;
 };
 
+// juvenil de la cantera que ocupa el hueco de p: mismo puesto, 17 años, media algo por debajo del club, con margen para crecer
+function youthFor(s, p) {
+  const src = squad((s.club + 7 + s.youth * 3) % CLUBS.length).find(q => q.pos === p.pos) || p;
+  const y = fresh(src); s.youth++;
+  const ovr = cl(CLUBS[s.club].rating - 9 + Math.floor(Math.random() * 5)), dv = ovr - y.ovr;
+  y.ovr = ovr; for (const k of STATS) y[k] = cl(y[k] + dv);
+  y.age = 17; y.id = 900000 + s.youth; y.num = p.num; y.club = s.club; y.name = y.name + ' Jr.';
+  y.pos = p.pos; y.role = p.role;
+  return y;
+}
+
 export const Career = {
   get state() { return load(); },
   start(ci) {
@@ -70,7 +82,15 @@ export const Career = {
   quit() { S = null; try { writeProgress(KEY, null); } catch (e) {} },
   club() { const s = load(); return s ? CLUBS[s.club] : null; },
   // la plantilla que juega: 11 titulares (4-4-2 del juego) + suplentes, con sus números
-  squad() { return load() ? S.squad : []; },
+  // v54: sin los lesionados (los cubre un suplente) y con el empujón de la moral del vestuario
+  squad() { if (!load()) return []; const b = moraleBoost(S), L = lineupFor(S); return b ? L.map(p => { const q = { ...p, ovr: cl(p.ovr + b) }; for (const k of STATS) if (q[k] != null) q[k] = cl(q[k] + b); return q; }) : L; },
+  get news() { const s = load(); return s ? s.news || [] : []; },
+  get pendingNews() { const s = load(); return s && s.pending ? (s.news || []).find(n => n.id === s.pending) || null : null; },
+  get morale() { const s = load(); return s ? s.morale ?? MORALE0 : MORALE0; },
+  readNews() { const s = load(); if (s && s.unread) { s.unread = 0; save(); } },
+  decide(k) { const s = load(); if (!s) return null; const r = decide(s, k, youthFor); save(); return r; },
+  // plan de juego elegido en las noticias para el próximo partido (se usa una vez)
+  takeTactic() { const s = load(); if (!s || !s.tactic) return null; const t = s.tactic; delete s.tactic; save(); return t; },
   // próximo partido: { me, rival, label, cup }
   next() {
     const s = load(); if (!s || s.over || s.fired) return null;
@@ -106,6 +126,8 @@ export const Career = {
       else { s.bracket.push(pairUp(winners)); s.cround++; }
     }
     s.results.push({ rival: nx.rival, gf, ga, pens, cup: nx.cup });
+    // v54: noticias del mánager (lesiones, rachas, ofertas, prensa) y moral
+    { const n0 = s.newsN || 0; afterMatch(s, s.results[s.results.length - 1], scorers.map(id => (s.squad.find(q => q.id === id) || {}).name).filter(Boolean)); lines.news = (s.newsN || 0) - n0; }
     s.slot++;
     if (s.conf <= 0) { s.fired = true; lines.fired = true; }
     else if (!this.next()) { s.over = true; lines.summary = this.closeSeason(); }
@@ -130,14 +152,7 @@ export const Career = {
       const p = s.squad[i];
       if (p.age < 35) continue;
       retired.push(p.name);
-      // juvenil de la cantera: mismo puesto, 17 años, media algo por debajo del club, con margen para crecer
-      const src = squad((s.club + 7 + s.youth * 3) % CLUBS.length).find(q => q.pos === p.pos) || p;
-      const y = fresh(src); s.youth++;
-      const ovr = cl(CLUBS[s.club].rating - 9 + Math.floor(Math.random() * 5)), dv = ovr - y.ovr;
-      y.ovr = ovr; for (const k of STATS) y[k] = cl(y[k] + dv);
-      y.age = 17; y.id = 900000 + s.youth; y.num = p.num; y.club = s.club; y.name = y.name + ' Jr.';
-      y.pos = p.pos; y.role = p.role;
-      s.squad[i] = y; youth.push(y.name);
+      const y = youthFor(s, p); s.squad[i] = y; youth.push(y.name);
     }
     const sum = { season: s.season, pos, obj: s.obj.text, ok, cupWon: s.cupWon, cupRound: s.cupWon ? 3 : s.cround, prize, changes, retired, youth,
       top: s.squad.slice().sort((a, b) => b.goals - a.goals)[0] };

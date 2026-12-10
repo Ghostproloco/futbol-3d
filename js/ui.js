@@ -256,7 +256,12 @@ export function createMatchUI(view) {
         <button class="cta" id="car-next">Empezar temporada ${st.season + 1}</button>`;
       return;
     }
-    const tabs = `<div class="cartabs">${[['temp', 'Temporada'], ['plant', 'Plantilla'], ['merc', 'Mercado'], ['hist', 'Historial']].map(([k, n]) => `<button data-ctab="${k}" class="${carTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    const unread = carTab === 'news' ? 0 : st.unread || 0;
+    const tabs = `<div class="cartabs">${[['temp', 'Temporada'], ['news', 'Noticias' + (unread ? ` <i class="badge">${unread}</i>` : '')], ['plant', 'Plantilla'], ['merc', 'Mercado'], ['hist', 'Historial']].map(([k, n]) => `<button data-ctab="${k}" class="${carTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    // v54: decisión pendiente del mánager (oferta, prensa, plan) arriba de todo
+    const pn = Career.pendingNews;
+    const decHTML = pn ? `<div class="newsdec"><b>${pn.icon} ${esc(pn.title)}</b><small>${esc(pn.text)}</small><div>${pn.dec.map(([k, t]) => `<button class="cta sm" data-dec="${k}">${esc(t)}</button>`).join('')}</div></div>` : '';
+    const mor = Career.morale, morTxt = `<span class="morale">Moral del vestuario <i><b style="width:${mor}%;background:${mor >= 60 ? '#3ddc84' : mor >= 40 ? '#ffd23c' : '#ff6b6b'}"></b></i> ${mor}</span>`;
     let body = '';
     if (carTab === 'temp') {
       const nx = Career.next();
@@ -264,7 +269,8 @@ export function createMatchUI(view) {
         `<tr class="${r.id === st.club ? 'me' : ''}${i < st.obj.pos ? ' q' : ''}"><td>${i + 1}</td><td class="l">${crest(r.id, 20)} ${esc(CLUBS[r.id].name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.dg > 0 ? '+' : ''}${r.dg}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table>`;
       const cup = st.cupWon ? '🏆 Campeón de copa' : st.cupOut ? 'Eliminado de la copa' : ['Cuartos', 'Semifinal', 'Final'][st.cround] + ' de copa';
       const res = st.results.map(r => `<span>${r.cup ? '🏆 ' : ''}${esc(CLUBS[r.rival].short)} ${r.gf}-${r.ga}${r.pens ? ' (pen. ' + r.pens[0] + '-' + r.pens[1] + ')' : ''}</span>`).join('');
-      body = (nx ? `<div class="compnext">${crest(st.club, 40)}<div><small>${esc(nx.label)}</small><b>${esc(CLUBS[st.club].name)} vs ${esc(CLUBS[nx.rival].name)}</b></div>${crest(nx.rival, 40)}</div><button class="cta" id="car-play">Jugar</button>` : '')
+      const inj = st.squad.filter(p => p.inj > 0);
+      body = decHTML + morTxt + (inj.length ? `<p class="help">🚑 Lesionados: ${inj.map(p => esc(p.name) + ' (' + p.inj + ')').join(', ')}</p>` : '') + (nx ? `<div class="compnext">${crest(st.club, 40)}<div><small>${esc(nx.label)}</small><b>${esc(CLUBS[st.club].name)} vs ${esc(CLUBS[nx.rival].name)}</b></div>${crest(nx.rival, 40)}</div><button class="cta" id="car-play">Jugar</button>` : '')
         + `<div class="tblwrap">${tbl}</div><p class="help">Copa: ${cup}${res ? '<br>Tus partidos: ' + res : ''}</p>`;
     } else if (carTab === 'plant') {
       const sq = st.squad, tag = p => `<small class="age">${p.age} años · ${p.apps} PJ · ${p.goals} G</small>`;
@@ -280,6 +286,9 @@ export function createMatchUI(view) {
           <button class="link" id="car-cancel">Cancelar</button>` : '';
       } else body = `<p class="help">Presupuesto: <b>${money(st.budget)}</b>. Las ofertas cambian cada temporada.</p>
         <div class="bench">${m.map(p => `<div class="mkt">${miniCard(p)}<small>${p.age} años · ${money(p.price)}</small><button class="cta sm" data-buy="${p.id}">Fichar</button></div>`).join('') || '<p class="help">No quedan ofertas esta temporada.</p>'}</div>`;
+    } else if (carTab === 'news') {
+      Career.readNews();
+      body = decHTML + morTxt + `<div class="newslist">${Career.news.map(n => `<div class="newsit ${n.kind}"><span>${n.icon}</span><div><b>${esc(n.title)}</b><small>${esc(n.text)}</small>${n.result ? `<em>${esc(n.result)}</em>` : ''}</div></div>`).join('') || '<p class="help">Aún no hay noticias: juega el primer partido.</p>'}</div>`;
     } else body = histHTML(st);
     v.innerHTML = head + tabs + (carMsg ? `<p class="help carmsg">${esc(carMsg)}</p>` : '') + body + `<button class="link" id="car-quit">Abandonar carrera</button>`; view.carMsg = '';
     faces(v);
