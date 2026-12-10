@@ -803,3 +803,7 @@ body.pad :focus-visible,body.pad button:focus{outline:3px solid #d8ff5a;outline-
 @media (max-width:600px){.totw-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.totw-item{padding:6px}.totw-hero{padding:10px}.pack.totw-pack{width:100%}
  #mytabs{display:flex!important;overflow-x:auto;scrollbar-width:none;justify-content:flex-start}#mytabs::-webkit-scrollbar{display:none}#mytabs{gap:6px}#mytabs button{flex:0 0 auto!important;padding:7px 12px!important;min-width:max-content}}
 .home-totw span,.home-totw b{color:#ffd96a}
+.introbar em{display:block;font-style:normal;font-weight:800;font-size:12px;letter-spacing:3px;color:#fff;opacity:.85;margin:2px 0}
+/* v47: barra de la presentación más pequeña y abajo (deja ver la salida del túnel y la fila) */
+#intro{padding-bottom:max(10px,env(safe-area-inset-bottom));background:linear-gradient(#0000 70%,#0008)}
+#intro .introbar{padding:8px 18px;gap:12px}#intro .introbar img{width:40px;height:40px}#intro .introbar b{font-size:18px}

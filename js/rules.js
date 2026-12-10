@@ -18,6 +18,8 @@ export function createMatchRules(match) {
     // fuera de juego: se fija en el momento del golpeo (salvo banda, córner y saque de puerta)
     ball.offsideSet = offsideExempt(sourceKind) ? null : match.teams[p.team].filter(t => t !== p && offsideMark(p, t));
     if (ball.offsideSet && !ball.offsideSet.length) ball.offsideSet = null;
+    // v47 (VAR): cuánto está adelantado cada uno al golpeo y dónde estaba el penúltimo defensor
+    if (ball.offsideSet) { const d = dirOf(p.team), line = Math.max(ball.x * d, offLine(p.team)); ball.offsideInfo = new Map(ball.offsideSet.map(t => [t, { margin: t.x * d - line, ax: t.x, az: t.z, dx: line * d }])); }
   }
 
   // Todo toque pasa por aquí: doble toque del sacador, fuera de juego y registro del último toque.
@@ -25,6 +27,14 @@ export function createMatchRules(match) {
   function touchBall(p) {
     if (secondTouch(p)) return false;
     touchRestart(p);
+    if (ball.varFlag && ball.varFlag.team !== p.team) ball.varFlag = null;   // el rival la tocó: esa jugada ya no acaba en gol revisable
+    const oi = ball.offsideSet && ball.offsideSet.includes(p) && ball.offsideInfo && ball.offsideInfo.get(p);
+    // v47: el asistente se equivoca a veces en los fueras de juego muy justos (menos de 0,7 m) y deja seguir; si la jugada
+    // acaba en gol, el VAR lo revisa (main.js → startVar)
+    if (match.state === 'play' && oi && oi.margin < 0.7 && !match.noVar && Math.random() < 0.5 * (1 - oi.margin / 0.7) + 0.15) {
+      ball.varFlag = { team: p.team, who: p.name, margin: oi.margin, ax: oi.ax, az: oi.az, dx: oi.dx }; logEvent('offside_missed', { who: p.name, team: p.team, margin: +oi.margin.toFixed(2) });
+      ball.offsideSet = null; ball.offside = null; ball.offsideInfo = null;
+    }
     if (match.state === 'play' && ball.offsideSet && ball.offsideSet.includes(p)) {
       ball.offsideSet = null; ball.offside = null; logEvent('offside', { who: p.name, team: p.team });
       Sound.whistle(1); officials.flag(p.x); freeKick(1 - p.team, p.x, p.z, '🚩 FUERA DE JUEGO'); Sound.say('offside', 2); return false;
@@ -56,7 +66,7 @@ export function createMatchRules(match) {
     logEvent('restart', { kind, team, x: +(spot?.x ?? 0).toFixed(1), z: +(spot?.z ?? 0).toFixed(1) });
     clearInput();
     const presentation=['throw','corner','gk'].includes(kind)?{stoppage:.6,formation:1.25}:kind==='fk'?{stoppage:.3,formation:.65}:{};
-    match.restart=new Restart(kind,team,taker,spot,presentation);match.state='freeze';match.freeze=match.restart.rules.setup;
+    ball.varFlag=null;match.restart=new Restart(kind,team,taker,spot,presentation);match.state='freeze';match.freeze=match.restart.rules.setup;
     for(const p of players){p.vx=p.vz=0;p.recvAssist=0;p.recvCancel=0;p.recvManual=false;p.recvStick=null;p.runTo=null;p.pressRead=0;}
     match.supportPlan[0].map.clear();match.supportPlan[1].map.clear();match.supportPlan[0].t=match.supportPlan[1].t=0;
     setCtrl(taker);
