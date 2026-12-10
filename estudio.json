@@ -1,8 +1,8 @@
 {
-  "actualizado": "2026-12-10T23:27:03Z",
+  "actualizado": "2026-12-10T23:27:15Z",
   "version": "v60",
   "fase": "Tienda y legal listo · falta: cuenta de Google Play y prueba cerrada",
-  "progreso": 4,
+  "progreso": 9,
   "trabajando": [
     {
       "n": "Claude",
@@ -12,7 +12,7 @@
     {
       "n": "Lucía",
       "r": "Pruebas",
-      "t": "1 de 23 tandas, todas bien"
+      "t": "2 de 23 tandas, todas bien"
     },
     {
       "n": "Sara",
