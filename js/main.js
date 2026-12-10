@@ -39,9 +39,10 @@ import { connect as netConnect, newCode, cleanCode } from './online.js';
 import { createOnlineSync, roundOnline as r2 } from './online-sync.js';
 import { moveVelocity, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 import { skinReady } from './skinned.js';
-import { INTRO_T, presentStep, presentCam, introPhase } from './presentation.js';
+import { INTRO_T, presentStep, presentCam, introPhase, WATER_T, waterStep, waterCam } from './presentation.js';
 // El futbolista con huesos (1 MB) se carga antes de crear a los jugadores; si tarda o falla, quedan los de siempre.
 await Promise.race([skinReady, new Promise(r => setTimeout(r, 8000))]);
+globalThis.__boot && globalThis.__boot.set(0.88, 'Preparando el estadio…');
 
 // ---------- Constantes del campo (metros) ----------
 const HL = 52.5, HW = 34, GOAL_W = 3.66, GOAL_H = 2.44, R = 0.18, G = 9.8;
@@ -198,6 +199,27 @@ ring.position.y = 0.03; scene.add(ring);
 // v47: líneas del VAR (atacante en rojo, penúltimo defensor en azul) sobre el césped durante la revisión
 const varLines = [0xff3b3b, 0x3ba0ff].map(c => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 68), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.visible = false; scene.add(m); return m; });
 let varCase = null, varT = 0;
+// v48: pausa de hidratación (una por parte, con el balón parado entre el 25' y el 40' / 70' y 85')
+let waterDone = [false, false], waterT = 0, waterSave = null;
+const bottleM = [new THREE.MeshStandardMaterial({ color: 0x3aa0ff, transparent: true, opacity: 0.75, roughness: 0.2 }), new THREE.MeshStandardMaterial({ color: 0xf4f4f4 })];
+const bottleGeo = [new THREE.CylinderGeometry(0.033, 0.036, 0.2, 10), new THREE.CylinderGeometry(0.018, 0.018, 0.04, 8)];
+const bottles = [];
+function bottleFor(i) {
+  if (!bottles[i]) { const g = new THREE.Group(), b = new THREE.Mesh(bottleGeo[0], bottleM[0]), c = new THREE.Mesh(bottleGeo[1], bottleM[1]); c.position.y = 0.12; g.add(b, c); g.visible = false; scene.add(g); bottles[i] = g; }
+  return bottles[i];
+}
+const waterOn = () => !online && mode !== 'train' && !shootout && !tut && (!navigator.webdriver || globalThis.__waterTest);
+function startWater() {
+  waterDone[half - 1] = true; state = 'water'; waterT = WATER_T;
+  waterSave = players.map(p => ({ p, x: p.x, z: p.z, face: p.face })); waterSave.ball = { x: ball.x, y: ball.y, z: ball.z };
+  flash('💧 PAUSA DE HIDRATACIÓN', 2200); logEvent('water_break', { half });
+}
+function endWater() {
+  for (const s of waterSave || []) { const p = s.p; p.x = s.x; p.z = s.z; p.face = s.face; p.vx = p.vz = 0; p.drink = false; p.drinking = 0; p.introAct = null; }
+  if (waterSave) Object.assign(ball, waterSave.ball);
+  for (const b of bottles) if (b) b.visible = false;
+  waterSave = null; state = 'freeze'; introCut = '';
+}
 const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 3).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffd23c }));
 scene.add(arrow);
 // Quién lleva el balón: aro bajo el poseedor (azul tu equipo, rojo el rival); si es el tuyo, el amarillo se rellena
@@ -654,7 +676,7 @@ function doPass(p, dir, lofted, pow = 0) {
   const t = bestReceiver(p, dir, lofted, pow);
   if (!t) {
     logEvent('pass', { by: p.name, team: p.team, to: null, kind: 'sin_receptor', lofted: !!lofted });
-    const d = dir || { x: Math.cos(p.face), z: Math.sin(p.face) }, v = throwIn ? 11 : lofted ? 12 + pow * 14 : 16;
+    const d = dir || { x: Math.cos(p.face), z: Math.sin(p.face) }, v = throwIn ? 11 : lofted ? 12 + pow * 14 : groundPassSpeed(16, 4);   // v48: al espacio, medido (se para a ~20 m; antes 16 m/s y rodaba 50 m)
     kick(p, d.x * v, lofted ? 5 + pow * 5 : throwIn ? 2 : 0, d.z * v, lofted ? 0.7 : 0.4); return;
   }
   passTo(p, t, lofted);
@@ -752,7 +774,7 @@ function passTo(p, t, lofted) {
     const v = clamp(d * 0.75 + 4, 8, 16);
     kick(p, dx / d * v, 2.2, dz / d * v, 0.3);
   } else {
-    let v = groundPassSpeed(d, 12.5 + st(p, 'pas') / 70);
+    let v = groundPassSpeed(d, 12.5 + st(p, 'pas') / 70);   // (v48 probó llegada más suave: el rival interceptaba en la transición)
     // peso del pase: si el receptor necesita más tiempo para llegar al punto que el balón, se pasa más suave (hasta
     // llegar a ~5 m/s). Antes salía siempre fuerte y, si el compañero aún estaba lejos del punto, el balón pasaba antes
     // que él y se iba por la banda (visto en el ejercicio de pases)
@@ -1134,6 +1156,7 @@ function stepPlayer(p, dt) {
   }
   // Phase follows distance travelled: planted feet no longer keep running while stationary.
   if (sp > 0.15) p.phase += dt * sp * stepRate(sp);
+  if (p.phaseNudge) { const k = Math.min(1, dt / 0.1), n = p.phaseNudge * k; p.phase += n; p.phaseNudge -= n; if (Math.abs(p.phaseNudge) < 0.01) p.phaseNudge = 0; }   // v48: zancada al toque
   tickTimers(p, dt);
 }
 function nearestOpp(p) {
@@ -1392,6 +1415,7 @@ function update(dt) {
     if (celebrate <= 0) { if (varCase) startVar(); else if (replay.canStart()) startReplay(); else afterGoal(); }
     return;
   }
+  if (state === 'water') { waterT -= dt; waterStep(teams, WATER_T - waterT); if (waterT <= 0) endWater(); return; }
   if (state === 'var') {
     for (const p of players) { p.gkReady = false; stepPlayer(p, dt); }
     celebrateAI(dt); ballPhysics(dt); varT -= dt;
@@ -1404,6 +1428,10 @@ function update(dt) {
   if (shootout && shootoutTick(dt)) return;
   for (const p of players) stepPlayer(p, dt);
   readIn();
+  if (state === 'freeze' && restart && !waterDone[half - 1] && waterOn()) {
+    const f = (clock - (half === 1 ? 0 : MATCH_SECONDS / 2)) / (MATCH_SECONDS / 2);
+    if (f > 0.55 && f < 0.9) { startWater(); return; }
+  }
   if (state === 'freeze' && restart) { withSlot(slotOf({ team: restart.team }), () => updateRestart(dt)); return; }
   if (state === 'freeze') { freeze -= dt; if (freeze <= 0) state = 'play'; }
   else if (mode !== 'train' && !shootout && !tut) clock += dt;   // en el tutorial el reloj no corre
@@ -1590,6 +1618,13 @@ function tackles(dt) {
 
 // Balón conducido recién tocado: patina y frena más que uno que rueda limpio (toque con efecto, césped).
 const DRIB_DECEL = 5;
+// v48: el toque de conducción se ve con el pie: lleva la zancada al pie que está pasando (0,9 rad antes de π/2 izquierdo / 3π/2
+// derecho; ver phaseOff en skinned.js) en 0,1 s. Sólo la animación: el momento físico del toque no cambia.
+function footToBall(p) {
+  const T = Math.PI * 2, ph = ((p.phase || 0) % T + T) % T;
+  let best = 0, bd = 9; for (const tgt0 of [Math.PI / 2, Math.PI * 1.5]) { const tgt = tgt0 - 0.9; let d = tgt - ph; d -= Math.round(d / T) * T; if (Math.abs(d) < Math.abs(bd)) { bd = d; best = tgt0; } }
+  p.phaseNudge = bd; p.kickingFoot = best < Math.PI ? 0 : 1;
+}
 function ballPhysics(dt) {
   ball.noPickT -= dt;
   const o = ball.owner;
@@ -1653,6 +1688,7 @@ function ballPhysics(dt) {
         ball.vx = fx * u + fz * lat * 2.2; ball.vz = fz * u - fx * lat * 2.2;
         ball.vy = sprinting ? 0.7 : 0.25 + Math.random() * 0.2;   // v46: botecitos más bajos
         o.touchT = near < 4 ? 0.16 : 0.26; o.tapT = 0.22; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = sprinting ? 1 : 0; o.dribTouches = (o.dribTouches || 0) + 1;
+        footToBall(o);
         if (o === ctrl) Sound.kick(sprinting ? 0.07 : 0.035);
         }
       }
@@ -2024,6 +2060,23 @@ function render(dt) {
   const bd = camera.position.distanceTo(ballMesh.position), bSc = clamp(0.62 + (bd - 12) / 24 * 0.38, 0.62, 1);
   ballMesh.scale.setScalar(bSc);
   ballMesh.position.set(ball.x, ball.y - R * (1 - bSc), ball.z);
+  if (state === 'water') players.forEach((p, i) => {   // botellas en la mano derecha
+    const b = bottleFor(i), H = p.skin && p.skin.bones && p.skin.bones.hand_r; b.visible = !!(p.drink && H);
+    if (b.visible) { H.updateWorldMatrix(true, false); const e = H.matrixWorld.elements; b.position.set(e[12], e[13], e[14]); b.rotation.set(0, -p.face, (p.drinking || 0) * 1.6 + 0.2); }
+  });
+  // v48: el portero lo tiene de verdad en las manos: el balón se dibuja entre las dos manos del modelo (blocaje, abrazo
+  // y saque con la mano). Sólo el dibujo: la física sigue con su punto fijo delante del cuerpo.
+  { const o = ball.owner, B = o && o.skin && o.skin.bones;
+    if (B && B.hand_l && B.hand_r && (o.holdBall || o.holdThrow || o.catchT > 0 || o.gkThrowT > 0)) {
+      B.hand_l.updateWorldMatrix(true, false); B.hand_r.updateWorldMatrix(true, false);
+      const a = B.hand_l.matrixWorld.elements, b = B.hand_r.matrixWorld.elements;
+      const hx = (a[12] + b[12]) / 2, hy = (a[13] + b[13]) / 2, hz = (a[14] + b[14]) / 2;
+      const fx = Math.cos(o.face), fz = Math.sin(o.face), sp = Math.hypot(a[12] - b[12], a[14] - b[14]);
+      // con las manos juntas, el balón queda un poco por delante de las palmas
+      const k = o.catchT > 0 ? Math.min(1, (0.45 - o.catchT) / 0.15) : 1, push = sp < 0.25 ? 0.1 : 0.04;
+      const tx = hx + fx * push, ty = Math.max(0.11, hy - 0.02), tz = hz + fz * push;
+      ballMesh.position.set(ballMesh.position.x + (tx - ballMesh.position.x) * k, ballMesh.position.y + (ty - ballMesh.position.y) * k, ballMesh.position.z + (tz - ballMesh.position.z) * k);
+    } }
   const bs = Math.hypot(ball.vx, ball.vz);
   if (bs > 0.05) ballMesh.rotateOnWorldAxis(new THREE.Vector3(ball.vz / bs, 0, -ball.vx / bs), bs * dt / R);
   ballShadow.position.set(ball.x + ball.y * 0.25, 0.025, ball.z + ball.y * 0.2);
@@ -2070,6 +2123,10 @@ function render(dt) {
   const camIn = ({ shooter: shotCam ? { x: shotCam.p.x, z: shotCam.p.z, k: Math.min(1, shotCam.t / 0.3) } : null, focus: state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null, state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle: replay.angle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
   const fr = onlineGuest() ? guestFrame(camIn) : cameraFrame(camIn);
   let want = new THREE.Vector3(...fr.pos), look = new THREE.Vector3(...fr.look);
+  if (state === 'water') {   // v48: planos de la pausa de hidratación
+    const pc = waterCam(WATER_T - waterT); want.set(...pc.pos); look.set(...pc.look);
+    if (pc.cut !== introCut) { introCut = pc.cut; camPos.copy(want); camLook.copy(look); }
+  }
   if (state === 'intro' && !onlineGuest()) {   // v47: planos de la salida del túnel y la fila; corte seco al cambiar de plano
     const pc = presentCam(INTRO_T - introT, teams[0].find(q => q.introAct && q.role !== 'GK')), cut = pc ? pc.cut : 'orbit';
     if (pc) { want.set(...pc.pos); look.set(...pc.look); }
@@ -2106,7 +2163,7 @@ function startMatch() {
   clipReset(); if ($('end-share')) $('end-share').hidden = true;
   if (tut) tutEnd(false);
   Sound.init(); restart=null; clearInput(); autoplay=false; accumulator=0;
-  score = [0, 0]; clock = 0; half = 1; flip = 1; replay.resetGoal(); replay.frameCount = 0; shootHeld = false; passHeld = false; firstTime = null;
+  score = [0, 0]; clock = 0; half = 1; flip = 1; waterDone = globalThis.__waterTest ? [false, false] : !waterOn() ? [true, true] : [Math.random() < 0.5, Math.random() < 0.5];   // sin gastar azar si no hay pausa (las pruebas usan semilla) replay.resetGoal(); replay.frameCount = 0; shootHeld = false; passHeld = false; firstTime = null;
   shootout = null; lastPens = null; drawShootout();
   wasBehind = false; lastTurnover = -99; talkT = 3; lastZone = ''; addShown = false;
   addT = [MATCH_SECONDS * (0.006 + Math.random() * 0.01), MATCH_SECONDS * (0.012 + Math.random() * 0.016)];
@@ -2805,3 +2862,5 @@ $('home-gems').onclick=()=>openMy(myMatch,renderHome,'wallet');
   };
   addEventListener('gl-admin', () => { if (!Admin.on) $('adminm').classList.add('hide'); paint(); auraKey = ''; });
 }
+// v48: quita la pantalla de carga cuando ya se ha dibujado el menú
+setTimeout(() => globalThis.__boot && globalThis.__boot.done(), 60);

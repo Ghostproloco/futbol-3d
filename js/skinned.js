@@ -37,7 +37,7 @@ const KICKS = ['10_01', '10_02', '10_03', '10_05', '10_06', '11_01'];
 const SHOT_KICKS = ['10_02', '10_03', '10_05', '10_06', '11_01'], PASS_KICKS = ['10_01', '10_05', '10_03'];
 
 let BASE = null;
-export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB), fetch(URL_ANIM).then(r => r.json())])
+export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB, e => globalThis.__boot && globalThis.__boot.set(0.15 + 0.65 * Math.min(1, e.loaded / (e.total || 1150000)))), fetch(URL_ANIM).then(r => r.json())])
   .then(([g, a]) => prepare(g, a)).catch(e => { console.warn('jugador.glb', e); return null; });
 export const skinLoaded = () => !!BASE;
 
@@ -147,7 +147,7 @@ float hairMaskV(vec3 P) {                    // para el volumen: borde más suav
   if (uHair2.w > 0.5) m *= smoothstep(0.04, 0.02, abs(P.x));
   return m;
 }\n`;
-const FRAG = `flat varying float vReg;\nvarying vec3 vBind;\nuniform vec3 uC1,uC2,uShorts,uSocks,uBoot,uSkin,uGlove,uHairC;\nuniform float uPat,uSleeve,uNumOn,uBeard;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform sampler2D uNum;\n
+const FRAG = `flat varying float vReg;\nvarying vec3 vBind;\nuniform vec3 uC1,uC2,uShorts,uSocks,uBoot,uSkin,uGlove,uHairC;\nuniform float uPat,uSleeve,uNumOn,uBeard,uTat;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform sampler2D uNum;\n
 float hash3(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float hairMask(vec3 P) {
   float line = mix(uHair.x, uHair.y, smoothstep(0.03, -0.09, P.z));
@@ -185,7 +185,17 @@ const FRAG_COLOR = `
   }
   else if (rg < 1.5) { if (P.y < 1.475) { col = uC2; cloth = 1.0; } }    // cuello de la camiseta
   else if (rg < 2.5) { col = shirt; cloth = 1.0; }
-  else if (rg < 4.5) { float ax = abs(P.x); if (ax < uSleeve) { col = ax > uSleeve - 0.022 ? uC2 : sleeve; cloth = 1.0; } }
+  else if (rg < 4.5) { float ax = abs(P.x); if (ax < uSleeve) { col = ax > uSleeve - 0.022 ? uC2 : sleeve; cloth = 1.0; }
+    // v48: tatuajes (1 manga en el brazo derecho, 2 los dos brazos, 3 sólo antebrazo izquierdo): tinta con motivo propio
+    else if (uTat > 0.5) {
+      bool arm = uTat < 1.5 ? P.x < 0.0 : uTat < 2.5 ? true : (P.x > 0.0 && ax > 0.46);
+      if (arm && ax < 0.655) {
+        float a = atan(P.z, P.y - 1.42);
+        float w = sin(ax * 95.0 + sin(a * 3.0) * 2.2) * sin(a * 5.0 + ax * 40.0);
+        float ring = smoothstep(0.012, 0.0, abs(fract(ax * 11.0) - 0.5) - 0.44);
+        float ink = max(smoothstep(0.35, 0.6, abs(w)), ring * 0.8) * smoothstep(uSleeve, uSleeve + 0.03, ax) * smoothstep(0.655, 0.62, ax);
+        col = mix(col, vec3(0.05, 0.06, 0.09) + col * 0.15, ink * 0.78);
+      } } }
   else if (rg < 5.5) { if (uGlove.r >= 0.0) { col = uGlove; cloth = 0.6; } }
   else if (rg < 6.5) { cloth = 1.0; col = P.y > 1.0 ? shirt : (P.y > 0.975 ? mix(uShorts, uC2, 0.6) : uShorts); }
   else if (rg < 7.5) { if (P.y > 0.69) { col = P.y < 0.71 ? mix(uShorts, uC2, 0.5) : uShorts; cloth = 1.0; } }
@@ -220,7 +230,7 @@ export function kitMaterial(base, o) {
     uGlove: { value: o.glove != null ? new THREE.Color(o.glove) : new THREE.Color(-1, -1, -1) }, uHairC: { value: new THREE.Color(o.hairColor ?? 0x15100a) },
     uPat: { value: PAT[o.pattern] ?? 0 }, uSleeve: { value: o.sleeve ?? 0.34 }, uBeard: { value: o.beard ?? 0 },
     uHair: { value: new THREE.Vector4(hs.f, hs.b, hs.t, hs.top) }, uHair2: { value: new THREE.Vector4(hs.side, 0, hs.curl, hs.mohawk ? 1 : 0) },
-    uNumOn: { value: o.num !== '' && o.num != null ? 1 : 0 },
+    uNumOn: { value: o.num !== '' && o.num != null ? 1 : 0 }, uTat: { value: o.tattoo || 0 },
     uNum: { value: numberTexture(o.num ?? '', lum(o.c1) > 0.6 ? '#111111' : '#ffffff', lum(o.c1) > 0.6 ? '#ffffff' : '#000000') },
   };
   const m = base.clone();
@@ -240,7 +250,7 @@ export function kitMaterial(base, o) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.88, vCloth);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, vCloth * 0.95));');
   };
-  m.customProgramCacheKey = () => 'kitskin2';
+  m.customProgramCacheKey = () => 'kitskin3';
   return m;
 }
 
@@ -328,7 +338,7 @@ function procWanted(p, sp) {
   if (p.skillT > 0 || p.controlT > 0 || p.heelT > 0 || p.blockT > 0 || p.windup > 0) return 1;
   if (p.headT > 0 || p.throwT > 0 || p.holdThrow || p.holdBall || p.catchT > 0 || p.punchT > 0) return 1;
   if (p.pokeT > 0 || p.diveT > 0 || p.getUpT > 0 || (p.slideT > 0 && p.role === 'GK')) return 1;
-  if (p.celebrating || p.waving || p.celeMate) return 1;
+  if (p.celebrating || p.waving || p.celeMate || p.drinking) return 1;
   if (p.gkReady || (p.shield || 0) > 0 || (p.carryT > 0 && Math.abs(p.turnK || 0) > 0.9 && sp < 6)) return 1;
   if (sp > 0.35) {
     const fx = Math.cos(p.face), fz = Math.sin(p.face), fwd = (p.vx * fx + p.vz * fz) / sp, lat = (p.vz * fx - p.vx * fz) / sp;

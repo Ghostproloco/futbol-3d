@@ -293,6 +293,7 @@ export function buildPlayer(info) {
       skin: SKIN_TONES[(info.skin ?? 1) % SKIN_TONES.length], glove: gk ? gloveM.color.getHex() : null,
       sleeve: gk ? 0.70 : 0.34, num: info.num,
       hair: Math.max(0, Math.min(16, info.hair ?? 0)), hairColor: HAIR_COLORS[(info.hairCol ?? 0) % HAIR_COLORS.length], beard: (info.beard ?? 0) % 5,
+      tattoo: info.tattoo ?? (((info.num || 0) * 7 + (info.hair || 0) * 3 + (info.skin || 0)) % 5 === 0 ? 1 + (info.num || 0) % 3 : 0),   // v48: ~1 de cada 5 con tatuajes
     });
     if (P.skin) { for (const o of [...head.children]) P.skin.head.add(o); P.ownedMaterials.push(P.skin.mesh.material); }
   }
@@ -526,6 +527,11 @@ export function animate(p, t, dt = 1 / 60) {
   }
   if (p.holdBall) {                         // portero con el balón abrazado
     al.rotation.z = ar.rotation.z = 0.9; el.rotation.z = er.rotation.z = 1.6; al.rotation.x = -0.35; ar.rotation.x = 0.35; curl = 0.5;
+  }
+  if (p.drinking) {                        // v48: pausa de hidratación: botella a la boca con la derecha
+    const sip = p.drinking;                  // 0..1: cuánto inclina la botella
+    ar.rotation.z = 1.35 + sip * 0.35; er.rotation.z = 2.25; ar.rotation.x = 0.6; wr.rotation.z = -0.3 - sip * 0.4;
+    al.rotation.z = 0.15; u.rotation.z = -0.08 - sip * 0.12; curl = 0.6;
   }
   if (p.gkThrowT > 0) {                     // saque con la mano por arriba
     const k = 1 - p.gkThrowT / 0.5;
