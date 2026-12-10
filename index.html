@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ER27">
 <title>Eleven Reign 27</title>
-<link rel="stylesheet" href="css/style.css?v=54">
+<link rel="stylesheet" href="css/style.css?v=55">
 <link rel="stylesheet" href="css/premium.css?v=4">
 </head>
 <body>
@@ -181,6 +181,7 @@ setTimeout(function(){window.__boot.done();},20000);})();
     <div class="setrow"><span>Música durante el partido</span><button id="o-musm" class="tog"></button></div>
     <div class="setrow"><span>Posición y tamaño de los botones</span><button id="o-lay" class="tog on">Editar</button></div>
     <div class="setrow"><span>Calidad gráfica</span><button id="o-q" class="tog on"></button></div>
+    <div class="setrow"><span>Contador de FPS (fluidez)</span><button id="o-fps" class="tog"></button></div>
     <div class="setrow"><span>Mi celebración de gol</span><button id="o-cele" class="tog on"></button></div>
     <div class="setrow"><span>Vibración (Android; el iPhone no la permite en la web)</span><button id="o-vib" class="tog"></button></div>
     <div class="setrow native-only"><span>Notificaciones (partidos, objetivos y eventos)</span><button id="o-notif" class="tog"></button></div>
@@ -198,7 +199,7 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
 <div id="np"><span>♪</span><div><b></b><i></i></div></div>
 <aside id="gesture-guide" aria-label="Guía de gestos del botón" hidden></aside>
 <div id="tut" class="hide"><small id="tut-n"></small><b id="tut-t"></b><p id="tut-d"></p><button id="tut-skip" aria-label="Salir del tutorial">Salir</button></div>
-<div id="htm" class="hide"><div class="htcard"><h3 id="httitle">DESCANSO</h3><p id="htscore"></p><table id="htstats"></table><div class="htbtns"><button id="ht-subs" class="cta ghost">⇄ Cambios</button><button id="ht-go" class="cta">Continuar ▶</button></div></div></div>
+<div id="htm" class="hide"><div class="htcard"><h3 id="httitle">DESCANSO</h3><p id="htscore"></p><table id="htstats"></table><div id="httalk"><span>Charla:</span><button data-talk="exige">🔥 Exigir</button><button data-talk="anima">🙌 Animar</button><button data-talk="calma">😌 Calma</button></div><p id="httalkres"></p><div class="htbtns"><button id="ht-subs" class="cta ghost">⇄ Cambios</button><button id="ht-go" class="cta">Continuar ▶</button></div></div></div>
 <div id="intro" class="hide"><div class="introbar"><img id="in0" alt=""><div><small id="inleague"></small><b id="invs"></b><em id="inphase"></em><i>Toca para saltar</i></div><img id="in1" alt=""></div></div>
 
 <div id="onlinem" class="screen hide" role="dialog" aria-labelledby="on-title"><div class="card on-card">
@@ -307,6 +308,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=54"></script>
+<script type="module" src="js/main.js?v=55"></script>
 </body>
 </html>

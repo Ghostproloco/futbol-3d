@@ -19,6 +19,7 @@ export function createPlayerAI(match) {
     steer, accel, steerReceiver, keeperSafe, logEvent, humanTeam, ctrlOf
   } = match;
 
+  const penHist = match.penHist || new Map();   // v55: lado de cada penalti por lanzador (toda la sesión)
   function openness(t) { let m = 99; for (const o of match.teams[1 - t.team]) m = Math.min(m, Math.hypot(o.x - t.x, o.z - t.z)); return m; }
   function goalAngle(p) {
     const d = dirOf(p.team), dx = Math.max(0.5, (d * HL - p.x) * d);
@@ -161,8 +162,14 @@ export function createPlayerAI(match) {
         if (match.setPiece === 'pen') { doShot(p, rnd(0.55, 0.85), rnd(-0.95, 0.95)); return; }
         if (match.setPiece === 'fk' && distGoal < 28 && Math.random() < 0.7) { doShot(p, rnd(0.62, 0.85), rnd(-1, 1), Math.random() < 0.6 ? 'finesse' : 'normal'); return; }
         if (match.setPiece === 'corner') {
-          const tg = match.teams[p.team].filter(q => q !== p && q.role !== 'GK' && Math.abs(q.x - gx) < 16).sort(() => Math.random() - 0.5)[0];
-          if (tg) { passTo(p, tg, true); return; }
+          // v55: jugada ensayada (la que eligió rules.arrangeSetPiece)
+          const mates = match.teams[p.team].filter(q => q !== p && q.role !== 'GK'), plan = p.cornerPlan;
+          const by = r => mates.find(q => q.cornerRole === r);
+          const tg = (plan === 'short' && by('short')) || (plan === 'near' && by('near')) || (plan === 'far' && (by('far') || by('back'))) || mates.filter(q => Math.abs(q.x - gx) < 16).sort(() => Math.random() - 0.5)[0];
+          if (tg) {
+            if (match.flash && humanTeam(1 - p.team)) match.flash('CÓRNER ENSAYADO · ' + ({ short: 'EN CORTO', near: 'AL PRIMER PALO', far: 'AL SEGUNDO PALO' }[tg.cornerRole] || 'AL ÁREA'), 1300);
+            passTo(p, tg, tg.cornerRole !== 'short'); logEvent('cornerPlan', { plan: tg.cornerRole || 'area', team: p.team }); return;
+          }
         }
         if (match.setPiece === 'ko') {
           const back = match.teams[p.team].filter(q => q !== p && q.role === 'MF').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
@@ -254,8 +261,17 @@ export function createPlayerAI(match) {
         let pc = cross;
         const ro = ball.restartOrigin;
         if (ro?.kind === 'pen' && ro.team !== p.team) {
-          if (p.penFor !== ro) { p.penFor = ro; const r = Math.random(); p.penGuess = r < 0.1 ? 0 : r < 0.55 ? -1 : 1; }
           const side = Math.abs(cross.z - p.z) < 0.8 ? 0 : Math.sign(cross.z - p.z);
+          if (p.penFor !== ro) {
+            p.penFor = ro; const r = Math.random();
+            // v55: el portero ha estudiado al lanzador: con historial, se tira al lado al que más suele tirar
+            const h = penHist.get(ro.taker?.name) || [], l = h.filter(v => v < 0).length, rr = h.filter(v => v > 0).length;
+            const trust = h.length ? Math.min(0.78, 0.45 + 0.12 * h.length) : 0;
+            p.penGuess = trust && l !== rr && r < trust ? (l > rr ? -1 : 1) : r < 0.1 ? 0 : Math.random() < 0.5 ? -1 : 1;
+            p.penRead = !!(trust && l !== rr);
+            if (ro.taker?.name) { h.push(side); penHist.set(ro.taker.name, h.slice(-6)); }
+            if (p.penRead && side === p.penGuess && side && humanTeam(ro.team) && match.flash) match.flash('🧤 ¡EL PORTERO TE TENÍA ESTUDIADO! Cambia de lado', 1800);
+          }
           if (side !== p.penGuess) pc = { ...cross, z: p.z + p.penGuess * 2.6 };
           logEvent('penGuess', { by: p.name, guess: p.penGuess, side });
         }

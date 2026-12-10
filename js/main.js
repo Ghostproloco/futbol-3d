@@ -77,7 +77,7 @@ let kits = null, squads = null, benches = [[], []], subsLeft = [5, 5];
 let coaches = [null, null], coachLive = !navigator.webdriver;
 const st = (p, k) => (p && p.info ? p.info[k] + (coachLive && coaches[p.team] ? coaches[p.team].boost : 0) : 70);
 // velocidad según el atributo VEL y la resistencia que le queda
-const spd = p => (0.86 + (st(p, 'pac') - 60) * 0.0055) * (0.84 + 0.16 * (p.sta ?? 1)) * (Admin.on ? (p.team === 0 && Admin.flags.speed ? 1.3 : p.team === 1 && Admin.flags.wall ? 0.45 : 1) : 1);   // admin: velocidad rayo / rivales congelados
+const spd = p => (0.86 + (st(p, 'pac') - 60) * 0.0055) * (0.84 + 0.16 * (p.sta ?? 1)) * (p.hurt ? 0.6 : 1) * (p.team === 0 ? talkSpd : 1) * (Admin.on ? (p.team === 0 && Admin.flags.speed ? 1.3 : p.team === 1 && Admin.flags.wall ? 0.45 : 1) : 1);   // admin: velocidad rayo / rivales congelados
 // 4-4-2: x relativo (negativo = campo propio), z
 // formación de cada equipo (js/formations.js). La del rival es siempre 4-4-2; la tuya se elige (gl_form / Mi Equipo).
 let userForm = '4-4-2';
@@ -98,6 +98,9 @@ const QUALS = ['auto', 'alta', 'media', 'baja'], QNAME = { auto: 'Automática', 
 let quality = 'auto'; try { quality = localStorage.getItem('gl_q') || 'auto'; } catch (_) {}
 if (!QUALS.includes(quality)) quality = 'auto';
 let lowDetail = false;
+let fpsOn = false; try { fpsOn = localStorage.getItem('gl_fps') === '1'; } catch (_) {}
+// móvil modesto (pocos núcleos o poca memoria): en automática, el menú y las cartas se animan menos desde el principio
+const weakDevice = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
 const prFor = q => q === 'baja' ? Math.min(devicePixelRatio, 0.85) : q === 'media' ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, 2);
 let pr = prFor(quality);
 const matchScene = createStadiumScene({ canvas, pixelRatio: pr, HL, HW, GOAL_W, GOAL_H });
@@ -156,7 +159,7 @@ function makeTeams() {
         team: t, idx: i, role, idx0: i, role0: role, fouls: 0, info, name: info.name, ovr: info.ovr, num: info.num,
         home: { x: hx * dirOf(t), z: hz * dirOf(t) },
         x: 0, z: 0, vx: 0, vz: 0, face: t === 0 ? 0 : Math.PI, phase: Math.random() * 6,
-        stun: 0, tackleT: 0, tackled: true, think: 0, hold: 0, saveCd: 0, yellow: 0, sta: 1, immune: 0, skillCd: 0,
+        stun: 0, tackleT: 0, tackled: true, think: 0, hold: 0, saveCd: 0, yellow: 0, sta: info.fit != null ? Math.max(0.55, Math.min(1, info.fit / 100)) : 1, immune: 0, skillCd: 0,
         kickT: 0, passT: 0, skillT: 0, headT: 0, throwT: 0, gkThrowT: 0, catchT: 0, slideT: 0, diveT: 0, getUpT: 0, react: 0, diveDir: 1,
         holdThrow: false, holdBall: false, gkReady: false, lookYaw: 0, lookPitch: 0, celeType: 0, celebrating: false, ...m, shadow: blob(1.3),
       };
@@ -171,7 +174,7 @@ function replacePlayer(p, info) {
   b.splice(i, 1); subsLeft[t]--;
   scene.remove(p.g); releasePlayer(p);
   const m = meshFor(t, info, p.role); scene.add(m.g);
-  Object.assign(p, m, { info, name: info.name, ovr: info.ovr, num: info.num, sta: 1, yellow: 0, stun: 0 });
+  Object.assign(p, m, { info, name: info.name, ovr: info.ovr, num: info.num, sta: info.fit != null ? Math.max(0.55, Math.min(1, info.fit / 100)) : 1, yellow: 0, stun: 0, hurt: false });
   flash('CAMBIO · ' + info.name + ' (' + shortOf(t) + ')', 1500); Sound.say('sub', 2);
   return true;
 }
@@ -183,6 +186,31 @@ function aiSubs(t) {
     const want = { DF: ['DFC', 'LD', 'LI'], MF: ['MC', 'MI', 'MD'], FW: ['DC'] }[p.role];
     const inf = benches[t].find(x => want.includes(x.pos)) || benches[t].find(x => x.pos !== 'POR');
     if (inf) replacePlayer(p, inf);
+  }
+}
+// v55: lesiones en el partido. Una entrada fuerte (sobre todo en plancha o con tarjeta) puede lesionar al que la recibe:
+// se levanta cojeando y, a los pocos segundos, entra un suplente de su línea (cambio obligado). Sin cambios: sigue cojo.
+let injTest = false, talkSpd = 1, wallTest = null; const penHist = new Map();
+const hurtQ = [];
+function injure(p, info = {}, card = null) {
+  if (online || mode === 'train' || p.role === 'GK' || p.hurt || !players.includes(p)) return;
+  if ((autoplay || navigator.webdriver) && !injTest) return;   // las pruebas automáticas no se lesionan solas
+  const ch = (info.kind === 'slide' ? 0.07 : 0.025) + (card === 'red' ? 0.12 : card ? 0.05 : 0) + Math.min(info.speed || 0, 9) * 0.004 + (1 - (p.sta ?? 1)) * 0.05;
+  if (!(injTest || Math.random() < ch)) return;
+  p.hurt = true; if (p.info) p.info.hurt = true;
+  logEvent('injury', { name: p.name, team: p.team });
+  setTimeout(() => flash('🚑 LESIÓN · ' + p.name + ' (' + shortOf(p.team) + ')', 2200), 1300);
+  if (Sound.ooh) Sound.ooh(); buzz([40, 30, 40]);
+  hurtQ.push({ p, t: 4.2 });
+}
+function hurtTick(dt) {
+  for (let i = hurtQ.length - 1; i >= 0; i--) {
+    const h = hurtQ[i]; if ((h.t -= dt) > 0) continue;
+    hurtQ.splice(i, 1); const p = h.p;
+    if (!players.includes(p) || subsLeft[p.team] <= 0) continue;   // sin cambios: aguanta cojeando
+    const want = { DF: ['DFC', 'LD', 'LI'], MF: ['MC', 'MI', 'MD'], FW: ['DC'] }[p.role] || [];
+    const inf = benches[p.team].find(x => want.includes(x.pos)) || benches[p.team].find(x => x.pos !== 'POR');
+    if (inf && replacePlayer(p, inf)) flash('⇄ CAMBIO OBLIGADO · entra ' + inf.name + ' (' + shortOf(p.team) + ')', 2000);
   }
 }
 makeTeams();
@@ -646,6 +674,8 @@ function kick(p, vx, vy, vz, power) {
   if(!p.holdBall&&!p.holdThrow){const dx=ball.x-p.x,dz=ball.z-p.z,sc=p.g.scale.x;p.strikeContact={x:(dx*Math.cos(p.face)+dz*Math.sin(p.face))/sc,z:(-dx*Math.sin(p.face)+dz*Math.cos(p.face))/sc,y:ball.y/sc};}
 
   ball.restartOrigin=sourceKind ? {kind:sourceKind,taker:p,team:p.team} : null;
+  // v55: la barrera salta cuando el tiro libre sale fuerte (por debajo puede colarse un tiro raso)
+  if (sourceKind === 'fk') for (const q of players) if (q.wall) { q.wall = false; if (Math.hypot(vx, vz) > 14 && (wallTest ?? Math.random() < 0.85)) q.wallJumpT = -Math.random() * 0.06; }
   ball.delivery='foot';ball.aerialIntent=null; restart=null;
   markOffsideAtKick(p, sourceKind);
   ball.owner = null; ball.curl = 0; ball.vx = vx; ball.vy = vy; ball.vz = vz; ball.last = p.team; ball.lastP = p; ball.lastTouch = p; ball.shooter = null; ball.offside = null; setPiece = null;
@@ -1043,7 +1073,7 @@ const matchUI = createMatchUI({
   get formName0() { return formName0; },
   get benches() { return benches; },
   get vibOn() { return vibOn; },
-  get quality() { return quality; },
+  get quality() { return quality; }, get fpsOn() { return fpsOn; },
   get kits() { return kits; },
   set carMsg(value) { carMsg = value; },
   set premBack(value) { premBack = value; },
@@ -1065,7 +1095,7 @@ const {
 } = createMatchRules({
   HL, HW, GOAL_W, GOAL_H, R, ball, players, forms, slots, input, officials,
   dirOf, clamp, rnd, msOf, shortOf, buzz, logEvent, flash, clearInput, setCtrl,
-  humanTeam, nearestOf, bestReceiver, kick, ballPhysics, doShot, doThrough,
+  humanTeam, nearestOf, bestReceiver, kick, ballPhysics, doShot, doThrough, injure,
   passTo, doPass, prepareReceiver,
   get noVar() { return !!online || mode === 'train' || !!shootout; },
   get teams() { return teams; },
@@ -1281,7 +1311,7 @@ const { ownerAI, keeperAI, fieldAI, planSupport, pickChasers } = createPlayerAI(
   clamp, rnd, st, spd, dirOf, offLine, segDist, nearestOpp, nearestOf,
   ballLanding, chasePoint, passPoint, throughPoint, bestReceiver, skillWins,
   doShot, doPass, doThrough, passTo, kick, strike, startSkill, startTackle,
-  steer, accel, steerReceiver, keeperSafe, logEvent, humanTeam, ctrlOf,
+  steer, accel, steerReceiver, keeperSafe, logEvent, humanTeam, ctrlOf, flash, penHist,
   get teams() { return teams; },
   get diff() { return diff; },
   get clock() { return clock; },
@@ -1482,6 +1512,7 @@ function update(dt) {
   if (state === 'replay') { stepReplay(dt); return; }
   if (state !== 'play' && state !== 'freeze') return;
   if (shootout && shootoutTick(dt)) return;
+  if (hurtQ.length) hurtTick(dt);   // v55: cambio obligado del lesionado (también con el juego parado)
   for (const p of players) stepPlayer(p, dt);
   readIn();
   if (state === 'freeze' && restart && !waterDone[half - 1] && waterOn()) {
@@ -1508,6 +1539,7 @@ function update(dt) {
   const ch0 = pickChasers(0), ch1 = pickChasers(1);
   ch0.plan = planSupport(0, dt); ch1.plan = planSupport(1, dt);
   for (const p of players) {
+    if (p.wallJumpT != null) { p.wallJumpT += dt; const u = p.wallJumpT / 0.62; p.jumpY = u > 0 && u < 1 ? 0.48 * Math.sin(Math.PI * u) : 0; if (u >= 1) p.wallJumpT = null; }
     p.stun -= dt; p.tackleT -= dt; p.recoverT = (p.recoverT || 0) - dt; p.immune -= dt; p.skillCd -= dt; p.runCd = (p.runCd || 0) - dt; p.runT = (p.runT || 0) - dt;
     if (p.tackleT > 0) p.tackleEl = (p.tackleEl || 0) + dt;
     // Resistencia: baja al correr/esprintar (menos con buen FIS) y se recupera al trotar
@@ -1946,7 +1978,9 @@ function ballContacts(a,maxT=1) {
     if (p === o || p.role === 'GK' || p.stun > 0 || p.tackleT > 0 || (p === ball.noPick && ball.noPickT > 0)) continue;
     if (o && p.team === o.team) continue;
     const prepared = p === ball.target && !o;
-    const c = o ? (bodyContact(p, a, b, -0.15)) : bodyContact(p, a, b, prepared ? 0.25 : 0);
+    const jy = p.jumpY || 0, ja = jy ? { x: a.x, y: a.y - jy, z: a.z } : a, jb = jy ? { x: b.x, y: b.y - jy, z: b.z } : b;   // en el aire: sus zonas suben
+    const c = o ? (bodyContact(p, ja, jb, -0.15)) : bodyContact(p, ja, jb, prepared ? 0.25 : 0);
+    if (c && jy) c.y += jy;
     // un compañero que no es el destino deja pasar un balón aéreo de su equipo con el cuerpo (se aparta); de cabeza
     // sí puede rematar un centro. Antes el delantero del primer palo desviaba el centro dirigido al del segundo.
     if (c && !o && c.zone !== 'head' && ball.y > 0.5 && ball.last === p.team && ball.target && ball.target !== p && ball.target.team === p.team) continue;
@@ -2176,6 +2210,8 @@ function render(dt) {
     setDetail(p, (p._camD = camera.position.distanceTo(p.g.position)) < 16);
     animate(p, tNow, dt);
     p.g.position.set(p.x, 0, p.z); p.g.rotation.y = -p.face;
+    if (p.jumpY > 0) p.g.position.y = p.jumpY;
+    if (p.hurt) { const mv = Math.hypot(p.vx, p.vz) > 0.3 && p.stun <= 0, c = Math.sin(tNow * 7.5); p.g.position.y = mv ? -0.06 * Math.max(0, c) : 0; p.g.rotation.z = mv ? 0.1 * c : 0; }   // v55: cojea
     p.shadow.position.set(p.x + 0.25, 0.02, p.z + 0.2);
   }
   // El balón físico mide R=0.18 (legible desde la cámara de transmisión). De cerca se dibuja a tamaño real
@@ -2304,6 +2340,7 @@ function startMatch() {
   Sound.init(); restart=null; clearInput(); autoplay=false; accumulator=0;
   score = [0, 0]; clock = 0; half = 1; flip = 1; waterDone = globalThis.__waterTest ? [false, false] : !waterOn() ? [true, true] : [Math.random() < 0.5, Math.random() < 0.5];   // sin gastar azar si no hay pausa (las pruebas usan semilla) replay.resetGoal(); replay.frameCount = 0; shootHeld = false; passHeld = false; firstTime = null;
   shootout = null; lastPens = null; drawShootout();
+  hurtQ.length = 0; talkSpd = 1;   // v55
   wasBehind = false; lastTurnover = -99; talkT = 3; lastZone = ''; addShown = false;
   addT = [MATCH_SECONDS * (0.006 + Math.random() * 0.01), MATCH_SECONDS * (0.012 + Math.random() * 0.016)];
   stats = { poss: [0, 0], shots: [0, 0], goals: [] };
@@ -2418,7 +2455,25 @@ function showHT() {
   $('htscore').textContent = clubs[0].short + ' ' + score[0] + ' - ' + score[1] + ' ' + clubs[1].short;
   $('htstats').innerHTML = rowsHTML(statRows().slice(0, 5));
   $('htm').classList.remove('hide'); htWait = true;   // no sigue solo: Continuar o Cambios
+  for (const b of document.querySelectorAll('#httalk button')) { b.disabled = false; b.classList.remove('on'); }
+  $('httalkres').textContent = 'Elige qué les dices en el vestuario';
 }
+// v55: charla del descanso. Según el marcador, cada tono sienta bien o mal: cambia la velocidad del 2º tiempo,
+// la energía y, en la carrera, la moral del vestuario.
+const TALKS = {
+  exige: d => d < 0 ? [1.045, 0.06, 3, '🔥 ¡Reacción! Salen a morder.'] : d > 0 ? [0.98, 0, -2, '😒 No les ha gustado: se sienten injustamente criticados.'] : [1.02, 0.03, 1, '🔥 Salen con más intensidad.'],
+  anima: d => d < -1 ? [1, 0.03, 0, '🙂 Lo agradecen, pero la cosa pinta mal.'] : [1.025, 0.05, 2, '🙌 Confianza a tope.'],
+  calma: d => d > 0 ? [1.035, 0.08, 2, '😌 Cabeza fría: a mantener el resultado.'] : d < 0 ? [0.975, 0.05, -2, '😐 Les ves demasiado tranquilos…'] : [1.01, 0.08, 0, '😌 Descansan bien la cabeza.'],
+};
+function halftimeTalk(k) {
+  const [v, e, mor, txt] = TALKS[k](score[0] - score[1]);
+  talkSpd = v; for (const p of teams[0]) p.sta = Math.min(1, p.sta + e);
+  if (mode === 'career' && Career.state && mor) Career.addMorale(mor);
+  for (const b of document.querySelectorAll('#httalk button')) { b.disabled = true; b.classList.toggle('on', b.dataset.talk === k); }
+  $('httalkres').textContent = txt + (v > 1 ? ' (+' + Math.round((v - 1) * 100) + '% ritmo)' : v < 1 ? ' (' + Math.round((v - 1) * 100) + '% ritmo)' : '');
+  logEvent('talk', { k, v });
+}
+for (const b of document.querySelectorAll('#httalk button')) b.onclick = () => halftimeTalk(b.dataset.talk);
 $('ht-go').onclick = () => { htWait = false; celebrate = Math.min(celebrate, 0.4); $('subm').classList.add('hide'); };
 $('ht-subs').onclick = () => { subSel = null; renderSubs(); $('htm').classList.add('hide'); $('subm').classList.remove('hide'); };
 const isComp = m => m === 'league' || m === 'cup' || m === 'champ';
@@ -2450,7 +2505,8 @@ function endMatch() {
     $('reward').innerHTML = head + (lines.length ? '<small>Otros resultados: ' + lines.map(esc).join(' · ') + '</small>' : '');
   } else if (mode === 'career' && Career.state) {
     const sc = stats.goals.filter(g => g.team === 0 && g.id != null).map(g => g.id), pl = squads[0].filter(i => i.played).map(i => i.id);
-    const lines = Career.result(score[0], score[1], lastPens, sc, pl) || [], st = Career.state;
+    const hu = squads[0].filter(i => i.hurt).map(i => i.id); for (const i of squads[0]) delete i.hurt;
+    const lines = Career.result(score[0], score[1], lastPens, sc, pl, hu) || [], st = Career.state;
     let head = '<b>Confianza de la directiva: ' + st.conf + '%</b>' + (lines.news ? ' · 📰 ' + lines.news + (lines.news === 1 ? ' noticia nueva' : ' noticias nuevas') : '') + '<br>';
     if (lines.fired) head = '<b>❌ La directiva te ha despedido</b><br>';
     const last = st.results[st.results.length - 1];
@@ -2690,7 +2746,17 @@ bindCelebrations();
 const CELE_BTN = { passDown: 5, shootDown: 4, cross: 6, long: 7, skill: 1 };
 $('o-snd').onclick = () => { Sound.init(); Sound.setSound(!Sound.on); syncOpts(); };
 $('o-voice').onclick = () => { Sound.init(); const order = ['a', 'b', 'off']; Sound.setVoice(order[(order.indexOf(Sound.voice) + 1) % 3]); syncOpts(); if (Sound.voice !== 'off') setTimeout(() => Sound.say('goal', 3), 900); };
-function setLowDetail(on) { lowDetail = on; setStandsVisible(!on); }
+function setLowDetail(on) { lowDetail = on; setStandsVisible(!on); show.low = on; document.body.classList.toggle('lowfx', on || weakDevice && quality === 'auto'); }
+// Medidor de FPS (Ajustes): media de 0,5 s arriba a la izquierda; en rojo si baja de 30
+const fpsEl = document.createElement('div'); fpsEl.id = 'fpsm'; fpsEl.className = 'hide'; document.body.appendChild(fpsEl);
+const fpsM = { t: 0, n: 0 };
+function fpsTick(dt) {
+  if (!fpsOn) return; fpsM.t += dt; fpsM.n++;
+  if (fpsM.t >= 0.5) { const f = Math.round(fpsM.n / fpsM.t); fpsEl.textContent = f + ' FPS' + (lowDetail ? ' · ahorro' : ''); fpsEl.classList.toggle('bad', f < 30); fpsM.t = fpsM.n = 0; }
+}
+function setFps(on) { fpsOn = on; try { localStorage.setItem('gl_fps', on ? '1' : '0'); } catch (_) {} fpsEl.classList.toggle('hide', !on); }
+setFps(fpsOn);
+$('o-fps').onclick = () => { setFps(!fpsOn); syncOpts(); };
 function setQuality(q) {
   quality = q; try { localStorage.setItem('gl_q', q); } catch (_) {}
   pr = prFor(q); renderer.setPixelRatio(pr); resize(); setLowDetail(q === 'baja');
@@ -2735,7 +2801,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 
 // Escena de fondo en el menú
 placeAll(0); state = 'menu';
-let last = performance.now(), fpsAcc = 0, fpsN = 0, accumulator = 0;
+let last = performance.now(), fpsAcc = 0, fpsN = 0, accumulator = 0; const menuFps = { t: 0, n: 0 };
 const FIXED_DT=1/60;
 let labHold = false, labCam = null;   // labCam: { pos:[x,y,z], look:[x,y,z] } para fotos de modelos
 function loop(now) {
@@ -2752,7 +2818,12 @@ function loop(now) {
   }
   if (netHold && !onlineGuest()) accumulator = 0;
   if (onlineHost() && now - online.lastSt > 50) { online.lastSt = now; online.net.send('st', hostSnap()); }
-  render(dt);
+  render(dt); fpsTick((now - (loop.lastFrame || now)) / 1000);
+  // en el menú también: si las animaciones CSS lo atascan (<28 FPS sostenidos), se quitan
+  if (state !== 'play' && quality === 'auto' && !document.body.classList.contains('lowfx') && !document.hidden) {
+    menuFps.t += (now - (loop.lastFrame || now)) / 1000; menuFps.n++;
+    if (menuFps.t > 4) { if (menuFps.n / menuFps.t < 28 && menuFps.t < 6) document.body.classList.add('lowfx'); menuFps.t = menuFps.n = 0; }
+  }
   if (state === 'play') {
     fpsAcc += (now - (loop.lastFrame || now)) / 1000; fpsN++;
     if (fpsAcc > 2.5) {
@@ -2972,7 +3043,7 @@ window.__game = { get net() { return { online, slots, curSlot, gSnaps: onlineSyn
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },
