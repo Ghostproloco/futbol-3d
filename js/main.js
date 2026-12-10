@@ -2581,6 +2581,8 @@ $('carview').addEventListener('click', e => {
 $('t-league').onclick = () => openComp('league');
 $('t-cup').onclick = () => openComp('cup');
 $('t-champ').onclick = () => openComp('champ');
+// v54: brillo que cruza las fichas del menú de inicio, escalonado
+document.querySelectorAll('#home .tile').forEach((t, i) => { const sh = document.createElement('span'); sh.className = 'tile-sheen'; sh.setAttribute('aria-hidden', 'true'); sh.style.setProperty('--sd', (i * 0.85) + 's'); t.appendChild(sh); });
 $('t-events').onclick = () => go('evm');
 $('compview').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;

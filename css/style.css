@@ -350,7 +350,7 @@ body.training #score,body.training #clock{display:none}
 @keyframes sheen{0%{background-position:150% 0}100%{background-position:-100% 0}}
 #packo .card{background:none;box-shadow:none;border:0}
 #packo h2{min-height:28px;font-size:22px;text-shadow:0 0 18px #fff8;opacity:0}
-#packo.go h2{animation:fadein .4s calc(1.1s + var(--n,5) * .55s + .9s) forwards}
+#packo.go h2{animation:fadein .4s calc(var(--w,0s) + 1.1s + var(--n,5) * .55s + .9s) forwards}
 #packo .grid{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;perspective:900px}#packo .flip{width:min(124px,30vw)}
 #packo .flip{opacity:0}
 #packo.go .flip{animation:reveal .65s var(--d) cubic-bezier(.2,1.4,.4,1) forwards}
@@ -855,3 +855,49 @@ body.pad :focus-visible,body.pad button:focus{outline:3px solid #d8ff5a;outline-
 .dr-skip{font-size:11px;opacity:.7;position:relative}
 #mvpshow.top{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 12px)}
 body.eu-final #intro .introbar{background:linear-gradient(90deg,#0b1a4a,#1d3c9e,#0b1a4a);border:2px solid #ffd23c;box-shadow:0 0 24px rgba(255,210,60,.45)}body.eu-final #intro #inleague{color:#ffd23c}
+/* v54: cartas con brillo según la media y holograma en las de 86+; 90+ con destellos */
+.pc.gold{box-shadow:0 6px 16px #0007,inset 0 0 0 2px #ffffff66,0 0 14px #ffd23c55}
+.pc.star{box-shadow:0 6px 16px #0007,0 0 18px #7b2fff88}
+.pc.star:not(.super)::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;z-index:3;
+  background:conic-gradient(from var(--a,0deg),#6ff0ff,#ff3fa4,#ffd23c,#7b2fff,#6ff0ff);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:holo 4s linear infinite}
+@keyframes holo{to{--a:360deg}}
+.pc.elite{box-shadow:0 6px 16px #0007,0 0 26px #b28cffcc,0 0 52px #6ff0ff55;animation:elitepulse 2.4s ease-in-out infinite}
+.pc.elite .pt b{text-shadow:0 0 10px #fff,0 0 18px #6ff0ff}
+@keyframes elitepulse{50%{box-shadow:0 6px 16px #0007,0 0 34px #ff3fa4cc,0 0 64px #6ff0ff77}}
+/* v54: salida de la carta buena del sobre: focos, país, posición, escudo y fogonazo */
+#packwalk{position:absolute;inset:0;z-index:6;pointer-events:none;display:none;overflow:hidden}
+#packwalk.on{display:block;animation:wkout .3s calc(1.1s + 3.2s) forwards}
+#packwalk::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 60%,#0000 0,#000c 70%);opacity:0;animation:fadein .3s 1.1s forwards}
+#packwalk .beam{position:absolute;bottom:-10%;left:50%;width:16vmin;height:130%;margin-left:-8vmin;transform-origin:50% 100%;opacity:0;
+  background:linear-gradient(0deg,#fff0,#ffffffaa 40%,#fff0);filter:blur(6px);animation:beam 3.2s 1.1s ease-in-out forwards}
+#packwalk .b2{animation-delay:1.3s;--r:-28deg}#packwalk .b3{animation-delay:1.5s;--r:28deg}
+#packwalk.t-gold .beam{background:linear-gradient(0deg,#fff0,#ffd23ccc 40%,#fff0)}
+#packwalk.t-star .beam{background:linear-gradient(0deg,#fff0,#b28cffcc 40%,#6ff0ff00)}
+#packwalk.t-super .beam{background:linear-gradient(0deg,#fff0,#ff9d00dd 40%,#fff0)}
+@keyframes beam{0%{opacity:0;transform:rotate(calc(var(--r,0deg) - 20deg))}20%{opacity:1}50%{transform:rotate(calc(var(--r,0deg) + 20deg))}80%{opacity:1;transform:rotate(var(--r,0deg))}100%{opacity:0}}
+#packwalk .wk{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) scale(.4);opacity:0;color:#fff;text-align:center;text-shadow:0 0 18px #fff8}
+#packwalk .s1{animation:wkstep 1s 1.2s forwards}#packwalk .s2{animation:wkstep 1s 2.2s forwards}#packwalk .s3{animation:wkstep 1s 3.2s forwards}
+#packwalk .s1 .flag{font-size:110px;font-style:normal;display:block;line-height:1}#packwalk .s1 small{font-size:18px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+#packwalk .s2 b{font-size:110px;font-weight:900;letter-spacing:.05em}
+#packwalk .s3 img{width:130px;height:130px;filter:drop-shadow(0 0 20px #fff8)}
+@keyframes wkstep{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.6)}}
+#packwalk .flash{inset:0;left:0;top:0;transform:none;width:100%;height:100%;background:#fff;animation:wkflash .5s 4.15s forwards}
+@keyframes wkflash{0%{opacity:0}30%{opacity:.95}100%{opacity:0}}
+@keyframes wkout{to{opacity:0;visibility:hidden}}
+/* v54: menú de inicio con fondo animado (rayos de luz que giran despacio y chispas que flotan) */
+#home{isolation:isolate}
+#home::before{content:'';position:fixed;inset:-60vmax;z-index:-1;pointer-events:none;
+  background:conic-gradient(from 0deg at 50% 50%,#fff0 0 8deg,#5fa8ff12 8deg 14deg,#fff0 14deg 34deg,#ffd23c0d 34deg 39deg,#fff0 39deg 62deg,#5fa8ff10 62deg 70deg,#fff0 70deg 96deg,#ffd23c0c 96deg 101deg,#fff0 101deg 130deg);
+  animation:homespin 90s linear infinite}
+#home::after{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.55;
+  background-image:radial-gradient(2px 2px at 8% 22%,#fff,#fff0),radial-gradient(1.6px 1.6px at 27% 71%,#ffd23c,#fff0),radial-gradient(2px 2px at 46% 38%,#9fd0ff,#fff0),radial-gradient(1.4px 1.4px at 63% 84%,#fff,#fff0),radial-gradient(2px 2px at 81% 17%,#ffd23c,#fff0),radial-gradient(1.5px 1.5px at 92% 58%,#fff,#fff0);
+  background-size:420px 320px;animation:homedrift 38s linear infinite}
+@keyframes homespin{to{transform:rotate(360deg)}}
+@keyframes homedrift{to{background-position:420px -320px}}
+@media (prefers-reduced-motion:reduce){#home::before,#home::after,.pc.star::after,.pc.elite{animation:none}}
+/* v54: brillo que cruza las fichas del menú, una tras otra */
+#home .tile .tile-sheen{position:absolute;inset:0;pointer-events:none;z-index:4;background:linear-gradient(110deg,#fff0 35%,#ffffff2e 48%,#fff0 60%);background-size:300% 100%;background-position:150% 0;animation:tilesheen 7s ease-in-out infinite;animation-delay:var(--sd,0s)}
+@keyframes tilesheen{0%,70%{background-position:150% 0}100%{background-position:-60% 0}}
+#home .tile:hover,#home .tile:focus-visible{box-shadow:0 0 0 2px #d5ff5f88,0 0 22px #d5ff5f44}
+@media (prefers-reduced-motion:reduce){#home .tile .tile-sheen{animation:none}}

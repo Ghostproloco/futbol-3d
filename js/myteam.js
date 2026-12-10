@@ -306,7 +306,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function cardHTML(p, extra = '') {
   const stats = p.pos === 'POR' ? [['POR', p.gk], ['REF', p.def], ['VEL', p.pac], ['PAS', p.pas]] : [['VEL', p.pac], ['TIR', p.sho], ['PAS', p.pas], ['REG', p.dri], ['DEF', p.def], ['FIS', p.sta]];
-  return `<div class="pc ${tier(p.ovr)}${p.special&&!p.totw?' historic':''}${p.totw?' totw':''}${p.super?' super':''}">${p.super?'<i class="sfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>':''}<div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt="">${(c => c ? `<i class="flag" title="${c.name}">${c.flag}</i>` : '')(country(p))}</div>
+  return `<div class="pc ${tier(p.ovr)}${p.ovr >= 90 && !p.super ? ' elite' : ''}${p.special&&!p.totw?' historic':''}${p.totw?' totw':''}${p.super?' super':''}">${p.super?'<i class="sfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>':''}<div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt="">${(c => c ? `<i class="flag" title="${c.name}">${c.flag}</i>` : '')(country(p))}</div>
     <img class="face" data-face="${faceKey(p)}" alt="">
     <div class="pn">${esc(p.name)}</div>${p.edition?`<div class="edition">${esc(p.edition)}</div>`:''}
     <div class="ps">${stats.map(([k, v]) => `<span${v > 99 ? ' class="xs"' : ''}><b>${v}</b> ${k}</span>`).join('')}</div>${p.super && p.skills ? `<div class="skl">${p.skills.slice(0, 2).map(k => `<span class="sk">★ ${esc(k)}</span>`).join('')}</div>` : ''}${extra}</div>`;
@@ -436,13 +436,20 @@ function openPackAnim(id, given) {
   const out = given || My.openPack(id); if (!out) return;
   out.sort((a, b) => a.p.ovr - b.p.ovr);
   const o = $('packo'), box = $('packcards'), n = out.length, best = out[n - 1].p;
-  box.innerHTML = out.map(({ p, dup }, i) => `<div class="flip${i === n - 1 ? ' top' : ''}" data-t="${tier(p.ovr)}" style="--d:${1.1 + i * 0.55 + (i === n - 1 ? 0.6 : 0)}s">${cardHTML(p, dup ? `<div class="dup">Repetido +${money(dup)}</div>` : '<div class="new">¡NUEVO!</div>')}</div>`).join('');
+  // v54: si sale una carta buena (84+), antes de las cartas "sale al campo": país, posición y escudo, con focos
+  const W = best.ovr >= 84 ? 3.3 : 0;
+  o.style.setProperty('--w', W + 's');
+  let wk = $('packwalk'); if (!wk) { wk = document.createElement('div'); wk.id = 'packwalk'; o.appendChild(wk); }
+  wk.className = W ? 'on t-' + tier(best.ovr) + (best.super ? ' t-super' : '') : '';
+  wk.innerHTML = W ? `<i class="beam"></i><i class="beam b2"></i><i class="beam b3"></i><div class="wk s1">${flagHTML(best)}<small>${esc((country(best) || {}).name || '')}</small></div><div class="wk s2"><b>${esc(best.pos)}</b></div><div class="wk s3"><img src="${crestURL(cardClub(best), 96)}" alt=""></div><div class="wk flash"></div>` : '';
+  box.innerHTML = out.map(({ p, dup }, i) => `<div class="flip${i === n - 1 ? ' top' : ''}" data-t="${tier(p.ovr)}" style="--d:${W + 1.1 + i * 0.55 + (i === n - 1 ? 0.6 : 0)}s">${cardHTML(p, dup ? `<div class="dup">Repetido +${money(dup)}</div>` : '<div class="new">¡NUEVO!</div>')}</div>`).join('');
   const cls = id === 'totw' ? 'star totwpk' : PACKS.find(p => p.id === id).cls;
   o.className = 'screen ' + cls;
   $('packbag').className = 'bag ' + cls; $('packbag').innerHTML='<img src="assets/ui/player-pack.webp" alt="">';
   $('packbest').textContent = best.ovr >= 80 ? '¡' + best.name + ' · ' + best.ovr + '!' : '';
   // v51: sonido del sobre: zumbido al abrir y brillo al girar cada carta (más fuerte la mejor)
-  if (window.__Sound) { const S = window.__Sound; S.fx('whoosh'); out.forEach((c, i) => setTimeout(() => S.fx(i === n - 1 && best.ovr >= 80 ? 'sparkle' : 'coin'), (1.1 + i * 0.55 + (i === n - 1 ? 0.6 : 0)) * 1000)); }
+  if (window.__Sound) { const S = window.__Sound; S.fx('whoosh'); out.forEach((c, i) => setTimeout(() => S.fx(i === n - 1 && best.ovr >= 80 ? 'sparkle' : 'coin'), (W + 1.1 + i * 0.55 + (i === n - 1 ? 0.6 : 0)) * 1000));
+    if (W) { [1.2, 2.2, 3.2].forEach(t => setTimeout(() => S.fx('whoosh'), t * 1000)); setTimeout(() => { S.fx('sparkle'); S.roar && S.roar(); }, 4300); } }
   o.classList.remove('hide'); o.classList.remove('go'); void o.offsetWidth; o.classList.add('go');
   o.style.setProperty('--n', n); faces(box);
   render(); onChange && onChange();
