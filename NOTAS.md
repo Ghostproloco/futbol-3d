@@ -1303,3 +1303,18 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
   servidor de pruebas y pasó 3 de 3 al repetir). NO probado: iPhone real (el público 3D pesa más: vigilar fps),
   online.
 - **Sonidos**: la clave de ElevenLabs no está disponible en esta sesión (401); los sonidos nuevos se sintetizan.
+
+## v51: sonidos nuevos bien conectados y estadio construible en Mi Equipo
+- **Sonidos** (`js/audio.js`): efectos sintetizados sin ficheros (`Sound.fx`): palo y larguero (metal), red en el gol,
+  choques en faltas y robos, plancha sobre el césped, cabezazo, guante del portero, bote del balón, aplausos (paradas,
+  descanso y final), pitos del público (faltas, fuera de juego, expulsión), clic suave en los botones del menú y brillo
+  al abrir sobres. Se conectan en un único sitio: `eventSound()` en `logEvent` (`js/main.js`). El público sube de tono
+  cuando el balón se acerca al área con un atacante (`Sound.tension`). La clave de ElevenLabs no estaba disponible
+  (401), por eso son sintetizados; se pueden cambiar por grabaciones más adelante.
+- **Estadio de Mi Equipo** (`js/stadium.js`): 4 instalaciones nuevas: Techo (necesita gradas nivel 2), Videomarcador,
+  Palcos VIP (necesita gradas 2) y Museo del club; ingresos desglosados (taquilla, tienda y museo, VIP y patrocinio).
+- **Mini estadio 3D** (`js/stadium-preview.js`): en la pestaña Estadio gira el mismo estadio de los partidos con lo
+  que has construido (gradas 0-1 un anillo, 2-3 segundo anillo en bandas, 4-5 en todo; techo, focos en el techo o
+  torres, videomarcador y palcos). En tus partidos de Mi Equipo el estadio también se ve así (`setLevels`).
+- **Pruebas v51**: `npm test` (con la prueba nueva del estadio) y las 23 suites en verde. NO probado: cómo suenan en
+  un móvil real (sólo se comprobó que se reproducen sin errores), iPhone real.

@@ -8,6 +8,8 @@ import * as THREE from '../lib/three.module.min.js';
 const SEAT = 0.72;               // separación entre asientos (m)
 export function buildStadium(scene, { HL, HW, adTex }) {
   const root = new THREE.Group(); root.name = 'stadium'; scene.add(root);
+  // v52: partes que se ven según las mejoras del estadio de Mi Equipo (setLevels); fuera de Mi Equipo, todo
+  const P = {}; for (const k of ['low', 'upS', 'upE', 'shell', 'roof', 'lamps', 'poles', 'screen', 'vip']) { P[k] = new THREE.Group(); P[k].name = k; root.add(P[k]); }
   const glows = [];
   const U = { uT: { value: 0 }, uJump: { value: 0 }, uHype: { value: 0.3 } };
   const concrete = new THREE.MeshLambertMaterial({ color: 0x5b6270 });
@@ -35,22 +37,22 @@ export function buildStadium(scene, { HL, HW, adTex }) {
 
   // ---- una grada: escalones extruidos a lo largo de un lado ----
   // Marco local: x a lo largo, z hacia fuera del campo, y arriba. place(obj) la gira y la mueve a su lado.
-  function tier(len, rows, depth, rise, y0, z0, place, crowd, yb = 0) {
+  function tier(len, rows, depth, rise, y0, z0, place, crowd, yb = 0, part = 'low') {
     const s = new THREE.Shape(); s.moveTo(0, yb); s.lineTo(0, y0);
     for (let r = 0; r < rows; r++) { s.lineTo(r * depth, y0 + (r + 1) * rise); s.lineTo((r + 1) * depth, y0 + (r + 1) * rise); }
     s.lineTo(rows * depth, yb); s.lineTo(0, yb);
     const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false });
     // el perfil está en (x=fuera, y=arriba) y se extruye en z: lo pasamos a (z=fuera, x=a lo largo)
     g.rotateY(-Math.PI / 2); g.translate(len / 2, 0, 0);
-    const m = new THREE.Mesh(g, [dark, seatM]); m.position.z = z0; place(m); root.add(m);
+    const m = new THREE.Mesh(g, [dark, seatM]); m.position.z = z0; place(m); P[part].add(m);
     if (crowd) for (let r = 0; r < rows; r++) for (let x = -len / 2 + 1.2; x < len / 2 - 1.2; x += SEAT) {
       const v = new THREE.Vector3(x + (Math.random() - 0.5) * 0.12, y0 + (r + 1) * rise, z0 + r * depth + depth * 0.45);
       const o = new THREE.Object3D(); place(o); v.applyEuler(o.rotation).add(o.position);
-      people.push({ x: v.x, y: v.y, z: v.z, ry: o.rotation.y, row: r, rows });
+      people.push({ x: v.x, y: v.y, z: v.z, ry: o.rotation.y, part });
     }
     // frente de la grada (antepecho) en hormigón
     const lip = new THREE.Mesh(new THREE.BoxGeometry(len, 1.1, 0.25), concrete); lip.position.set(0, y0 + 0.55, z0 - 0.1);
-    const go = new THREE.Group(); go.add(lip); place(go); root.add(go);
+    const go = new THREE.Group(); go.add(lip); place(go); P[part].add(go);
     return { top: y0 + rows * rise, back: z0 + rows * depth };
   }
   // cuatro lados: banda (+z / -z) y fondos (+x / -x). En el marco local la grada mira hacia -z (al campo).
@@ -68,38 +70,38 @@ export function buildStadium(scene, { HL, HW, adTex }) {
   const upY = L1.top + 3.2, upZs = L1.back - 3, upZe = E0 + lowRows * lowD - 3;
   for (const sg of [1, -1]) {
     const upEndX = upZe + upRows * upD;
-    L2 = tier(2 * upEndX, upRows, upD, upR, upY, upZs, sideAt(sg), true, upY - 1.2);
-    tier(2 * upZs - 1, upRows, upD, upR, upY, upZe, endAt(sg), true, upY - 1.2);
+    L2 = tier(2 * upEndX, upRows, upD, upR, upY, upZs, sideAt(sg), true, upY - 1.2, 'upS');
+    tier(2 * upZs - 1, upRows, upD, upR, upY, upZe, endAt(sg), true, upY - 1.2, 'upE');
   }
   // palcos (franja oscura con cristal iluminado) y cinta LED con publicidad entre anillos
   const boxM = new THREE.MeshBasicMaterial({ color: 0x9fc6ff, transparent: true, opacity: 0.35 });
   const led = adTex ? adTex.clone() : null; if (led) { led.needsUpdate = true; led.repeat.set(sideLen / 40, 1); }
   const ledM = led ? new THREE.MeshBasicMaterial({ map: led }) : new THREE.MeshBasicMaterial({ color: 0x0f2d6b });
   // palcos al fondo del primer anillo (bajo el vuelo) y cinta LED en el frente del segundo
-  const ring = (len, lowBack, upFront, place) => {
-    const g = new THREE.Group(), h = upY - 1.2 - L1.top;
+  const ring = (len, lowBack, upFront, place, part) => {
+    const g = new THREE.Group(), gv = new THREE.Group(), h = upY - 1.2 - L1.top;
     const wall = new THREE.Mesh(new THREE.BoxGeometry(len, h, 0.4), dark); wall.position.set(0, L1.top + h / 2, lowBack + 0.2); g.add(wall);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(len - 2, h * 0.5), boxM); glass.position.set(0, L1.top + h * 0.55, lowBack - 0.02); g.add(glass);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(len - 2, h * 0.5), boxM); glass.position.set(0, L1.top + h * 0.55, lowBack - 0.02); gv.add(glass);
     const band = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.0), ledM); band.position.set(0, upY - 0.6, upFront - 0.03); g.add(band);
-    place(g); root.add(g);
+    place(g); place(gv); P[part].add(g); if (part === 'upS') P.vip.add(gv); else P[part].add(gv);
   };
-  for (const sg of [1, -1]) { ring(sideLen, L1.back, upZs, sideAt(sg)); ring(endLen, E0 + lowRows * lowD, upZe, endAt(sg)); }
+  for (const sg of [1, -1]) { ring(sideLen, L1.back, upZs, sideAt(sg), 'upS'); ring(endLen, E0 + lowRows * lowD, upZe, endAt(sg), 'upE'); }
   // muro trasero hasta el techo (cierra el cielo detrás de la grada) y esquinas
   const roofY = L2.top + 4.5, roofMain = 40, backZ = L2.back, backX = upZe + upRows * upD;
   const roofAt = z => z > 0 ? roofMain : roofY;   // tribuna principal (+z): techo alto, la cámara de televisión va debajo
   for (const sg of [1, -1]) {
-    const hw = roofAt(sg); const w1 = new THREE.Mesh(new THREE.BoxGeometry(2 * backX + 2, hw, 0.6), dark); w1.position.set(0, hw / 2, sg * (backZ + 0.3)); root.add(w1);
-    const w2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, roofY, 2 * backZ + 2), dark); w2.position.set(sg * (backX + 0.3), roofY / 2, 0); root.add(w2);
+    const hw = roofAt(sg); const w1 = new THREE.Mesh(new THREE.BoxGeometry(2 * backX + 2, hw, 0.6), dark); w1.position.set(0, hw / 2, sg * (backZ + 0.3)); P.shell.add(w1);
+    const w2 = new THREE.Mesh(new THREE.BoxGeometry(0.6, roofY, 2 * backZ + 2), dark); w2.position.set(sg * (backX + 0.3), roofY / 2, 0); P.upE.add(w2);
   }
   // esquinas: bloque de grada en diagonal para que no se vea el cielo entre banda y fondo
   for (const sx of [1, -1]) for (const sz of [1, -1]) {
     const c = new THREE.Mesh(new THREE.BoxGeometry(14, L2.top, 14), dark);
-    c.position.set(sx * (E0 + lowRows * lowD + 4), L2.top / 2, sz * (S0 + lowRows * lowD + 4)); root.add(c);
+    c.position.set(sx * (E0 + lowRows * lowD + 4), L2.top / 2, sz * (S0 + lowRows * lowD + 4)); P.upE.add(c);
   }
 
   // ---- techo: anillo continuo con vuelo hacia el campo, cerchas blancas y focos en el borde ----
   const roofIn = { z: S0 + 2, x: E0 + 2 }, roofOut = { z: backZ + 1, x: backX + 1 };
-  const roofSlab = (w, d, x, z) => { const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), roofM); r.position.set(x, roofAt(z), z); root.add(r); };
+  const roofSlab = (w, d, x, z) => { const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.5, d), roofM); r.position.set(x, roofAt(z), z); P.roof.add(r); };
   for (const sg of [1, -1]) {
     roofSlab(2 * roofOut.x, roofOut.z - roofIn.z, 0, sg * (roofIn.z + roofOut.z) / 2);
     roofSlab(roofOut.x - roofIn.x, 2 * roofIn.z, sg * (roofIn.x + roofOut.x) / 2, 0);  // z=0: altura normal
@@ -116,9 +118,16 @@ export function buildStadium(scene, { HL, HW, adTex }) {
   const lampI = new THREE.InstancedMesh(lampG, lampM, lamps.length); const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   lamps.forEach(([x, z, ry, y], i) => {
     e.set(-0.5, ry, 0, 'YXZ'); q.setFromEuler(e); mtx.compose(new THREE.Vector3(x, y - 0.6, z), q, new THREE.Vector3(1, 1, 1)); lampI.setMatrixAt(i, mtx);
-    if (i % 2 === 0) { const s = new THREE.Sprite(glowM); s.position.set(x * 0.985, y - 0.7, z * 0.985); s.scale.set(9, 9, 1); root.add(s); glows.push(s); }
+    if (i % 2 === 0) { const s = new THREE.Sprite(glowM); s.position.set(x * 0.985, y - 0.7, z * 0.985); s.scale.set(9, 9, 1); P.lamps.add(s); glows.push(s); }
   });
-  root.add(lampI);
+  P.lamps.add(lampI);
+  // torres de focos clásicas en las esquinas (estadio sin techo o con pocos focos)
+  { const poleM = new THREE.MeshLambertMaterial({ color: 0x6b7280 });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 30, 8), poleM); pole.position.set(sx * (E0 + lowRows * lowD + 5), 15, sz * (S0 + lowRows * lowD + 5)); P.poles.add(pole);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 0.6), lampM); panel.position.set(sx * (E0 + lowRows * lowD + 4), 31, sz * (S0 + lowRows * lowD + 4)); panel.lookAt(0, 0, 0); P.poles.add(panel);
+      const glow = new THREE.Sprite(glowM); glow.position.copy(panel.position); glow.scale.set(26, 26, 1); P.poles.add(glow); glows.push(glow);
+    } }
   // cerchas: vigas blancas del muro al borde del techo, cada 10 m
   const trussG = new THREE.BoxGeometry(0.35, 0.35, 1);
   const truss = [];
@@ -130,15 +139,16 @@ export function buildStadium(scene, { HL, HW, adTex }) {
     const m = new THREE.Matrix4().lookAt(a, b, new THREE.Vector3(0, 1, 0)); q.setFromRotationMatrix(m);
     mtx.compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, L)); trI.setMatrixAt(i, mtx);
   });
-  root.add(trI);
+  P.roof.add(trI);
 
   // ---- videomarcadores en los dos fondos, colgados bajo el techo ----
   const scrCv = document.createElement('canvas'); scrCv.width = 512; scrCv.height = 160;
   const scrTex = new THREE.CanvasTexture(scrCv); scrTex.colorSpace = THREE.SRGBColorSpace;
   const scrM = new THREE.MeshBasicMaterial({ map: scrTex, fog: false });
   for (const sg of [1, -1]) {
-    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.4, 18.4), dark); fr.position.set(sg * (roofIn.x + 6), roofY - 4.4, 0); root.add(fr);
-    const sc = new THREE.Mesh(new THREE.PlaneGeometry(18, 6), scrM); sc.position.set(sg * (roofIn.x + 5.68), roofY - 4.4, 0); sc.rotation.y = sg > 0 ? -Math.PI / 2 : Math.PI / 2; root.add(sc);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6.4, 18.4), dark); fr.position.set(sg * (roofIn.x + 6), roofY - 4.4, 0); P.screen.add(fr);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(18, 6), scrM); sc.position.set(sg * (roofIn.x + 5.68), roofY - 4.4, 0); sc.rotation.y = sg > 0 ? -Math.PI / 2 : Math.PI / 2; P.screen.add(sc);
+    for (const z of [-7, 7]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.5, roofY - 7.6, 0.5), steel); leg.position.set(sg * (roofIn.x + 6.2), (roofY - 7.6) / 2, z); P.screen.add(leg); }
   }
   function setScreen(a = 'ELEVEN REIGN 27', b = '', c = '#ffd23c') {
     const g = scrCv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 160);
@@ -151,42 +161,51 @@ export function buildStadium(scene, { HL, HW, adTex }) {
   }
   setScreen();
 
-  // ---- instancias del público ----
-  // orden aleatorio fijo: al bajar el aforo se vacían asientos repartidos, no filas enteras
-  for (let i = people.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [people[i], people[j]] = [people[j], people[i]]; }
-  const N = people.length;
-  const torso = new THREE.InstancedMesh(torsoG, crowdMat(0xffffff), N), head = new THREE.InstancedMesh(headG, crowdMat(0xffffff), N);
-  const ph = new Float32Array(N); for (let i = 0; i < N; i++) ph[i] = Math.random();
-  torsoG.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1)); headG.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1));
+  // ---- instancias del público: un juego por parte de la grada (primer anillo, segundo en bandas, segundo en fondos) ----
   const shirts = [0x263446, 0x3f5068, 0x6b5650, 0x8a9092, 0xa3927f, 0x343b47, 0x1f2a37, 0x8a2b2b, 0xd9d2c0, 0x2f5f8a, 0xc7a43a, 0x1c1c1c, 0xe8e8e8];
   const skins = [0xf1c9a5, 0xe0ac82, 0xc98f62, 0xa8714a, 0x7a4b30, 0x4a2a19];
-  const col = new THREE.Color();
-  const sc = new THREE.Vector3(), pos = new THREE.Vector3();
-  people.forEach((p, i) => {
-    q.setFromEuler(e.set(0, p.ry + Math.PI + (Math.random() - 0.5) * 0.4, 0));
-    const h = 0.92 + Math.random() * 0.16; sc.set(0.9 + Math.random() * 0.25, h, 1);
-    mtx.compose(pos.set(p.x, p.y, p.z), q, sc); torso.setMatrixAt(i, mtx); head.setMatrixAt(i, mtx);
-    torso.setColorAt(i, col.setHex(shirts[(Math.random() * shirts.length) | 0]));
-    head.setColorAt(i, col.setHex(skins[(Math.random() * skins.length) | 0]));
+  const col = new THREE.Color(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
+  const crowds = ['low', 'upS', 'upE'].map(part => {
+    const list = people.filter(p => p.part === part);
+    // orden aleatorio fijo: al bajar el aforo se vacían asientos repartidos, no filas enteras
+    for (let i = list.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [list[i], list[j]] = [list[j], list[i]]; }
+    const n = list.length, tg = torsoG.clone(), hg = headG.clone();
+    const ph = new Float32Array(n); for (let i = 0; i < n; i++) ph[i] = Math.random();
+    tg.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1)); hg.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1));
+    const torso = new THREE.InstancedMesh(tg, crowdMat(0xffffff), n), head = new THREE.InstancedMesh(hg, crowdMat(0xffffff), n);
+    list.forEach((p, i) => {
+      q.setFromEuler(e.set(0, p.ry + Math.PI + (Math.random() - 0.5) * 0.4, 0));
+      sc.set(0.9 + Math.random() * 0.25, 0.92 + Math.random() * 0.16, 1);
+      mtx.compose(pos.set(p.x, p.y, p.z), q, sc); torso.setMatrixAt(i, mtx); head.setMatrixAt(i, mtx);
+      torso.setColorAt(i, col.setHex(shirts[(Math.random() * shirts.length) | 0]));
+      head.setColorAt(i, col.setHex(skins[(Math.random() * skins.length) | 0]));
+    });
+    torso.frustumCulled = head.frustumCulled = false; P[part].add(torso, head);
+    // un tercio con la camiseta del local: se recolorean en setFill
+    const homeIdx = []; for (let i = 0; i < n; i++) if (Math.random() < 0.35) homeIdx.push(i);
+    return { torso, head, n, homeIdx };
   });
-  torso.frustumCulled = head.frustumCulled = false;
-  root.add(torso, head);
-  // camisetas del club local (un 35 %, más con más aforo): se recolorean en setFill
-  const homeIdx = []; for (let i = 0; i < N; i++) if (Math.random() < 0.35) homeIdx.push(i);
+  const N = crowds.reduce((a, c) => a + c.n, 0);
 
-  let lastKey = '', fillN = N, detail = 1;
-  const applyCount = () => { torso.count = head.count = Math.round(fillN * detail); };
+  let lastKey = '', fill = 1, detail = 1;
+  const applyCount = () => { for (const c of crowds) c.torso.count = c.head.count = Math.round(c.n * fill * detail); };
   function setDetail(k) { detail = k; applyCount(); }
-  function setFill(fill = 0.94, seat = '#2b3342', home = null) {
-    const key = fill.toFixed(2) + seat + home; if (key === lastKey) return; lastKey = key;
-    fillN = Math.round(N * Math.max(0, Math.min(1, fill))); applyCount();
+  function setFill(f = 0.94, seat = '#2b3342', home = null) {
+    const key = f.toFixed(2) + seat + home; if (key === lastKey) return; lastKey = key;
+    fill = Math.max(0, Math.min(1, f)); applyCount();
     seatM.color.set(seat).multiplyScalar(0.8);
-    // un tercio del público con la camiseta del local (si no hay color, vuelven sus colores variados)
     const c = new THREE.Color();
-    homeIdx.forEach((i, k) => torso.setColorAt(i, home ? c.set(home) : c.setHex(shirts[k % shirts.length])));
-    torso.instanceColor.needsUpdate = true;
+    for (const cr of crowds) { cr.homeIdx.forEach((i, k) => cr.torso.setColorAt(i, home ? c.set(home) : c.setHex(shirts[k % shirts.length]))); cr.torso.instanceColor.needsUpdate = true; }
+  }
+  // Mi Equipo: gradas 0-1 sólo el primer anillo, 2-3 segundo anillo en las bandas, 4-5 en todo el estadio.
+  // Techo (necesita gradas 2), focos en el borde del techo o torres clásicas, videomarcador y palcos VIP.
+  function setLevels(lv) {
+    const full = !lv, L = k => full ? 5 : (lv[k] | 0);
+    const upS = L('stands') >= 2, upE = L('stands') >= 4, roof = L('roof') >= 1 && upS, lamps = roof && L('lights') >= 1;
+    P.upS.visible = upS; P.upE.visible = upE; P.shell.visible = upS; P.roof.visible = roof;
+    P.lamps.visible = lamps; P.poles.visible = !lamps; P.screen.visible = L('screen') >= 1; P.vip.visible = upS && L('vip') >= 1;
   }
   function animate(t, jump) { U.uT.value = t; U.uJump.value = Math.min(1, Math.max(0, jump)); U.uHype.value = 0.3 + 0.7 * U.uJump.value; }
-  function setVisible(v) { torso.visible = head.visible = v; }
-  return { root, glows, setFill, setDetail, animate, setVisible, setScreen, count: N, roofY };
+  function setVisible(v) { for (const c of crowds) c.torso.visible = c.head.visible = v; }
+  return { root, glows, setFill, setDetail, setLevels, animate, setVisible, setScreen, count: N, roofY };
 }

@@ -808,3 +808,9 @@ body.pad :focus-visible,body.pad button:focus{outline:3px solid #d8ff5a;outline-
 /* v47: barra de la presentación más pequeña y abajo (deja ver la salida del túnel y la fila) */
 #intro{padding-bottom:max(10px,env(safe-area-inset-bottom));background:linear-gradient(#0000 70%,#0008)}
 #intro .introbar{padding:8px 18px;gap:12px}#intro .introbar img{width:40px;height:40px}#intro .introbar b{font-size:18px}
+/* v52: mini estadio 3D en Mi Equipo */
+.stadium-art.live3d{height:210px}
+.stadium-art.live3d i{display:none}
+.stadium-art canvas.stadium3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stadium-hero .stadium-split{margin-top:6px;font-size:.82em;color:#9fb3c8}
+@media (max-width:700px){.stadium-hero{grid-template-columns:1fr}.stadium-art.live3d{height:190px}}
