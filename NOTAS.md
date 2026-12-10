@@ -1457,3 +1457,10 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
 - **Probado**: unitarias (88); en Chromium Betis–Real Sociedad (Pellegrini 4-2-3-1 / Matarazzo 4-4-2) y Man City–Inter
   (Maresca 4-2-3-1 / Chivu 3-5-2, el Inter forma con 3 centrales y 5 medios en el partido), sin errores; suite completa.
 - **No probado**: en móvil real; si cada estilo se nota jugando contra personas; la exactitud de cada nota táctica.
+
+## Cloudflare (copia más rápida de la web)
+- Además de GitHub Pages, la web se publica en Cloudflare Workers (solo archivos estáticos), conectado al repositorio
+  desde el panel de Cloudflare: en cada cambio de `main` Cloudflare ejecuta `bash tools/build-web.sh` (copia la web a
+  `dist/`, sin pruebas ni herramientas) y `npx wrangler deploy` (lee `wrangler.jsonc`, nombre `eleven-reign`).
+- No hay ningún token en el repositorio. La subida directa desde la sesión de Claude no funciona (el proxy pisa la clave
+  temporal de subida de Cloudflare), por eso se usa la conexión con GitHub.
