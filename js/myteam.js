@@ -2,7 +2,8 @@ import {SPECIAL_CARDS} from './special-cards.js';
 import {TOTW_LIST,TOTW_WEEK,TOTW_PACK,TOTW_ALL,TOTW_IDS} from './totw-data.js';
 import {REAL_ON} from './real.js';
 import {redeemPromo} from './promo-codes.js';
-import {FACILITIES,STADIUM_MAX,migrateStadium,buyUpgrade,stadiumIncome,upgradeCost,capacity,stadiumLevel} from './stadium.js';
+import {FACILITIES,STADIUM_MAX,migrateStadium,buyUpgrade,stadiumIncome,upgradeCost,capacity,stadiumLevel,missingNeed} from './stadium.js';
+import {mountStadiumPreview} from './stadium-preview.js';
 import {START_GEMS,TRAINING_MAX,GEM_OFFERS,migrateWallet,trainingCost,trainingLimit,trainPlayer,exchangeGems,matchGems} from './economy.js';
 import {money} from './ui-art.js';
 import {writeProgress} from './progress-store.js';
@@ -350,10 +351,10 @@ function walletHTML(s){return `<div class="wallet-hero"><div><small class="overl
  <h3 class="exchange-title">Canjea tus monedas por gemas</h3><div class="gem-offers">${GEM_OFFERS.map(o=>`<div class="gem-offer"><small>${o.name}</small><img src="assets/ui/gem.webp" alt="" width="72" height="72"><b>${o.gems} <span>gemas</span></b><button class="cta ghost" data-exchange="${o.id}" ${s.coins<o.coins?'disabled':''}>Canjear ${money(o.coins)}</button>${s.coins<o.coins?'<small>Te faltan '+(o.coins-s.coins).toLocaleString('es-ES')+' monedas</small>':''}</div>`).join('')}</div><p class="training-notice" role="status" aria-live="polite">${esc(notice)}</p><p class="help">Recibes 60 gemas al iniciar tu cartera. El canje usa monedas del juego. Las gemas se guardan junto a tu equipo.</p>`;}
 function stadiumHTML(s){
   const st=s.stadium,inc=stadiumIncome(st,1,0),lose=stadiumIncome(st,0,1),lv=stadiumLevel(st);
-  return `<section class="stadium-hero" style="--lv:${lv}"><div class="stadium-art" aria-hidden="true"><i class="sky"></i><i class="lights l${st.lights}"></i><i class="stand s${st.stands}"></i><i class="grass g${st.pitch}"></i></div>
-   <div><small class="overline">TU ESTADIO · NIVEL ${lv}/${FACILITIES.length*STADIUM_MAX}</small><h2>${esc(s.name)} Arena</h2><p>Aforo <b>${capacity(st).toLocaleString('es-ES')}</b> · Taquilla por partido <b>${lose.total}–${inc.total}</b> monedas</p></div></section>
-   <div class="stadium-grid">${FACILITIES.map(f=>{const l=st[f.id],full=l>=STADIUM_MAX,c=upgradeCost(f.id,l);return `<div class="facility"><span class="ficon">${f.icon}</span><b>${f.name}</b><small>${f.desc}</small><div class="flv">${Array.from({length:STADIUM_MAX},(_,i)=>`<i class="${i<l?'on':''}"></i>`).join('')}</div><button class="cta ghost" data-stadium="${f.id}" ${full||s.coins<c?'disabled':''}>${full?'Nivel máximo':'Mejorar '+money(c)}</button></div>`;}).join('')}</div>
-   <p class="training-notice" role="status" aria-live="polite">${esc(notice)}</p><p class="help">Cada partido de liga de Mi Equipo cobra la taquilla y la tienda. Ganar llena más el estadio. Las gradas y el césped se ven en tus partidos.</p>`;
+  return `<section class="stadium-hero" style="--lv:${lv}"><div class="stadium-art" id="stadium3d-host" aria-hidden="true"><i class="sky"></i><i class="lights l${st.lights}"></i><i class="stand s${st.stands}"></i><i class="grass g${st.pitch}"></i></div>
+   <div><small class="overline">TU ESTADIO · NIVEL ${lv}/${FACILITIES.length*STADIUM_MAX}</small><h2>${esc(s.name)} Arena</h2><p>Aforo <b>${capacity(st).toLocaleString('es-ES')}</b> · Ingresos por partido <b>${lose.total}–${inc.total}</b> monedas</p><p class="stadium-split">🎟️ Taquilla ${inc.tickets} · 👕 Tienda y museo ${inc.shop} · 🥂 VIP y patrocinio ${inc.vip}</p></div></section>
+   <div class="stadium-grid">${FACILITIES.map(f=>{const l=st[f.id],full=l>=STADIUM_MAX,c=upgradeCost(f.id,l);return `<div class="facility"><span class="ficon">${f.icon}</span><b>${f.name}</b><small>${f.desc}</small><div class="flv">${Array.from({length:STADIUM_MAX},(_,i)=>`<i class="${i<l?'on':''}"></i>`).join('')}</div>${(()=>{const need=missingNeed(st,f.id);return need?`<button class="cta ghost" disabled>Necesita ${esc(need.name)} nivel ${need.lv}</button>`:`<button class="cta ghost" data-stadium="${f.id}" ${full||s.coins<c?'disabled':''}>${full?'Nivel máximo':'Mejorar '+money(c)}</button>`;})()}</div>`;}).join('')}</div>
+   <p class="training-notice" role="status" aria-live="polite">${esc(notice)}</p><p class="help">Cada partido de liga de Mi Equipo cobra la taquilla y la tienda. Ganar llena más el estadio. Todo lo que construyes se ve aquí y en tus partidos: segundo anillo de grada (nivel 2 y 4), techo, focos, videomarcador y palcos.</p>`;
 }
 function totwHTML(s){
   if(!TOTW_ON)return '<p class="help">El Equipo de la Semana sólo está en la versión con nombres reales.</p>';
@@ -401,6 +402,7 @@ function render() {
       ${pitch}
       <aside class="subs"><h4>SUPLENTES <small>${rest.length}</small></h4><div class="subsgrid">${rest.map(id => miniCard(cardOf(id), { lv: up[id] || 0, sel: id === selId })).join('')}</div></aside></div>`;
   } else if(view==='stadium'){v.innerHTML=stadiumHTML(s);
+    { const st=s.stadium,host=v.querySelector('#stadium3d-host'),club=My.club(); if(mountStadiumPreview(host,st,{seat:club.c1,home:club.c1,fill:Math.min(1,0.3+st.stands*0.12+st.lights*0.04),name:s.name}))host.classList.add('live3d'); }
   } else if(view==='training'){v.innerHTML=academyHTML(s);
   } else if(view==='codes'){v.innerHTML=codesHTML(s);
   } else if(view==='totw'){v.innerHTML=totwHTML(s);
@@ -426,6 +428,8 @@ function openPackAnim(id, given) {
   o.className = 'screen ' + cls;
   $('packbag').className = 'bag ' + cls; $('packbag').innerHTML='<img src="assets/ui/player-pack.webp" alt="">';
   $('packbest').textContent = best.ovr >= 80 ? '¡' + best.name + ' · ' + best.ovr + '!' : '';
+  // v51: sonido del sobre: zumbido al abrir y brillo al girar cada carta (más fuerte la mejor)
+  if (window.__Sound) { const S = window.__Sound; S.fx('whoosh'); out.forEach((c, i) => setTimeout(() => S.fx(i === n - 1 && best.ovr >= 80 ? 'sparkle' : 'coin'), (1.1 + i * 0.55 + (i === n - 1 ? 0.6 : 0)) * 1000)); }
   o.classList.remove('hide'); o.classList.remove('go'); void o.offsetWidth; o.classList.add('go');
   o.style.setProperty('--n', n); faces(box);
   render(); onChange && onChange();

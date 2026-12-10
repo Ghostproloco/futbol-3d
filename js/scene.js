@@ -102,6 +102,7 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
   }
   // Mi Equipo: el estadio que mejoras se ve en el partido (entrada y estado del césped)
   function applyStadium(stadium, seat, home) {
+    arena && arena.setLevels(stadium || null);   // v52: en Mi Equipo se ve lo que has construido
     if (stadium) {
       const fill = Math.min(1, 0.3 + stadium.stands * 0.12 + stadium.lights * 0.04);
       setCrowd(fill, seat || '#2b3342', home || seat);
@@ -138,8 +139,8 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
   buildGoal(1); buildGoal(-1);
 
   // v51: estadio 3D (js/stadium3d.js): gradas de dos anillos, público en 3D, techo y focos
-  let stadium = null;
-  function setCrowd(fill, seat, home) { stadium && stadium.setFill(fill, seat, home); }
+  let arena = null;
+  function setCrowd(fill, seat, home) { arena && arena.setFill(fill, seat, home); }
   {
     // v47: túnel de vestuarios entre los banquillos (de aquí salen los equipos en la presentación); hueco en las vallas
     {
@@ -162,8 +163,8 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
       const t = adTex.clone(); t.needsUpdate = true; t.repeat.set(w / 40, 1);
       const b = new THREE.Mesh(new THREE.PlaneGeometry(w, 1), new THREE.MeshBasicMaterial({ map: t })); b.position.set(x, 0.5, z); b.rotation.y = ry; scene.add(b);
     }
-    stadium = buildStadium(scene, { HL, HW, adTex });
-    glows.push(...stadium.glows);
+    arena = buildStadium(scene, { HL, HW, adTex });
+    glows.push(...arena.glows);
     const poleM = new THREE.MeshLambertMaterial({ color: 0x6b7280 });
     // banderines de córner
     const flagM = new THREE.MeshBasicMaterial({ color: 0xffd23c, side: THREE.DoubleSide });
@@ -173,10 +174,10 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
     }
   }
 
-  function animateCrowd(tNow, crowdJump) { stadium.animate(tNow, crowdJump); }
+  function animateCrowd(tNow, crowdJump) { arena.animate(tNow, crowdJump); }
   // calidad baja: el público 3D se queda (son 2 llamadas de dibujo), pero con la mitad de gente
-  function setStandsVisible(visible) { stadium.setDetail(visible ? 1 : 0.5); }
-  function setScreen(a, b, c) { stadium.setScreen(a, b, c); }
+  function setStandsVisible(visible) { arena.setDetail(visible ? 1 : 0.5); }
+  function setScreen(a, b, c) { arena.setScreen(a, b, c); }
 
   return {
     renderer, scene, camera, FX, resize, applyWeather, rainTick, applyStadium, animateCrowd, setStandsVisible, setScreen,

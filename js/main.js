@@ -326,7 +326,21 @@ let shake = 0, hitStop = 0, shotCam = null;
 let boxZoom = 0;   // zoom cercano al encarar en el área
 // Registro de eventos del partido (contactos, robos, faltas, paradas): lo usan las estadísticas y las pruebas
 const events = [];
-function logEvent(type, data = {}) { const e = { type, t: +clock.toFixed(2), ...data }; events.push(e); if (events.length > 600) events.shift(); if (tut) tutEvent(e); }
+function logEvent(type, data = {}) { const e = { type, t: +clock.toFixed(2), ...data }; events.push(e); if (events.length > 600) events.shift(); if (tut) tutEvent(e); eventSound(e); }
+// v51: sonidos de cada acción, conectados en un único sitio (todas las acciones pasan por logEvent)
+function eventSound(e) {
+  try { if (state === 'menu') return; } catch (_) { return; }   // puede llamarse al cargar, antes de declarar state
+  switch (e.type) {
+    case 'foul': Sound.fx('thud', 1); if (Math.random() < 0.6) Sound.fx('boo', 1.6); break;
+    case 'sendoff': Sound.fx('boo', 3); break;
+    case 'tackle_start': if (e.kind === 'slide') Sound.fx('slide'); break;
+    case 'steal': case 'duel': Sound.fx('thud', 0.55); break;
+    case 'header': case 'head_shot': Sound.fx('head'); break;
+    case 'save': Sound.fx('glove'); Sound.fx('applause', 2.2, 0.9); break;
+    case 'claim': Sound.fx('glove'); break;
+    case 'offside': Sound.fx('boo', 1.2); break;
+  }
+}
 // ---------- Tutorial ----------
 var tut = null;   // { i, moved, done } (var: logEvent puede llamarse antes de esta línea al cargar)
 function tutShow() {
@@ -1339,6 +1353,7 @@ function afterGoal() {
   else placeAll(restartAct);
 }
 function startHalftime() {
+  Sound.fx('applause', 3, 1);
   state = 'half'; celebrate = 3; ball.owner = null; shootHeld = false;
   flash('DESCANSO', 2800); Sound.whistle(2); Sound.say('half', 2);
   celebrate = autoplay ? 3 : 5; if (!online) showHT();
@@ -1715,7 +1730,7 @@ function ballPhysics(dt) {
     ball.y += ball.vy*dt;
     if (ball.y < R) {
       ball.y = R;
-      if (ball.vy < -2) { const wet = matchScene.weather === 'lluvia'; ball.vy = -ball.vy * (wet ? 0.38 : 0.5); ball.vx *= wet ? 0.9 : 0.8; ball.vz *= wet ? 0.9 : 0.8; Sound.kick(0.05); }
+      if (ball.vy < -2) { const wet = matchScene.weather === 'lluvia'; ball.vy = -ball.vy * (wet ? 0.38 : 0.5); ball.vx *= wet ? 0.9 : 0.8; ball.vz *= wet ? 0.9 : 0.8; Sound.fx('bounce', Math.min(1, -ball.vy / 8)); }
       else ball.vy = 0;
     }
     const f = rolling ? Math.max(0,bs-ROLL_DECEL*dt)/(bs || 1) : Math.exp(-0.08*dt);
@@ -1729,7 +1744,7 @@ function ballPhysics(dt) {
         if ((nearPost || nearBar) && Math.sign(px) === s && Math.abs(px) < HL) {
           ball.x = gx - s * 0.3; ball.vx = -ball.vx * 0.55; ball.vz += rnd(-2, 2);
           if (nearBar) ball.vy = -Math.abs(ball.vy) * 0.5;
-          flash(nearBar ? '¡LARGUERO!' : '¡AL PALO!', 700); Sound.ooh(); Sound.say('post', 2); Sound.kick(0.9);
+          flash(nearBar ? '¡LARGUERO!' : '¡AL PALO!', 700); Sound.ooh(); Sound.say('post', 2); Sound.fx('post', Math.min(1, 0.4 + Math.hypot(ball.vx, ball.vy, ball.vz) / 30));
         }
       }
     }
@@ -1956,7 +1971,7 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       varCase = ball.varFlag && ball.varFlag.team === scorer ? { ...ball.varFlag, scorer } : (!autoplay && !online && !shootout && mode !== 'train' && Math.random() < 0.2 ? { check: true, scorer } : null); ball.varFlag = null;
       celebrant = (ball.lastP && ball.lastP.team === scorer && players.includes(ball.lastP)) ? ball.lastP : nearestOf(scorer, ball.x, ball.z);
       ball.owner = null; ball.vx *= 0.3; ball.vz *= 0.3;
-      flash('¡GOOOL!', 2400); Sound.roar(); shake = 0.4; buzz(scorer === 0 ? [80, 50, 80, 50, 160] : 120); crowdJump = 3;
+      flash('¡GOOOL!', 2400); Sound.roar(); Sound.fx('net'); shake = 0.4; buzz(scorer === 0 ? [80, 50, 80, 50, 160] : 120); crowdJump = 3;
       const diffG = score[scorer] - score[1 - scorer];
       let gk = 'goal';
       if (Math.random() < 0.65) gk = clock > MATCH_SECONDS * 0.86 ? 'goal_late' : diffG === 0 ? 'goal_tie' : diffG === 1 ? 'goal_lead' : diffG >= 2 ? 'goal_extend' : 'goal';
@@ -2116,6 +2131,9 @@ function render(dt) {
     boxZoom += ((on ? 1 : 0) - boxZoom) * (1 - Math.exp(-dt * (on ? 1.6 : 3))); }
   animateCrowd(tNow, crowdJump);
   crowdJump = Math.max(0, crowdJump - dt);
+  // v51: el público sube de tono cuando el balón se acerca al área con un atacante (ocasión), baja en el medio campo
+  if (state === 'play') { const o = ball.owner, ax = Math.abs(ball.x), att = o ? Math.sign(ball.x) === dirOf(o.team) : true;
+    Sound.tension(att ? clamp((ax - 25) / 22, 0, 1) * (Math.abs(ball.z) < 22 ? 1 : 0.5) : 0); }
   // v51: videomarcador del estadio (sólo se redibuja cuando cambia el texto)
   { const goal = state === 'goal' && celebrant, min = Math.min(120, Math.floor(clock / MATCH_SECONDS * 90));
     const a = goal ? '¡GOOOL!' : `${clubs[0].short}  ${score[0]} - ${score[1]}  ${clubs[1].short}`, b = goal ? celebrant.name : state === 'menu' ? '' : min + "'";
@@ -2161,6 +2179,9 @@ function render(dt) {
 
 // ---------- Flujo de pantallas ----------
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+// v51: clic suave en todos los botones del menú (el partido tiene sus propios sonidos)
+window.__Sound = Sound;
+document.addEventListener('pointerdown', e => { if (state === 'play') return; const b = e.target.closest('button, .tile, [data-go], .card, .tab'); if (b) { Sound.init(); Sound.ui('click'); } }, { passive: true });
 let introT = 0, introCut = '';
 // sitio de calentamiento de cada jugador: el mismo que le da placeAll() para el saque inicial
 const introSpot = p => ({ x: Math.abs(p.home.x) < 10 ? -dirOf(p.team) * 10 : p.home.x, z: p.home.z, face: dirOf(p.team) > 0 ? 0 : Math.PI });
@@ -2285,6 +2306,7 @@ $('ht-go').onclick = () => { htWait = false; celebrate = Math.min(celebrate, 0.4
 $('ht-subs').onclick = () => { subSel = null; renderSubs(); $('htm').classList.add('hide'); $('subm').classList.remove('hide'); };
 const isComp = m => m === 'league' || m === 'cup' || m === 'champ';
 function endMatch() {
+  Sound.fx('applause', 4, 1.1);
   if (isComp(mode)) Comp.use(mode);
   if (isComp(mode) && Comp.isKO && !autoplay && !shootout && !lastPens && score[0] === score[1]) { startShootout(); return; }   // copa: empate → penaltis
   if (mode === 'career' && Career.isKO && !autoplay && !shootout && !lastPens && score[0] === score[1]) { startShootout(); return; }
