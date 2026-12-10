@@ -1,5 +1,5 @@
 import { angleDelta } from './motion.js';
-import { stepRate } from './models.js';
+import { stepRateDir } from './models.js';
 
 const ANIM_N = ['passT', 'kickT', 'diveT', 'slideT', 'swingK', 'skillT', 'catchT', 'tapT', 'punchT', 'getUpT', 'windup', 'throwT', 'stun', 'pokeT', 'headT', 'gkThrowT', 'carryT', 'turnK', 'heelT', 'controlT', 'blockT', 'restartWindup', 'lookYaw', 'lookPitch', 'tapSide', 'strikeW0', 'skillDur', 'diveDir', 'shield', 'kickingFoot', 'celeType', 'sta', 'tackleT'];
 const ANIM_B = ['holdBall', 'holdThrow', 'diveLow', 'diveHigh', 'gkReady', 'waving', 'dejected', 'celebrating', 'tapLong'];
@@ -47,7 +47,7 @@ export function createOnlineSync({ roster, ball, clamp }) {
       for (let j = 0; j < ANIM_B.length; j++) p[ANIM_B[j]] = !!(f[7] & (1 << j));
       for (let j = 0; j < ANIM_S.length; j++) p[ANIM_S[j]] = f[8][j] || null;
       p.skillDir = f[9] ? { x: f[9][0], z: f[9][1] } : null; p.strikeContact = f[10] ? { x: f[10][0], y: f[10][1], z: f[10][2] } : null; p.celeMate = roster[f[11]] || null;
-      const sp = Math.hypot(p.vx, p.vz); if (sp > 0.15) p.phase += dt * sp * stepRate(sp);
+      const sp = Math.hypot(p.vx, p.vz); if (sp > 0.15) p.phase += dt * sp * stepRateDir(p, sp);
     }
     return D;
   }
