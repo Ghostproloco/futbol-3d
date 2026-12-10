@@ -1,8 +1,8 @@
 {
-  "actualizado": "2026-12-10T21:35:24Z",
+  "actualizado": "2026-12-10T21:35:47Z",
   "version": "v58",
   "fase": "Pruebas de la v58",
-  "progreso": 13,
+  "progreso": 17,
   "trabajando": [
     {
       "n": "Claude",
@@ -12,7 +12,7 @@
     {
       "n": "Lucía",
       "r": "Pruebas",
-      "t": "3 de 23 tandas, todas bien"
+      "t": "4 de 23 tandas, todas bien"
     },
     {
       "n": "Sara",
