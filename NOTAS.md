@@ -1464,3 +1464,50 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
   `dist/`, sin pruebas ni herramientas) y `npx wrangler deploy` (lee `wrangler.jsonc`, nombre `eleven-reign`).
 - No hay ningún token en el repositorio. La subida directa desde la sesión de Claude no funciona (el proxy pisa la clave
   temporal de subida de Cloudflare), por eso se usa la conexión con GitHub.
+
+
+## v57: manejo nuevo del jugador, joystick flotante y porteros justos
+- **Diagnóstico** (scratchpad `drib.cjs`, stick simulado): con balón, un giro de 90º tardaba 0,40 s y uno de 180º
+  0,60 s (el balón giraba a un ritmo limitado y el jugador "iba a buscarlo"); en 40 s de stick aleatorio con rivales
+  cerca, 6 atascos de >0,35 s y el 21 % del tiempo lento o yendo a otro lado; al pasar corriendo frenaba a 1 m/s.
+- **Manejo** (`driveUser` en engine.js, `userAccel` en main.js): el jugador que manejas ya no usa la inercia por
+  aceleraciones de la IA. Gira su rumbo hacia el stick a un ritmo alto (casi al momento andando, menos esprintando y con
+  balón; mejor con buen regate/ritmo), ajusta la rapidez aparte y en un cambio de sentido brusco clava el pie y sale.
+  El balón acompaña el giro del que manejas (24 rad/s andando, 11 esprintando) con toque de suela en los giros bruscos.
+  Pase y tiro sin pararse en seco (`strikeKeep`: mantiene el 72 % / 45 % de la velocidad; pase un 22 % más rápido) y
+  sin el frenazo de después del golpeo. La IA no cambia.
+- **Resultado**: 90º en 0,12 s, 180º en 0,30 s (esprintando 0,13 / 0,35), sin perder el balón; 0 atascos y 10 % del
+  tiempo lento (choques/duelos); al pasar corriendo mantiene 3,1 m/s y sigue a 6.
+- **Joystick flotante** (input.js): si el pulgar cae lejos del círculo, el círculo se pone debajo (antes se medía desde
+  la esquina: tocar un poco más arriba era correr a tope). Zona muerta 10 %, curva suave (se puede andar), al 85 % es
+  velocidad máxima; si el pulgar se va lejos, el círculo le sigue. Usa la propiedad CSS `translate` de #jbase (el editor
+  de botones usa la de #joy).
+- **Porteros y tiros** (scratchpad `gk.cjs`, 216 tiros libres sin defensas): la causa principal era la altura: a tope
+  el tiro iba a 2,6 m en la línea (por encima del larguero) → palos, fuera o rechaces. Ahora a tope va a ~1,7-2,3 m.
+  Apuntando a tope va a 3,2 m del centro (antes 3,0, a las manos). De lejos sin apuntar va al lado libre (antes al
+  centro). Portero humano (ai.js): tras el golpeo solo da un paso corto (0,45 + gk/300 m) antes de estirarse (antes
+  caminaba de lado todo el vuelo y desde lejos llegaba a todo) y lee el tiro con un pequeño error (más con tiros
+  fuertes, con rosca y porteros peores). % de gol de los tiros a puerta: 8 m 52→62, 12 m 79→82, 17 m 20→41, 24 m 2→11;
+  a la esquina 47→61; al centro sin apuntar 21→30. Afecta igual a los dos porteros.
+- **Filtro corto del stick** (≈40 ms, `driveUser`): la prueba de conducción del entrenamiento salió 0/10 al principio:
+  pegado a la banda, el stick que zigzaguea cada fotograma hacía bailar el balón hacia el defensor (el balón seguía al
+  stick sin filtrar). Ahora rumbo y balón siguen el stick filtrado; un cambio de sentido claro (>~125º) pasa al momento.
+  Giros sin cambio (90º en 0,13 s). Conducción: 9/10.
+- **Pase al hueco hacia donde apuntas** (`throughPoint(p, best, aim)`): con el stick apuntado, el punto del hueco se
+  elige penalizando lo que se aparta de tu dirección (antes el motor elegía su "mejor hueco", a veces en diagonal hacia la
+  banda, lejos de donde querías y de donde corría tu jugador). Pared 5/10 → 10/10.
+- **Pruebas ajustadas al diseño nuevo**: `attack` pared: el receptor llega antes al balón (no se frena tras pasar), así
+  que se mide tras 0,5 s conduciendo; `realism`: al chutar desde el esprint frena a trote (<3,5 m/s), no a parado.
+- **Probado**: unitarias, las 23 suites de navegador, mediciones anteriores y antes/después del pase corriendo.
+- **No probado**: en iPhone real (la sensación del manejo y del joystick flotante hay que jugarla); el equilibrio de
+  goles en partidos enteros contra la IA.
+
+## Plan para la Play Store (hablado con el dueño tras la v57)
+Orden: A control y sensación → B defensa (v58) → C IA (v59) / D porteros → H rendimiento y estabilidad en Android
+barato → E ritmo (saques rápidos, todo saltable) / F legibilidad → G dificultad justa → I primera vez (jugar en <1 min)
+→ J economía y retos (probabilidades de sobres visibles) → K menús con un solo estilo + v60/v61 → L sonido.
+Metas medibles: partido automático de 6 min con 2-4 goles y 8-15 tiros; 25-35 % de gol de los tiros a puerta;
+≥85 % del tiempo jugando; 60 fps en móvil medio, 30 en barato; carga <10 s. Requisitos de Google: cuenta (25 $),
+prueba cerrada 12 personas × 14 días, AAB firmado, formulario de datos, borrar cuenta, PEGI, pagos con Google Play
+Billing (no Stripe), sin nombres reales de jugadores en la versión de la tienda. Arte: el dueño pide imágenes a
+ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorado #F5C542, sin marcas reales).

@@ -39,7 +39,7 @@ import { judge as trainJudge } from './training.js';
 import { Admin, adminTest } from './admin.js';
 import { connect as netConnect, newCode, cleanCode } from './online.js';
 import { createOnlineSync, roundOnline as r2 } from './online-sync.js';
-import { moveVelocity, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
+import { moveVelocity, driveUser, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 import { skinReady } from './skinned.js';
 import { INTRO_T, presentStep, presentCam, introPhase, WATER_T, waterStep, waterCam } from './presentation.js';
 import { buildTrophy, createShow, trophyStep, TROPHY_T, showDraw } from './europa.js';
@@ -720,7 +720,8 @@ function strike(p, kind, fn, hands = false, aim = null) {
   // con un rival encima se juega rápido: pase de un toque, armado corto (si no, le roban en mitad del gesto)
   { const od = nearestOpp(p)[1]; if (od < 1.7 && !hands) p.strikeT = p.strikeDur = p.strikeDur * (kind === 'shot' ? 0.85 : 0.7); }
   p.kickingFoot=(-Math.sin(p.face)*(ball.x-p.x)+Math.cos(p.face)*(ball.z-p.z))<-.04?0:1;
-  p.strikeKind=kind;p.strikeFn=fn;p.strikeW0=p.windup||0;p.strikeRecover=0;p.touchT=0;p.kickT=p.passT=0;
+  p.strikeKind=kind;p.strikeFn=fn;p.strikeW0=p.windup||0;if(p===ctrl&&!idleAI&&!autoplay&&!hands){const v=Math.hypot(p.vx,p.vz);p.strikeKeep=v*(kind==='shot'?0.45:0.72);p.strikeT=p.strikeDur=p.strikeDur*(kind==='shot'?0.9:0.78);}else p.strikeKeep=0;   // v57: pase y tiro sin pararse en seco
+  p.strikeRecover=0;p.touchT=0;p.kickT=p.passT=0;
   logEvent('strike_prepare',{by:p.name,team:p.team,kind,duration:+p.strikeDur.toFixed(3)});
 }
 function strikeTick(p, dt) {
@@ -912,7 +913,7 @@ function steerReceiver(p,dt) {
 // Pase al hueco: al espacio por delante del compañero que corre
 // Punto de encuentro del pase al hueco al compañero best (doThrough lo usa al golpear y aiDecide para valorar la opción).
 // sc: holgura (s) — la peor entre la línea de pase y la carrera contra el rival más rápido a ese punto.
-function throughPoint(p, best) {
+function throughPoint(p, best, aim = null) {
   const d = dirOf(p.team);
   const opps = teams[1 - p.team], vRun = 7.2 * spd(best), sp = Math.hypot(best.vx, best.vz);
   const lineX = offLine(p.team);
@@ -934,7 +935,9 @@ function throughPoint(p, best) {
     // carrera con cada rival contando con su inercia (el que ya corre hacia ese punto llega antes; antes se le suponía parado)
     let race = 9; for (const o of opps) { const k = Math.min(0.5, T), ox = o.x + o.vx * k, oz = o.z + o.vz * k;
       race = Math.min(race, 0.3 + k + Math.max(0, Math.hypot(ox - cx, oz - cz) - 1) / (o.role === 'GK' ? 7.5 : 7) - Math.max(tRun, T)); }
-    const sc = Math.min(passMargin(ball.x, ball.z, cx, cz, opps, arr), race) - Math.abs(lat ?? 0.2) * 0.15;
+    let sc = Math.min(passMargin(ball.x, ball.z, cx, cz, opps, arr), race) - Math.abs(lat ?? 0.2) * 0.15;
+    // v57: con el stick apuntado (tuyo) el hueco va hacia donde apuntas, no al que el motor crea mejor
+    if (aim) { const am = Math.hypot(aim.x, aim.z), bx = cx - ball.x, bz = cz - ball.z, bm = Math.hypot(bx, bz) || 1; if (am > 0.3) sc -= Math.acos(clamp((aim.x * bx + aim.z * bz) / (am * bm), -1, 1)) * 1.2; }
     if (sc > bestSc) { bestSc = sc; tx = cx; tz = cz; ARR = arr; }
   }
   return { tx, tz, ARR, sc: bestSc };
@@ -991,7 +994,7 @@ function doThrough(p, dir, forced = null, lob = false) {
   // puntúa con (1) la holgura de la línea de pase frente a cada rival y (2) cuánto antes llega el delantero que el rival
   // más rápido a ese punto. Gana el mejor hueco; si ninguno es bueno el pase sigue saliendo (y el rival puede cortarlo).
   // Antes: un solo punto 20 m por delante del delantero con el balón lento → lo cortaba el central o lo cogía el portero.
-  const { tx, tz, ARR } = throughPoint(p, best);
+  const { tx, tz, ARR } = throughPoint(p, best, dir && humanTeam(p.team) ? dir : null);
   let dx = tx - ball.x, dz = tz - ball.z; const dist = Math.hypot(dx, dz) || 1;
   { const err = (Math.random() * 2 - 1) * Math.max(0, 100 - st(p, 'pas')) / 100 * 0.12, c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c]; }
   let flight;
@@ -1012,11 +1015,12 @@ function shotAim(p, aimZ, kind = 'normal') {
   const acc = humanTeam(p.team) || (p.team === 0) ? 0.62 + st(p, 'sho') / 260 : diff.cpuShot * (0.75 + st(p, 'sho') / 400);
   const toGoal = Math.atan2(-p.z, gx - p.x), balance = Math.abs(Math.atan2(Math.sin(toGoal - p.face), Math.cos(toGoal - p.face)));
   const pressure = clamp((3 - nearestOpp(p)[1]) / 3, 0, 1);
-  let spread = (0.35 + dist / 22) * (1.3 - acc) * 2 + balance * 0.32 + pressure * 0.45 + (1 - p.sta) * 0.45, z = aimZ * 3.0;
+  let spread = (0.35 + dist / 22) * (1.3 - acc) * 2 + balance * 0.32 + pressure * 0.45 + (1 - p.sta) * 0.45, z = aimZ * 3.2;   // v57: apuntando a tope va cerca del palo (antes 3,0: a las manos)
   if (Math.abs(aimZ) < 0.2 && kind === 'finesse') z = (p.z * dirOf(p.team) > 0 ? -1 : 1) * dirOf(p.team) * 2.6;   // rosca sin dirección: al palo largo
   else if (Math.abs(aimZ) < 0.2) {
     const gk = teams[1 - p.team].find(q => q.role === 'GK');
     if (dist < 16 && gk) z = (gk.z > p.z * 0.3 ? -1 : 1) * 2.3;
+    else if (gk) { z = (gk.z > 0 ? -1 : 1) * 2.1; spread += 0.7; }   // v57: de lejos sin apuntar, al lado libre (antes al centro: a las manos)
     else spread += 2;
   }
   if (!humanTeam(p.team) || autoplay) spread *= dist < 16 ? 1 : 1.35;   // IA: ~40–50% a puerta como en un partido real (antes casi todo entre palos)
@@ -1037,7 +1041,7 @@ function doShot(p, power, aimZ, kind = 'normal') {
   let v = (17 + power * 17 + (st(p, 'sho') - 70) * 0.08) * (laser ? 1.3 : 1);
   if (kind === 'finesse') v *= 0.8; else if (kind === 'trivela') v *= 0.9; else if (kind === 'power') v *= 1.14; else if (kind === 'low') v *= 0.94; else if (kind === 'chip') v = 9 + power * 5 + dist * 0.12;
   const T = m / (v * 0.96);
-  let h = 0.45 + power * 1.45 + (power > 0.95 ? 0.7 : 0) + rnd(-0.2, 0.25) * (p.team === 0 || humanTeam(p.team) ? 1 : 2 - acc);
+  let h = 0.4 + power * 1.3 + (power > 0.97 ? rnd(0, 0.6) : 0) + rnd(-0.2, 0.25) * (p.team === 0 || humanTeam(p.team) ? 1 : 2 - acc);
   if (kind === 'low') h = 0.15 + rnd(0, 0.15); else if (kind === 'chip') h = 1.6 + rnd(-0.3, 0.4); else if (kind === 'finesse' || kind === 'trivela') h = 0.7 + power * 0.9; else if (kind === 'power') h = 0.9 + power * 1.2 + rnd(0, 0.5);
   if ((!humanTeam(p.team) || autoplay) && kind !== 'low' && kind !== 'chip' && dist > 11 && Math.random() < 0.06 + dist / 160) h += rnd(0.9, 1.8);   // IA: se le va por encima del larguero
   if (laser) h = Math.min(h, 1.7);
@@ -1227,6 +1231,14 @@ function accel(p, vx, vz, dt) {
     }
   }
   moveVelocity(p, vx, vz, p.balanceT > 0 ? dt * 0.4 : dt, ball.owner === p, p === ctrl && !autoplay ? 1.5 : 1);   // desequilibrado: reacciona con menos fuerza
+}
+// v57: el jugador que manejas no usa accel() (inercia por aceleraciones, giros lentos, ir a buscar el balón): usa
+// driveUser (engine.js), que gira el rumbo hacia el stick casi al momento. El balón le sigue (ver ballPhysics).
+function userAccel(p, vx, vz, dt) {
+  p.fetching = false;
+  driveUser(p, vx, vz, p.balanceT > 0 ? dt * 0.5 : dt, ball.owner === p);
+  // el balón sigue al stick ya filtrado (no al temblor del pulgar)
+  if (ball.owner === p && state === 'play' && Math.hypot(vx, vz) > 0.5) { p.wantDir = p._sT ? Math.atan2(p._sz, p._sx) : Math.atan2(vz, vx); p._wantTick = ballTick; }
 }
 // All facing, gait and action timers belong to simulation, including headless matches.
 function stepPlayer(p, dt) {
@@ -1572,7 +1584,7 @@ function update(dt) {
       p.sta = clamp(p.sta - dr * dt, 0.12, 1);
     }
     if (strikeTick(p, dt)) continue;
-    if(p.strikeRecover>0){p.strikeRecover=Math.max(0,p.strikeRecover-dt);accel(p,0,0,dt);continue;}
+    if(p.strikeRecover>0){p.strikeRecover=Math.max(0,p.strikeRecover-dt);if(p!==ctrl||idleAI){accel(p,0,0,dt);continue;}}   // v57: el tuyo sigue corriendo tras el pase
     if (p.stun > 0) { accel(p, 0, 0, dt * 0.5); }
     else if (p.tackleT > 0) tackleMove(p, dt);
     else if (p.skillT > 0.12 && p.skillV && (ball.owner === p || ['knock', 'rainbow', 'nutmeg'].includes(p.skillType))) { const k = Math.min(1, dt * 14), KF = SKILL_KF[p.skillType], m = KF ? skillKey(KF.prof, 1 - p.skillT / (p.skillDur || 0.5))[0] : 1; p.vx += (p.skillV.x * m - p.vx) * k; p.vz += (p.skillV.z * m - p.vz) * k; }   // v53: perfil del regate (amago quieto, salida rápida)
@@ -1674,14 +1686,14 @@ function controlUser(p, dt) {
   }
   if(m<.1) {
     if(!o && (ball.target===p || Math.hypot(ball.x-p.x,ball.z-p.z)<3))steerReceiver(p,dt);
-    else accel(p,0,0,dt);
+    else userAccel(p,0,0,dt);
     return;
   }
   const has = o === p;
   if (has && p.holdBall) { p.face = Math.atan2(input.z, input.x); accel(p, input.x * 4.2, input.z * 4.2, dt); return; }
   const sp = ((has ? 5.9 : 6.5) + (input.sprint && p.sta > 0.18 ? (has ? 1.9 : 2.0) * (0.6 + 0.4 * p.sta) : 0)) * spd(p);
   const pace = !has && input.jockey ? Math.min(3.8,sp) : sp;
-  accel(p, input.x * pace, input.z * pace, dt);
+  userAccel(p, input.x * pace, input.z * pace, dt);
 }
 
 // Resolución de entradas por contacto: el pie llega primero al balón (robo o despeje), a la pierna del rival
@@ -1840,7 +1852,10 @@ function ballPhysics(dt) {
     {
       const want = o.wantDir != null && o._wantTick >= ballTick - 2 ? o.wantDir : speed > 0.5 ? Math.atan2(o.vz, o.vx) : o.face, da = Math.atan2(Math.sin(want - o.ballDir), Math.cos(want - o.ballDir));
       const rate = (3.2 + st(o, 'dri') / 22) * (speed > 7 ? (o === ctrl ? 0.7 : 0.55) : speed > 4.5 ? 0.85 : 1) * (isCtrl(o) && (o.team !== 0 || !autoplay) ? 1.45 : 1);   // el tuyo gira el balón más rápido
-      o.ballDir += clamp(da, -rate * dt, rate * dt);
+      const human = isCtrl(o) && humanTeam(o.team);   // v57: el balón acompaña el giro del que manejas
+      const r2 = human ? (speed > 7 ? 11 : speed > 4.5 ? 17 : 24) * (0.85 + st(o, 'dri') / 330) : rate;
+      o.ballDir += clamp(da, -r2 * dt, r2 * dt);
+      if (human && Math.abs(da) > 1.6 && speed > 2.5 && !(o.tapT > 0)) { o.tapT = 0.22; o.tapSide = da > 0 ? 1 : -1; }   // giro brusco: toque con la suela/interior
       o.turnK = da; o.carryT = 0.12;                    // para la animación: giro con la suela / protección
     }
     const dx = ball.x-o.x, dz=ball.z-o.z, distance = Math.hypot(dx,dz);

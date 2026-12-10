@@ -8,7 +8,7 @@ export function strikeDuration(kind,speed=0,turn=0,charged=0){
 }
 export function strikeMotion(p,dt){
  const progress=clamp(1-p.strikeT/p.strikeDur,0,1),shot=p.strikeKind==='shot';
- const decel=shot?31:24,speed=Math.hypot(p.vx,p.vz),next=Math.max(0,speed-decel*dt);
+ const decel=shot?31:24,speed=Math.hypot(p.vx,p.vz),next=Math.max(Math.min(speed,p.strikeKeep||0),speed-decel*dt);   // v57: strikeKeep = velocidad que mantiene el que manejas
  if(speed){p.vx*=next/speed;p.vz*=next/speed;}
  const da=angleDelta(p.face,p.strikeFacing??p.face),rate=shot?14:18;
  p.face+=clamp(da,-rate*dt,rate*dt);

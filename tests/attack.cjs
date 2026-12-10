@@ -60,7 +60,9 @@ const PORT = 8781;
           // devuelve raso a los pies cuando el defensor ya ha vuelto.
           if (bien) { L.stick(d(), 0); for (let i = 0; i < 90; i++) { G.step(1 / 60); if (Math.hypot(df.x - a.x, df.z - a.z) < 3.6) break; }
             aim(a, b); tap('pass'); run(0.2); aim(G.ctrl, { x: a.x + d() * 10, z: a.z - 1 }); hold('long', true); run(0.05); hold('long', false);
-            if (settle(2) !== 'nuestro') return false; run(0.1); return settle(3.5) === 'nuestro' && ahead() > 22; }
+            if (settle(2) !== 'nuestro') return false; run(0.1); if (settle(3.5) !== 'nuestro') return false;
+            // (v57: el que recibe llega antes al balón porque no se frena tras pasar: se mide tras medio segundo conduciendo hacia delante)
+            L.stick(d(), 0); run(0.5); return !!G.ball.owner && G.ball.owner.team === 0 && ahead() > 22; }
           aim(a, b); tap('pass'); if (settle(2) !== 'nuestro') return false; L.stick(0, 0);
           run(1.5); aim(G.ctrl, a); tap('pass');
           const r = settle(3) === 'nuestro' && ahead() > 22;
