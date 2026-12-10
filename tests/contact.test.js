@@ -43,15 +43,18 @@ test('keeper: reachable shot is planned as a dive whose hands meet the ball', ()
   const ball = { x: 34.5, y: 0.18, z: 0, vx: 18 / 0.75, vz: 2 / 0.75, vy: (1 - 0.18 + 4.9 * 0.5625) / 0.75 };
   const c = crossing(ball, gk.x);
   assert.ok(c && Math.abs(c.z - 1.97) < 0.1);
-  const plan = planSave(gk, c, ab, c.t - ab.reaction);
+  // con tiempo de sobra no se tira aún: se desplaza de lado (v46: antes caía al suelo antes de que llegara el balón)
+  const early = planSave(gk, c, ab, c.t - ab.reaction);
+  assert.equal(early.kind, 'step'); assert.ok(early.shuffle && Math.abs(early.z - c.z) < 1e-9);
+  const late = 0.32, plan = planSave(gk, c, ab, late);
   assert.equal(plan.kind, 'dive'); assert.equal(plan.dir, 1);
-  // simula la estirada hasta que cruza el balón
-  let t = ab.reaction, body = { ...gk }, moved = 0, hit = null; const dt = 1 / 60;
+  // simula la estirada (lanzada a 0,32 s del cruce) hasta que cruza el balón
+  const t0 = c.t - late; let t = t0, body = { ...gk }, moved = 0, hit = null; const dt = 1 / 60;
   let bx = { ...ball }; for (let s = 0; s < 60 && !hit; s++) {
     const a = { x: bx.x + bx.vx * t, y: bx.y + bx.vy * t - 4.9 * t * t, z: bx.z + bx.vz * t };
     const tb = t + dt, b = { x: bx.x + bx.vx * tb, y: bx.y + bx.vy * tb - 4.9 * tb * tb, z: bx.z + bx.vz * tb };
     const step = Math.min(Math.abs(plan.vz) * dt, plan.travel - moved); moved += step; body.z += Math.sign(plan.vz) * step;
-    hit = keeperContact(body, a, b, ab, plan, t - ab.reaction); t = tb;
+    hit = keeperContact(body, a, b, ab, plan, t - t0); t = tb;
   }
   assert.ok(hit, 'the dive meets the ball');
   // un balón a la escuadra a 3,3 m queda fuera del alcance

@@ -10,15 +10,15 @@ r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneM
 const sc = new THREE.Scene(); sc.background = new THREE.Color(0x87a9c9);
 sc.add(new THREE.HemisphereLight(0xdfefff, 0x335522, 1.4)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(5, 9, 4); sc.add(d);
 const gr = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x3d8b3d, roughness: 1 })); gr.rotation.x = -Math.PI / 2; sc.add(gr);
-const cam = new THREE.PerspectiveCamera(35, W / H, 0.1, 200); const cp = (Q.get('cam') || '0,1.5,7.5').split(',').map(Number); cam.position.set(...cp); cam.lookAt(0, 0.95, 0);
+const cam = new THREE.PerspectiveCamera(35, W / H, 0.1, 200); const cp = (Q.get('cam') || '0,1.5,7.5').split(',').map(Number); cam.position.set(...cp); cam.lookAt(0, +(Q.get('look') || 0.95), 0);
 const KITS = [{ c1: '#0b7a3b', c2: '#ffffff', pattern: 'stripes', shorts: '#ffffff', socks: '#0b7a3b', gk: '#ffd23c' }, { c1: '#e8e8e8', c2: '#1f3fae', pattern: 'solid', shorts: '#1f3fae', socks: '#ffffff', gk: '#22c55e' }, { c1: '#c8102e', c2: '#ffd700', pattern: 'solid', shorts: '#ffffff', socks: '#c8102e', gk: '#111' }];
 const poses = (Q.get('poses') || 'idle,walk,jog,sprint,kick').split(',');
 const CMP = Q.has('cmp'), list = CMP ? poses.flatMap(x => [x, x + '~']) : poses;
 const ps = list.map((pose0, i) => {
   const legacy = pose0.endsWith('~'), pose = pose0.replace('~', '');
-  const m = buildPlayer({ legacy, kit: KITS[(CMP ? i >> 1 : i) % 3], num: [10, 7, 9, 4, 1, 8, 11][i % 7], gk: pose.startsWith('gk') || pose === 'dive', skin: (i * 3) % 8, hair: [0, 2, 9, 5, 13, 3, 12][i % 7], hairCol: i % 7, beard: i % 5, height: 1, build: 1 });
+  const m = buildPlayer({ legacy, kit: KITS[(CMP ? i >> 1 : i) % 3], num: [10, 7, 9, 4, 1, 8, 11][i % 7], gk: pose.startsWith('gk') || pose === 'dive', skin: (i * 3) % 8, hair: Q.has('hairs') ? +Q.get('hairs').split(',')[i] : [0, 2, 9, 5, 13, 3, 12][i % 7], hairCol: i % 7, beard: Q.has('beards') ? +Q.get('beards').split(',')[i] : i % 5, height: 1, build: 1 });
   const p = { ...m, face: 0, vx: 0, vz: 0, phase: CMP ? (i >> 1) : i, lookYaw: 0, lookPitch: 0, pose, num: i };
-  p.g.position.set((i - (list.length - 1) / 2) * (CMP ? 1.1 : 1.5), 0, 0); p.g.rotation.y = +(Q.get('ry') || -Math.PI / 2 + 0.6);
+  p.g.position.set((i - (list.length - 1) / 2) * (+Q.get('gap') || (CMP ? 1.1 : 1.5)), 0, 0); p.g.rotation.y = +(Q.get('ry') || -Math.PI / 2 + 0.6);
   sc.add(p.g); setDetail(p, true); return p;
 });
 const SP = { idle: 0, walk: 1.4, jog: 4.3, sprint: 7.8 };

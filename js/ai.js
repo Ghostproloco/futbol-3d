@@ -54,7 +54,7 @@ export function createPlayerAI(match) {
       const kind = gk && gkOut > 5 && distGoal > 11 && distGoal < 26 && Math.hypot(gk.x - p.x, gk.z - p.z) > 4 ? 'chip'
         : distGoal > 15 && distGoal < 25 && st(p, 'sho') >= 75 && Math.random() < 0.55 ? 'finesse'
         : distGoal < 12 && Math.random() < 0.4 ? 'low' : 'normal';
-      consider(xg * 14 - 1.2 + (distGoal > 20 && distGoal < 31 && block === 0 ? 1.3 + (st(p, 'sho') - 75) * 0.03 : 0) + (distGoal < 11 ? 2 : 0) + (kind === 'chip' ? 0.6 : 0), () => doShot(p, clamp(distGoal / 26, 0.35, 0.9) + rnd(-0.1, 0.1), clamp(-p.z * d / 6, -1, 1) * 0.3 + rnd(-0.85, 0.85), kind), { k: 'tiro', dist: +distGoal.toFixed(1), block, kind });
+      consider(xg * 14 - 1.2 + (distGoal > 20 && distGoal < 31 && block === 0 ? 0.25 + (st(p, 'sho') - 75) * 0.04 : 0) - (distGoal > 24 ? 0.6 : 0) + (distGoal < 11 ? 2 : 0) + (kind === 'chip' ? 0.6 : 0), () => doShot(p, clamp(distGoal / 26, 0.35, 0.9) + rnd(-0.1, 0.1), aiAim(p, gk, distGoal), kind), { k: 'tiro', dist: +distGoal.toFixed(1), block, kind });
     }
     // pases
     for (const t of match.teams[p.team]) {
@@ -141,6 +141,13 @@ export function createPlayerAI(match) {
       else {const receiver=match.teams[p.team].find(q=>q.name===best.info?.to);strike(p,shot?'shot':'pass',best.f,false,receiver?{x:receiver.x-p.x,z:receiver.z-p.z}:null);}
     }
   }
+  // A dónde apunta la IA: como un delantero, al hueco más grande que deja el portero (palo largo si está centrado);
+  // de lejos, con menos precisión buscada. aimZ es la coordenada z de la portería / 3.
+  function aiAim(p, gk, dist) {
+    const gz = gk ? gk.z : 0, side = Math.abs(gz) > 0.4 ? -Math.sign(gz) : -(Math.sign(p.z) || 1);
+    const q = dist < 16 ? rnd(0.6, 0.92) : rnd(0.35, 0.9);
+    return Math.random() < 0.15 ? -side * rnd(0.4, 0.8) : side * q;
+  }
   function ownerAI(p, dt) {
     const d = dirOf(p.team), gx = d * HL;
     const sm = spd(p);
@@ -164,6 +171,8 @@ export function createPlayerAI(match) {
       }
       return;
     }
+    // un rival se le echa encima: decide ya (antes podía seguir conduciendo hasta 0,45 s y le robaban sin hacer nada)
+    { const [o2, od2] = nearestOpp(p); if (o2 && od2 < 1.4 && !(p.pressDecT > 0) && p.think > 0.2 && !(p.strikeT > 0)) { p.think = rnd(0.12, 0.22); p.pressDecT = 0.8; } p.pressDecT = (p.pressDecT || 0) - dt; }
     if (p.think <= 0) { p.think = rnd(0.25, 0.45) * (p.carry > 0 ? 1.4 : 1) * teamTactic(p.team).tempo; aiDecide(p); if (ball.owner !== p) return; }
     if (p.shield > 0) {                     // proteger: de espaldas al rival más cercano, alejándose despacio
       const [o] = nearestOpp(p); if (o) { const ax = p.x - o.x, az = p.z - o.z, m = Math.hypot(ax, az) || 1; steer(p, p.x + ax / m * 3, clamp(p.z + az / m * 3, -HW + 2, HW - 2), 1.6, dt); p.face = Math.atan2(az, ax); return; }
@@ -260,14 +269,18 @@ export function createPlayerAI(match) {
         }
       }
     } else p.react = 0;
+    // Un tiro a puerta manda: ni sale a por él como si fuera un centro (iba hacia donde caía el balón: dentro de su
+    // portería, andando hacia atrás) ni se queda bajo palos tarde. Nunca se mete detrás de la línea.
+    const shotOn = !!(cross && (ball.shot || cross.t < 1.8));
+    if (shotOn) tx = clamp((tx - gx) * d, 0.3, 6) * d + gx;
     // Centros: sale a por el balón aéreo si va a caer en el área pequeña y es el que mejor llega
-    if (!o && ball.y > 1.2 && toward > -2) {
+    if (!o && !shotOn && ball.y > 1.2 && toward > -2) {
       const L = ballLanding();
       if (Math.abs(L.x - gx) < 8 && Math.abs(L.z) < 9 && nearestOf(p.team, L.x, L.z, false) === p) { tx = L.x; tz = L.z; sp = 7.5; }
     }
     // Balón suelto en el área: sale a por él
     const inBox = Math.abs(ball.x - line) < 16 && Math.abs(ball.z) < 18;
-    if (!o && inBox && nearestOf(p.team, ball.x, ball.z, false) === p && Math.hypot(ball.vx, ball.vz) < 13) { tx = ball.x; tz = ball.z; sp = 7; }
+    if (!o && !shotOn && inBox && nearestOf(p.team, ball.x, ball.z, false) === p && Math.hypot(ball.vx, ball.vz) < 13) { tx = ball.x; tz = ball.z; sp = 7; }
     steer(p, tx, tz, sp, dt);
   }
 

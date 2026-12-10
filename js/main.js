@@ -607,6 +607,8 @@ function strike(p, kind, fn, hands = false, aim = null) {
   const dir=aim||(kind==='shot'?{x:dirOf(p.team)*HL-p.x,z:-p.z}:p===ctrl?inputDir(p):{x:Math.cos(p.face),z:Math.sin(p.face)});
   p.strikeAim={x:dir.x,z:dir.z};p.strikeFacing=Math.atan2(dir.z,dir.x);
   p.strikeT=p.strikeDur=strikeDuration(kind,Math.hypot(p.vx,p.vz),angleDelta(p.face,p.strikeFacing),p.windup||0);
+  // con un rival encima se juega rápido: pase de un toque, armado corto (si no, le roban en mitad del gesto)
+  { const od = nearestOpp(p)[1]; if (od < 1.7 && !hands) p.strikeT = p.strikeDur = p.strikeDur * (kind === 'shot' ? 0.85 : 0.7); }
   p.kickingFoot=(-Math.sin(p.face)*(ball.x-p.x)+Math.cos(p.face)*(ball.z-p.z))<-.04?0:1;
   p.strikeKind=kind;p.strikeFn=fn;p.strikeW0=p.windup||0;p.strikeRecover=0;p.touchT=0;p.kickT=p.passT=0;
   logEvent('strike_prepare',{by:p.name,team:p.team,kind,duration:+p.strikeDur.toFixed(3)});
@@ -1542,7 +1544,7 @@ function tackles(dt) {
       // a quien le roban queda desequilibrado un momento: antes podía meter el pie al instante y recuperarla en el mismo
       // segundo (visto en la transición: robo, contrarrobo y robo sin que nadie pudiera salir)
       if (o) { o.recoverT = Math.max(o.recoverT || 0, 0.6); o.stun = Math.max(o.stun || 0, 0.35); }   // y trastabilla 0,35 s
-      logEvent('steal', { by: p.name, team: p.team, kind, footD: +r.dBall.toFixed(2), contact: 'ball', ballD: +Math.hypot(p.x - ball.x, p.z - ball.z).toFixed(2) });
+      logEvent('steal', { by: p.name, team: p.team, kind, victim: o ? o.name : null, footD: +r.dBall.toFixed(2), contact: 'ball', ballD: +Math.hypot(p.x - ball.x, p.z - ball.z).toFixed(2) });
       Sound.kick(0.35); if (p === ctrl || Math.random() < 0.4) Sound.say('tackle', 1);
       if (p.role === 'GK' && Math.hypot(ball.x - p.x, ball.z - p.z) < 1.6) { ball.vx *= 0.2; ball.vz *= 0.2; }
     } else if (r.hit === 'player' && victim) {
@@ -1616,7 +1618,7 @@ function ballPhysics(dt) {
         // corrige lo que el balón ya va desviado respecto al pie (lateral) para que el siguiente toque vuelva a caer delante
         const lat = (dz * fx - dx * fz);
         ball.vx = fx * u + fz * lat * 2.2; ball.vz = fz * u - fx * lat * 2.2;
-        ball.vy = sprinting ? 1.1 : 0.3 + Math.random() * 0.25;
+        ball.vy = sprinting ? 0.7 : 0.25 + Math.random() * 0.2;   // v46: botecitos más bajos
         o.touchT = near < 4 ? 0.16 : 0.26; o.tapT = 0.22; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = sprinting ? 1 : 0; o.dribTouches = (o.dribTouches || 0) + 1;
         if (o === ctrl) Sound.kick(sprinting ? 0.07 : 0.035);
         }
@@ -2677,18 +2679,18 @@ window.__game = { get net() { return { online, slots, curSlot, gSnaps: onlineSyn
       tm[state] = (tm[state] || 0) + 1 / 60; if (state === 'play') { const k = ball.owner ? (ball.owner.role === 'GK' ? 'gk' : 'own') : 'loose'; tm[k] = (tm[k] || 0) + 1 / 60; } if (setPiece && setPiece !== lastSP) { sp[setPiece] = (sp[setPiece] || 0) + 1; } lastSP = setPiece;
       if (state === 'end') break; }
     for (const k in tm) tm[k] = tm[k] | 0;
-    return { ev, score, clock, state, stats, turn, zone, tm, sp, passes: passCount, saves: saveCount }; }, shotLab(n, gkv) { // pruebas: tiros aislados contra el portero rival
-      const r = { goal: 0, save: 0, off: 0, onT: 0, catch: 0 }; autoplay = true; ctrl = null;
+    return { ev, score, clock, state, stats, turn, zone, tm, sp, passes: passCount, saves: saveCount }; }, shotLab(n, gkv, o = {}) { // pruebas: tiros aislados contra el portero rival (o: min/max distancia, human: tiro de jugador humano, pow)
+      const r = { goal: 0, save: 0, off: 0, onT: 0, catch: 0, parry: 0 }; autoplay = !o.human; ctrl = null;
       for (let k = 0; k < n; k++) {
         state = 'play'; setPiece = null; clock = 30; half = 1; const d = dirOf(0), gk = teams[1].find(q => q.role === 'GK'), sh = teams[0].find(q => q.role === 'FW');
         if (gkv != null) gk.info.gk = gkv;
         for (const q of players) { q.x = -d * 45 + rnd(-3, 3); q.z = rnd(-20, 20); q.vx = q.vz = 0; q.diveT = q.getUpT = q.stun = 0; q.holdBall = false; }
         gk.x = d * (HL - 0.8); gk.z = 0; gk.face = d > 0 ? Math.PI : 0; gk.react = 0;
-        sh.x = d * (HL - rnd(12, 26)); sh.z = rnd(-14, 14); sh.immune = 1;
+        sh.x = d * (HL - rnd(o.min ?? 12, o.max ?? 26)); sh.z = rnd(-14, 14) * (o.max > 26 ? 0.8 : 1); sh.immune = 1;
         ball.owner = null; takeBall(sh); ball.x = sh.x; ball.z = sh.z; ball.y = R;
         for (let i = 0; i < 40; i++) { update(1 / 60); }
         ball.x = sh.x + d * 0.3; ball.z = sh.z; ball.y = R; ball.owner = sh;
-        const sc0 = score[0], sv0 = saveCount; doShot(sh, rnd(0.3, 1), rnd(-1, 1));
+        const sc0 = score[0], sv0 = saveCount; doShot(sh, o.pow ?? rnd(0.3, 1), o.human ? (Math.random() < 0.5 ? -1 : 1) * rnd(0.6, 1) : rnd(-1, 1));
         const tg = (d * HL - ball.x) / ball.vx, zg = ball.z + ball.vz * tg, yg = ball.y + ball.vy * tg - G * tg * tg / 2, onT = Math.abs(zg) < GOAL_W && yg < GOAL_H && yg > 0;
         if (onT) r.onT++;
         let res = 'off';

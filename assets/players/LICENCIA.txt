@@ -1,4 +1,14 @@
-futbolista.glb
-Maniquí con esqueleto y animaciones de "Universal Animation Library" (Standard) de Quaternius.
+jugador.glb — cuerpo, cara, ojos y cejas de "Universal Base Characters" de Quaternius.
 https://quaternius.com — Licencia CC0 1.0 (dominio público): se puede usar, cambiar y redistribuir sin pedir permiso.
-Recortado para el juego: 21 animaciones, sin canales de escala, normales y pesos cuantizados (tools/dev/).
+Recortado para el juego: sin animaciones, texturas en JPEG más pequeñas.
+
+anims.json — animaciones reasignadas al esqueleto de jugador.glb con tools/dev/bake.html:
+ - Golpeos (tiros y pases), levantarse del suelo: base de datos de captura de movimiento de Carnegie Mellon University.
+   "The data used in this project was obtained from mocap.cs.cmu.edu.
+    The database was created with funding from NSF EIA-0196217."
+   (Copias en formato GLB ya reasignadas a "Universal Base Characters", publicadas en Hugging Face: codepawl/cmu-mocap-glb.)
+ - Correr, andar, parado, plancha, caídas, saque con la mano, celebraciones: "Universal Animation Library" 1 y 2 de
+   Quaternius (CC0 1.0).
+
+futbolista.glb — maniquí de "Universal Animation Library" (Standard) de Quaternius, CC0 1.0. Ya no lo carga el juego:
+se guarda como origen de las animaciones de Quaternius para volver a generar anims.json.

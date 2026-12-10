@@ -1,0 +1,88 @@
+<!doctype html><meta charset=utf-8><body><script type=module>
+// Convierte animaciones de otros esqueletos al futbolista (esqueleto tipo Unreal) y las deja en JSON compacto.
+// Uso (Playwright o navegador): tools/dev/bake.html  -> window.OUT = { clips: [...] }   (ver tools/dev/bake.cjs)
+// Método: cada hueso destino toma el cambio de rotación en el mundo de su hueso origen respecto a la pose T,
+// medido en el marco del hueso raíz (así se quita el avance y el giro del recorrido). Los clips de golpeo se giran
+// para que el pie salga hacia +z (delante) en el momento del contacto, y se pueden reflejar (pierna izquierda).
+import * as THREE from '../../lib/three.module.min.js';
+import { GLTFLoader } from '../../lib/addons/GLTFLoader.js';
+import { MeshoptDecoder } from './tmp/meshopt_decoder.module.js';
+const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const JOBS = await (await fetch('bake-jobs.json?' + Date.now())).json();
+const BODY = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
+const RIGIFY = { pelvis: 'DEF-hips', spine_01: 'DEF-spine001', spine_02: 'DEF-spine002', spine_03: 'DEF-spine003', neck_01: 'DEF-neck', Head: 'DEF-head',
+  clavicle_l: 'DEF-shoulderL', upperarm_l: 'DEF-upper_armL', lowerarm_l: 'DEF-forearmL', hand_l: 'DEF-handL', clavicle_r: 'DEF-shoulderR', upperarm_r: 'DEF-upper_armR', lowerarm_r: 'DEF-forearmR', hand_r: 'DEF-handR',
+  thigh_l: 'DEF-thighL', calf_l: 'DEF-shinL', foot_l: 'DEF-footL', ball_l: 'DEF-toeL', thigh_r: 'DEF-thighR', calf_r: 'DEF-shinR', foot_r: 'DEF-footR', ball_r: 'DEF-toeR' };
+const mirrorName = n => n.endsWith('_l') ? n.slice(0, -2) + '_r' : n.endsWith('_r') ? n.slice(0, -2) + '_l' : n;
+function restOf(gltf) {                        // pose de reposo (bind) de cada hueso en el mundo
+  let sk = null; gltf.scene.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o.skeleton; });
+  const R = {};
+  sk.bones.forEach((b, i) => { const m = sk.boneInverses[i].clone().invert(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); m.decompose(p, q, s); R[b.name] = { p, q }; });
+  return R;
+}
+const tgt = await L.loadAsync(JOBS.target), TR = restOf(tgt);
+const tParent = {}; tgt.scene.traverse(o => { if (o.isBone && o.parent) tParent[o.name] = o.parent.name; });
+const cache = {};
+const out = [];
+for (const job of JOBS.clips) {
+  const src = cache[job.file] || (cache[job.file] = await L.loadAsync(job.file));
+  const SR = restOf(src), map = job.map === 'rigify' ? RIGIFY : null, sname = n => map ? map[n] : n;
+  const clip = src.animations.find(a => a.name === job.clip) || src.animations[0];
+  const mx = new THREE.AnimationMixer(src.scene), act = mx.clipAction(clip); act.play();
+  const root = src.scene.getObjectByName('root');
+  const t0 = job.start ?? 0, t1 = job.end ?? clip.duration, fps = job.fps || 30, n = Math.max(2, Math.round((t1 - t0) * fps) + 1);
+  const pose = t => { act.time = Math.min(clip.duration - 1e-4, Math.max(0, t)); mx.update(0); src.scene.updateMatrixWorld(true); };
+  const rootQ = new THREE.Quaternion(), rootP = new THREE.Vector3();
+  const frameRoot = () => { root.getWorldQuaternion(rootQ); root.getWorldPosition(rootP); };
+  // giro para que el pie que golpea vaya hacia +z en el contacto (en el marco de la raíz)
+  let yaw = new THREE.Quaternion();
+  if (job.contact != null) {
+    const foot = src.scene.getObjectByName(sname(job.foot || 'ball_r')), a = new THREE.Vector3(), b = new THREE.Vector3();
+    pose(job.contact - 1 / 60); frameRoot(); foot.getWorldPosition(a).sub(rootP).applyQuaternion(rootQ.clone().invert());
+    pose(job.contact + 1 / 60); frameRoot(); foot.getWorldPosition(b).sub(rootP).applyQuaternion(rootQ.clone().invert());
+    // en el marco de la raíz (-90º en x) la vertical es z: el avance horizontal está en x,y
+    const up = new THREE.Vector3(0, 0, 1);
+    const d = b.sub(a); d.z = 0; d.normalize();
+    // delante del personaje en ese marco: +z del mundo = -y de la raíz
+    yaw.setFromUnitVectors(d, new THREE.Vector3(0, -1, 0));
+  }
+  const rootRestQI = SR.root ? SR.root.q.clone().invert() : new THREE.Quaternion();
+  const tRootRestQI = TR.root.q.clone().invert();
+  let hs = TR.pelvis.p.y / SR[sname('pelvis')].p.y;           // escala de altura entre esqueletos
+  if (!(hs > 0.6 && hs < 1.6)) hs = 1;                        // (algunos GLB traen la pose de unión en otras unidades)
+  const Q = [], P = [];
+  for (let i = 0; i < n; i++) {
+    pose(t0 + i / fps); frameRoot();
+    const rqi = rootQ.clone().invert();
+    const W = {};                                              // rotación deseada de cada hueso destino (marco raíz)
+    for (const bn of BODY) {
+      const from = job.mirror ? mirrorName(bn) : bn, sb = src.scene.getObjectByName(sname(from));
+      const ws = rqi.clone().multiply(sb.getWorldQuaternion(new THREE.Quaternion()));
+      const wsRest = rootRestQI.clone().multiply(SR[sname(from)].q);
+      let delta = yaw.clone().multiply(ws).multiply(wsRest.invert());   // cambio respecto a la pose T
+      if (job.mirror) { // reflejo izquierda-derecha: en el marco raíz el lateral es x
+        delta = new THREE.Quaternion(delta.x, -delta.y, -delta.z, delta.w);
+      }
+      W[bn] = delta.multiply(tRootRestQI.clone().multiply(TR[bn].q));
+    }
+    for (const bn of BODY) {
+      const par = tParent[bn], pw = par === 'root' ? new THREE.Quaternion() : W[par];
+      const lq = pw.clone().invert().multiply(W[bn]);
+      Q.push(...lq.toArray().map(v => Math.round(v * 10000)));
+    }
+    const sp = src.scene.getObjectByName(sname('pelvis')).getWorldPosition(new THREE.Vector3()).sub(rootP).applyQuaternion(rqi).applyQuaternion(yaw);
+    if (job.mirror) sp.x = -sp.x;
+    // altura: la del mundo (en los clips CMU la raíz acompaña a la cadera, así que medida desde la raíz sale ~0)
+    sp.z = src.scene.getObjectByName(sname('pelvis')).getWorldPosition(new THREE.Vector3()).y;
+    P.push(...[sp.x * hs, sp.y * hs, sp.z * hs].map(v => Math.round(v * 1000)));
+  }
+  // en sitio: quitar el avance horizontal medio (los ciclos de Quaternius ya van en sitio)
+  if (job.inPlace) { for (let i = 0; i < n; i++) { P[i * 3] = 0; P[i * 3 + 1] = 0; } }
+  else if (job.center) {   // dejar la pelvis horizontal relativa al primer fotograma en el contacto = 0
+    const k = job.contact != null ? Math.round((job.contact - t0) * fps) : 0, x0 = P[k * 3], y0 = P[k * 3 + 1];
+    for (let i = 0; i < n; i++) { P[i * 3] -= x0; P[i * 3 + 1] -= y0; }
+  }
+  out.push({ name: job.name, fps, d: +((n - 1) / fps).toFixed(3), loop: !!job.loop, contact: job.contact != null ? +(job.contact - t0).toFixed(3) : undefined, q: Q, p: P });
+}
+window.OUT = { bones: BODY, clips: out };
+</script>

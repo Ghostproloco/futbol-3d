@@ -37,7 +37,7 @@ export function keeperAbility(gk = 70) {
     arm: 0.78 + gk / 600,                              // alcance de las manos desde el centro del cuerpo
     stand: 0.55 + gk / 600,                            // alcance lateral sin tirarse
     jump: 2.25 + gk / 350,                             // altura máxima de las manos
-    catchSpeed: 11 + gk * 0.1,                         // hasta qué velocidad bloca un balón bien recibido (v43: más rechaces, antes 14+gk·0,11)
+    catchSpeed: 16 + gk * 0.15,                        // hasta qué velocidad bloca un balón bien recibido (v46: bloca los tiros flojos de lejos; v43: 11+gk·0,1)
   };
 }
 // Estirada: posición de las manos en un instante (elapsed desde el impulso).
@@ -85,11 +85,15 @@ export function planSave(gk, cross, ability, available) {
   const height = cross.y > 1.45 ? 'high' : cross.y < 0.55 ? 'low' : 'mid';
   const need = Math.max(0, far - ability.arm * (height === 'high' ? 0.9 : 1));
   const travel = Math.min(need + 0.08, ability.bodyTravel * (height === 'high' ? 0.85 : 1));   // un poco de margen: las manos llegan al balón, no al borde
+  // Tiro lejano: no se tira nada más verlo (llegaría al suelo antes que el balón). Se desplaza de lado hacia donde va
+  // a pasar y se estira en el último momento, cuando la estirada tarda lo mismo que le queda al balón.
+  const tDive = travel / ability.diveSpeed + 0.14;
+  if (available > tDive + 0.1) return { kind: 'step', z: cross.z, shuffle: true };
   const speed = Math.min(ability.diveSpeed, travel / Math.max(0.15, Math.min(available, 0.5)));
   return { kind: 'dive', dir: Math.sign(dz) || 1, height, y: cross.y, vz: Math.sign(dz) * speed, travel, arm: ability.arm, jump: ability.jump };
 }
 // Qué hace con el balón: blocar o desviar, según velocidad, parte que toca y calidad del contacto.
 export function saveResult(speed, contact, ability, diving) {
-  const limit = ability.catchSpeed * (contact.part === 'body' ? 1.1 : 1) * (0.55 + 0.45 * contact.quality) * (diving ? 0.85 : 1);
+  const limit = ability.catchSpeed * (contact.part === 'body' ? 1.1 : 1) * (0.6 + 0.4 * contact.quality) * (diving ? 0.82 : 1);
   return speed <= limit ? 'catch' : 'parry';
 }

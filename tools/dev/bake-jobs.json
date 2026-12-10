@@ -1,0 +1,317 @@
+{
+"target": "tmp/k1e.glb",
+"clips": [
+{
+"name": "Idle_Loop",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Idle_Loop",
+"map": "rigify",
+"inPlace": true,
+"loop": true
+},
+{
+"name": "Walk_Loop",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Walk_Loop",
+"map": "rigify",
+"inPlace": true,
+"loop": true
+},
+{
+"name": "Jog_Fwd_Loop",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Jog_Fwd_Loop",
+"map": "rigify",
+"inPlace": true,
+"loop": true
+},
+{
+"name": "Sprint_Loop",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Sprint_Loop",
+"map": "rigify",
+"inPlace": true,
+"loop": true
+},
+{
+"name": "Crouch_Idle_Loop",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Crouch_Idle_Loop",
+"map": "rigify",
+"inPlace": true,
+"loop": true
+},
+{
+"name": "Dance_Loop",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Dance_Loop",
+"map": "rigify",
+"inPlace": true,
+"loop": true
+},
+{
+"name": "Jump_Start",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Jump_Start",
+"map": "rigify",
+"inPlace": true
+},
+{
+"name": "Jump_Loop",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Jump_Loop",
+"map": "rigify",
+"inPlace": true
+},
+{
+"name": "Jump_Land",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Jump_Land",
+"map": "rigify",
+"inPlace": true
+},
+{
+"name": "Death01",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Death01",
+"map": "rigify",
+"inPlace": true
+},
+{
+"name": "Roll",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Roll",
+"map": "rigify",
+"inPlace": true
+},
+{
+"name": "Hit_Chest",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Hit_Chest",
+"map": "rigify",
+"inPlace": true
+},
+{
+"name": "Hit_Head",
+"file": "../../assets/players/futbolista.glb",
+"clip": "Hit_Head",
+"map": "rigify",
+"inPlace": true
+},
+{
+"name": "PickUp_Table",
+"file": "../../assets/players/futbolista.glb",
+"clip": "PickUp_Table",
+"map": "rigify",
+"inPlace": true
+},
+{
+"name": "Slide_Start",
+"file": "tmp/ual2.glb",
+"clip": "Slide_Start",
+"inPlace": true,
+"loop": false
+},
+{
+"name": "Slide_Loop",
+"file": "tmp/ual2.glb",
+"clip": "Slide_Loop",
+"inPlace": true,
+"loop": true
+},
+{
+"name": "Slide_Exit",
+"file": "tmp/ual2.glb",
+"clip": "Slide_Exit",
+"inPlace": true,
+"loop": false
+},
+{
+"name": "Hit_Knockback",
+"file": "tmp/ual2.glb",
+"clip": "Hit_Knockback",
+"inPlace": true,
+"loop": false
+},
+{
+"name": "LayToIdle",
+"file": "tmp/ual2.glb",
+"clip": "LayToIdle",
+"inPlace": true,
+"loop": false
+},
+{
+"name": "Yes",
+"file": "tmp/ual2.glb",
+"clip": "Yes",
+"inPlace": true,
+"loop": false
+},
+{
+"name": "OverhandThrow",
+"file": "tmp/ual2.glb",
+"clip": "OverhandThrow",
+"inPlace": true,
+"loop": false
+},
+{
+"name": "NinjaJump_Start",
+"file": "tmp/ual2.glb",
+"clip": "NinjaJump_Start",
+"inPlace": true,
+"loop": false
+},
+{
+"name": "NinjaJump_Land",
+"file": "tmp/ual2.glb",
+"clip": "NinjaJump_Land",
+"inPlace": true,
+"loop": false
+},
+{
+"name": "Idle_FoldArms_Loop",
+"file": "tmp/ual2.glb",
+"clip": "Idle_FoldArms_Loop",
+"inPlace": true,
+"loop": true
+},
+{
+"name": "Idle_No_Loop",
+"file": "tmp/ual2.glb",
+"clip": "Idle_No_Loop",
+"inPlace": true,
+"loop": true
+},
+{
+"name": "Kick_10_01_R",
+"file": "tmp/10_01-soccer-kick-ball.glb",
+"contact": 4.98,
+"start": 4.28,
+"end": 5.73,
+"foot": "ball_r",
+"mirror": false,
+"center": true
+},
+{
+"name": "Kick_10_01_L",
+"file": "tmp/10_01-soccer-kick-ball.glb",
+"contact": 4.98,
+"start": 4.28,
+"end": 5.73,
+"foot": "ball_r",
+"mirror": true,
+"center": true
+},
+{
+"name": "Kick_10_02_R",
+"file": "tmp/10_02-soccer-kick-ball.glb",
+"contact": 2.92,
+"start": 2.22,
+"end": 3.67,
+"foot": "ball_r",
+"mirror": false,
+"center": true
+},
+{
+"name": "Kick_10_02_L",
+"file": "tmp/10_02-soccer-kick-ball.glb",
+"contact": 2.92,
+"start": 2.22,
+"end": 3.67,
+"foot": "ball_r",
+"mirror": true,
+"center": true
+},
+{
+"name": "Kick_10_03_R",
+"file": "tmp/10_03-soccer-kick-ball.glb",
+"contact": 1.13,
+"start": 0.43,
+"end": 1.88,
+"foot": "ball_r",
+"mirror": false,
+"center": true
+},
+{
+"name": "Kick_10_03_L",
+"file": "tmp/10_03-soccer-kick-ball.glb",
+"contact": 1.13,
+"start": 0.43,
+"end": 1.88,
+"foot": "ball_r",
+"mirror": true,
+"center": true
+},
+{
+"name": "Kick_10_05_R",
+"file": "tmp/10_05-soccer-kick-ball.glb",
+"contact": 2.48,
+"start": 1.78,
+"end": 3.23,
+"foot": "ball_r",
+"mirror": false,
+"center": true
+},
+{
+"name": "Kick_10_05_L",
+"file": "tmp/10_05-soccer-kick-ball.glb",
+"contact": 2.48,
+"start": 1.78,
+"end": 3.23,
+"foot": "ball_r",
+"mirror": true,
+"center": true
+},
+{
+"name": "Kick_10_06_R",
+"file": "tmp/10_06-soccer-kick-ball.glb",
+"contact": 3.42,
+"start": 2.72,
+"end": 4.17,
+"foot": "ball_r",
+"mirror": false,
+"center": true
+},
+{
+"name": "Kick_10_06_L",
+"file": "tmp/10_06-soccer-kick-ball.glb",
+"contact": 3.42,
+"start": 2.72,
+"end": 4.17,
+"foot": "ball_r",
+"mirror": true,
+"center": true
+},
+{
+"name": "Kick_11_01_R",
+"file": "tmp/11_01-soccer-kick-ball.glb",
+"contact": 3.38,
+"start": 2.68,
+"end": 4.13,
+"foot": "ball_r",
+"mirror": false,
+"center": true
+},
+{
+"name": "Kick_11_01_L",
+"file": "tmp/11_01-soccer-kick-ball.glb",
+"contact": 3.38,
+"start": 2.68,
+"end": 4.13,
+"foot": "ball_r",
+"mirror": true,
+"center": true
+},
+{
+"name": "GetUp_Side",
+"file": "tmp/140_04-get-up-laying-on-side.glb",
+"center": true,
+"contact": null
+},
+{
+"name": "GetUp_Back",
+"file": "tmp/140_08-get-up-from-ground-laying-on-back.glb",
+"center": true
+}
+]
+}
