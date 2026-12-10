@@ -1,8 +1,8 @@
 {
-  "actualizado": "2026-12-10T21:31:06Z",
+  "actualizado": "2026-12-10T21:34:43Z",
   "version": "v58",
-  "fase": "Defensa y cambio de jugador",
-  "progreso": 35,
+  "fase": "Pruebas de la v58",
+  "progreso": 0,
   "trabajando": [
     {
       "n": "Claude",
@@ -10,14 +10,14 @@
       "t": "Revisando la v58"
     },
     {
-      "n": "Sara",
-      "r": "Defensa v58",
-      "t": "Presión: 14/24 robos; cambio al que cubre"
+      "n": "Lucía",
+      "r": "Pruebas",
+      "t": "0 de 23 tandas"
     },
     {
-      "n": "Marco",
-      "r": "Jugabilidad",
-      "t": "Midiendo el pase asistido"
+      "n": "Sara",
+      "r": "Defensa v58",
+      "t": "Presión, cambio y aro de pase hechos"
     }
   ],
   "siguiente": [
@@ -32,5 +32,5 @@
       "t": "Android barato fluido"
     }
   ],
-  "ultimo": "Presión: ya no se queda pegado a la espalda del rival"
+  "ultimo": "Nuevo: aro blanco bajo el compañero que recibirá el pase"
 }
