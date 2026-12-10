@@ -1285,3 +1285,21 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
 - **Pruebas v49**: `npm test` y las 23 suites de navegador en verde. Visto en capturas: laboratorio (andar, trotar,
   correr, esprint, atrás, lado) y primeros planos de un partido IA contra IA y de la pausa de hidratación. NO probado:
   iPhone real, online, partido completo jugado a mano.
+
+## v50: la IA ya no se queda mirando al portador parado y estadio de verdad en 3D
+- **IA** (`js/ai.js`, rama de presión): con el portador casi parado (<1,5 m/s) a menos de 3 m y el defensor por detrás
+  del balón (el cuerpo del rival en medio), el defensor lo rodea por su lado hasta quedar por delante del balón y
+  entonces entra. Medido (`press50.cjs`: portador humano quieto, defensor a 2,5 m desde 8 ángulos × 3): antes robaba
+  20/24 y desde detrás nunca (8 s pegado a la espalda); ahora 24/24, desde detrás en ~1,9 s y sin falta.
+- **Estadio 3D** (`js/stadium3d.js`, nuevo; `js/scene.js` lo usa en lugar de los planos con foto de público):
+  dos anillos de grada con escalones, ~23.000 espectadores en 3D (2 InstancedMesh, se mueven en el sombreador:
+  balanceo y saltos en el gol), un tercio con la camiseta del local, palcos, cinta LED con publicidad entre anillos,
+  techo completo con cerchas y focos en el borde (los halos se apagan de día), esquinas cerradas y dos
+  videomarcadores con el resultado, el minuto y "¡GOOOL!" con el goleador. La tribuna principal (+z) tiene el techo a
+  40 m porque la cámara de televisión se sube hasta ~34 m. El aforo de Mi Equipo vacía asientos repartidos. En
+  calidad baja se dibuja la mitad del público. ~700.000 triángulos, ~55 llamadas de dibujo en total.
+  Vista previa sin el juego: `tools/dev/stadium.html?cam=x,y,z&look=x,y,z`.
+- **Pruebas v50**: `npm test` y las 23 suites en verde (`test:clip` falló una vez coincidiendo con un reinicio del
+  servidor de pruebas y pasó 3 de 3 al repetir). NO probado: iPhone real (el público 3D pesa más: vigilar fps),
+  online.
+- **Sonidos**: la clave de ElevenLabs no está disponible en esta sesión (401); los sonidos nuevos se sintetizan.
