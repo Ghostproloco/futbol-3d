@@ -1,31 +1,31 @@
 {
-  "actualizado": "2026-12-10T21:23:31Z",
-  "version": "v57",
-  "fase": "Publicando en la web",
-  "progreso": 100,
+  "actualizado": "2026-12-10T21:25:56Z",
+  "version": "v58",
+  "fase": "Midiendo la defensa",
+  "progreso": 5,
   "trabajando": [
     {
       "n": "Claude",
       "r": "Director",
-      "t": "Publicando la v57"
+      "t": "v57 publicada; arranca la v58"
     },
     {
-      "n": "Lucía",
-      "r": "Pruebas",
-      "t": "23 de 23 tandas, todas bien"
+      "n": "Sara",
+      "r": "Defensa v58",
+      "t": "Midiendo robos, faltas y regates"
     }
   ],
   "siguiente": [
     {
-      "n": "Sara",
-      "r": "Defensa v58",
-      "t": "Presionar, contener, robos justos"
-    },
-    {
       "n": "Hugo",
       "r": "Tienda y legal",
       "t": "Nombres, pagos de Google, PEGI"
+    },
+    {
+      "n": "Dani",
+      "r": "Rendimiento",
+      "t": "Android barato fluido"
     }
   ],
-  "ultimo": "v57 aprobada: 23/23 tandas y 88/88 unitarias"
+  "ultimo": "v57 publicada en la web y en Android"
 }
