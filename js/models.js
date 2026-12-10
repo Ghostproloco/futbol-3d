@@ -185,7 +185,7 @@ export function buildPlayer(info) {
   const SK = skinLoaded() && !info.legacy;
   let headG = null;
   const add = (geo, m, x, y, z, parent, small) => {
-    if (SK && parent !== headG) { const o = new THREE.Object3D(); o.position.set(x, y, z); return o; }
+    if (SK && (parent !== headG || geo !== G.bun)) { const o = new THREE.Object3D(); o.position.set(x, y, z); return o; }
     const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); if (small || DETAIL_GEO.has(geo)) detail.push(o); return o; };
   const grp = (x, y, z, parent) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const build = info.build || 1;
@@ -291,7 +291,8 @@ export function buildPlayer(info) {
       c1: gk ? kit.gk : kit.c1, c2: gk ? '#111111' : kit.c2, pattern: gk ? 'solid' : kit.pattern,
       shorts: gk ? '#1a1a1a' : kit.shorts, socks: gk ? '#1a1a1a' : kit.socks, boot: bootM.color.getHex(),
       skin: SKIN_TONES[(info.skin ?? 1) % SKIN_TONES.length], glove: gk ? gloveM.color.getHex() : null,
-      sleeve: gk ? 0.95 : 0.42, num: info.num,
+      sleeve: gk ? 0.70 : 0.34, num: info.num,
+      hair: Math.max(0, Math.min(16, info.hair ?? 0)), hairColor: HAIR_COLORS[(info.hairCol ?? 0) % HAIR_COLORS.length], beard: (info.beard ?? 0) % 5,
     });
     if (P.skin) { for (const o of [...head.children]) P.skin.head.add(o); P.ownedMaterials.push(P.skin.mesh.material); }
   }

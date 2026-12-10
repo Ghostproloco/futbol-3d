@@ -1161,3 +1161,52 @@ llamadas de dibujo). Herramientas en el scratchpad de la sesión, no en el repos
 **No probado**: móvil real (rendimiento y memoria en iPhone), partido online con los modelos nuevos a mano.
 **Pendiente**: usar más clips de mocap en acciones (saltos de cabezazo, caídas, celebraciones, deslizamiento de UAL2
 que necesita reasignar el esqueleto de Unreal), pelo con más volumen, LOD de malla para jugadores lejanos.
+
+## v46: jugadores realistas, golpeos de captura real, porteros, control del balón e IA
+**Qué**
+- **Cuerpo realista** (`assets/players/jugador.glb`, 1,1 MB): personaje CC0 "Universal Base Characters" de Quaternius
+  (musculado, cara con textura, ojos y cejas de malla). La equipación se pinta en el shader por zonas del cuerpo
+  (camiseta, cuello, mangas, pantalón, medias, botas, guantes del portero) con tela lisa (sin los músculos de la
+  textura, un poco hinchada) y dorsal, número pequeño y escudo. La piel se tiñe al tono de cada jugador (8 tonos).
+  **Pelo**: capa sobre la forma real de la cabeza con 17 estilos (corto, rapado, afro, cresta, degradado, rizos, rastas,
+  calvo…) por alto del nacimiento, grosor, volumen arriba y lados. **Barba** pintada (sombra, perilla, completa, bigote).
+  Las cejas toman el color del pelo. Cejas y ojos sólo se dibujan de cerca (125 → 81 llamadas de dibujo).
+- **Animaciones** (`assets/players/anims.json`, 39 clips, 0,3 MB comprimido), reasignadas al esqueleto tipo Unreal con
+  `tools/dev/bake.html` (+ `bake.cjs`, `bake-jobs.json`):
+  - **Tiros y pases**: 6 golpeos reales de la base de datos de mocap de CMU (10_01…11_01), con versión de pierna
+    izquierda reflejada. Variación por jugador. El clip se ajusta al gesto del juego: armado = `swingK`, el **contacto
+    del clip cae justo cuando sale el balón**, y el seguimiento dura lo que `KICK_FOLLOW`/`PASS_FOLLOW`.
+  - Plancha (deslizamiento de UAL2), caídas y **levantarse** (CMU 140_04), saque con la mano del portero, celebración
+    "puño y salto", cabeza gacha.
+  - Locomoción como en v45 (parado/andar/trotar/esprintar sincronizados con la zancada) y lo demás procedural.
+  - Error corregido al hornear: en los GLB de CMU la raíz acompaña a la cadera y la pose de unión viene en otra escala:
+    la altura de la cadera se toma del mundo y la escala entre esqueletos se limita (antes salían hundidos en el suelo).
+- **Porteros y tiros lejanos** (medido con `__game.shotLab(n, gk, {min,max,human})`):
+  - Fallo 1: ante un tiro alto desde lejos el portero lo tomaba por un centro y "salía a por el balón aéreo"… hacia
+    donde caía, dentro de su portería: se metía andando hacia atrás. Ahora un tiro a puerta manda y nunca pasa la línea.
+  - Fallo 2: se tiraba nada más reaccionar (0,2 s) y la estirada (0,75 s) acababa antes de que llegara un tiro de 1,2 s.
+    Ahora se desplaza de lado y se estira en el último momento (`planSave`, `shuffle`).
+  - Bloca los tiros flojos y bien colocados (`catchSpeed` 16+gk·0,15); los fuertes y en estirada los despeja.
+  - Resultado (gol / tiro, 50–60 tiros por caso): 28–35 m **33–57 % → 0–4 %**; 22–28 m 13–28 % → 2–8 %;
+    16–22 m 2–12 %; de 11–16 m 24–50 % (sin cambios grandes).
+- **Control del balón** (conducción): los toques llevan el balón a ras (botecitos de 0,25–0,45 m/s en vez de 0,3–0,55; al
+  esprintar 0,7 en vez de 1,1). Probé además toques más cortos y frecuentes y sincronizarlos con la zancada: el balón iba
+  más pegado (0,87 → 0,55 m de media) pero el jugador se frenaba al girar, no podía con el regate del entrenamiento y
+  fallaban `test:training` y `test:touch`; lo dejé fuera. **Pendiente**: conducción más pegada sin esos efectos.
+  Lo que más se notaba "mal" del balón era el portero (abajo) y los robos en mitad del pase de la IA.
+- **IA**:
+  - Con un rival a menos de 1,4 m decide antes (0,12–0,22 s; antes podía seguir conduciendo hasta 0,45 s) y con un
+    rival encima pasa o chuta con armado corto (×0,7 / ×0,85). Robos por partido: 21–24 → 5–15; más pases.
+    (Con 1,9 m y decisión inmediata la IA era imposible de robar: fallaba `test:attack` "transición".)
+  - Tira menos desde 20–30 m (ya no entran) y apunta como un delantero: al hueco grande que deja el portero.
+  - El evento `steal` guarda la víctima (`victim`) para diagnosticar.
+**Cómo se probó**: `npm test`; las 23 pruebas de navegador (`tests/*.cjs`); laboratorio de poses
+`tools/dev/skin-lab.html` (nuevos parámetros `gap`, `look`, `hairs`, `beards`); vídeo de partido con cámara cercana;
+simulaciones de partido completas (`__game.sim`) y de tiros (`__game.shotLab`).
+Rendimiento (CPU escritorio, 22 jugadores): animar 1,1 ms/fotograma (v45: 1,0); 320 000 triángulos en partido.
+`tests/contact.test.js`: la prueba del portero ahora comprueba que con tiempo se desplaza y luego se estira y llega.
+`test:gamepad` ("L1 cambia de jugador") falla 1 de cada 3 veces **también sin estos cambios** (intermitente, ya existía).
+**No probado**: móvil real (rendimiento con 320 000 triángulos y memoria en iPhone), online con los modelos nuevos a mano.
+**Pendiente**: menos goles por partido que antes (0–2 en partidos de la IA: los de lejos eran un fallo del portero) →
+vigilar que la IA cree ocasiones más claras; LOD de malla para jugadores lejanos; estiradas del portero y cabezazos con
+captura real (no hay en CMU); animación del toque en conducción con el modelo nuevo.
