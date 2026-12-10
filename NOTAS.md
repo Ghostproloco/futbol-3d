@@ -1136,3 +1136,28 @@ llamadas de dibujo). Herramientas en el scratchpad de la sesión, no en el repos
 - Presión en pareja: ya existía, al mantener "presionar" va un compañero.
 
 **No probado**: en móvil real; el reto "marca de cabeza" jugando a mano.
+
+## v45: futbolistas con malla de una pieza, esqueleto y captura de movimiento
+**Qué**: los jugadores ya no se dibujan con cilindros y esferas. Son un maniquí con esqueleto real (53 huesos,
+~13 000 triángulos, una llamada de dibujo por jugador) del paquete CC0 "Universal Animation Library" de Quaternius
+(`assets/players/futbolista.glb`, 1 MB, ~490 KB comprimido; licencia en `assets/players/LICENCIA.txt`).
+- `js/skinned.js` (nuevo): carga el GLB, une las dos piezas del maniquí, quita su cabeza lisa y pinta la equipación
+  en el shader según la zona del cuerpo (camiseta con patrón, ribetes, dorsal y número en el pecho, escudo, pantalón,
+  medias, botas, guantes y manga larga del portero). Cada jugador sólo cambia uniformes: un programa para todos.
+- Movimiento por capas: **mocap** (Idle/Walk/Jog/Sprint) mezclado por velocidad y sincronizado con `p.phase`
+  (los pasos siguen la cadencia real del juego) + la **pose procedural de siempre** de `models.js` (tiros, pases,
+  regates, entradas, plancha, porteros, cabezazos, saques, celebraciones, caídas, correr de lado o de espaldas).
+  El esqueleto procedural sigue existiendo (invisible): su pose se copia a los huesos con
+  `hueso = articulación · K` (K calculado una vez con los brazos colgando) y se funde con la mocap por hueso.
+- La cabeza con cara pintada, nariz, orejas, pelo y barba de `models.js` va pegada al hueso de la cabeza: el
+  aspecto de cada jugador (piel, pelo, barba) se mantiene.
+- `main.js` espera la carga (máx. 8 s) antes de crear jugadores; si falla, salen los de siempre.
+  `buildPlayer({legacy:true})` fuerza el modelo antiguo (lo usan las caras de las cartas, `portrait.js`).
+- Jugadores a más de 30 m de la cámara actualizan los huesos un fotograma sí y otro no.
+- `lib/addons/` (GLTFLoader, SkeletonUtils, BufferGeometryUtils de three r170, con la importación apuntando a
+  `../three.module.min.js`). `tools/dev/skin-lab.html` = laboratorio de poses (`?cmp` compara con el antiguo);
+  `tools/dev/strip-glb.mjs` = cómo se recortó el GLB.
+**Coste medido** (CPU de escritorio, 22 jugadores, animar + matrices): 1,0 ms/fotograma frente a 0,36 ms antes.
+**No probado**: móvil real (rendimiento y memoria en iPhone), partido online con los modelos nuevos a mano.
+**Pendiente**: usar más clips de mocap en acciones (saltos de cabezazo, caídas, celebraciones, deslizamiento de UAL2
+que necesita reasignar el esqueleto de Unreal), pelo con más volumen, LOD de malla para jugadores lejanos.
