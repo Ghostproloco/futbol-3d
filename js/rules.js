@@ -246,19 +246,26 @@ export function createMatchRules(match) {
   // Coloca a los jugadores en córners (rematadores y marcas) y faltas cerca del área (barrera)
   function arrangeSetPiece(taker, x, z) {
     const att = taker.team, d = dirOf(att), gx = d * HL;
+    for (const q of players) { q.wall = false; q.cornerRole = null; }
     if (match.setPiece === 'corner') {
-      const spots = [[6, -4], [8, 2], [11, -1], [7, 5], [13, 4], [10, -7]];
-      const atk = match.teams[att].filter(q => q !== taker && q.role !== 'GK').sort((a, b) => b.x * d - a.x * d).slice(0, 5);
-      atk.forEach((q, i) => { q.x = gx - d * spots[i][0]; q.z = spots[i][1] + rnd(-0.5, 0.5); });
+      // v55: córner ensayado. Rematadores al primer palo, penalti, segundo palo y frontal, y uno que se ofrece en corto
+      // (el humano lo elige con la dirección o con Regate; la IA elige jugada: primer palo, segundo palo o en corto).
+      const s = Math.sign(z) || 1;
+      const spots = [[5.5, 2.8, 'near'], [7, -3.6, 'far'], [11, 0.5, 'spot'], [9, -6.5, 'back'], [16.5, 2, 'edge']];
+      const atk = match.teams[att].filter(q => q !== taker && q.role !== 'GK').sort((a, b) => b.x * d - a.x * d).slice(0, 6);
+      atk.slice(0, 5).forEach((q, i) => { q.x = gx - d * spots[i][0]; q.z = s * spots[i][1] + rnd(-0.5, 0.5); q.cornerRole = spots[i][2]; });
+      const short = atk[5]; if (short) { short.x = gx - d * 5.5; short.z = s * (HW - 7.5); short.cornerRole = 'short'; }
+      taker.cornerPlan = Math.random() < 0.38 ? 'near' : Math.random() < 0.6 ? 'far' : 'short';
+      const marked = atk.slice(0, 5);
       const def = match.teams[1 - att].filter(q => q.role !== 'GK').sort((a, b) => b.x * d - a.x * d);
-      def.slice(0, atk.length).forEach((q, i) => { q.x = atk[i].x + d * 0.9; q.z = atk[i].z + 0.6; });
-      if (def[atk.length]) { def[atk.length].x = gx - d * 1; def[atk.length].z = Math.sign(z) * 3; }
+      def.slice(0, marked.length).forEach((q, i) => { q.x = marked[i].x + d * 0.9; q.z = marked[i].z + 0.6; });
+      if (def[marked.length]) { def[marked.length].x = gx - d * 1; def[marked.length].z = Math.sign(z) * 3; }
       const gk = match.teams[1 - att].find(q => q.role === 'GK'); if (gk) { gk.x = gx - d * 0.8; gk.z = Math.sign(z) * 0.8; }
     } else if (match.setPiece === 'fk') {
       const dist = Math.hypot(gx - x, z);
       if (dist < 32) {
         const ux = (gx - x) / dist, uz = -z / dist, wall = match.teams[1 - att].filter(q => q.role !== 'GK').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, dist < 22 ? 4 : 3);
-        wall.forEach((q, i) => { const o = (i - (wall.length - 1) / 2) * 0.7; q.x = x + ux * 9.15 - uz * o; q.z = z + uz * 9.15 + ux * o; q.vx = q.vz = 0; });
+        wall.forEach((q, i) => { const o = (i - (wall.length - 1) / 2) * 0.7; q.x = x + ux * 9.15 - uz * o; q.z = z + uz * 9.15 + ux * o; q.vx = q.vz = 0; q.wall = true; });   // v55: saltan al golpeo
         const atk = match.teams[att].filter(q => q !== taker && q.role !== 'GK').sort((a, b) => b.x * d - a.x * d).slice(0, 3);
         atk.forEach((q, i) => { q.x = gx - d * (9 + i * 3); q.z = (i - 1) * 6; });
       }
@@ -339,6 +346,7 @@ export function createMatchRules(match) {
     Sound.whistle(1);
     Sound.say(card === 'red' ? 'red' : card ? 'yellow' : 'foul', 2);
     victim.stun = Math.max(victim.stun, 0.8);
+    if (match.injure) match.injure(victim, info, card);   // v55: entrada fuerte → puede lesionar
     if (card === 'red') sendOff(offender);
     if (ox * d > HL - 16.5 && Math.abs(oz) < 20.16) penalty(att, txt);
     else freeKick(att, ox, oz, txt);

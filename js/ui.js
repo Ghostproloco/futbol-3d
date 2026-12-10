@@ -269,8 +269,8 @@ export function createMatchUI(view) {
         `<tr class="${r.id === st.club ? 'me' : ''}${i < st.obj.pos ? ' q' : ''}"><td>${i + 1}</td><td class="l">${crest(r.id, 20)} ${esc(CLUBS[r.id].name)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.dg > 0 ? '+' : ''}${r.dg}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table>`;
       const cup = st.cupWon ? '🏆 Campeón de copa' : st.cupOut ? 'Eliminado de la copa' : ['Cuartos', 'Semifinal', 'Final'][st.cround] + ' de copa';
       const res = st.results.map(r => `<span>${r.cup ? '🏆 ' : ''}${esc(CLUBS[r.rival].short)} ${r.gf}-${r.ga}${r.pens ? ' (pen. ' + r.pens[0] + '-' + r.pens[1] + ')' : ''}</span>`).join('');
-      const inj = st.squad.filter(p => p.inj > 0);
-      body = decHTML + morTxt + (inj.length ? `<p class="help">🚑 Lesionados: ${inj.map(p => esc(p.name) + ' (' + p.inj + ')').join(', ')}</p>` : '') + (nx ? `<div class="compnext">${crest(st.club, 40)}<div><small>${esc(nx.label)}</small><b>${esc(CLUBS[st.club].name)} vs ${esc(CLUBS[nx.rival].name)}</b></div>${crest(nx.rival, 40)}</div><button class="cta" id="car-play">Jugar</button>` : '')
+      const inj = st.squad.filter(p => p.inj > 0), low = st.squad.slice(0, 11).filter(p => !(p.inj > 0) && p.role !== 'GK' && (p.fit ?? 100) < 75);
+      body = decHTML + morTxt + (inj.length ? `<p class="help">🚑 Lesionados: ${inj.map(p => esc(p.name) + ' (' + p.inj + ')').join(', ')}</p>` : '') + (low.length ? `<p class="help">🔋 Cansados: ${low.map(p => esc(p.name) + ' ' + p.fit + '%').join(', ')}${low.some(p => p.fit < 65) ? ' · los de menos de 65% rotan' : ''}</p>` : '') + (nx ? `<div class="compnext">${crest(st.club, 40)}<div><small>${esc(nx.label)}</small><b>${esc(CLUBS[st.club].name)} vs ${esc(CLUBS[nx.rival].name)}</b></div>${crest(nx.rival, 40)}</div><button class="cta" id="car-play">Jugar</button>` : '')
         + `<div class="tblwrap">${tbl}</div><p class="help">Copa: ${cup}${res ? '<br>Tus partidos: ' + res : ''}</p>`;
     } else if (carTab === 'plant') {
       const sq = st.squad, tag = p => `<small class="age">${p.age} años · ${p.apps} PJ · ${p.goals} G</small>`;
@@ -379,6 +379,7 @@ export function createMatchUI(view) {
     T('o-vib', vibOn, vibOn ? 'Sí' : 'No');
     if (NATIVE) T('o-notif', Native.on, Native.on ? 'Sí' : 'No');
     T('o-q', true, QNAME[quality]);
+    T('o-fps', view.fpsOn, view.fpsOn ? 'Sí' : 'No');
   }
 
   function setScoreboard() {

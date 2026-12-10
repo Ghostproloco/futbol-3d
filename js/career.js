@@ -87,6 +87,7 @@ export const Career = {
   get news() { const s = load(); return s ? s.news || [] : []; },
   get pendingNews() { const s = load(); return s && s.pending ? (s.news || []).find(n => n.id === s.pending) || null : null; },
   get morale() { const s = load(); return s ? s.morale ?? MORALE0 : MORALE0; },
+  addMorale(d) { const s = load(); if (!s) return; s.morale = Math.max(0, Math.min(100, (s.morale ?? MORALE0) + d)); save(); },
   readNews() { const s = load(); if (s && s.unread) { s.unread = 0; save(); } },
   decide(k) { const s = load(); if (!s) return null; const r = decide(s, k, youthFor); save(); return r; },
   // plan de juego elegido en las noticias para el próximo partido (se usa una vez)
@@ -101,7 +102,7 @@ export const Career = {
   },
   get isKO() { const n = this.next(); return !!(n && n.cup); },
   // resultado de tu partido. scorers: ids de tus goleadores (uno por gol); played: ids de los que jugaron.
-  result(gf, ga, pens = null, scorers = [], played = []) {
+  result(gf, ga, pens = null, scorers = [], played = [], hurt = []) {
     const s = load(), nx = this.next(); if (!nx) return null;
     const lines = [], win = gf > ga || (gf === ga && pens && pens[0] > pens[1]);
     for (const id of played) { const p = s.squad.find(q => q.id === id); if (p) p.apps++; }
@@ -127,7 +128,7 @@ export const Career = {
     }
     s.results.push({ rival: nx.rival, gf, ga, pens, cup: nx.cup });
     // v54: noticias del mánager (lesiones, rachas, ofertas, prensa) y moral
-    { const n0 = s.newsN || 0; afterMatch(s, s.results[s.results.length - 1], scorers.map(id => (s.squad.find(q => q.id === id) || {}).name).filter(Boolean)); lines.news = (s.newsN || 0) - n0; }
+    { const n0 = s.newsN || 0; afterMatch(s, s.results[s.results.length - 1], scorers.map(id => (s.squad.find(q => q.id === id) || {}).name).filter(Boolean), { played, hurt }); lines.news = (s.newsN || 0) - n0; }
     s.slot++;
     if (s.conf <= 0) { s.fired = true; lines.fired = true; }
     else if (!this.next()) { s.over = true; lines.summary = this.closeSeason(); }

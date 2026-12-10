@@ -1405,3 +1405,31 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
   sube o baja las medias del partido (−2…+2). Pestaña "Noticias" con contador de no leídas.
 - **No probado**: en iPhone real (rendimiento de las animaciones CSS y del confeti), cómo suena el himno en un altavoz
   real (sólo medido), la app de Android con todo esto en un móvil.
+
+## v55: partido vivo (lesiones, cansancio, charla), balón parado, rendimiento y Google Play
+- **Rendimiento**: Ajustes → "Contador de FPS" (arriba a la izquierda, rojo por debajo de 30). Clase `body.lowfx`
+  (sin rayos/destellos del menú ni brillos animados de cartas) cuando la calidad automática baja el detalle en el partido,
+  en móviles modestos (≤4 núcleos o ≤3 GB) con calidad automática, o si el menú va a <28 FPS 4 s. En modo ahorro los
+  fuegos artificiales y el confeti de la Copa de Europa usan menos de la mitad de partículas (`show.low`).
+- **Lesiones en el partido** (`injure` en main.js, llamada desde `rules.foul`): probabilidad según plancha, tarjeta,
+  velocidad y cansancio (2,5-25 %). El lesionado cojea (`p.hurt`: 60 % de velocidad, balanceo) y a los 4,2 s de juego entra
+  un suplente de su línea ("CAMBIO OBLIGADO"); sin cambios, sigue cojo. En pruebas automáticas no hay lesiones salvo `lab.injTest(true)`.
+- **Carrera**: forma física `fit` (0-100) por jugador: jugar resta 6 (más a los de >29 años), descansar suma 15.
+  Titulares de campo con <65 % rotan si hay suplente de su tipo con ≥80 % (noticia "Rotación"). La energía inicial del
+  partido sale de la forma. Los lesionados del partido pasan a la carrera (1-3 jornadas, noticia "se retiró lesionado")
+  y la lesión aleatoria baja a 18 % (6 % si ya hubo una). Pestaña de temporada: "🔋 Cansados".
+- **Charla del descanso** (Exigir / Animar / Calma): según el marcador cambia el ritmo del 2º tiempo (−2,5 % a +4,5 %),
+  la energía y, en la carrera, la moral (`Career.addMorale`).
+- **Barrera**: los de la barrera (`q.wall`) saltan (0,48 m, 0,62 s, clip Jump_Loop) cuando el tiro libre sale a >14 m/s
+  (85 %); en el aire sus zonas de contacto suben, así que un tiro raso puede pasar por debajo.
+- **Córners ensayados**: primer palo, segundo palo, penalti, segundo palo largo, frontal y uno en corto. La IA elige
+  jugada (`taker.cornerPlan`) y, si juegas contra ella, aparece "CÓRNER ENSAYADO · …".
+- **Penaltis**: el portero de la IA recuerda hacia dónde tira cada lanzador (últimos 6 de la sesión) y con historial se
+  lanza a su lado favorito (45 % + 12 % por penalti, máx. 78 %). Si te lo para, aviso "te tenía estudiado".
+- **Google Play**: `app/store/ficha.md` puesto al día (Copa de Europa, partido vivo, mánager, pasos de la prueba cerrada
+  de 12 testers × 14 días). `node tools/store-shots.cjs` hace la versión de tienda y saca 6 capturas 1920×1080.
+- **Probado**: simulación de 10 jornadas de forma/rotación (node); en Chromium: contador de FPS, lesión + cambio
+  obligado, barrera que salta (0,48 m), charla (+4,5 %), portero que adivina con historial (3/3); suite completa.
+- **No probado**: en iPhone/Android reales (ni el rendimiento real del modo ahorro), cuánto se nota la charla jugando,
+  el balance de lesiones en partidos largos con personas.
+- **Pendiente**: algunos nombres inventados siguen pareciéndose a los reales (p. ej. "Sevilla Verdiblanco", "Napoli Azzurro"): revisar antes de vender.

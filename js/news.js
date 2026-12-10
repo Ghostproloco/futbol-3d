@@ -12,12 +12,15 @@ export const MORALE0 = 60;
 export const injured = s => new Set((s.squad || []).filter(p => p.inj > 0).map(p => p.id));
 
 // el once que sale al campo: cada titular lesionado lo cubre el primer suplente sano de su tipo (portero o no)
+// v55: y cada titular de campo agotado (forma < 65) descansa si hay un suplente de su tipo fresco (≥ 80): rotación
+export const fitOf = p => p.fit ?? 100;
+export const TIRED = 65;
 export function lineupFor(s) {
   const L = s.squad.slice(), used = new Set();
   for (let i = 0; i < 11 && i < L.length; i++) {
-    if (!(L[i].inj > 0)) continue;
-    const gk = L[i].role === 'GK';
-    const j = L.findIndex((q, k) => k >= 11 && !used.has(k) && !(q.inj > 0) && (q.role === 'GK') === gk);
+    const gk = L[i].role === 'GK', out = L[i].inj > 0, tired = !gk && fitOf(L[i]) < TIRED;
+    if (!out && !tired) continue;
+    const j = L.findIndex((q, k) => k >= 11 && !used.has(k) && !(q.inj > 0) && (q.role === 'GK') === gk && (out || fitOf(q) >= 80));
     if (j < 0) continue;
     used.add(j);
     const a = { ...L[j], num: L[i].num, pos: L[i].pos }, b = { ...L[i], num: L[j].num, pos: L[j].pos };
@@ -34,8 +37,14 @@ const won = r => r.gf > r.ga || (r.gf === r.ga && r.pens && r.pens[0] > r.pens[1
 const lost = r => r.gf < r.ga || (r.gf === r.ga && r.pens && r.pens[0] < r.pens[1]);
 
 // tras cada partido: recupera lesiones, ajusta la moral y genera noticias. last = { rival, gf, ga, pens, cup }
-export function afterMatch(s, last, scorers = []) {
+export function afterMatch(s, last, scorers = [], { played = [], hurt = [] } = {}) {
   if (s.morale == null) s.morale = MORALE0;
+  // v55: forma física. Jugar cansa (más a los veteranos), descansar recupera. Por debajo de 65 el jugador rota.
+  const pl = new Set(played);
+  for (const p of s.squad) {
+    const f = fitOf(p); delete p.hurt;
+    p.fit = Math.round(Math.max(30, Math.min(100, pl.has(p.id) ? f + 3 - (p.role === 'GK' ? 4 : 9 + Math.max(0, (p.age || 26) - 29) * 1.5) : f + 15)));   // +3: los días entre partidos
+  }
   for (const p of s.squad) if (p.inj > 0) { p.inj--; if (!p.inj) { delete p.inj; add(s, { kind: 'alta', icon: '💪', title: nm(p) + ' recibe el alta médica', text: 'Vuelve a estar disponible para el próximo partido.' }); } }
   const w = won(last), l = lost(last);
   s.morale = Math.max(0, Math.min(100, s.morale + (w ? 6 : l ? -7 : 1)));
@@ -50,10 +59,17 @@ export function afterMatch(s, last, scorers = []) {
   if (ls === 3) add(s, { kind: 'racha', icon: '⚠️', title: 'Tres derrotas seguidas', text: 'La directiva empieza a impacientarse.' });
   const top = s.squad.slice().sort((a, b) => b.goals - a.goals)[0];
   if (top && top.goals >= 3 && scorers.includes(top.name) && Math.random() < 0.5) add(s, { kind: 'goleador', icon: '⚽', title: nm(top) + ' ya lleva ' + top.goals + ' goles', text: 'Es el máximo goleador del equipo esta temporada.' });
-  // lesión (22 %): un titular de campo, 1-3 partidos
-  if (Math.random() < 0.22) {
+  // v55: lesionados en el propio partido (entradas fuertes)
+  for (const id of hurt) { const p = s.squad.find(q => q.id === id); if (!p || p.inj > 0) continue; const n = 1 + ((Math.random() * 3) | 0); p.inj = n;
+    add(s, { kind: 'lesion', icon: '🚑', title: nm(p) + ' se retiró lesionado', text: `${pick(['Golpe en el tobillo tras una entrada', 'Contusión en la rodilla', 'Esguince tras una plancha'])}: baja ${n === 1 ? 'un partido' : n + ' partidos'}.` }); }
+  // rotación: quién descansará el próximo partido por cansancio
+  const next = new Set(lineupFor(s).slice(0, 11).map(p => p.id));
+  const tired = s.squad.slice(0, 11).filter(p => p.role !== 'GK' && !(p.inj > 0) && fitOf(p) < TIRED && !next.has(p.id));
+  if (tired.length) add(s, { kind: 'forma', icon: '🔋', title: 'Rotación: ' + tired.map(nm).join(', ') + (tired.length > 1 ? ' descansan' : ' descansa'), text: 'El cuerpo técnico los ve fundidos (forma < ' + TIRED + '%): juegan suplentes frescos.' });
+  // lesión por sobrecarga (22 %, menos si ya hubo lesión en el partido; más a los cansados): un titular de campo, 1-3 partidos
+  if (Math.random() < (hurt.length ? 0.06 : 0.18)) {
     const cand = s.squad.slice(0, 11).filter(p => p.role !== 'GK' && !(p.inj > 0));
-    if (cand.length) { const p = pick(cand), n = 1 + ((Math.random() * 3) | 0); p.inj = n;
+    if (cand.length) { const p = cand.slice().sort((a, b) => fitOf(a) - fitOf(b) + (Math.random() - 0.5) * 40)[0], n = 1 + ((Math.random() * 3) | 0); p.inj = n;
       add(s, { kind: 'lesion', icon: '🚑', title: nm(p) + ' se lesiona', text: `${pick(['Molestias en el isquiotibial', 'Esguince de tobillo', 'Golpe en la rodilla', 'Sobrecarga en el gemelo'])}: baja ${n === 1 ? 'un partido' : n + ' partidos'}. Juega el suplente.` }); }
   }
   // decisiones (una pendiente como mucho)

@@ -45,7 +45,7 @@ export function createShow(scene) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), tmpC = new THREE.Color();
   for (let i = 0; i < N; i++) P.push({ x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, t: 9, life: 1, r: 1, g: 1, b: 1, rocket: false, burst: 0 });
   for (let i = 0; i < CN; i++) { C.push({ x: 0, y: -99, z: 0, vx: 0, vz: 0, a: 0, s: Math.random() * 6, on: false }); conf.setColorAt(i, tmpC.setHex(COLS[i % COLS.length])); }
-  let next = 0, active = false, gold = null;
+  let next = 0, active = false, gold = null, low = false;   // low: móvil lento → menos chispas y confeti
   const spawn = (x, y, z, vx, vy, vz, life, c, rocket = false, burst = 0) => {
     const p = P[next]; next = (next + 1) % N; tmpC.setHex(c);
     Object.assign(p, { x, y, z, vx, vy, vz, t: 0, life, r: tmpC.r, g: tmpC.g, b: tmpC.b, rocket, burst });
@@ -53,12 +53,12 @@ export function createShow(scene) {
   // cohete desde la grada que estalla arriba en una esfera de chispas
   function rocket(x, z, c = COLS[(Math.random() * COLS.length) | 0]) { active = true; sparks.visible = true; spawn(x, 1, z, (Math.random() - 0.5) * 2, 24 + Math.random() * 6, (Math.random() - 0.5) * 2, 1.1 + Math.random() * 0.3, c, true, c); }
   function burst(x, y, z, c) {
-    for (let i = 0; i < 70; i++) { v.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize().multiplyScalar(9 + Math.random() * 4); spawn(x, y, z, v.x, v.y, v.z, 1.3 + Math.random() * 0.6, i % 5 ? c : 0xffffff); }
+    for (let i = 0, n = low ? 28 : 70; i < n; i++) { v.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize().multiplyScalar(9 + Math.random() * 4); spawn(x, y, z, v.x, v.y, v.z, 1.3 + Math.random() * 0.6, i % 5 ? c : 0xffffff); }
   }
   // fuentes de chispas a ras de césped (pirotecnia de la final)
-  function fountain(x, z, dur = 2.5) { active = true; sparks.visible = true; for (let i = 0; i < 60; i++) setTimeout(() => spawn(x, 0.2, z, (Math.random() - 0.5) * 2.5, 9 + Math.random() * 5, (Math.random() - 0.5) * 2.5, 0.9 + Math.random() * 0.4, Math.random() < 0.7 ? 0xffd23c : 0xffffff), Math.random() * dur * 1000); }
+  function fountain(x, z, dur = 2.5) { active = true; sparks.visible = true; for (let i = 0, n = low ? 24 : 60; i < n; i++) setTimeout(() => spawn(x, 0.2, z, (Math.random() - 0.5) * 2.5, 9 + Math.random() * 5, (Math.random() - 0.5) * 2.5, 0.9 + Math.random() * 0.4, Math.random() < 0.7 ? 0xffd23c : 0xffffff), Math.random() * dur * 1000); }
   function confetti(cx, cz, r = 12) {
-    active = true; conf.visible = true;
+    active = true; conf.visible = true; conf.count = low ? CN >> 1 : CN;
     for (const c of C) Object.assign(c, { x: cx + (Math.random() - 0.5) * r * 2, y: 9 + Math.random() * 9, z: cz + (Math.random() - 0.5) * r * 2, vx: (Math.random() - 0.5) * 0.8, vz: (Math.random() - 0.5) * 0.8, a: Math.random() * 6, s: 2 + Math.random() * 6, on: true });
   }
   function update(dt) {
@@ -105,7 +105,7 @@ export function createShow(scene) {
     }
     if (gold) gold.visible = !!on;
   }
-  return { rocket, fountain, confetti, update, clear, finalDress, get active() { return active; } };
+  return { rocket, fountain, confetti, update, clear, finalDress, get active() { return active; }, set low(v) { low = !!v; } };
 }
 function starGeo(R, r, n) {
   const s = new THREE.Shape();
