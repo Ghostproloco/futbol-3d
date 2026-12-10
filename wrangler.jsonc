@@ -1,0 +1,7 @@
+// Cloudflare Workers (solo archivos estáticos): https://eleven-reign.<cuenta>.workers.dev
+// Cloudflare lo publica solo en cada cambio de main. Build command: bash tools/build-web.sh
+{
+  "name": "eleven-reign",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" }
+}
