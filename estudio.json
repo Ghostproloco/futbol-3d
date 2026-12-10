@@ -1,0 +1,16 @@
+{
+  "actualizado": "2026-12-10T21:15:00Z",
+  "version": "v57",
+  "fase": "Pruebas finales",
+  "progreso": 35,
+  "trabajando": [
+    { "n": "Claude", "r": "Director", "t": "Revisando la v57" },
+    { "n": "Lucía", "r": "Pruebas", "t": "8 de 23 tandas, todas bien" },
+    { "n": "Marco", "r": "Jugabilidad", "t": "v57 casi lista" }
+  ],
+  "siguiente": [
+    { "n": "Sara", "r": "Defensa v58", "t": "Presionar, contener, robos justos" },
+    { "n": "Hugo", "r": "Tienda y legal", "t": "Nombres, pagos de Google, PEGI" }
+  ],
+  "ultimo": "Pared 5/10 → 10/10: el pase al hueco va hacia donde apuntas"
+}
