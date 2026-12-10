@@ -127,3 +127,14 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 .redeem-cards .pc{width:170px;flex:0 0 170px;box-sizing:border-box}.redeem-result{display:grid;grid-template-columns:190px 1fr;align-items:center;gap:8px 20px;max-width:560px;margin:0 auto}.redeem-result>.overline{grid-column:1/-1}.redeem-result .redeem-cards{grid-column:1;grid-row:2/4;margin:0}.redeem-result .redeem-money{grid-column:2;align-self:end;flex-wrap:wrap}.redeem-result>button{grid-column:2;align-self:start;justify-self:center}
 @media(max-height:500px){.redeem-cards .pc{width:130px;flex-basis:130px}.redeem-cards .pc img.face{height:88px;object-fit:contain}.redeem-cards .pc .pn{font-size:11px}.redeem-cards .pc .ps{font-size:8px}.redeem-cards .pc .ps b{font-size:10px}.redeem-result{grid-template-columns:150px 1fr;max-width:470px}}
 @media(max-width:600px) and (orientation:portrait){.redeem-result{display:block}.redeem-result .redeem-cards{margin:14px 0}}
+/* v47: botones de partido más claros (cristal oscuro con aro de color brillante, etiqueta legible, potencia en degradado) */
+#btns .b{border-width:2px;font-weight:900;letter-spacing:.6px;overflow:hidden;transition:transform .08s ease,filter .08s ease,box-shadow .12s ease}
+#btns .b span{font-size:10.5px;text-shadow:0 1px 2px #000}
+#btns #b-shoot{border-color:#ff8f6b;box-shadow:0 0 0 1px #0008,0 0 14px #ff6a4a55,0 6px 14px #0007,inset 0 2px 2px #ffffff30,inset 0 -4px 6px #0008}
+#btns #b-pass{border-color:#5fe3b0;box-shadow:0 0 0 1px #0008,0 0 14px #3ddc9a55,0 6px 14px #0007,inset 0 2px 2px #ffffff30,inset 0 -4px 6px #0008}
+#btns #b-long{border-color:#6cb8ff}#btns #b-cross{border-color:#a9b3ff}#btns #b-sprint{border-color:#f0cd72}
+#btns #pw,#btns #ppw{z-index:0;opacity:.85;background:linear-gradient(0deg,#3ddc84,#ffd23c 60%,#ff5a3c);mix-blend-mode:screen;transition:height .05s linear}
+#btns .b.down{transform:translateY(2px) scale(.94);filter:brightness(1.3)}
+#btns .b.down::after{content:'';position:absolute;inset:-2px;border-radius:inherit;border:2px solid #fff8;animation:bpress .35s ease-out forwards;pointer-events:none}
+@keyframes bpress{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.25)}}
+#knob{transition:box-shadow .1s}#joy.active #knob,#knob:active{box-shadow:0 0 16px #8fd8ff99,0 4px 10px #0007,inset 0 1px 4px #fff9}

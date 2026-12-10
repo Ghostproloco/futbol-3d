@@ -321,6 +321,7 @@ function actionFor(p, S, dt) {
     if (ty === 7 || ty === 0) return { name: 'Yes', time: null, weight: 1 };
   }
   if (p.dejected) return { name: 'Idle_No_Loop', time: null, weight: 1 };
+  if (p.introAct && BASE.clips[p.introAct]) return { name: p.introAct, time: p.introActT ?? null, weight: 1 };   // v47: calentamiento de la presentación
   return null;
 }
 function procWanted(p, sp) {

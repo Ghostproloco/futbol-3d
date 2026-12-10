@@ -1210,3 +1210,26 @@ Rendimiento (CPU escritorio, 22 jugadores): animar 1,1 ms/fotograma (v45: 1,0); 
 **Pendiente**: menos goles por partido que antes (0–2 en partidos de la IA: los de lejos eran un fallo del portero) →
 vigilar que la IA cree ocasiones más claras; LOD de malla para jugadores lejanos; estiradas del portero y cabezazos con
 captura real (no hay en CMU); animación del toque en conducción con el modelo nuevo.
+
+## v47: manejo, cartas con el cuerpo real, presentación del partido, VAR, público, botones y licencias
+- **Manejo** (`js/main.js`): toques de conducción más cortos al trote (`sep` 0,6→0,5 y 0,42→0,36); el balón gira más
+  rápido esprintando con tu jugador (0,55→0,7) y el tuyo frena menos al girar con balón (tope 2,2→2,8 m/s). Medido con
+  un script de conducción: 90º esprintando 3,1→4,7 m/s; distancia media al balón al trote 0,89→0,85 m. Pruebas de
+  entrenamiento, toques y ataque en verde.
+- **Cartas** (`js/portrait.js`): el retrato usa el mismo cuerpo con huesos del partido (espera a que cargue), en reposo y
+  de medio muslo para arriba. Si el modelo no carga, sigue el muñeco antiguo.
+- **Presentación** (`js/presentation.js`, 12 s, se salta tocando): los equipos salen del túnel nuevo (entre los
+  banquillos, con hueco en las vallas) en fila, forman frente a la cámara y, tras un corte, calientan en su sitio
+  (saltos, sentadilla, trote). Planos de cámara propios y rótulo de la fase. El invitado online no mueve a nadie.
+- **VAR** (`js/rules.js`, `js/main.js`): el asistente puede no pitar un fuera de juego muy justo (< 0,7 m). Si esa
+  jugada acaba en gol del mismo equipo sin que el rival toque el balón, el VAR revisa (3,6 s, líneas roja y azul en el
+  césped), anula el gol, resta el gol del marcador y de la ficha, y da falta al rival. En el 20 % del resto de goles hay
+  una comprobación rápida ("GOL VÁLIDO"). No hay VAR online, en entrenamiento ni en penaltis.
+- **Público** (`js/scene.js`): textura nueva hecha con código: personas con cabeza, hombros, bufandas y brazos en alto.
+- **Botones** (`css/premium.css`): aro de color, sombra luminosa, pulsación con onda y potencia en degradado.
+- **Licencias**: `LICENCIAS.md` con todo lo que lleva el juego y qué se puede vender. La versión de tienda ya quita
+  nombres reales; el código "stars" ya no da cartas del Equipo de la Semana en la versión de tienda.
+- **Pendiente**: confirmar el plan de ElevenLabs (voces) y el origen de `assets/sfx` (no se pudo regenerar: la red
+  de esta sesión no llega a la API de sonidos); animaciones de estiramiento reales (ahora saltos/sentadilla); VAR de
+  penaltis; probar en iPhone real.
+- **Pruebas v47**: `npm test` y 23 suites de navegador en verde; `test:gamepad` falló 2 de 3 veces en "L1 cambia de jugador" (fallo intermitente que ya existía antes, ver v46) y pasó en la tercera.

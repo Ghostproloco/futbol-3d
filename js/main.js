@@ -39,6 +39,7 @@ import { connect as netConnect, newCode, cleanCode } from './online.js';
 import { createOnlineSync, roundOnline as r2 } from './online-sync.js';
 import { moveVelocity, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 import { skinReady } from './skinned.js';
+import { INTRO_T, presentStep, presentCam, introPhase } from './presentation.js';
 // El futbolista con huesos (1 MB) se carga antes de crear a los jugadores; si tarda o falla, quedan los de siempre.
 await Promise.race([skinReady, new Promise(r => setTimeout(r, 8000))]);
 
@@ -194,6 +195,9 @@ function resetRoster() {
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.9, 24).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.95, depthWrite: false }));
 ring.position.y = 0.03; scene.add(ring);
+// v47: líneas del VAR (atacante en rojo, penúltimo defensor en azul) sobre el césped durante la revisión
+const varLines = [0xff3b3b, 0x3ba0ff].map(c => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 68), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.visible = false; scene.add(m); return m; });
+let varCase = null, varT = 0;
 const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 3).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffd23c }));
 scene.add(arrow);
 // Quién lleva el balón: aro bajo el poseedor (azul tu equipo, rojo el rival); si es el tuyo, el amarillo se rellena
@@ -1004,6 +1008,7 @@ const {
   dirOf, clamp, rnd, msOf, shortOf, buzz, logEvent, flash, clearInput, setCtrl,
   humanTeam, nearestOf, bestReceiver, kick, ballPhysics, doShot, doThrough,
   passTo, doPass, prepareReceiver,
+  get noVar() { return !!online || mode === 'train' || !!shootout; },
   get teams() { return teams; },
   get supportPlan() { return supportPlan; },
   get tactic() { return tactic; },
@@ -1046,7 +1051,7 @@ function placeAll(kickTeam) {
   const k1 = fw[0] || mid[0], k2 = fw[1] || mid[1] || k1;
   k1.x = -d * 0.4; k1.z = 0; k2.x = -d * 1.5; k2.z = 3;
   ball.x = 0; ball.z = 0; ball.y = R; ball.vx = ball.vy = ball.vz = 0;
-  ball.owner = k1; ball.target = null; ball.offside = null; replay.frameCount = 0; setPiece = 'ko'; kickoffLock = kickTeam;
+  ball.owner = k1; ball.target = null; ball.offside = null; ball.varFlag = null; replay.frameCount = 0; setPiece = 'ko'; kickoffLock = kickTeam;
   for (const t of [0, 1]) { const u = teams[t].find(q => q.role === 'FW') || teams[t].find(q => q.role !== 'GK'); if (t === 0) ctrl = kickTeam === 0 ? k1 : u; else if (onlineHost()) setCtrl(kickTeam === 1 ? k1 : u); }
   k1.think = 1.1; k2.face = k1.face = Math.atan2(0, -d) + Math.PI;
   beginRestart('ko',kickTeam,k1,{x:k1.x,z:k1.z});
@@ -1290,6 +1295,22 @@ function shootoutTick(dt) {
   }
   return false;
 }
+function startVar() {
+  state = 'var'; const c = varCase; varT = c.check ? 1.8 : 3.6;
+  flash(c.check ? '📺 VAR · COMPROBANDO EL GOL' : '📺 VAR · REVISANDO POSIBLE FUERA DE JUEGO', varT * 1000 - 200);
+  if (!c.check) { varLines[0].position.x = c.ax; varLines[1].position.x = c.dx; for (const m of varLines) m.visible = true; }
+  logEvent('var_check', { team: c.scorer, offside: !c.check });
+}
+function endVar() {
+  const c = varCase; varCase = null; for (const m of varLines) m.visible = false;
+  if (!c || c.check) { flash('✓ GOL VÁLIDO', 1300); if (replay.canStart()) startReplay(); else afterGoal(); return; }
+  score[c.scorer] = Math.max(0, score[c.scorer] - 1); updateScore();
+  const g = stats.goals.pop(); if (celebrant && g && g.id != null && celebrant.team === c.scorer) msOf(celebrant).g = Math.max(0, msOf(celebrant).g - 1);
+  for (const p of players) p.celebrating = p.celeMate = p.dejected = false;
+  logEvent('var_offside', { who: c.who, team: c.scorer, margin: +c.margin.toFixed(2) });
+  Sound.whistle(1); state = 'play'; $('goalinfo').classList.remove('on');
+  freeKick(1 - c.scorer, c.ax, c.az ?? 0, 'GOL ANULADO · VAR');
+}
 function afterGoal() {
   if (clock >= halfEnd()) (half === 1 ? startHalftime() : endMatch());
   else placeAll(restartAct);
@@ -1338,7 +1359,12 @@ function humanTick(dt) {
 function update(dt) {
   tutTick(dt);
   if (mode === 'train' && train && trainTick(dt)) return;
-  if (state === 'intro') { introT -= dt; if (introT <= 0) endIntro(); return; }
+  if (state === 'intro') {
+    introT -= dt; const e = INTRO_T - introT;
+    if (!onlineGuest()) presentStep(teams, e, dt, introSpot, stepRate);
+    const ph = $('inphase'); if (ph) { const n = introPhase(e); if (ph.textContent !== n) ph.textContent = n; }
+    if (introT <= 0) endIntro(); return;
+  }
   if (state === 'mvp') {   // el MVP mira a la cámara y saluda; los demás se quedan donde acabaron
     mvpT -= dt; const p = mvpP;
     for (const q of players) stepPlayer(q, dt);
@@ -1363,7 +1389,14 @@ function update(dt) {
     for (const p of players) p.gkReady=false;
     for (const p of players) stepPlayer(p,dt);
     celebrate -= dt; celebrateAI(dt); ballPhysics(dt);
-    if (celebrate <= 0) { if (replay.canStart()) startReplay(); else afterGoal(); }
+    if (celebrate <= 0) { if (varCase) startVar(); else if (replay.canStart()) startReplay(); else afterGoal(); }
+    return;
+  }
+  if (state === 'var') {
+    for (const p of players) { p.gkReady = false; stepPlayer(p, dt); }
+    celebrateAI(dt); ballPhysics(dt); varT -= dt;
+    if (varCase && !varCase.check && !varCase.told && varT < 1.3) { varCase.told = true; flash('🚩 FUERA DE JUEGO · ' + Math.max(1, Math.round(varCase.margin * 100)) + ' cm', 1200); }
+    if (varT <= 0) endVar();
     return;
   }
   if (state === 'replay') { stepReplay(dt); return; }
@@ -1883,6 +1916,8 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       FX.netHit(s, exit.z, exit.y, Math.hypot(ball.vx, ball.vy, ball.vz)); FX.sparkle(exit.x ?? s * HL, 1, exit.z, 14);
       score[scorer]++; updateScore(); if (score[0] < score[1]) wasBehind = true;
       state = 'goal'; celebrate = 3.0; restartAct = 1 - scorer; replay.resetGoal();
+      // v47 VAR: fuera de juego justo que el asistente no pitó → revisión; a veces, comprobación rápida de un gol limpio
+      varCase = ball.varFlag && ball.varFlag.team === scorer ? { ...ball.varFlag, scorer } : (!autoplay && !online && !shootout && mode !== 'train' && Math.random() < 0.2 ? { check: true, scorer } : null); ball.varFlag = null;
       celebrant = (ball.lastP && ball.lastP.team === scorer && players.includes(ball.lastP)) ? ball.lastP : nearestOf(scorer, ball.x, ball.z);
       ball.owner = null; ball.vx *= 0.3; ball.vz *= 0.3;
       flash('¡GOOOL!', 2400); Sound.roar(); shake = 0.4; buzz(scorer === 0 ? [80, 50, 80, 50, 160] : 120); crowdJump = 3;
@@ -1996,7 +2031,7 @@ function render(dt) {
 
   $('tag').classList.toggle('hide', !ctrl || !(state === 'play' || state === 'freeze'));
   if (ctrl) {
-    ring.visible = arrow.visible = state !== 'menu' && state !== 'replay';
+    ring.visible = arrow.visible = state !== 'menu' && state !== 'replay' && state !== 'intro';
     ring.position.x = ctrl.x; ring.position.z = ctrl.z;
     placeTag();
     arrow.position.set(ctrl.x, 2.35 + Math.sin(performance.now() / 160) * 0.08, ctrl.z);
@@ -2035,6 +2070,11 @@ function render(dt) {
   const camIn = ({ shooter: shotCam ? { x: shotCam.p.x, z: shotCam.p.z, k: Math.min(1, shotCam.t / 0.3) } : null, focus: state === 'goal' ? celebrant : state === 'mvp' ? mvpP : null, state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle: replay.angle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
   const fr = onlineGuest() ? guestFrame(camIn) : cameraFrame(camIn);
   let want = new THREE.Vector3(...fr.pos), look = new THREE.Vector3(...fr.look);
+  if (state === 'intro' && !onlineGuest()) {   // v47: planos de la salida del túnel y la fila; corte seco al cambiar de plano
+    const pc = presentCam(INTRO_T - introT, teams[0].find(q => q.introAct && q.role !== 'GK')), cut = pc ? pc.cut : 'orbit';
+    if (pc) { want.set(...pc.pos); look.set(...pc.look); }
+    if (cut !== introCut) { introCut = cut; camPos.copy(want); camLook.copy(look); }
+  }
   if (labCam) { want = new THREE.Vector3(...labCam.pos); look = new THREE.Vector3(...labCam.look); camPos.copy(want); camLook.copy(look); }
   if(showroom) { camera.setViewOffset(innerWidth,innerHeight,-innerWidth*0.18,-innerHeight*0.08,innerWidth,innerHeight); }
   else if(camera.view?.enabled) camera.clearViewOffset();
@@ -2058,7 +2098,9 @@ function render(dt) {
 
 // ---------- Flujo de pantallas ----------
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
-let introT = 0;
+let introT = 0, introCut = '';
+// sitio de calentamiento de cada jugador: el mismo que le da placeAll() para el saque inicial
+const introSpot = p => ({ x: Math.abs(p.home.x) < 10 ? -dirOf(p.team) * 10 : p.home.x, z: p.home.z, face: dirOf(p.team) > 0 ? 0 : Math.PI });
 function startMatch() {
   if (tactic === 'allout' || tactic === 'park') tactic = TACTICS[$('tactic').value] ? $('tactic').value : 'balanced';
   clipReset(); if ($('end-share')) $('end-share').hidden = true;
@@ -2083,7 +2125,8 @@ function startMatch() {
   $('in0').src = crestURL(clubs[0], 96); $('in1').src = crestURL(clubs[1], 96);
   $('inleague').textContent = clubs[0].mine ? 'MI EQUIPO' : (LEAGUES[clubs[1].league] || LEAGUES[0]).name.toUpperCase();
   $('invs').textContent = clubs[0].name + ' vs ' + clubs[1].name;
-  $('intro').classList.remove('hide'); state = 'intro'; introT = 4.5; Sound.roar();
+  $('intro').classList.remove('hide'); state = 'intro'; introT = INTRO_T; introCut = ''; Sound.roar();
+  if ($('inphase')) $('inphase').textContent = introPhase(0);
 }
 // Evento: marcador y minuto de salida, y uno menos si toca
 let curEvent = null, wasBehind = false;
@@ -2108,6 +2151,7 @@ function introKey() {
 function endIntro() {
   if (state !== 'intro' || onlineGuest()) return;
   $('intro').classList.add('hide'); $('hud').classList.remove('hide');
+  for (const p of players) { p.introAct = null; p.introActT = null; }
   placeAll(0); Sound.whistle(1);
   const ik = introKey();
   if (!ik || !Sound.say(ik, 2, ['kickoff', null])) Sound.say('kickoff', 2);
