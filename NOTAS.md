@@ -1371,3 +1371,37 @@ captura real (no hay en CMU); animación del toque en conducción con el modelo 
   pie). El cuerpo no gira durante el amago y sale rápido al final (perfil de velocidad `prof`).
 - **Medido** (`carry53.cjs` en el scratchpad, sin rivales cerca; distancia media/máxima cuerpo-balón y pérdidas):
   trote 0,88/1,16 → 0,40/0,54 m; esprint 1,31/2,18 → 0,77/1,23; regate hacia delante perdía el balón 3 de 3 → 0 de 3.
+
+## v54: frenadas y giros de captura, Copa de Europa, menú y cartas, mánager con noticias
+- **Frenada y giro brusco con captura real** (`js/skinned.js` → `moveAct`): `Stop_CMU` (CMU 16_08, 0,4-1,8 s) cuando el
+  jugador venía a más de 3,6 m/s y frena fuerte sin girar; `TurnL_CMU`/`TurnR_CMU` (16_41/16_43) cuando la dirección de
+  carrera gira a más de 2,4 rad/s entre 2 y 7,5 m/s. El tiempo del clip avanza con lo frenado/girado (como mucho ~2×),
+  no con el reloj. En los giros, al convertir (`tools/dev/bake.html`, `face: 'track'`) se quita el giro del cuerpo
+  fotograma a fotograma (media de ±0,17 s de la línea de caderas): queda el gesto (apoyo, inclinación) y el juego pone
+  la orientación. `JOBS=bake-jobs-v54.json node tools/dev/bake.cjs` añade sólo esos clips a `anims.json`.
+  `p.forceAct` (pruebas) fija una acción e instante.
+  Probado: en el navegador la frenada salta al soltar el joystick esprintando y el giro al girar 90º; capturas de
+  lado y desde detrás: TurnR se inclina a la derecha y TurnL a la izquierda.
+- **Copa de Europa** (antes "Copa de Campeones"; `js/europa.js`):
+  - himno original sintetizado (`Sound.anthem`, `js/audio.js`): coro "a" con formantes, metales con la melodía,
+    timbales y reverberación, ~23 s, composición propia. Suena en el sorteo, antes de cada partido de la Copa de Europa
+    (se corta con el pitido inicial) y en la ceremonia. Medido renderizándolo sin altavoz: pico 0,61, crece hasta el final;
+  - sorteo animado de los grupos (bombos, bolas que caen a su grupo, tu club en dorado; toca para saltar);
+  - la final: siempre de noche, anillo y estrella dorados en el círculo central, pancartas "FINAL · COPA DE EUROPA",
+    pirotecnia en la salida y cohetes al pitido; la barra de la presentación cambia de color;
+  - ceremonia al ganarla (`state = 'trophy'`, 11 s, toca para saltar a partir de 4 s): el capitán (mejor media de
+    campo) levanta un trofeo de diseño propio (copa de plata con banda dorada) que va en sus manos (huesos `hand_l/r`),
+    compañeros celebrando, rivales cabizbajos, confeti, cohetes y cámara en espiral. En las pruebas automáticas
+    (`navigator.webdriver`) no se muestran ni el sorteo ni la ceremonia.
+  - Arreglado un fallo que ya existía: al ganar la Copa o la Copa de Europa `endMatch` fallaba (`COMP_NAME` no estaba importado).
+- **Menú y cartas**: fondo de inicio con rayos de luz que giran y chispas; brillo que cruza las fichas una tras otra;
+  cartas oro con resplandor, 86+ con borde holográfico animado y 90+ con pulso de luz; al abrir un sobre con una carta
+  de 84+ "sale" primero su país, su posición y su escudo con focos y un fogonazo (`#packwalk`), y luego las cartas.
+  Respeta "reducir movimiento" del sistema.
+- **Mánager con noticias** (`js/news.js`, carrera): tras cada partido, crónica, rachas, goleador, lesiones (22 %: un
+  titular 1-3 partidos; juega el primer suplente sano del mismo tipo, sin tocar el orden guardado), y a veces una
+  decisión: oferta por uno de tus mejores (aceptar = dinero y sube un juvenil), rueda de prensa (moral/confianza) o
+  plan del segundo entrenador (presión alta / contraataque para el próximo partido). Moral del vestuario 0-100 que
+  sube o baja las medias del partido (−2…+2). Pestaña "Noticias" con contador de no leídas.
+- **No probado**: en iPhone real (rendimiento de las animaciones CSS y del confeti), cómo suena el himno en un altavoz
+  real (sólo medido), la app de Android con todo esto en un móvil.
