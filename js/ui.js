@@ -13,6 +13,7 @@ import { Comp, COMP_NAME, GROUPS } from './competitions.js';
 import { Events } from './events.js';
 import { Career, money, valueOf } from './career.js';
 import { Ach, ACH } from './achievements.js';
+import { coachFor, coachBoost, hireable, STYLES } from './coaches.js';
 
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -315,16 +316,20 @@ export function createMatchUI(view) {
     $(k + 'grid').innerHTML = out.join('');
   }
 
-  function lineupPitchHTML(club, list, form) {
-    return `<h4><img src="${crestURL(club, 48)}" alt="">${esc(club.name)}<em class="lovr">${teamOvr(list)}</em></h4><div class="prepitch">${pitchHTML(list, FORMS[form] ? form : '4-4-2', { small: true })}</div>`;
+  function lineupPitchHTML(club, list, form, coach) {
+    // v52: entrenador del equipo (estilo y nota; el plus que da a los jugadores)
+    const b = coach ? coachBoost(coach.rating) : 0, S = coach && STYLES[coach.style];
+    const ch = coach ? `<div class="coachrow" title="${esc(S.desc)}"><span class="cicon">🧑‍💼</span><b>${esc(coach.name)}</b><span class="cstyle">${S.icon} ${S.name}</span><span class="crat">${coach.rating}${b ? ` <i>${b > 0 ? '+' : ''}${b}</i>` : ''}</span></div>` : '';
+    return `<h4><img src="${crestURL(club, 48)}" alt="">${esc(club.name)}<em class="lovr">${teamOvr(list)}</em></h4>${ch}<div class="prepitch">${pitchHTML(list, FORMS[form] ? form : '4-4-2', { small: true })}</div>`;
   }
+  const coachOf = (club, my) => my ? hireable(My.data.coach) : coachFor(Math.max(0, CLUBS.indexOf(club)), club.rating || 72);
 
   function openPrem(back) {
     const { mode, selHome, selAway, userForm, MATCH_SECONDS } = view;
     view.premBack = back;
     const h = mode === 'my' ? { club: My.club(), list: My.lineup() } : mode === 'career' && Career.state ? { club: Career.club(), list: Career.squad() } : { club: CLUBS[selHome], list: squad(selHome) };
     const a = { club: CLUBS[selAway], list: squad(selAway) };
-    $('lu0').innerHTML = lineupPitchHTML(h.club, h.list, mode === 'my' ? My.form : userForm); $('lu1').innerHTML = lineupPitchHTML(a.club, a.list, '4-4-2');
+    $('lu0').innerHTML = lineupPitchHTML(h.club, h.list, mode === 'my' ? My.form : userForm, coachOf(h.club, mode === 'my')); $('lu1').innerHTML = lineupPitchHTML(a.club, a.list, '4-4-2', coachOf(a.club, false));
     faces($('lu0')); faces($('lu1'));
     $('pmvs').innerHTML = `<img src="${crestURL(h.club, 64)}" alt=""><span>VS</span><img src="${crestURL(a.club, 64)}" alt="">`;
     for (const x of $('dur').children) x.classList.toggle('on', +x.dataset.m * 60 === MATCH_SECONDS);

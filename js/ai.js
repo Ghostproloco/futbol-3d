@@ -28,11 +28,12 @@ export function createPlayerAI(match) {
   function teamSystem(team) {
     if (humanTeam(team)) return team === 0 ? match.tactic : 'balanced';
     const sc = match.score, frac = match.matchSeconds ? match.clock / match.matchSeconds : 0;
-    if (!sc || frac < 0.62) return 'balanced';
+    const own = (match.coachStyles && match.coachStyles[team]) || 'balanced';   // v52: el estilo de su entrenador
+    if (!sc || frac < 0.62) return own;
     const diffG = sc[team] - sc[1 - team];
     if (diffG < 0) return 'allout';
     if (diffG > 0 && frac > 0.75) return 'park';
-    return 'balanced';
+    return own;
   }
   function teamTactic(team) { return TACTICS[teamSystem(team)] || TACTICS.balanced; }
   function aiDecide(p) {

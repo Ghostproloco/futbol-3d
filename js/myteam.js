@@ -4,6 +4,7 @@ import {REAL_ON} from './real.js';
 import {redeemPromo} from './promo-codes.js';
 import {FACILITIES,STADIUM_MAX,migrateStadium,buyUpgrade,stadiumIncome,upgradeCost,capacity,stadiumLevel,missingNeed} from './stadium.js';
 import {mountStadiumPreview} from './stadium-preview.js';
+import {HIREABLE,STYLES,coachBoost,hireable} from './coaches.js';
 import {START_GEMS,TRAINING_MAX,GEM_OFFERS,migrateWallet,trainingCost,trainingLimit,trainPlayer,exchangeGems,matchGems} from './economy.js';
 import {money} from './ui-art.js';
 import {writeProgress} from './progress-store.js';
@@ -43,6 +44,9 @@ function fresh() {
 // partidas guardadas de antes de estas funciones: se completan sin perder nada
 function upgrade(s) {
   migrateWallet(s);migrateStadium(s);
+  // v52: entrenador contratado y los que ya has fichado (el primero es gratis)
+  if(!HIREABLE.some(c=>c.id===s.coach))s.coach='c1';
+  if(!Array.isArray(s.coachesOwned))s.coachesOwned=['c1'];
   if(!s.redeemedCodes||typeof s.redeemedCodes!=='object'||Array.isArray(s.redeemedCodes))s.redeemedCodes={};
   if (!s.form || !FORMS[s.form]) s.form = '4-4-2';
   if (!s.up) s.up = {}; if (!s.div) s.div = 10; if (!s.best) s.best = s.div;
@@ -220,6 +224,8 @@ export const My = {
   },
   lastNotes: [],lastGems:0,lastGate:null,
   get stadium(){return load().stadium;},
+  // v52: fichar (una vez, con monedas) o volver a poner un entrenador que ya es tuyo
+  hireCoach(id){const c=HIREABLE.find(x=>x.id===id);if(!c)return null;const next=structuredClone(load());const own=next.coachesOwned.includes(id);if(!own&&next.coins<c.price)return null;if(!own){next.coins-=c.price;next.coachesOwned.push(id);}next.coach=id;try{writeProgress(KEY,next);S=next;return {id,paid:own?0:c.price};}catch(_){return null;}},
   upgradeStadium(id){const next=structuredClone(load()),r=buyUpgrade(next,id);if(!r)return null;try{writeProgress(KEY,next);S=next;return r;}catch(_){return null;}},
   setForm(f) { if (FORMS[f]) { load().form = f; save(); } },
   trainCard(id){if(!load().cards.includes(id))return null;const next=structuredClone(load()),result=trainPlayer(next,card(id));if(!result)return null;try{writeProgress(KEY,next);S=next;return result;}catch(_){return null;}},
@@ -308,7 +314,7 @@ export function cardHTML(p, extra = '') {
 const byKey = k => card(+k.split(':')[0]);
 export const faces = root => fillFaces(root, byKey);
 
-let trainId=null,notice='',trainLock=0,codeDraft='',redeeming=false,lastRedemption=null;
+let coachOpen=false,trainId=null,notice='',trainLock=0,codeDraft='',redeeming=false,lastRedemption=null;
 let view = 'club', selSlot = null, selId = null, onPlay = null, onChange = null;
 export function openMy(play, change, tab) {
   onPlay = play; onChange = change; if (tab) view = tab;
@@ -349,6 +355,12 @@ function codesHTML(s){
 function walletHTML(s){return `<div class="wallet-hero"><div><small class="overline">TU CLUB, TU PROGRESO</small><h2>Un equipo que crece contigo.</h2><p>Monedas para fichajes y sobres. Gemas para entrenar a tus jugadores.</p><div class="wallet-totals">${money(s.coins)}${money(s.gems,'gem')}</div></div><img src="assets/ui/gem.webp" alt="" width="150" height="150"></div>
  <div class="gem-earn"><b>Gana gemas en la liga de Mi Equipo</b><span>Victoria <strong>+12</strong></span><span>Empate <strong>+7</strong></span><span>Derrota <strong>+4</strong></span><small>+3 por objetivo diario · +15 por ascenso · +20 por ganar la División 1</small></div>
  <h3 class="exchange-title">Canjea tus monedas por gemas</h3><div class="gem-offers">${GEM_OFFERS.map(o=>`<div class="gem-offer"><small>${o.name}</small><img src="assets/ui/gem.webp" alt="" width="72" height="72"><b>${o.gems} <span>gemas</span></b><button class="cta ghost" data-exchange="${o.id}" ${s.coins<o.coins?'disabled':''}>Canjear ${money(o.coins)}</button>${s.coins<o.coins?'<small>Te faltan '+(o.coins-s.coins).toLocaleString('es-ES')+' monedas</small>':''}</div>`).join('')}</div><p class="training-notice" role="status" aria-live="polite">${esc(notice)}</p><p class="help">Recibes 60 gemas al iniciar tu cartera. El canje usa monedas del juego. Las gemas se guardan junto a tu equipo.</p>`;}
+function coachHTML(s){
+  const cur=hireable(s.coach),S=STYLES[cur.style],b=coachBoost(cur.rating);
+  return `<details class="coachbox"${coachOpen?' open':''}><summary class="coachrow"><span class="cicon">🧑‍💼</span><b>${esc(cur.name)}</b><span class="cstyle">${S.icon} ${S.name}</span><span class="crat">${cur.rating}${b?` <i>${b>0?'+':''}${b}</i>`:''}</span><small>Cambiar ›</small></summary>
+    <p class="help">El entrenador suma o resta a todos tus jugadores en el partido (de −2 a +3) según su nota.</p>
+    <div class="coachhire">${HIREABLE.map(c=>{const own=s.coachesOwned.includes(c.id),on=c.id===s.coach,St=STYLES[c.style],cb=coachBoost(c.rating);return `<div class="coachcard${on?' on':''}"><span class="cr">${c.rating}</span><b>${esc(c.name)}</b><small>${St.icon} ${St.name} · ${cb>0?'+':''}${cb} a tu equipo</small><small>${esc(St.desc)}</small><button class="cta ghost" data-coach="${c.id}" ${on||(!own&&s.coins<c.price)?'disabled':''}>${on?'Contratado':own?'Poner':c.price?'Fichar '+money(c.price):'Gratis'}</button></div>`;}).join('')}</div></details>`;
+}
 function stadiumHTML(s){
   const st=s.stadium,inc=stadiumIncome(st,1,0),lose=stadiumIncome(st,0,1),lv=stadiumLevel(st);
   return `<section class="stadium-hero" style="--lv:${lv}"><div class="stadium-art" id="stadium3d-host" aria-hidden="true"><i class="sky"></i><i class="lights l${st.lights}"></i><i class="stand s${st.stands}"></i><i class="grass g${st.pitch}"></i></div>
@@ -377,6 +389,7 @@ function render() {
         <div class="divs"><b>Temporada · ${se.pts} pts</b> <small>${se.w}V ${se.d}E ${se.l}D · quedan ${left}</small><div class="sdots">${dots}</div>
         <small>${s.div > 1 ? (need === 0 ? '¡Ascenso asegurado!' : need > left * 3 ? 'Ya no llegas al ascenso: evita bajar (' + STAY + ' pts)' : 'Ascenso con ' + PROMOTE + ' pts · te faltan ' + need) : 'División 1: ' + PROMOTE + ' pts = campeón'}</small></div></div>
       <button class="cta" id="myplay">Jugar partido de liga</button>
+      ${coachHTML(s)}
       <button class="stadium-teaser" data-view="stadium"><span>🏟️</span><b>Tu estadio · ${capacity(s.stadium).toLocaleString('es-ES')} plazas</b><small>Taquilla ~${stadiumIncome(s.stadium,1,0).total} monedas por partido · Mejorar →</small></button>
       ${TOTW_ON?`<button class="totw-teaser" data-view="totw"><span>★</span><b>Equipo de la Semana · ${esc(TOTW_WEEK.label)}</b><small>${My.totw.filter(e=>e.got).length}/${TOTW_LIST.length} cartas · Cumple retos y consíguelas →</small></button>`:''}
       <p class="help">Rivales de la División ${s.div} (media ~${divTarget(s.div)}). Victoria 300 · empate 150 · derrota 80 · +25 por gol, ×${(1 + (10 - s.div) * 0.08).toFixed(2)} en esta división.</p>
@@ -458,6 +471,7 @@ function bind() {
     if(t.dataset.openTraining!=null){trainId=+t.dataset.openTraining;view='training';notice='';render();return;}
     if(t.dataset.trainPlayer!=null){trainId=+t.dataset.trainPlayer;notice='';render();return;}
     if(t.dataset.train!=null){if(performance.now()<trainLock)return;trainLock=performance.now()+500;const result=My.trainCard(+t.dataset.train);if(result){notice=card(result.id).name+' · '+result.from+' → '+result.to+' OVR';render();onChange&&onChange();}else{notice='No se ha podido guardar el entrenamiento. Revisa tu saldo y el espacio disponible.';render();}return;}
+    if(t.dataset.coach){coachOpen=true;const r=My.hireCoach(t.dataset.coach);notice=r?(r.paid?'Has fichado a '+hireable(r.id).name:hireable(r.id).name+' vuelve al banquillo'):'No tienes monedas suficientes';render();r&&onChange&&onChange();return;}
     if(t.dataset.stadium){const r=My.upgradeStadium(t.dataset.stadium);notice=r?FACILITIES.find(f=>f.id===r.id).name+' mejorado a nivel '+r.lv:'No tienes monedas suficientes';render();r&&onChange&&onChange();return;}
     if(t.dataset.exchange){if(My.exchangeGems(t.dataset.exchange)){notice='Gemas añadidas a tu saldo';render();onChange&&onChange();}return;}
     if (t.id === 'mybest') { My.autoXI(); selId = null; render(); onChange && onChange(); return; }
