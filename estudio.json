@@ -1,18 +1,23 @@
 {
-  "actualizado": "2026-12-10T21:25:56Z",
+  "actualizado": "2026-12-10T21:31:06Z",
   "version": "v58",
-  "fase": "Midiendo la defensa",
-  "progreso": 5,
+  "fase": "Defensa y cambio de jugador",
+  "progreso": 35,
   "trabajando": [
     {
       "n": "Claude",
       "r": "Director",
-      "t": "v57 publicada; arranca la v58"
+      "t": "Revisando la v58"
     },
     {
       "n": "Sara",
       "r": "Defensa v58",
-      "t": "Midiendo robos, faltas y regates"
+      "t": "Presión: 14/24 robos; cambio al que cubre"
+    },
+    {
+      "n": "Marco",
+      "r": "Jugabilidad",
+      "t": "Midiendo el pase asistido"
     }
   ],
   "siguiente": [
@@ -27,5 +32,5 @@
       "t": "Android barato fluido"
     }
   ],
-  "ultimo": "v57 publicada en la web y en Android"
+  "ultimo": "Presión: ya no se queda pegado a la espalda del rival"
 }
