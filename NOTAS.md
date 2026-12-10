@@ -1511,3 +1511,27 @@ Metas medibles: partido automático de 6 min con 2-4 goles y 8-15 tiros; 25-35 %
 prueba cerrada 12 personas × 14 días, AAB firmado, formulario de datos, borrar cuenta, PEGI, pagos con Google Play
 Billing (no Stripe), sin nombres reales de jugadores en la versión de la tienda. Arte: el dueño pide imágenes a
 ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorado #F5C542, sin marcas reales).
+
+## v58: defensa (presión que no se queda atrás), cambio de jugador al que cubre y aro del receptor
+- **Medición** (scratchpad `m58/def.cjs`: el rival conduce desde el centro hacia tu portería, 24 intentos por estilo;
+  `m58/sw.cjs` cambio de jugador; `m58/pase.cjs` pase con error de apuntado).
+- **Presión (mantener PRESIÓN)**: a menos de 1,3 m del balón el que presionaba iba a 3,5 m/s y el rival conducía 25 m
+  con tu jugador pegado a la espalda sin meter el pie (en 15 de 24 intentos acababa tirando). Ahora iguala la carrera
+  del rival (+0,8 m/s) y usa el manejo rápido de la v57 (`userAccel`); la entrada automática necesita 0,19 s de
+  lectura del balón (antes 0,14: con la nueva carrera robaba el 75 %, demasiado fácil). Presión: robo 9→14 de 24,
+  tiro del rival 8→5. Ir al balón y entrar a mano: 13→16-19 robos (varía con el azar), 1-3 faltas.
+- **Cambio de jugador** (`switchScore`): se mira dónde estará el balón en 0,5 s; +5 al que está entre el balón y tu
+  portería, −4 (hasta −8) al que ha quedado por detrás. El cambio automático (rival con balón y tu jugador a >18 m)
+  usa la misma nota, no solo el más cercano. Caso "detrás o cubriendo": antes cambiaba al que perseguía por la espalda
+  a 3 m, ahora al que cubre a 9 m; en una contra, el botón da el que cubre (antes el de detrás).
+- **Aro del receptor**: con el balón y el stick apuntado sale un aro blanco bajo el compañero que recibiría el pase
+  raso (el mismo `bestReceiver` del pase; se recalcula cada 6 fotogramas).
+- **Pase asistido**: medido y ya estaba bien: con 0º y 15º de error va al apuntado 8/8; con 25º-35º va al vecino
+  cuando el vecino queda más cerca del apuntado (correcto). No se cambia.
+- **Indicador de tiro**: ya existía (franja en la portería al cargar el tiro, v4x). No se cambia.
+- **Probado**: unitarias y las 23 suites de navegador (ver abajo); aro visto en captura.
+- **No probado**: en iPhone real; partidos enteros contra la IA para ver si defender es divertido.
+- **Resultado de pruebas**: unitarias 88/88; 23 suites de navegador en verde. `goalkeeper` falló una vez en la tanda
+  (la "cesión": un despeje del portero rebota en el delantero pegado y marca). Es intermitente y ya pasaba en la v57
+  (repetido aislado: v57 también encaja ese gol alguna vez); al repetir la suite, pasa. Pendiente: que el portero no
+  despeje contra un rival a menos de 6 m.

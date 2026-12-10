@@ -283,6 +283,11 @@ ownerRing.position.y = 0.035; ownerRing.visible = false; scene.add(ownerRing);
 const ctrlFill = new THREE.Mesh(new THREE.CircleGeometry(0.7, 24).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.28, depthWrite: false }));
 ctrlFill.position.y = 0.028; ctrlFill.visible = false; scene.add(ctrlFill);
+// v58: aro blanco bajo el compañero que recibiría el pase raso si pulsas ahora (con el balón y el stick apuntado)
+const passHint = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 28).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+passHint.position.y = 0.04; passHint.visible = false; scene.add(passHint);
+let passHintT = null, passHintN = 0;
 // Apuntado del tiro: mientras se carga TIRO, una franja en la portería dice adónde irá y cuánto puede desviarse
 const aimBand = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
 const aimDot = new THREE.Mesh(new THREE.CircleGeometry(0.4, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
@@ -1176,6 +1181,14 @@ function nearestOf(team, x, z, noGK = true) {
 // Cambio de jugador: con el stick, el compañero que está en esa dirección (desde el jugador actual);
 // sin stick, el más cercano al balón. Tras un cambio manual no hay cambios automáticos durante un momento.
 let switchLock = 0;
+// v58: a quién cambiar cuando el rival lleva el balón. Se mira dónde estará el balón dentro de medio segundo; vale más el
+// que está entre el balón y tu portería (puede cerrarle) y mucho menos el que ha quedado por detrás (lo persigue sin
+// llegar). Antes ganaba casi siempre el más cercano aunque estuviera a la espalda del rival.
+function switchScore(p) {
+  const o = ball.owner, d = dirOf(p.team), bx = o.x + o.vx * 0.5, bz = o.z + o.vz * 0.5;
+  const db = Math.hypot(p.x - bx, p.z - bz), ahead = (p.x - bx) * d;          // <0: entre el balón y tu portería
+  return -db + (ahead < -0.5 && db < 25 ? 5 : 0) - (ahead > 2.5 ? 4 + Math.min(4, (ahead - 2.5) * 0.5) : 0);
+}
 function switchPlayer() {
   const stick = Math.hypot(input.x, input.z) > 0.35 ? { x: input.x, z: input.z } : null;
   const from = ctrl || { x: ball.x, z: ball.z };
@@ -1184,7 +1197,7 @@ function switchPlayer() {
     if (p === ctrl || p.role === 'GK' || p.stun > 0.5) continue;
     const db = Math.hypot(p.x - ball.x, p.z - ball.z);
     // sin stick: el que antes llega al balón (suelto) o al poseedor, con ventaja para quien está entre el balón y la portería propia
-    let s = -(ball.owner ? db : Math.min(db, chasePoint(p).t * 7.4)) + ((p.x - ball.x) * dirOf(curSlot) < 0 && db < 25 ? 3 : 0);
+    let s = ball.owner ? switchScore(p) : -Math.min(db, chasePoint(p).t * 7.4) + ((p.x - ball.x) * dirOf(curSlot) < 0 && db < 25 ? 3 : 0);
     if (stick) {
       const dx = p.x - from.x, dz = p.z - from.z, L = Math.hypot(dx, dz) || 1, dot = (dx * stick.x + dz * stick.z) / L;
       if (dot < 0.55) continue;
@@ -1656,17 +1669,19 @@ function pressureUser(p,o,dt) {
     p.pressRead=0;return;
   }
   const target=pressurePoint(p,o,ball),bd=Math.hypot(ball.x-p.x,ball.z-p.z);
-  const speed=(bd>2.2?7.4:bd>1.3?5:3.5)*spd(p);
+  // v58: cerca del balón no se queda atrás: iguala la carrera del rival (+0,8 m/s). Antes, a menos de 1,3 m iba a
+  // 3,5 m/s y el rival conducía 25 m con tu jugador pegado a la espalda sin poder meter el pie.
+  const ov=Math.hypot(o.vx,o.vz),speed=Math.min(7.4,Math.max(bd>2.2?7.4:bd>1.3?5:3.5,ov+.8))*spd(p);
   const angle=Math.atan2(ball.z-p.z,ball.x-p.x);
   const probe={x:p.x,z:p.z,face:angle};
   const contact=tackleContact({kind:'poke',foot:footPoint(probe,'poke',.2),tackler:probe,ball,victim:o});
   p.pressRead=contact.hit==='ball'&&(o.immune||0)<=0?(p.pressRead||0)+dt:0;
-  if(p.pressRead>=.14 && p.recoverT<=0 && p.stun<=0 && (p.pressCooldown||0)<=0) {
+  if(p.pressRead>=.19 && p.recoverT<=0 && p.stun<=0 && (p.pressCooldown||0)<=0) {
     p.face=angle;
     if(startTackle(p,'poke')) {p.pressRead=0;p.pressCooldown=.6;return;}
   }
   const dx=target.x-p.x,dz=target.z-p.z,L=Math.hypot(dx,dz),v=speed*Math.min(1,L/.8);
-  accel(p,L>.1?dx/L*v:0,L>.1?dz/L*v:0,dt);
+  userAccel(p,L>.1?dx/L*v:0,L>.1?dz/L*v:0,dt);   // v58: el que manejas presiona con el mismo manejo rápido que con balón
 }
 function controlUser(p, dt) {
   if (p.role === 'GK' && ball.owner === p && p.holdBall && state === 'play' && (p.hold += dt) > 6) { p.hold = 1.5; keeperAI(p, dt); return; }   // 6 s: saca solo
@@ -2199,6 +2214,12 @@ function autoSwitch() {
   if (switchLock > 0) return;
   const dc = Math.hypot(ctrl.x - ball.x, ctrl.z - ball.z);
   if (dc < 18 || Math.hypot(input.x, input.z) > 0.2) return;
+  // v58: con el rival en posesión, el mejor colocado para defender (ver switchScore), no solo el más cercano
+  if (ball.owner && ball.owner.team !== T) {
+    let b = null, bs = -1e9; for (const p of teams[T]) { if (p.role === 'GK' || p.stun > 0.5) continue; const s = switchScore(p); if (s > bs) { bs = s; b = p; } }
+    if (b && b !== ctrl && bs > switchScore(ctrl) + 6) ctrl = b;
+    return;
+  }
   const n = nearestOf(T, ball.x, ball.z);
   if (n && Math.hypot(n.x - ball.x, n.z - ball.z) < dc - 8) ctrl = n;
 }
@@ -2295,6 +2316,10 @@ function render(dt) {
     ctrlFill.visible = live && o === ctrl; if (ctrlFill.visible) ctrlFill.position.set(o.x, 0.028, o.z);
     ownerRing.visible = live && o !== ctrl;
     if (ownerRing.visible) { ownerRing.position.set(o.x, 0.035, o.z); ownerRing.material.color.setHex(o.team === 0 ? 0x4fb4ff : 0xff4b3e); } }
+  { const on = ctrl && ball.owner === ctrl && state === 'play' && humanTeam(ctrl.team) && !shootHeld && Math.hypot(input.x, input.z) > 0.35;
+    if (!on) passHintT = null; else if (passHintN++ % 6 === 0) passHintT = bestReceiver(ctrl, { x: input.x, z: input.z }, false);
+    passHint.visible = !!(on && passHintT);
+    if (passHint.visible) passHint.position.set(passHintT.x, 0.04, passHintT.z); }
   { const on = shootHeld && ctrl && ball.owner === ctrl && state === 'play' && setPiece !== 'throw';
     aimBand.visible = aimDot.visible = aimLine.visible = !!on;
     if (on) {
@@ -3085,7 +3110,7 @@ window.__game = { get net() { return { online, slots, curSlot, gSnaps: onlineSyn
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, hint: passHint.visible ? (passHintT && passHintT.name) : null, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },
