@@ -1,8 +1,8 @@
 {
-  "actualizado": "2026-12-10T23:58:16Z",
+  "actualizado": "2026-12-10T23:59:11Z",
   "version": "v61",
   "fase": "v61 partidos: pruebas finales",
-  "progreso": 74,
+  "progreso": 78,
   "trabajando": [
     {
       "n": "Claude",
@@ -12,7 +12,7 @@
     {
       "n": "Lucía",
       "r": "Pruebas",
-      "t": "17 de 23 tandas, todas bien"
+      "t": "18 de 23 tandas, todas bien"
     },
     {
       "n": "Sara",
