@@ -226,7 +226,7 @@ export function country(p) {
   if (!p.nat) return null;
   let c = p.nat; if (c === 'af') c = AFN[(p.name || '').split(' ').pop()] || 'ng';
   if (FL[c]) return { flag: FL[c], name: NATNAME[c] };
-  return /^[a-z]{2}$/.test(c) ? { flag: isoFlag(c), name: isoName(c) } : null;   // cartas especiales con código ISO (Messi: 'ar')
+  return /^[a-z]{2}$/.test(c) ? { flag: isoFlag(c), name: isoName(c) } : null;   // cartas especiales con código ISO (p. ej. 'ar')
 }
 // bandera lista para pintar junto al nombre ('' si no se sabe)
 export const flagHTML = p => { const c = country(p); return c ? `<i class="flag" title="${c.name}">${c.flag}</i>` : ''; };

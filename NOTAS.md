@@ -1551,3 +1551,17 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   plantillas con los nombres nuevos, banderas y medias; unitarias.
 - **No probado**: la app instalada en un Android real. **Pendiente**: las cartas especiales (Messi, Antony) siguen
   dentro de los archivos de la app aunque la tienda no las muestra; quitarlas también de la copia.
+
+## v60: tienda y legal (probabilidades de los sobres, app sin datos reales, ficha de Google Play)
+- **Probabilidades de los sobres**: Mi Equipo → Sobres enseña, debajo de cada sobre, la probabilidad de cada nivel de
+  carta (Estrella 86+, Oro 80-85, Plata 70-79, Bronce) calculada con las mismas reglas de `openPack` sobre todos los
+  jugadores que pueden salir (`packOdds` en myteam.js). Básico: Estrella 1,1 % por carta; Oro: 0,7 %; Estrellas:
+  la 1.ª carta 49,5 % Estrella y 50,5 % Oro. Texto: los sobres se abren solo con monedas del juego.
+- **Pagos**: la versión de tienda no vende nada con dinero real, así que no hace falta Google Play Billing (anotado en
+  `app/store/ficha.md` qué cambiar si algún día se venden gemas).
+- **App sin súper cartas reales**: `app/build-www.sh` vacía también las súper cartas (Messi, Antony) y sus códigos en la
+  copia de la app; comentarios del código que las nombraban, cambiados para que la comprobación pase.
+- **Sin internet**: comprobado con el navegador que la copia de la app no pide nada fuera (sin Firebase ni analítica).
+- **Ficha** (`app/store/ficha.md`): respuestas de sobres, pagos, conexiones, borrar cuenta y nombres actualizadas.
+- **Probado**: unitarias; suites premium y codes; captura de las probabilidades; la copia de la app abre sin errores
+  y sin peticiones externas. **No probado**: en Android real.

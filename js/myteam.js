@@ -25,6 +25,23 @@ export const PACKS = [
   { id: 'star', name: 'Sobre Estrellas', price: 4000, n: 3, desc: '3 jugadores · uno 84+ seguro', cls: 'star' },
 ];
 
+// Probabilidades de cada sobre (se enseñan en la tienda: Google Play y PEGI piden transparencia en los sobres).
+// Se calculan con las mismas reglas que openPack sobre todos los jugadores que pueden salir.
+const PACK_RULES = {
+  basic: () => [[0.88, p => p.ovr >= 62 && p.ovr < 76], [0.12, p => p.ovr >= 78 && p.ovr < 92]],
+  gold: () => [[0.85, p => p.ovr >= 75 && p.ovr < 83], [0.15, p => p.ovr >= 75 && p.ovr < 95]],
+  star: i => [[1, i === 0 ? p => p.ovr >= 84 : p => p.ovr >= 76]],
+};
+export function packOdds(id) {
+  const P = getPool(), pk = PACKS.find(p => p.id === id), slots = id === 'star' ? [0, 1] : [0];
+  return slots.map(i => { const t = { star: 0, gold: 0, silver: 0, bronze: 0 };
+    for (const [w, f] of PACK_RULES[id](i)) { const c = P.filter(f); c.forEach(p => t[tier(p.ovr)] += w / c.length); }
+    return { label: id === 'star' ? (i === 0 ? '1.ª carta' : `Las otras ${pk.n - 1}`) : `Cada carta (${pk.n})`, t }; });
+}
+const pct = v => v <= 0 ? '0 %' : v < 0.001 ? '<0,1 %' : (Math.round(v * 1000) / 10).toLocaleString('es-ES') + ' %';
+const TIER_NAME = { star: 'Estrella 86+', gold: 'Oro 80-85', silver: 'Plata 70-79', bronze: 'Bronce −69' };
+const oddsHTML = id => `<details class="odds"><summary>Probabilidades</summary>${packOdds(id).map(o => `<div><b>${o.label}</b>${Object.entries(o.t).filter(([, v]) => v > 0).map(([k, v]) => `<span class="t-${k}">${TIER_NAME[k]} <strong>${pct(v)}</strong></span>`).join('')}</div>`).join('')}</details>`;
+
 let pool = null;
 const getPool = () => pool || (pool = ALL_IDS.map(card));
 export const price = o => Math.round((40 * Math.pow(1.19, o - 60) + 50) / 10) * 10;
@@ -423,7 +440,8 @@ function render() {
   } else if (view === 'packs') {
     v.innerHTML = `<div class="packs">${PACKS.map(p => `<button class="pack ${p.cls}" data-pack="${p.id}" ${s.coins < p.price ? 'disabled' : ''}>
       <img class="pack-art" src="assets/ui/player-pack.webp" alt="" width="160" height="240"><b>${p.name}</b><small>${p.desc}</small>${money(p.price)}<em class="pack-action">Abrir sobre →</em></button>`).join('')}</div>
-      <p class="help">Si sale un jugador repetido, se convierte en monedas.</p>`;
+      <div class="packs-odds">${PACKS.map(p => `<div><h4>${p.name}</h4>${oddsHTML(p.id)}</div>`).join('')}</div>
+      <p class="help">Los sobres se abren solo con monedas del juego, nunca con dinero real. Si sale un jugador repetido, se convierte en monedas.</p>`;
   } else {
     const m = My.market();
     v.innerHTML = `<div class="grid">${m.map(id => { const p = card(id), pr = price(p.ovr); return cardHTML(p, `<button class="mini buy" data-buy="${id}" ${s.coins < pr ? 'disabled' : ''}>${money(pr)}</button>`); }).join('')}</div>
