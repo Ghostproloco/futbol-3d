@@ -43,6 +43,45 @@ export function moveVelocity(p, vx, vz, dt, carrying, boost = 1) {
   const k = delta > 0 ? Math.min(1, limit / delta) : 1;
   p.vx += ax * k; p.vz += az * k;
 }
+// v57: MANEJO DEL JUGADOR QUE CONTROLAS. En vez de sumar aceleraciones (que hacía los giros lentos y "de coche"),
+// el jugador gira su rumbo hacia el stick a un ritmo alto (casi instantáneo andando, algo menos esprintando) y ajusta
+// su rapidez por separado. En un cambio de sentido brusco (> 125º) a velocidad clava el pie: frena muy rápido y sale
+// hacia el otro lado. Así responde al dedo en 0,1-0,3 s sin perder la sensación de peso.
+export function driveUser(p, vx, vz, dt, carrying) {
+  const speed = Math.hypot(p.vx, p.vz), target = Math.hypot(vx, vz);
+  const agility = clamp((((p.info?.dri ?? 70) + (p.info?.pac ?? 70)) / 2 - 50) / 45, 0, 1);   // 0 (malo) .. 1 (crack)
+  if (target < 0.05) {                                        // stick suelto: frena (sin patinar)
+    const next = Math.max(0, speed - (carrying ? 26 : 30) * dt);
+    if (speed > 0) { p.vx *= next / speed; p.vz *= next / speed; }
+    p.plantT = 0; p._sT = false; return;
+  }
+  // filtro corto del stick (≈40 ms): un pulgar que tiembla o zigzaguea muy rápido no hace bailar al jugador ni al
+  // balón; un cambio de sentido claro (más de ~125º) pasa al momento
+  if (p._sx == null || p._sT !== true || speed < 0.35) { p._sx = vx; p._sz = vz; }
+  else {
+    const dot = (vx * p._sx + vz * p._sz) / ((Math.hypot(p._sx, p._sz) || 1) * target);
+    if (dot < -0.55) { p._sx = vx; p._sz = vz; }
+    else { const k = 1 - Math.exp(-dt / 0.04); p._sx += (vx - p._sx) * k; p._sz += (vz - p._sz) * k; }
+  }
+  p._sT = true;
+  const want = Math.atan2(p._sz, p._sx);
+  let head = speed > 0.35 ? Math.atan2(p.vz, p.vx) : want;   // parado: sale directamente hacia el stick
+  const da = Math.atan2(Math.sin(want - head), Math.cos(want - head)), ada = Math.abs(da);
+  let sp = speed;
+  if (ada > 2.18 && speed > 3) {                              // cambio de sentido: clavar el pie
+    sp = Math.max(0, speed - (34 + agility * 10) * dt); p.plantT = 0.18;
+    if (sp < 2.2) { head = want; sp = Math.min(sp, 1.5); }
+  } else {
+    // ritmo de giro (rad/s): andando gira al momento; corriendo menos; esprintando aún menos; con balón algo menos
+    const rate = (speed < 2 ? 26 : speed < 5 ? 15 : speed < 7 ? 10.5 : 7.5) * (0.85 + agility * 0.3) * (carrying ? 0.9 : 1);
+    head += clamp(da, -rate * dt, rate * dt);
+    const turnLoss = 1 - 0.22 * Math.min(1, ada / Math.PI * 1.6);   // en la curva pierde algo de velocidad
+    const goal = target * turnLoss, acc = (14 + agility * 6) * (carrying ? 0.92 : 1), brk = 28;
+    sp = goal > sp ? Math.min(goal, sp + acc * dt) : Math.max(goal, sp - brk * dt);
+    if (p.plantT > 0) p.plantT -= dt;
+  }
+  p.vx = Math.cos(head) * sp; p.vz = Math.sin(head) * sp;
+}
 // slot (v56): puesto de la formación [papel, x, z] cuando no es el 4-4-2 de serie. Da el carril (z) y adelanta o
 // retrasa al jugador respecto a su línea (un mediocentro defensivo va por detrás, un mediapunta por delante).
 const ROLE_X = { GK: -50, DF: -35, MF: -20, FW: -9 };

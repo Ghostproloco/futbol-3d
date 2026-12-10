@@ -45,19 +45,32 @@ export function setupControls(cb) {
     if (e.code === 'KeyL') cb.action('long', false, keyStyle());
     if (e.code === 'KeyI') cb.action('cross', false);
   });
-  // joystick fijo: el desplazamiento del pulgar respecto al centro, con zona muerta del 12 %
+  // v57: JOYSTICK FLOTANTE. Si el pulgar cae lejos del círculo, el círculo se mueve debajo del pulgar (antes el
+  // desplazamiento se medía desde la esquina: tocar un poco más arriba ya era correr a tope hacia arriba y costaba
+  // apuntar). Zona muerta del 10 % y curva suave para poder andar y ajustar fino; a partir del 85 % es velocidad máxima.
+  // Si el pulgar se va muy lejos, el círculo le sigue (no se queda "atascado" al tope).
   const joyEl = $('joy'); knob = $('knob'); jbase = $('jbase');
+  let ox = 0, oy = 0, shift = { x: 0, y: 0 };
+  const baseCenter = () => { const r = jbase.getBoundingClientRect(); return { x: r.left + r.width / 2 - shift.x, y: r.top + r.height / 2 - shift.y, w: r.width }; };
+  const setShift = (x, y) => { shift = { x, y }; jbase.style.translate = x || y ? `${x}px ${y}px` : ''; };
   const joyMove = e => {
-    const r = jbase.getBoundingClientRect(), max = r.width * 0.42;
-    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
-    const m = Math.hypot(dx, dy); if (m > max) { dx *= max / m; dy *= max / m; }
-    joy.x = dx / max; joy.y = dy / max;
-    if (Math.hypot(joy.x, joy.y) < 0.12) joy.x = joy.y = 0;
+    const max = jbase.getBoundingClientRect().width * 0.42;
+    let dx = e.clientX - ox, dy = e.clientY - oy, m = Math.hypot(dx, dy);
+    if (m > max * 1.6) { const k = (m - max * 1.6) / m; ox += dx * k; oy += dy * k; const c = baseCenter(); setShift(ox - c.x, oy - c.y); dx = e.clientX - ox; dy = e.clientY - oy; m = Math.hypot(dx, dy); }
+    if (m > max) { dx *= max / m; dy *= max / m; }
+    const r = Math.hypot(dx, dy) / max, mag = r < 0.1 ? 0 : Math.min(1, Math.pow((r - 0.1) / 0.75, 0.85));
+    joy.x = r ? dx / max / r * mag : 0; joy.y = r ? dy / max / r * mag : 0;
     knob.style.transform = `translate(${dx}px,${dy}px)`;
   };
-  joyEl.addEventListener('pointerdown', e => { cb.touch(); joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (_) {} jbase.classList.add('on'); joyMove(e); });
+  joyEl.addEventListener('pointerdown', e => {
+    cb.touch(); joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (_) {}
+    const c = baseCenter(), near = Math.hypot(e.clientX - c.x, e.clientY - c.y) < c.w * 0.55;
+    if (near || document.body.classList.contains('editlay')) { ox = c.x; oy = c.y; setShift(0, 0); }
+    else { ox = e.clientX; oy = e.clientY; setShift(ox - c.x, oy - c.y); }
+    jbase.classList.add('on'); joyMove(e);
+  });
   joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) joyMove(e); });
-  const joyEnd = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; jbase.classList.remove('on'); };
+  const joyEnd = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; setShift(0, 0); jbase.classList.remove('on'); };
   joyEl.addEventListener('lostpointercapture', joyEnd);
   joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
   const bindBtn=(id,down,up)=>{
@@ -112,7 +125,7 @@ export function readInput() {
 export function resetControls() {
   for (const k in keys) keys[k] = false;
   input.x = input.z = joy.x = joy.y = 0; input.press = input.sprint = input.sprintBtn = input.jockey = false; joy.id = null;
-  if (knob) knob.style.transform = ''; if (jbase) jbase.classList.remove('on');
+  if (knob) knob.style.transform = ''; if (jbase) { jbase.classList.remove('on'); jbase.style.translate = ''; }
   for(const cancel of [...heldButtons.values()])cancel();
   input.gesture=null;hideControlGuide();
   document.querySelectorAll('.b.down').forEach(el => el.classList.remove('down'));

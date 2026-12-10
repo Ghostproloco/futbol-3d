@@ -254,6 +254,13 @@ export function createPlayerAI(match) {
       if (atGoal && Math.abs(atGoal.z) < GOAL_W + 1.2 && atGoal.y < GOAL_H + 1) cross = crossing(ball, p.x);
     }
     if (cross && cross.t < 1.8) {
+      // v57: portero humano. Al salir el tiro fija dónde estaba (solo podrá dar un paso corto antes de estirarse: antes
+      // caminaba de lado todo lo que tardaba el balón y desde lejos llegaba a todo) y lee el tiro con un pequeño error,
+      // mayor cuanto más fuerte y con más efecto viene y peor es el portero. El error es el mismo durante todo el tiro.
+      if (!(p.react > 0)) {
+        const bs = Math.hypot(ball.vx, ball.vy, ball.vz), g = (Math.random() + Math.random() + Math.random() - 1.5) / 0.5;
+        p.shotZ0 = p.z; p.readErr = g * (0.12 + bs * 0.011 + (ball.curl ? 0.22 : 0)) * clamp(1.3 - gkS / 100, 0.35, 0.8);
+      }
       p.react = (p.react || 0) + dt;
       const rt = ab.reaction + (p.team === 1 ? match.diff.gkReact : 0) + (p.gkReady ? 0 : 0.06) + (Math.hypot(p.vx, p.vz) > 2 ? 0.08 : 0);   // en marcha (siguiendo un centro) tarda más en impulsarse
       if (p.react >= rt) {
@@ -275,8 +282,10 @@ export function createPlayerAI(match) {
           if (side !== p.penGuess) pc = { ...cross, z: p.z + p.penGuess * 2.6 };
           logEvent('penGuess', { by: p.name, guess: p.penGuess, side });
         }
+        if (p.readErr && !(ro?.kind === 'pen')) pc = { ...pc, z: pc.z + p.readErr };
         const plan = planSave(p, pc, ab, cross.t);
-        if (plan.kind === 'step') { tz = plan.z; tx = p.x; sp = 5.2; }
+        const lim = 0.45 + gkS / 300;   // paso de ajuste máximo tras el golpeo (75 → 0,7 m)
+        if (plan.kind === 'step') { tz = p.shotZ0 != null ? clamp(plan.z, p.shotZ0 - lim, p.shotZ0 + lim) : plan.z; tx = p.x; sp = 5.2; }
         else {
           p.dive = { ...plan, el: 0, moved: 0 }; p.diveT = 0.75; p.gkReady = false;
           p.diveHigh = plan.height === 'high'; p.diveLow = plan.height === 'low';
