@@ -1593,3 +1593,24 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
 - **Probado**: unitarias 88/88 y las 23 suites de navegador en verde.
 - **No probado**: en móvil real ni jugando una persona; las metas de "15-20 robos" y "1 de cada 3 tiros de cerca" no se
   han alcanzado del todo (de cerca: 20 → 21-24 %).
+
+## v62: la defensa defiende cuando viene el rival y mano a mano con portero más justo
+- **Medición nueva** (scratchpad `m62/aidef.cjs`): un delantero de la IA conduce contra 1, 2 o 3-4 defensas de la IA
+  con portero; cuenta robo, falta, superado, tiro o "tiempo" (8 s sin nada). `m62/close.cjs`: 200 mano a mano desde
+  7-13 m sin defensas (4 semillas). `m61/shots.cjs` + `runs.sh`: 24 partidos con el resultado de cada tiro por distancia.
+- **Fallo: duelo eterno en el 1 contra 1.** El delantero se ponía de espaldas (proteger) y retrocedía despacio; el
+  defensa lo seguía sin poder entrar (el cuerpo tapa el balón) y así 8 s: 29 de 30 casos sin resolver. Ahora
+  proteger pierde valor cuanto más tiempo lleva protegiendo (`shieldHeld`), y sin apoyo tiene que decidir.
+  Resultado: el defensa recupera 26-27 de 30 (antes 1). Rodear al que protege se probó y se quitó: dejaba libre el
+  camino a la portería.
+- **Último defensor superado**: esprint de recuperación (7,7 m/s) para volver por el lado de su portería; antes
+  perseguía a 6,2 m/s a quien conducía a 6,3 y no llegaba nunca. Sólo si no queda otro defensa detrás.
+- **Probado y descartado**: que el defensa al contener iguale la velocidad del portador: los goles bajaban de 2,5 a
+  1,7 por partido (demasiado fuerte).
+- **Portero en el mano a mano**: salía corriendo a 8 m/s hasta ponerse encima del delantero y paraba el 82 % de los
+  mano a mano desde 7-13 m. Ahora sale a reducir el ángulo hasta ~56 % de la distancia y se planta; sólo se lanza al
+  balón si el delantero se lo adelanta. Goles en mano a mano: 18 % → 45 %.
+- **Definición de cerca**: la IA apunta más al palo (antes muchos a 1,5 m del centro, a las manos).
+- **Partidos** (24, mismas semillas): goles ~2,3 por partido, tiros 14, pases buenos 88 %.
+- **Probado**: unitarias y las 23 suites de navegador en verde.
+- **No probado**: en móvil real ni jugando una persona.
