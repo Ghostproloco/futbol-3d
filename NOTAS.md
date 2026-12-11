@@ -1956,3 +1956,21 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
 - La prueba `entrada_de_pie_de_lado_roba_sin_falta` pasa ahora con "más robos que faltas y como mucho 3 faltas" (antes pedía 5 robos). Con esta versión da 4 robos y 2 faltas en lugar de 5 y 1. El motivo: la animación también usa números al azar, y al animar menos a los de fuera de cámara cambia la secuencia.
 
 **Probado:** `npm test` y las 23 suites en verde; captura de la vista de transmisión en móvil apaisado (los lejanos con la malla ligera se ven igual a esa distancia); medida de triángulos y tiempos. **No probado:** en móvil real (es donde se debería notar la mejora); repeticiones del invitado online.
+
+## v82 · Animaciones de fútbol capturadas (pack «Soccer» de Anderson Rohr)
+**Origen y licencia:** «Free mocap pack 05: Soccer» de Anderson Rohr (21 capturas en FBX para el esqueleto UE5 «Manny»). Uso comercial permitido y sin atribución obligatoria, pero **no se puede redistribuir el pack tal cual**: los ZIP están en el repositorio privado `futbol-mocap`; aquí sólo va lo convertido y recortado dentro de `assets/players/anims.json` (ver `LICENCIAS.md`).
+
+**Conversión** (`tools/dev/bake-fbx.html`, trabajos en `tools/dev/bake-jobs-v82.json`): la misma idea que `bake.html` (cada hueso copia el cambio de giro de su hueso de origen respecto a la pose de unión, en el marco de la raíz), con el mapa UE5 (`spine_02→spine_03`, `spine_03→spine_05`, `Head→head`), centímetros y la opción nueva `align`, que gira el reposo del destino para que brazos y piernas apunten como en el origen (sin ella las clavículas salían caídas). El fotograma 0 de cada FBX es una pose de referencia y se salta. Comprobado midiendo la inclinación de brazo, antebrazo y clavícula en el original y en el jugador del juego en los mismos instantes: coinciden a 0,01.
+
+**Dónde sale** (`js/skinned.js` → `actionFor`):
+- **Tiros:** `Kick_AR09` (empeine fuerte), `Kick_AR10` y `Kick_AR11` (penaltis con carrerilla) se suman a los 5 tiros CMU; **pases:** `Kick_AR08` (con el interior), con más peso. Izquierda y derecha (reflejados). Mismo contacto (0,7 s) que los de antes.
+- **Saque de banda** (`AR_Throw`): balón sobre la cabeza mientras espera (con un leve vaivén) y el lanzamiento al soltarlo. El balón ya iba entre las manos del esqueleto.
+- **Celebraciones** (`AR_Cele_Knee` rodillazo, `AR_Cele_Arms` brazos al cielo, `AR_Cele_Jump` salto señalando) para los tipos 4, 6 y 1 (los botones TIRO, CENTRO y REGATE al celebrar). Con estos tipos el goleador corre ~0,7 s y frena (`celebrateAI`), porque la celebración dura 3 s y antes no llegaba nunca al banderín.
+- **Árbitro:** gesto real de enseñar la tarjeta (`AR_Card`); la tarjeta va en la mano que queda arriba (antes el brazo procedural no se veía en el árbitro con esqueleto).
+- **Portero preparado** (`AR_GK_Ready`) cuando espera casi quieto, y **defensa de cara** (`AR_Jockey`) cuando el rival con balón está a menos de 4,5 m y el defensor casi no se mueve (`p.jockeyD`, sólo dibujo). En el sitio y en vaivén para que no haya saltos.
+- **Arreglo:** cuando una acción se quedaba en un instante fijo, three.js no volvía a escribir los huesos y la mezcla con la pose procedural los iba arrastrando fotograma a fotograma (se notaba en poses mantenidas). Ahora el tiempo alterna 1 ms.
+- No usados (de momento): los 3 regates (son toques lentos en el sitio, no casan con la conducción del juego sin sincronizar el balón), los 3 de malabares (sin balón quedarían raros) y 2 de paradas de portero (desplazamientos cortos; las estiradas del juego siguen procedurales).
+
+`anims.json` pasa de 1,32 MB a 1,78 MB.
+
+**Probado:** `npm test` y las 23 suites en verde; en un partido automático de 60 s salieron los tiros y pases nuevos (43 veces), el portero preparado y la defensa de cara; capturas en el juego del rodillazo tras un gol, del saque de banda con las manos sobre la cabeza y del árbitro con la tarjeta en la mano levantada; comparación numérica original/juego de la inclinación de brazos. **No probado:** en móvil real; el penalti con carrerilla en una tanda (sale como tiro normal, al azar); online (el invitado ve lo que manda el anfitrión, no cambia nada de la red).

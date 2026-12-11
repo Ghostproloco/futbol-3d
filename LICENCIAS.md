@@ -27,6 +27,7 @@ Los jugadores pueden escribir nombres ellos mismos con el editor; eso sí está 
 | `assets/players/jugador-lod.bin` (malla lejana: índices simplificados de `jugador.glb` con meshoptimizer) | Derivado del anterior | CC0 1.0 | Sí |
 | Animaciones de correr, andar, plancha, caídas, celebraciones (`anims.json`) | Quaternius, Universal Animation Library 1 y 2 | CC0 1.0 | Sí |
 | Tiros, pases, levantarse (`anims.json`) | Base de datos de captura de movimiento de CMU | Libre, también comercial; pide citarla (ya está en `assets/players/LICENCIA.txt`) | Sí |
+| Golpeos de empeine y penaltis, pase con el interior, saque de banda, celebraciones, tarjeta del árbitro, portero preparado, defensa de cara (`anims.json`, clips `Kick_AR*` y `AR_*`) | Anderson Rohr, «Free mocap pack 05: Soccer» | Uso comercial permitido, sin atribución obligatoria; **no se puede redistribuir el pack tal cual**: aquí sólo va lo convertido y recortado al esqueleto del juego. Los FBX originales están en un repositorio privado | Sí |
 | Estadio, gradas, público, árbitro, balón | Hechos con código (geometría y texturas generadas en `js/`) | Tuyo | Sí |
 
 No usar animaciones de Mixamo: sus condiciones prohíben redistribuir los archivos tal cual, y este repositorio es público.

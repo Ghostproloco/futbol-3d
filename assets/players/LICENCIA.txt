@@ -10,5 +10,9 @@ anims.json — animaciones reasignadas al esqueleto de jugador.glb con tools/dev
  - Correr, andar, parado, plancha, caídas, saque con la mano, celebraciones: "Universal Animation Library" 1 y 2 de
    Quaternius (CC0 1.0).
 
+ - v82: golpeos de empeine y penaltis, pase con el interior, saque de banda, celebraciones, tarjeta, portero preparado y
+   defensa de cara (clips Kick_AR* y AR_*): "Free mocap pack 05: Soccer" de Anderson Rohr (uso comercial permitido; el pack
+   original no se redistribuye, sólo estas conversiones).
+
 futbolista.glb — maniquí de "Universal Animation Library" (Standard) de Quaternius, CC0 1.0. Ya no lo carga el juego:
 se guarda como origen de las animaciones de Quaternius para volver a generar anims.json.

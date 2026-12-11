@@ -1,0 +1,171 @@
+{
+"target": "jugador.glb",
+"clips": [
+{
+"name": "Kick_AR09_R",
+"file": "fbx/09_Power_Kick_ue5.fbx",
+"contact": 2.6,
+"start": 1.9,
+"end": 3.35,
+"foot": "ball_l",
+"mirror": true,
+"center": true,
+"align": true,
+"map": "ue5"
+},
+{
+"name": "Kick_AR09_L",
+"file": "fbx/09_Power_Kick_ue5.fbx",
+"contact": 2.6,
+"start": 1.9,
+"end": 3.35,
+"foot": "ball_l",
+"mirror": false,
+"center": true,
+"align": true,
+"map": "ue5"
+},
+{
+"name": "Kick_AR10_R",
+"file": "fbx/10_Penalty_Kick_01_ue5.fbx",
+"contact": 6.53,
+"start": 5.83,
+"end": 7.28,
+"foot": "ball_r",
+"mirror": false,
+"center": true,
+"align": true,
+"map": "ue5"
+},
+{
+"name": "Kick_AR10_L",
+"file": "fbx/10_Penalty_Kick_01_ue5.fbx",
+"contact": 6.53,
+"start": 5.83,
+"end": 7.28,
+"foot": "ball_r",
+"mirror": true,
+"center": true,
+"align": true,
+"map": "ue5"
+},
+{
+"name": "Kick_AR11_R",
+"file": "fbx/11_Penalty_Kick_02_ue5.fbx",
+"contact": 4.93,
+"start": 4.23,
+"end": 5.68,
+"foot": "ball_r",
+"mirror": false,
+"center": true,
+"align": true,
+"map": "ue5"
+},
+{
+"name": "Kick_AR11_L",
+"file": "fbx/11_Penalty_Kick_02_ue5.fbx",
+"contact": 4.93,
+"start": 4.23,
+"end": 5.68,
+"foot": "ball_r",
+"mirror": true,
+"center": true,
+"align": true,
+"map": "ue5"
+},
+{
+"name": "Kick_AR08_R",
+"file": "fbx/08_Side_Foot_Kick_ue5.fbx",
+"contact": 1.4,
+"start": 0.7,
+"end": 2.15,
+"foot": "ball_r",
+"mirror": false,
+"center": true,
+"align": true,
+"map": "ue5"
+},
+{
+"name": "Kick_AR08_L",
+"file": "fbx/08_Side_Foot_Kick_ue5.fbx",
+"contact": 1.4,
+"start": 0.7,
+"end": 2.15,
+"foot": "ball_r",
+"mirror": true,
+"center": true,
+"align": true,
+"map": "ue5"
+},
+{
+"name": "AR_Throw",
+"file": "fbx/07_Throw_In_ue5.fbx",
+"start": 5.0,
+"end": 7.6,
+"inPlace": true,
+"align": true,
+"face": "hips",
+"map": "ue5"
+},
+{
+"name": "AR_Cele_Knee",
+"file": "fbx/12_Goal_Celebration_01_ue5.fbx",
+"start": 0.04,
+"end": 3.5,
+"inPlace": true,
+"align": true,
+"face": "hips",
+"map": "ue5"
+},
+{
+"name": "AR_Cele_Arms",
+"file": "fbx/13_Goal_Celebration_02_ue5.fbx",
+"start": 0.04,
+"end": 3.53,
+"inPlace": true,
+"align": true,
+"face": "hips",
+"map": "ue5"
+},
+{
+"name": "AR_Cele_Jump",
+"file": "fbx/14_Goal_Celebration_03_ue5.fbx",
+"start": 0.04,
+"end": 3.2,
+"inPlace": true,
+"align": true,
+"face": "hips",
+"map": "ue5"
+},
+{
+"name": "AR_Card",
+"file": "fbx/20_Yellow_Card_ue5.fbx",
+"start": 0.04,
+"end": 2.9,
+"inPlace": true,
+"align": true,
+"face": "hips",
+"map": "ue5"
+},
+{
+"name": "AR_GK_Ready",
+"file": "fbx/17_Goalkeeper_Save_03_ue5.fbx",
+"start": 1.0,
+"end": 5.0,
+"inPlace": true,
+"align": true,
+"face": "hips",
+"map": "ue5"
+},
+{
+"name": "AR_Jockey",
+"file": "fbx/19_Defending_02_ue5.fbx",
+"start": 0.5,
+"end": 3.5,
+"inPlace": true,
+"align": true,
+"face": "hips",
+"map": "ue5"
+}
+]
+}
