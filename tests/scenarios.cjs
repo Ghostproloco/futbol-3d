@@ -379,6 +379,26 @@ const PORT = 8771;
     check('descanso_con_cambios_en_el_campo', ht0.state === 'half' && ht0.visible && nCards === 11 && nBench > 0 && diff.length === 3 && ht1.half === 2,
       { ht0, nCards, nBench, cambiados: diff, ht1 });
 
+    // v80: entrada de pie de lado al conductor: si llega al balón, lo roba (antes casi siempre falta); por detrás sigue siendo falta
+    const sidePoke = await page.evaluate(() => {
+      const G = __game, L = G.lab; L.setAutoplay(false); const out = {};
+      for (const [ang, name] of [[Math.PI / 2, 'lado'], [Math.PI, 'detras']]) {
+        const o = { steal: 0, foul: 0, miss: 0 };
+        for (let i = 0; i < 12; i++) {
+          L.clear(); const { att, def } = L.situation({ a: [['MF', -10, 0]], d: [['FW', 0, 0]], gk: false });
+          const me = att[0], c = def[0], d = G.t.flip; L.takeBall(c); c.face = d > 0 ? Math.PI : 0; const dist = 0.9 + ((i * 37) % 7) / 10, dir = c.face + ang;
+          L.place(me, c.x + Math.cos(dir) * dist, c.z + Math.sin(dir) * dist, dir + Math.PI); L.setCtrl(me); L.stick(0, 0); G.step(0.05 + ((i * 13) % 5) / 40);
+          L.action('shootDown', true); G.step(0.02); L.action('shootDown', false); for (let k = 0; k < 45; k++) G.step(1 / 60);
+          const ev = L.events; if (ev.some(e => e.type === 'steal')) o.steal++; else if (G.state !== 'play' || ev.some(e => e.type === 'foul')) o.foul++; else o.miss++;
+          if (G.state !== 'play') L.play();
+        }
+        out[name] = o;
+      }
+      L.resetRoster(); L.play();   // las faltas repetidas sacan tarjetas: deja la plantilla como estaba
+      return out;
+    });
+    check('entrada_de_pie_de_lado_roba_sin_falta', sidePoke.lado.steal >= 5 && sidePoke.lado.foul <= 2 && sidePoke.detras.foul >= 8, sidePoke);
+
     // v79: barrera según distancia y ángulo, tapando el palo cercano, y el humano que defiende la cambia con 🧱
     const wallT = await page.evaluate(() => {
       const G = __game, L = G.lab; L.setAutoplay(false); L.clear();

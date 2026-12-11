@@ -65,22 +65,26 @@ export function footPoint(p, kind, elapsed) {
 // ¿Qué toca primero el pie: el balón, la pierna del rival o nada? El pie avanza desde la cadera en la dirección
 // de la entrada hasta su alcance actual (|foot - tackler|) y toca lo primero que encuentra en ese recorrido.
 // behind: >0.5 si la entrada llega por la espalda del rival.
-export function tackleContact({ kind, foot, tackler, ball, victim }) {
+export function tackleContact({ kind, foot, tackler, ball, victim, strict = false }) {
   const T = TACKLE[kind];
   const ux0 = foot.x - tackler.x, uz0 = foot.z - tackler.z, reach = Math.hypot(ux0, uz0) || 1e-6;
   const ux = ux0 / reach, uz = uz0 / reach;
   const along = (x, z) => { const dx = x - tackler.x, dz = z - tackler.z, s = dx * ux + dz * uz; return { s, perp: Math.abs(dx * uz - dz * ux) }; };
   const b = along(ball.x, ball.z);
   const ballHit = ball.y < 0.7 && b.s > -0.2 && b.s <= reach + T.ballR * 0.5 && Math.hypot(b.perp, Math.max(0, b.s - reach)) <= T.ballR;
-  let bodyHit = false, behind = 0, v = null;
+  let bodyHit = false, behind = 0, v = null, easy = false;
   if (victim) {
     v = along(victim.x, victim.z);
-    bodyHit = v.s > 0 && v.s <= reach + T.bodyR * 0.3 && v.perp <= T.bodyR;
     const wx = victim.x - tackler.x, wz = victim.z - tackler.z, L = Math.hypot(wx, wz) || 1;
     behind = (Math.cos(victim.face) * wx + Math.sin(victim.face) * wz) / L;
+    easy = kind === 'poke' && behind < 0.6 && !strict; const bR = T.bodyR * (easy ? 0.75 : 1);   // v80: de pie y de frente/lado, roce de pierna más estrecho
+    bodyHit = v.s > 0 && v.s <= reach + bR * 0.3 && v.perp <= bR;
   }
   const dBall = Math.hypot(foot.x - ball.x, foot.z - ball.z), dBody = victim ? Math.hypot(foot.x - victim.x, foot.z - victim.z) : Infinity;
-  if (ballHit && (!bodyHit || b.s + 0.15 < v.s)) return { hit: 'ball', dBall: Math.min(dBall, b.perp), dBody, behind };
+  // v80: la entrada de pie de frente o de lado que llega al balón lo gana aunque el cuerpo del rival esté a la par
+  // (antes, de lado, el pie tenía que llegar 15 cm antes al balón que al cuerpo: 7 faltas de 20); por detrás, igual que antes.
+  const lead = easy ? 0.3 : -0.15;   // strict: la lectura de la IA usa la regla de antes (si no, entra mucho más y hace más faltas)
+  if (ballHit && (!bodyHit || b.s < v.s + lead)) return { hit: 'ball', dBall: Math.min(dBall, b.perp), dBody, behind };
   if (bodyHit) return { hit: 'player', dBall, dBody, behind };
   return { hit: 'miss', dBall, dBody, behind };
 }
