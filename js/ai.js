@@ -380,6 +380,10 @@ export function createPlayerAI(match) {
   // antes que al cuerpo del rival (de frente o de lado; por detrás sería falta). Sin tirada de azar en el acierto.
   function aiSlide(p, o, dt, bd) {
     if (match.simT - (o.gotAt ?? -99) < 0.6) return false;
+    // v73: en su propia área no se tira al suelo con el balón pegado al pie del rival: la mayoría de penaltis eran
+    // planchas así (en 24 partidos, 6 de 9). Sí con el balón suelto, separado más de 1,3 m del rival.
+    { const dd = dirOf(p.team), depth = (ball.x + dd * HL) * dd;
+      if (depth < 17 && Math.abs(ball.z) < 21 && Math.hypot(ball.x - o.x, ball.z - o.z) < 1.3) return false; }
     // no se lanza contra quien le encara conduciendo (le basta con soltarla o amagar): espera y entra de pie.
     // Sí de lado, por detrás del balón cuando se lo adelanta, o con el balón separado del pie
     const ux = p.x - o.x, uz = p.z - o.z, L = Math.hypot(ux, uz) || 1;

@@ -1821,3 +1821,13 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
     ninguno lo comete el portero (`m72/fouls.cjs`: todos son entradas de defensas); es ruido (con v69 eran 18).
 
 **Probado:** `npm test` y las 23 suites en verde (incluida la del portero); banco de balones al hueco y 48 partidos IA contra IA. **No probado:** jugando a mano en un móvil real.
+
+## v73: menos penaltis por planchas en el área
+- **Problema** (scratchpad `m72/fouls.cjs`, 24 partidos IA contra IA): de 9 penaltis, 6 fueron planchas de defensas de
+  la IA dentro de su área contra un rival con el balón pegado al pie; ninguno del portero.
+- **Cambio** (`js/ai.js`, `aiSlide`): en su propia área la IA no se tira al suelo si el balón está a menos de 1,3 m del
+  rival. Sigue entrando de pie (la entrada normal) y sí se tira con el balón suelto.
+- **Medido** (48 partidos IA contra IA, semillas 200 y 300): penaltis 14 → 6, goles por partido 2,10 → 2,16,
+  robos y entradas casi iguales (14,0 → 13,7 robos por partido).
+
+**Probado:** `npm test` y las 23 suites en verde; 48 partidos IA contra IA. **No probado:** jugando a mano en un móvil real.
