@@ -1875,3 +1875,34 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   moviendo el stick al azar cada 0,2 s: todos llegan al final, sin errores JavaScript ni balón parado más de 1,4 s.
 
 **Probado:** `npm test` y las 23 suites en verde, banco del portero presionado (20 situaciones), 12 + 48 partidos máquina contra máquina, 5 partidos con toques al azar. **No probado:** móvil real.
+
+## v77: online, el invitado ve la trayectoria de sus saques
+- **Antes** (pendiente desde el online): en las faltas, córners y saques de banda del invitado no salía la línea
+  discontinua hasta el receptor ni el aro bajo él. Además, el invitado se quedaba con el saque de centro guardado en
+  local: el cartel "SAQUE DE CENTRO · Preparando el saque…" seguía en pantalla y, en las faltas del anfitrión, el
+  invitado veía una trayectoria que no era suya.
+- **Cambio**:
+  - `js/online-sync.js`: el anfitrión manda también si el saque está colocado, la fase, el tipo, el punto y si es largo.
+  - `js/main.js` `drawRestart`: el invitado dibuja la trayectoria y el aro con el saque que llega del anfitrión, sólo
+    en los saques de su equipo; el cartel del saque no se enseña en el invitado (no tiene las reglas en local).
+- **Prueba** (scratchpad `m77/grs.cjs`): servidor real de Legend Court en local y dos navegadores. El anfitrión pita
+  una falta a favor del invitado y luego otra a su favor.
+  - v77: el invitado ve trayectoria y aro en la suya y no en la del anfitrión; el anfitrión, al revés; sin cartel viejo.
+  - v76: el invitado veía la trayectoria también en la falta del anfitrión (la del saque de centro guardado).
+- **Investigado y no cambiado**:
+  - En los partidos de la IA no se pita nunca fuera de juego. El reglamento funciona (un pase al hueco a un delantero
+    adelantado se pita), pero los defensas se colocan siempre por detrás del atacante más adelantado y nunca queda
+    nadie en fuera de juego. Probé que los delanteros vean la línea con retraso, que salgan antes de tiempo y que el
+    pasador lea mal la línea: seguía en 0. Hacerlo de verdad pide una defensa en línea que tire el fuera de juego.
+    Es un cambio grande de la defensa y no lo hice.
+  - La IA casi no da pases al hueco (1–2 por partido): la línea de pase raso al espacio casi siempre pasa cerca de un
+    defensa. Probé el pase al hueco por alto para la IA y casi nunca se daba la situación. No lo dejé.
+  - La ENTRADA con CONTENER pulsado es una plancha entre 1,5 y 3,4 m del balón. Probé que fuera de pie, pero la de pie
+    también hacía faltas de frente. No hubo mejora clara y no lo cambié.
+- **Robustez** (scratchpad `m76/monkey.cjs`): unas 2.000 pulsaciones al azar por menús y partidos en 7 semillas,
+  sin errores JavaScript.
+- **Suites**: en la tanda fallaron `scenarios` (`sin_faltas_ni_robos_a_distancia`, 1 falta) y `touch`
+  (`boton_tiro_dispara_con_potencia`, potencia 0,19) mientras yo lanzaba otras pruebas a la vez; repetidas solas,
+  pasan las dos.
+
+**Probado:** `npm test` y las 23 suites en verde; prueba online en local con dos navegadores (saques del invitado y del anfitrión, y franja de apuntado del invitado al tirar: ya era correcta). **No probado:** dos móviles reales ni contra el servidor de producción.

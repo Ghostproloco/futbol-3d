@@ -340,11 +340,12 @@ const restartPath=new THREE.Line(new THREE.BufferGeometry().setAttribute('positi
 const receiverRing=new THREE.Mesh(new THREE.RingGeometry(0.65,0.78,24).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xd5ff5f,side:THREE.DoubleSide,transparent:true,opacity:0.7}));
 scene.add(restartPath,receiverRing);restartPath.visible=receiverRing.visible=false;
 function drawRestart() {
-  const visible=!!restart&&state==='freeze';
-  drawRestartPanel(restart, visible, autoplay);
-  restartPath.visible=receiverRing.visible=visible&&restart.placed&&restart.phase!=='formation'&&restart.team===0&&!autoplay;
+  // v77: el invitado (equipo 1) también ve la trayectoria y el aro del receptor de sus saques, con lo que manda el anfitrión
+  const guest=onlineGuest(),R=guest?onlineSync.restart:restart,visible=!!R&&state==='freeze';
+  drawRestartPanel(guest?null:restart, !guest&&visible, autoplay);   // el invitado no tiene el saque local (antes se quedaba el del saque de centro)
+  restartPath.visible=receiverRing.visible=visible&&R.placed&&R.phase!=='formation'&&R.team===(guest?1:0)&&!autoplay;
   if(!visible)return;
-  const ctx=restart;
+  const ctx=R;
   if(!restartPath.visible)return;
   const p=ctx.taker,side=Math.sign(ctx.spot.z)||1;
   const from={x:p.x,y:ctx.kind==='throw'?2.05:0.2,z:ctx.kind==='throw'?side*(HW-0.08):p.z};

@@ -23,7 +23,7 @@ export function createOnlineSync({ roster, ball, clamp }) {
 
   function snapshot({ state, clock, half, flip, score, ctrl, setPiece, restart, focus, replayAngle }) {
     return { s: state, c: r2(clock), h: half, f: flip, sc: score.slice(), b: [ball.x, ball.y, ball.z, ball.vx, ball.vy, ball.vz].map(r2),
-      o: ridx(ball.owner), k: ridx(ctrl), sp: setPiece || 0, rs: restart ? [restart.team, ridx(restart.taker), ridx(restart.selection)] : 0,
+      o: ridx(ball.owner), k: ridx(ctrl), sp: setPiece || 0, rs: restart ? [restart.team, ridx(restart.taker), ridx(restart.selection), restart.placed ? 1 : 0, restart.phase || '', restart.kind || '', r2(restart.spot ? restart.spot.z : 0), restart.pending && restart.pending.action === 'long' ? 1 : 0] : 0,
       fc: ridx(focus), ra: replayAngle || 0, p: roster.map(snapPlayer) };
   }
 
@@ -36,7 +36,9 @@ export function createOnlineSync({ roster, ball, clamp }) {
     applyState(D);
     ball.x = L(A.b[0], D.b[0]); ball.y = L(A.b[1], D.b[1]); ball.z = L(A.b[2], D.b[2]); ball.vx = D.b[3]; ball.vy = D.b[4]; ball.vz = D.b[5];
     ball.owner = roster[D.o] || null;
-    restart = D.rs ? { team: D.rs[0], taker: roster[D.rs[1]] || ball, selection: roster[D.rs[2]] || null } : null;
+    // v77: también si está colocado, la fase, el tipo y el punto: el invitado dibuja la trayectoria de su saque
+    restart = D.rs ? { team: D.rs[0], taker: roster[D.rs[1]] || ball, selection: roster[D.rs[2]] || null, placed: !!D.rs[3], phase: D.rs[4] || '',
+      kind: D.rs[5] || '', spot: { z: D.rs[6] || 0 }, pending: D.rs[7] ? { action: 'long' } : null } : null;
     focus = roster[D.fc] || null;
     for (let i = 0; i < roster.length; i++) {
       const p = roster[i], e = A.p[i], f = D.p[i]; if (!p || !f) continue;
