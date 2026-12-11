@@ -380,12 +380,21 @@ const ball = { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: 0, last
 let diff = DIFFS[1], state = 'menu', score = [0, 0], clock = 0, freeze = 0, ctrl = null, celebrate = 0;
 let saveCount = 0, passCount = 0, kickoffLock = -1, half = 1, setPiece = null, celebrant = null, lastTurnover = -99, talkT = 2, lastZone = '';
 let restartAct = null, restart = null;
-let stats = { poss: [0, 0], shots: [0, 0], goals: [] };   // función a ejecutar cuando termina la congelación
+let stats = newStats();   // función a ejecutar cuando termina la congelación
 let shake = 0, hitStop = 0, shotCam = null;
 let boxZoom = 0;   // zoom cercano al encarar en el área
 // Registro de eventos del partido (contactos, robos, faltas, paradas): lo usan las estadísticas y las pruebas
 const events = [];
-function logEvent(type, data = {}) { const e = { type, t: +clock.toFixed(2), ...data }; events.push(e); if (events.length > 600) events.shift(); if (tut) tutEvent(e); eventSound(e); }
+// v74: más estadísticas (tiros a puerta, córners, faltas y tarjetas), contadas a partir de los eventos del partido
+function newStats() { return { poss: [0, 0], shots: [0, 0], goals: [], onT: [0, 0], corners: [0, 0], fouls: [0, 0], yel: [0, 0], red: [0, 0] }; }
+function tally(e) {
+  const s = stats, t = e.team; if (!s || !s.onT || (t !== 0 && t !== 1)) return;
+  if (e.type === 'save') s.onT[1 - t]++;
+  else if (e.type === 'foul') { s.fouls[t]++; if (e.card === 'yellow') s.yel[t]++; }
+  else if (e.type === 'sendoff') s.red[t]++;
+  else if (e.type === 'restart' && e.kind === 'corner') s.corners[t]++;
+}
+function logEvent(type, data = {}) { const e = { type, t: +clock.toFixed(2), ...data }; events.push(e); tally(e); if (events.length > 600) events.shift(); if (tut) tutEvent(e); eventSound(e); }
 // v51: sonidos de cada acción, conectados en un único sitio (todas las acciones pasan por logEvent)
 function eventSound(e) {
   try { if (state === 'menu') return; } catch (_) { return; }   // puede llamarse al cargar, antes de declarar state
@@ -693,6 +702,7 @@ function inputDir(p) {
 
 // ---------- Acciones con balón ----------
 function kick(p, vx, vy, vz, power) {
+  ball.passBy = ball.pendingPass || null; ball.pendingPass = null;   // v74: sólo un pase contado deja pasador
   const sourceKind=setPiece;
   if(!p.holdBall&&!p.holdThrow){const dx=ball.x-p.x,dz=ball.z-p.z,sc=p.g.scale.x;p.strikeContact={x:(dx*Math.cos(p.face)+dz*Math.sin(p.face))/sc,z:(-dx*Math.sin(p.face)+dz*Math.cos(p.face))/sc,y:ball.y/sc};}
 
@@ -822,7 +832,7 @@ function passPoint(p, t, lofted, throwIn = false) {
 }
 function passTo(p, t, lofted) {
   if(p.holdThrow) { launchThrow(p,t,lofted); return; }
-  passCount++; msOf(p).p++;
+  passCount++; msOf(p).p++; ball.pendingPass = p;   // v74: el pase bueno se cuenta al recibirlo un compañero (ball.passBy)
   passAndMove(p, t);
   logEvent('pass', { by: p.name, team: p.team, to: t.name, kind: lofted ? 'alto' : 'raso', d: +Math.hypot(t.x - p.x, t.z - p.z).toFixed(1) });
   const exempt = offsideExempt(setPiece), throwIn = p.holdThrow;
@@ -997,6 +1007,7 @@ function doThrough(p, dir, forced = null, lob = false) {
     if (s > bs) { bs = s; best = t; }
   }
   if (!best) { doPass(p, dir, false); return; }
+  msOf(p).p++; ball.pendingPass = p;   // v74: el pase al hueco también cuenta como pase (antes sólo si salía bueno)
   logEvent('pass', { by: p.name, team: p.team, to: best.name, kind: 'hueco', d: +Math.hypot(best.x - p.x, best.z - p.z).toFixed(1) });
   // Punto de encuentro: el pasador elige el hueco. Se prueban varias direcciones de carrera del delantero (recto, en
   // diagonal a un lado u otro); para cada una se calcula dónde se encuentran balón (llega a 8,5 m/s) y delantero, y se
@@ -1319,7 +1330,8 @@ function takeBall(p, how = 'foot') {
   if (prevLast === p.team && prevFrom && p.role !== 'GK' && Math.abs(p.x - prevFrom.x) > 18 && p.x * dirOf(p.team) > 10) Sound.say('goodpass', 1);
   else if (prevLast !== p.team && p.role !== 'GK' && state === 'play' && Math.random() < 0.5) Sound.say('steal', 1);
   if (prevLast !== p.team) { lastTurnover = clock; if (state === 'play' && p.role !== 'GK') msOf(p).t++; }
-  else if (ball.lastP && ball.lastP !== p && ball.lastP.info) msOf(ball.lastP).pc++;
+  else if (ball.passBy && ball.passBy !== p && ball.passBy.team === p.team && ball.passBy.info) msOf(ball.passBy).pc++;   // v74: antes contaba cualquier balón de un compañero (despejes, rechaces, saques del portero) y salían más pases buenos que pases
+  ball.passBy = null;
   ball.offside = null; ball.shot = false; ball.flightFrom = null;
   ball.owner = p; ball.target = null; ball.curl = 0; ball.last = p.team; ball.vx = ball.vy = ball.vz = 0;
   p.lastFrom = prevLast === p.team && ball.lastP !== p ? ball.lastP : null;
@@ -2204,6 +2216,7 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       if (celebrant) celebrant.celeType = humanTeam(celebrant.team) && matchUI.celePref >= 0 ? matchUI.celePref : (Math.random() * 8) | 0;
       if (celebrant && humanTeam(celebrant.team) && !autoplay) setTimeout(() => { if (state === 'goal') flash('CELEBRA · PASE ✈ · TIRO rodillazo · CENTRO al cielo · HUECO puño', 1600); }, 900);
       const min = minuteStr();
+      if (ball.shooter && ball.shooter.team === scorer) stats.onT[scorer]++;   // gol de un tiro: también es tiro a puerta
       stats.goals.push({ team: scorer, name: celebrant ? celebrant.name : '', min, id: celebrant && celebrant.team === scorer ? celebrant.info.id : null, head: ball.delivery === 'head' && ball.lastP === celebrant ? 1 : 0 });
       if (ball.delivery === 'head' && ball.lastP === celebrant) logEvent('head_goal', { who: celebrant ? celebrant.name : '', team: scorer });
       showGoalInfo(scorer, celebrant, min);
@@ -2446,7 +2459,7 @@ function startMatch() {
   hurtQ.length = 0; talkSpd = 1;   // v55
   wasBehind = false; lastTurnover = -99; talkT = 3; lastZone = ''; addShown = false;
   addT = [MATCH_SECONDS * (0.006 + Math.random() * 0.01), MATCH_SECONDS * (0.012 + Math.random() * 0.016)];
-  stats = { poss: [0, 0], shots: [0, 0], goals: [] };
+  stats = newStats();
   formName0 = formFor(0); formName1 = formFor(1);
   forms[0] = FORMS[formName0].slots; forms[1] = FORMS[formName1].slots;
   makeTeams(); setHomes(); updateScore(); setScoreboard(); applyStadium();
@@ -2505,7 +2518,7 @@ function startTraining(i) {
   applyWeather('noche');
   Sound.init(); restart = null; clearInput(); autoplay = false; accumulator = 0; mode = 'train';
   score = [0, 0]; clock = 30; half = 1; flip = 1; replay.resetGoal(); replay.frameCount = 0; shootHeld = false; passHeld = false; firstTime = null;
-  stats = { poss: [0, 0], shots: [0, 0], goals: [] }; addT = [0, 0]; addShown = true;
+  stats = newStats(); addT = [0, 0]; addShown = true;
   formName0 = formName1 = '4-4-2'; forms[0] = forms[1] = FORMS['4-4-2'].slots;   // los ejercicios están pensados para 4-4-2
   makeTeams(); setHomes(); updateScore(); setScoreboard();
   for (const l of squads) for (const q of l) q.ms = { g: 0, s: 0, p: 0, pc: 0, t: 0, sv: 0 };
@@ -2550,8 +2563,10 @@ function rating(info, t) {
 function statRows() {
   const tp = stats.poss[0] + stats.poss[1] || 1, p0 = Math.round(stats.poss[0] / tp * 100);
   const sum = (t, k) => squads[t].reduce((a, i) => a + ((i.ms && i.ms[k]) || 0), 0);
-  return [['Posesión', p0 + '%', (100 - p0) + '%'], ['Tiros', stats.shots[0], stats.shots[1]], ['Pases', sum(0, 'p'), sum(1, 'p')],
-    ['Pases buenos', sum(0, 'pc'), sum(1, 'pc')], ['Robos', sum(0, 't'), sum(1, 't')], ['Paradas', sum(0, 'sv'), sum(1, 'sv')]];
+  const cards = t => (stats.yel[t] ? '🟨' + stats.yel[t] : '') + (stats.red[t] ? ' 🟥' + stats.red[t] : '') || '0';
+  return [['Posesión', p0 + '%', (100 - p0) + '%'], ['Tiros', stats.shots[0], stats.shots[1]], ['A puerta', stats.onT[0], stats.onT[1]], ['Pases', sum(0, 'p'), sum(1, 'p')],
+    ['Pases buenos', sum(0, 'pc'), sum(1, 'pc')], ['Robos', sum(0, 't'), sum(1, 't')], ['Paradas', sum(0, 'sv'), sum(1, 'sv')],
+    ['Córners', stats.corners[0], stats.corners[1]], ['Faltas', stats.fouls[0], stats.fouls[1]], ['Tarjetas', cards(0), cards(1)]];
 }
 function showHT() {
   if (autoplay) return;

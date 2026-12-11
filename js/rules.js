@@ -234,7 +234,7 @@ export function createMatchRules(match) {
     p.face=Math.atan2(flight.vz,flight.vx);
     kick(p,flight.vx,flight.vy,flight.vz,0.3);
     ball.delivery='throw';ball.aerialIntent='pass';ball.offside=null;ball.target=target||null;
-    match.passCount++;msOf(p).p++;
+    match.passCount++;msOf(p).p++;ball.passBy=p;   // v74: saque de banda: cuenta como pase
     if(target) {target.runTo={x:flight.x,z:flight.z,t:flight.time+0.8};prepareReceiver(target,flight.time);}
   }
   function touchRestart(p) {if(ball.restartOrigin && p!==ball.restartOrigin.taker)ball.restartOrigin=null;}
