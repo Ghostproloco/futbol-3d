@@ -1361,7 +1361,7 @@ const { ownerAI, keeperAI, fieldAI, planSupport, pickChasers } = createPlayerAI(
   get state() { return state; },
   get setPiece() { return setPiece; },
   get tactic() { return tactic; },
-  get coachStyles() { return coachLive ? coaches.map(c => c && (c.tkey || c.style)) : [null, null]; },
+  get coachStyles() { if (globalThis.__styleTest) return globalThis.__styleTest; return coachLive ? coaches.map(c => c && (c.tkey || c.style)) : [null, null]; },   // __styleTest: pruebas (estilos forzados)
   shapeSlot: shapeSlotOf,
   get score() { return score; },
   get matchSeconds() { return MATCH_SECONDS; },
@@ -1769,7 +1769,7 @@ function loseTo(o, q, speed, kind) {
   const L = Math.hypot(ball.x - o.x, ball.z - o.z) || 1, ux = (q.x - o.x), uz = (q.z - o.z), M = Math.hypot(ux, uz) || 1;
   ball.owner = null; ball.noPick = o; ball.noPickT = 0.35; ball.target = null; ball.last = q.team; ball.lastTouch = q;
   ball.vx = ux / M * 1.2 + q.vx * 0.6 + (ball.x - o.x) / L * 0.5; ball.vz = uz / M * 1.2 + q.vz * 0.6 + (ball.z - o.z) / L * 0.5; ball.vy = 0.25;
-  o.cw = 0; o.duelT = 0; o.recoverT = Math.max(o.recoverT || 0, 0.35);
+  o.cw = 0; o.duelT = 0; o.recoverT = Math.max(o.recoverT || 0, 0.6);
   logEvent('steal', { by: q.name, team: q.team, kind, victim: o.name, contact: kind === 'block' ? 'legs' : 'shoulder' });
   if (o === ctrl) buzz(35); Sound.fx('thud', 0.4);
 }
@@ -1810,7 +1810,8 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
   // rato gana el más fuerte (complexión, altura, defensa/regate); el que pierde se queda sin balón o desequilibrado.
   let duel = false;
   if (state === 'play') for (const q of teams[1 - o.team]) {
-    if (q.role === 'GK' || q.balanceT > 0 || q.stun > 0 || q.slideT > 0 || q.getUpT > 0 || q.tackleT > 0) continue;
+    // v61: el que acaba de perderlo no puede robarlo de vuelta al instante (antes: robos de ida y vuelta cada 0,1 s)
+    if (q.role === 'GK' || q.balanceT > 0 || q.stun > 0 || q.slideT > 0 || q.getUpT > 0 || q.tackleT > 0 || q.recoverT > 0) continue;
     const rx = q.x - o.x, rz = q.z - o.z, dq = Math.hypot(rx, rz); if (dq > 1.4) continue;
     const mx = Math.cos(o.face), mz = Math.sin(o.face), along = rx * mx + rz * mz, latS = rz * mx - rx * mz, qs = Math.hypot(q.vx, q.vz);
     const qx = q.x + Math.cos(q.face) * 0.25, qz = q.z + Math.sin(q.face) * 0.25, bd = Math.hypot(ball.x - qx, ball.z - qz);
