@@ -1273,6 +1273,7 @@ function userAccel(p, vx, vz, dt) {
 function stepPlayer(p, dt) {
   const sp = Math.hypot(p.vx, p.vz), o = ball.owner;
   const jockey = o && o.team !== p.team && p.role !== 'GK' && Math.hypot(o.x-p.x,o.z-p.z)<7 && sp<6.8;
+  p.jockeyD = jockey ? Math.hypot(o.x-p.x,o.z-p.z) : 0;   // v82: para la postura de defensa capturada (sólo dibujo)
   const watch = p.role === 'GK' && p.gkReady && o !== p;
   const receiving=!o&&ball.target===p&&!p.recvManual&&Math.hypot(p.x-ball.x,p.z-ball.z)<3.5;
   if (!(p.strikeT>0)&&!(p.strikeRecover>0)&&(sp > 0.3 || jockey || watch || receiving) && p.stun <= 0 && p.diveT <= 0 && !(p.getUpT > 0) && !(p.tackleT > 0)
@@ -1485,7 +1486,9 @@ function startHalftime() {
 }
 function celebrateAI(dt) {
   for (const p of players) {
-    if (celebrant && p === celebrant) steer(p, celebrant.x * 0.85, Math.sign(celebrant.z || 1) * (HW - 3), 6, dt);
+    // v82: las celebraciones capturadas (rodillazo, brazos al cielo, salto) se hacen tras una carrera corta, no en el banderín
+    if (celebrant && p === celebrant && [1, 4, 6].includes(p.celeType | 0) && celebrate < 2.3) accel(p, 0, 0, dt);
+    else if (celebrant && p === celebrant) steer(p, celebrant.x * 0.85, Math.sign(celebrant.z || 1) * (HW - 3), 6, dt);
     else if (celebrant && p.team === celebrant.team && Math.hypot(p.x - celebrant.x, p.z - celebrant.z) < 35) steer(p, celebrant.x, celebrant.z, 5.5, dt);
     else accel(p, 0, 0, dt);
     p.x += p.vx * dt; p.z += p.vz * dt;

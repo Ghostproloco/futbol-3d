@@ -37,7 +37,13 @@ const MAP = [
 const LOCO = ['Idle_Loop', 'Walk_CMU', 'Jog_CMU', 'Run_CMU', 'Sprint_Loop', 'Back_CMU', 'SideL_CMU', 'SideR_CMU'];
 const LOCO_SPEED = [0, 1.5, 3, 4.2, 10.5], NF = LOCO_SPEED.length;
 const KICKS = ['10_01', '10_02', '10_03', '10_05', '10_06', '11_01'];
-const SHOT_KICKS = ['10_02', '10_03', '10_05', '10_06', '11_01'], PASS_KICKS = ['10_01', '10_05', '10_03'];
+const SHOT_KICKS = ['10_02', '10_03', '10_05', '10_06', '11_01', 'AR09', 'AR10', 'AR11'], PASS_KICKS = ['10_01', '10_05', '10_03', 'AR08', 'AR08'];
+// v82: capturas de fútbol de Anderson Rohr (pack «Soccer», uso comercial permitido): golpeos (AR09 empeine, AR10/AR11
+// penaltis con carrerilla, AR08 pase con el interior), saque de banda, celebraciones, tarjeta del árbitro, portero
+// preparado y defensa de cara. Ver LICENCIAS.md: sólo se publica lo convertido, nunca el pack original.
+const AR_CELE = { 4: 'AR_Cele_Knee', 6: 'AR_Cele_Arms', 1: 'AR_Cele_Jump' };
+const pingPong = (t, d) => { const u = t % (2 * d); return u < d ? u : 2 * d - u; };
+export const arCele = p => !!(BASE && AR_CELE[p.celeType | 0] && BASE.clips[AR_CELE[p.celeType | 0]]);
 
 let BASE = null;
 export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB, e => globalThis.__boot && globalThis.__boot.set(0.15 + 0.65 * Math.min(1, e.loaded / (e.total || 1150000)))), fetch(URL_ANIM).then(r => r.json()), fetch(URL_LOD).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)])
@@ -311,11 +317,16 @@ const hashN = (p, k) => ((((p.num || 0) * 7 + (p.team || 0) * 13 + k) % 997) + 9
 // Acción capturada que toca ahora: { name, time } (tiempo dentro del clip) o null
 function actionFor(p, S, dt) {
   if (p.forceAct) return p.forceAct;                     // pruebas: fija una acción y un instante
+  if (p.cardShow != null && BASE.clips.AR_Card) return { name: 'AR_Card', time: p.cardShow, weight: 1 };   // v82: árbitro enseña la tarjeta
+  if ((p.holdThrow || p.throwT > 0) && BASE.clips.AR_Throw) {   // v82: saque de banda: balón sobre la cabeza y lanzamiento
+    if (p.holdThrow) return { name: 'AR_Throw', time: 1.3 + Math.sin(S.nowT * 2.2) * 0.04, weight: 1 };
+    return { name: 'AR_Throw', time: 1.45 + 0.75 * Math.min(1, 1 - p.throwT / 0.45), weight: 1 };
+  }
   const kick = p.swingK > 0 || p.kickT > 0 || p.passT > 0;
   if (kick && !(p.headT > 0) && !p.holdBall) {
     const shot = p.strikeKind === 'shot' || p.kickT > 0;
     if (!S.kick || S.kick.over) {                         // elige un golpeo nuevo para cada tiro o pase
-      const list = shot ? SHOT_KICKS : PASS_KICKS;
+      const list = (shot ? SHOT_KICKS : PASS_KICKS).filter(id => BASE.clips['Kick_' + id + '_R']);
       S.kick = { id: list[hashN(p, S.kickN = (S.kickN || 0) + 1) % list.length], foot: p.kickingFoot === 0 ? 'L' : 'R', shot };
     }
     const clip = BASE.clips['Kick_' + S.kick.id + '_' + S.kick.foot], tc = clip.userData.contact;
@@ -340,6 +351,12 @@ function actionFor(p, S, dt) {
   S.stunE = 0; S.stunMax = 0;
   if (p.jumpY > 0.02 && BASE.clips.Jump_Loop) return { name: 'Jump_Loop', time: null, weight: 1 };   // v55: barrera que salta
   if (p.gkThrowT > 0) return { name: 'OverhandThrow', time: (1 - p.gkThrowT / 0.5) * 0.9 + 0.2, weight: 1 };
+  if (p.celebrating && arCele(p)) {               // v82: celebración capturada; mientras corre hacia el banderín, corre
+    const nm = AR_CELE[p.celeType | 0], d = BASE.clips[nm].duration, sp = Math.hypot(p.vx || 0, p.vz || 0);
+    if (!(S.ceE > 0) && sp > (nm === 'AR_Cele_Knee' ? 4.5 : 1.6)) return moveAct(p, S, dt);
+    S.ceE = (S.ceE || 0) + dt; return { name: nm, time: Math.min(d - 0.02, S.ceE), weight: 1 };
+  }
+  if (!p.celebrating) S.ceE = 0;
   if (p.celebrating) {
     const ty = p.celeType | 0;
     if (ty === 3) return { name: 'Dance_Loop', time: null, weight: 1 };
@@ -347,6 +364,11 @@ function actionFor(p, S, dt) {
   }
   if (p.dejected) return { name: 'Idle_No_Loop', time: null, weight: 1 };
   if (p.introAct && BASE.clips[p.introAct]) return { name: p.introAct, time: p.introActT ?? null, weight: 1 };   // v47: calentamiento de la presentación
+  { const sp = Math.hypot(p.vx || 0, p.vz || 0);   // v82: posturas capturadas (en el sitio: sólo cuando apenas se mueve)
+    if (p.role === 'GK' && p.gkReady && sp < 1 && !(p.diveT > 0) && !(p.catchT > 0) && !(p.punchT > 0) && !p.holdBall && !(p.getUpT > 0) && BASE.clips.AR_GK_Ready)
+      return { name: 'AR_GK_Ready', time: pingPong(S.nowT * 0.8 + hashN(p, 3) * 0.01, BASE.clips.AR_GK_Ready.duration), weight: 1 };
+    if (p.jockeyD > 0 && p.jockeyD < 4.5 && sp < 1.3 && !(p.pokeT > 0) && !(p.tackleT > 0) && !(p.blockT > 0) && BASE.clips.AR_Jockey)
+      return { name: 'AR_Jockey', time: pingPong(S.nowT * 0.9 + hashN(p, 5) * 0.01, BASE.clips.AR_Jockey.duration), weight: 1 }; }
   return moveAct(p, S, dt);
 }
 // v54: frenada en seco y giro brusco con captura real (CMU 16_08 y 16_41/16_43; en los giros se quitó el giro del
@@ -389,7 +411,7 @@ function procWanted(p, sp) {
   if (p.skillT > 0 || p.controlT > 0 || p.heelT > 0 || p.blockT > 0 || p.windup > 0) return 1;
   if (p.headT > 0 || p.throwT > 0 || p.holdThrow || p.holdBall || p.catchT > 0 || p.punchT > 0) return 1;
   if (p.pokeT > 0 || p.diveT > 0 || p.getUpT > 0 || (p.slideT > 0 && p.role === 'GK')) return 1;
-  if (p.celebrating || p.waving || p.celeMate || p.drinking || p.lifting > 0) return 1;
+  if ((p.celebrating && !arCele(p)) || p.waving || p.celeMate || p.drinking || p.lifting > 0) return 1;
   if (p.gkReady || (p.shield || 0) > 0 || (p.carryT > 0 && Math.abs(p.turnK || 0) > 0.9 && sp < 6)) return 1;
   // v49: hacia atrás y de lado ya no pasan al muñeco procedural: hay clips de captura para eso
   return 0;
@@ -448,7 +470,9 @@ export function driveSkin(p, t, dt) {
       if (on) {
         if (!ac.isRunning()) ac.play();
         const d = ac.getClip().duration;
-        ac.time = A.time != null ? Math.max(0, Math.min(d - 1e-3, A.time)) : (S.aT % d);
+        ac.time = A.time != null ? Math.max(0, Math.min(d - 2e-3, A.time)) + (S.f & 1) * 1e-3 : (S.aT % d);
+        // (v82: el +1 ms alterno obliga al mezclador a reescribir los huesos: si el tiempo no cambia, three.js no los
+        // vuelve a escribir y la mezcla con la pose procedural de debajo los iba arrastrando fotograma a fotograma)
         ac.setEffectiveWeight(wa);
       } else if (ac.isRunning()) {
         if (nm === S.prevAct && wa > 0 && !S.cur) ac.setEffectiveWeight(wa); else { ac.setEffectiveWeight(0); ac.stop(); }

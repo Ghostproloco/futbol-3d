@@ -5,6 +5,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { buildPlayer, animate, setDetail } from './models.js';
 
 const HL = 52.5, HW = 34;
+const _hv = new THREE.Vector3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const KIT = { name: 'Árbitro', short: 'ARB', c1: '#161616', c2: '#e8c816', shorts: '#111111', socks: '#111111', pattern: 'plain', gk: '#161616' };
 
@@ -46,6 +47,7 @@ export function createOfficials(scene) {
         move(lines[0], clamp(ctx.lineA, 0, HL), -HW - 1.6, 7.5, dt); lines[0].z = -HW - 1.6;
         move(lines[1], clamp(ctx.lineB, -HL, 0), HW + 1.6, 7.5, dt); lines[1].z = HW + 1.6;
       } else { for (const o of [ref, ...lines]) { o.vx *= 0.9; o.vz *= 0.9; } }
+      ref.cardShow = cardT > 0 ? Math.min(2.8, (2.6 - cardT) * 1.08) : null;   // v82: gesto capturado de enseñar la tarjeta
       for (const o of [ref, ...lines]) {
         face(o, b.x, b.z, dt); const sp = Math.hypot(o.vx, o.vz);
         o.phase += dt * (sp > 0.3 ? 3 + sp * 0.9 : 0);
@@ -57,7 +59,9 @@ export function createOfficials(scene) {
       cardT -= dt; card.visible = cardT > 0;
       if (cardT > 0) {
         ref.arms[1].rotation.z = 2.9; ref.elbows[1].rotation.z = 0.1;
-        ref.g.updateMatrixWorld(true); ref.wrists[1].getWorldPosition(card.position); card.position.y += 0.16;   // en la mano
+        ref.g.updateMatrixWorld(true);
+        const B = ref.skin && ref.skin.bones, hb = B && B.hand_l && B.hand_r ? (B.hand_l.getWorldPosition(card.position).y > B.hand_r.getWorldPosition(_hv).y ? B.hand_l : B.hand_r) : null;
+        if (hb) { hb.getWorldPosition(card.position); card.position.y += 0.12; } else { ref.wrists[1].getWorldPosition(card.position); card.position.y += 0.16; }   // en la mano (la que está arriba)
         card.lookAt(ctx.cam ? ctx.cam.position : new THREE.Vector3(0, 20, 40));
       }
       flagT -= dt;
