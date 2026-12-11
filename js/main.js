@@ -1391,7 +1391,7 @@ function setupSituation(sit) {
   players.length = 0; players.push(...roster.filter(p => used.has(p)));
   teams = [players.filter(p => p.team === 0), players.filter(p => p.team === 1)];
   for (const q of players) { q.vx = q.vz = 0; q.stun = q.tackleT = q.slideT = q.pokeT = q.recoverT = q.diveT = q.getUpT = q.skillT = q.strikeT = q.swingK = q.kickT = q.passT = q.headT = q.controlT = q.touchT = 0;
-    q.strikeFn=null;q.strikeAim=null;q.strikeFacing=null;q.strikeContact=null;q.strikeRecover=0;q.dive = null; q.runT = q.runCd = 0; q.recvAssist = 0; q.holdBall = q.holdThrow = false; q.immune = 0; q.sta = 1; q.tackleRead = 0; q.runTo = null; }
+    q.strikeFn=null;q.strikeAim=null;q.strikeFacing=null;q.strikeContact=null;q.strikeRecover=0;q.dive = null;q.hJump=null;q.jumpY=0; q.runT = q.runCd = 0; q.recvAssist = 0; q.holdBall = q.holdThrow = false; q.immune = 0; q.sta = 1; q.tackleRead = 0; q.runTo = null; }
   restart = null; state = "play"; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30;   // sin descanso ni final a mitad de ejercicio
   supportPlan[0].map.clear(); supportPlan[1].map.clear(); supportPlan[0].t = supportPlan[1].t = 0;
   const owner = sit.defOwns ? def[0] : att[0];
@@ -1591,6 +1591,14 @@ function update(dt) {
   const ch0 = pickChasers(0), ch1 = pickChasers(1);
   ch0.plan = planSupport(0, dt); ch1.plan = planSupport(1, dt);
   for (const p of players) {
+    // v64: salto al cabecear. Si un balón alto va a pasarle por encima de la cabeza en ~0,3 s, se impulsa antes de que
+    // llegue (pico del salto justo al contacto); el contacto ya sube con el salto (jumpY). Antes cabeceaba con los pies en el suelo.
+    p.headCd = (p.headCd || 0) - dt;
+    if (!p.hJump && p.wallJumpT == null && p.role !== 'GK' && state === 'play' && !ball.owner && ball.y > 1.6 && p.stun <= 0 && !(p.tackleT > 0) && !(p.slideT > 0) && !(p.headCd > 0)) {
+      const t = 0.28, bx = ball.x + ball.vx * t, bz = ball.z + ball.vz * t, by = ball.y + ball.vy * t - 4.9 * t * t;
+      if (by > 1.7 && by < 2.85 && Math.hypot(bx - p.x - p.vx * t, bz - p.z - p.vz * t) < 1.3) { p.hJump = { t: 0, peak: clamp(by - 1.6, 0.1, 0.62) }; p.headCd = 1.2; }
+    }
+    if (p.hJump) { p.hJump.t += dt; const u = p.hJump.t / 0.62; p.jumpY = u < 1 ? p.hJump.peak * Math.sin(Math.PI * u) : 0; if (u >= 1) p.hJump = null; }
     if (p.wallJumpT != null) { p.wallJumpT += dt; const u = p.wallJumpT / 0.62; p.jumpY = u > 0 && u < 1 ? 0.48 * Math.sin(Math.PI * u) : 0; if (u >= 1) p.wallJumpT = null; }
     p.stun -= dt; p.tackleT -= dt; p.recoverT = (p.recoverT || 0) - dt; p.immune -= dt; p.skillCd -= dt; p.runCd = (p.runCd || 0) - dt; p.runT = (p.runT || 0) - dt;
     if (p.tackleT > 0) p.tackleEl = (p.tackleEl || 0) + dt;
