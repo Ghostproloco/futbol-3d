@@ -2159,6 +2159,13 @@ function keeperContacts(a,maxT=1) {
       ball.vx = d * (Math.abs(ball.vx) * 0.22 + 2.5);
       ball.vz = side * (2.5 + speed * (c.part === 'hands' ? 0.2 : 0.1));
       ball.vy = high ? 3.5 + speed * 0.08 : 1.2 + speed * 0.05;
+      // v65: a veces la manda a córner, por fuera del palo o por encima del larguero (antes siempre rechazaba hacia el
+      // campo: ~1 córner por partido). Sólo si de verdad sale fuera: nunca hacia su propia portería.
+      if (wasShot && Math.random() < 0.45) {
+        const vb = rnd(1.6, 3), vz = side * (4 + speed * 0.12), vy = high ? rnd(4.2, 5.5) : rnd(1.2, 2.2);
+        const t = Math.abs(-d * HL - ball.x) / vb, zl = ball.z + vz * t, yl = ball.y + vy * t - 4.9 * t * t;
+        if (Math.abs(zl) > GOAL_W + 0.6 || (high && yl > GOAL_H + 0.4)) { ball.vx = -d * vb; ball.vz = vz; ball.vy = vy; logEvent('tip', { by: p.name, team: p.team, over: Math.abs(zl) > GOAL_W + 0.6 ? 0 : 1 }); }
+      }
     }
     ball.noPick = p; ball.noPickT = 0.35; ball.shot = false; ball.target = null;
     flash(high && !dive ? '¡DESPEJE DE PUÑOS!' : '¡QUÉ PARADA!', 800); if (high && !dive) p.punchT = 0.4; else { p.catchKind = 'parry'; p.catchT = 0.3; } Sound.kick(0.6);
