@@ -106,6 +106,10 @@ export function createMatchRules(match) {
     } else {
       const dx=dirOf(team)*(HL-9)-taker.x,dz=-taker.z,L=Math.hypot(dx,dz)||1;
       match.restart.selection=bestReceiver(taker,{x:dx/L,z:dz/L},kind==='corner');
+      // v66: en córner, por defecto al área (el más libre solía ser el que se ofrece en corto y todos los córners
+      // acababan en pase corto y centro raso). En corto sólo a veces o si la persona lo elige con la dirección.
+      if(kind==='corner'){const mates=match.teams[team].filter(q=>q!==taker),r=Math.random(),role=r<0.15?'short':r<0.5?'near':r<0.8?'far':'spot';
+        const pick=mates.find(q=>q.cornerRole===role)||mates.find(q=>q.cornerRole==='near');if(pick)match.restart.selection=pick;}
       if(!match.restart.selection)match.restart.selection=match.teams[team].filter(q=>q!==taker&&q.role!=='GK').sort((a,b)=>Math.hypot(a.x-taker.x,a.z-taker.z)-Math.hypot(b.x-taker.x,b.z-taker.z))[0]||null;
     }
     for(const q of players) {q.vx=q.vz=q.touchT=q.controlT=q.diveT=q.getUpT=q.slideT=q.pokeT=q.tackleT=q.recoverT=q.skillT=q.kickT=q.passT=q.headT=0;q.strikeT=q.swingK=0;q.strikeFn=null;q.hJump=null;q.jumpY=0;q.strikeAim=null;q.strikeFacing=null;q.strikeRecover=0;q.strikeContact=null;q.dive=null;q.restartWindup=0;q.think=0.5;}

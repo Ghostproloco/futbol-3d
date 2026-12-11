@@ -113,7 +113,9 @@ export function createPlayerAI(match) {
     // despeje: apretado cerca de su área, la revienta lejos (hacia arriba y a la banda); así hay balones divididos y bandas
     if (x < -HL + 28 && p.role !== 'GK' && od < 3.2) {
       const side = Math.sign(p.z || rnd(-1, 1)) || 1;
-      consider(press * 2.6 + (x < -HL + 18 ? 0.8 : -0.4) - (p.role === 'FW' ? 1 : 0) - 0.6, () => strike(p, 'pass', () => { kick(p, d * rnd(16, 22), rnd(7, 10), side * rnd(5, 11), 0.9); logEvent('clear', { by: p.name, team: p.team }); }), { k: 'despeje' });
+      // v66: en su área con varios rivales alrededor (córner, rechace) no se la juega: la revienta
+      const crowd = x < -HL + 18 && Math.abs(p.z) < 22 ? match.teams[1 - p.team].filter(o => o.role !== 'GK' && Math.hypot(o.x - p.x, o.z - p.z) < 7).length : 0;
+      consider(press * 2.6 + (x < -HL + 18 ? 0.8 : -0.4) - (p.role === 'FW' ? 1 : 0) - 0.6 + (crowd >= 2 ? 1.6 : 0), () => strike(p, 'pass', () => { kick(p, d * rnd(16, 22), rnd(7, 10), side * rnd(5, 11), 0.9); logEvent('clear', { by: p.name, team: p.team }); }), { k: 'despeje' });
     }
     // conducir hacia el espacio
     let space = 30;
@@ -318,6 +320,17 @@ export function createPlayerAI(match) {
     if (!o && !shotOn && ball.y > 1.2 && toward > -2) {
       const L = ballLanding();
       if (Math.abs(L.x - gx) < 8 && Math.abs(L.z) < 9 && nearestOf(p.team, L.x, L.z, false) === p) { tx = L.x; tz = L.z; sp = 7.5; }
+      // v66: centro que baja dentro del área pequeña: es "del portero" aunque haya un defensa más cerca. Va al punto en
+      // que el balón baja a la altura de sus manos (no a donde caería al suelo) si llega a tiempo.
+      else if (ball.vy < 3 && Math.abs(ball.vx) + Math.abs(ball.vz) > 3) {
+        const reach = keeperAbility(gkS).jump - 0.15, disc = ball.vy * ball.vy + 2 * 9.8 * (ball.y - reach);
+        if (disc >= 0) {
+          const t = (ball.vy + Math.sqrt(disc)) / 9.8, cx = ball.x + ball.vx * t, cz = ball.z + ball.vz * t;
+          const gd = Math.hypot(cx - p.x, cz - p.z), opp = match.teams[1 - p.team].reduce((m, q) => Math.min(m, Math.hypot(q.x - cx, q.z - cz)), 99);
+          // sólo si llega con margen o no hay un rival ya debajo del balón (si no, se queda en la línea)
+          if (t > 0.15 && (cx - gx) * d > 0.3 && (cx - gx) * d < 5.5 && Math.abs(cz) < 6 && gd < 7.4 * t - 0.6 && (opp > 1.3 || gd < 1.5)) { tx = cx; tz = cz; sp = 7.4; }
+        }
+      }
     }
     // Balón suelto en el área: sale a por él
     const inBox = Math.abs(ball.x - line) < 16 && Math.abs(ball.z) < 18;
@@ -390,7 +403,11 @@ export function createPlayerAI(match) {
     // centro rival en el aire hacia el área: cada defensa del área marca al rematador más cercano por el lado de la portería
     // (y salta con él: el duelo se resuelve al llegar el balón). El más cercano al punto de caída va a por el balón.
     if (!o && ball.aerialIntent === 'cross' && ball.last !== p.team && p.role !== 'GK' && p.x * d < -HL + 24 && Math.abs(p.z) < 20 && ball.y > 0.4) {
-      const r = ball.target && ball.target.runTo, land = r ? { x: r.x, z: r.z } : ball.target ? { x: ball.target.x, z: ball.target.z } : null;
+      const r = ball.target && ball.target.runTo;
+      let land = r ? { x: r.x, z: r.z } : ball.target ? { x: ball.target.x, z: ball.target.z } : null;
+      // v66: al punto real en que el balón baja a la altura del pecho (antes iba a donde estaba el rematador y el
+      // atacante, que era el destino del pase, la controlaba con el pie sin oposición)
+      { const disc = ball.vy * ball.vy + 2 * 9.8 * (ball.y - 1.1); if (disc >= 0) { const t = (ball.vy + Math.sqrt(disc)) / 9.8; if (t > 0.1) land = { x: ball.x + ball.vx * t, z: ball.z + ball.vz * t }; } }
       const mates = match.teams[p.team].filter(q => q.role !== 'GK' && q.stun <= 0 && !q.sentOff && q.x * d < -HL + 24);
       if (land && mates.length && mates.sort((a, b) => Math.hypot(a.x - land.x, a.z - land.z) - Math.hypot(b.x - land.x, b.z - land.z))[0] === p) {
         steer(p, land.x - d * 0.4, land.z, 7.6 * sm, dt); return;

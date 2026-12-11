@@ -1974,7 +1974,9 @@ function followShot(p) {
 // Puntuación para ganar un balón dividido por arriba: altura, físico, salto (defensa o remate) y quién lo esperaba
 function aerialScore(q) {
   const atk = ball.last === q.team, base = (q.info && q.info.height) || 1;
-  return base * 38 + st(q, 'sta') * 0.25 + st(q, atk ? 'sho' : 'def') * 0.3 + (q === ball.target ? 6 : 0) + (q.runTo ? 2 : 0) + rnd(0, 24);
+  // v66: el defensa en su área ataca el balón de cara y con el portero detrás: ventaja (antes los duelos de córner iban 50/50)
+  const ownBox = !atk && q.x * dirOf(q.team) < -HL + 16.5 && Math.abs(q.z) < 20;
+  return base * 38 + st(q, 'sta') * 0.25 + st(q, atk ? 'sho' : 'def') * 0.3 + (q === ball.target ? 4 : 0) + (q.runTo ? 2 : 0) + (ownBox ? 5 : 0) + rnd(0, 24);
 }
 // Duelo aéreo: si un rival llega a la vez al balón alto, salta también. Gana uno; a veces chocan y el balón queda suelto.
 function aerialDuel(p, cx, cz) {
