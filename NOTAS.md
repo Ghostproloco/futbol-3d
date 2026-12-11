@@ -1614,3 +1614,22 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
 - **Partidos** (24, mismas semillas): goles ~2,3 por partido, tiros 14, pases buenos 88 %.
 - **Probado**: unitarias y las 23 suites de navegador en verde.
 - **No probado**: en móvil real ni jugando una persona.
+
+## v63: cuando conduces tú, sale a por ti el defensa de delante; tus regates con buen momento funcionan
+- **Medición nueva** (scratchpad `m62/userdef.cjs`): una persona (stick) conduce contra un defensa de la IA con un
+  centrocampista persiguiéndola por detrás; recto, en zigzag o con regate (croqueta) a 1,6-3,2 m del defensa.
+- **Fallo: el defensa de delante no salía.** Presionaba el más cercano al balón, que era el que venía persiguiendo
+  por detrás; el defensa que tenías delante hacía de "cobertura" a 9 m y retrocedía hasta la línea de gol: en 12 de
+  30 llegabas al área sin que nadie te entrara. Ahora contra una persona sale antes el que está entre ella y la
+  portería. Resultado: te roban 30 de 30 si vas recto contra él (antes 18; 12 llegabas libre).
+  Sólo contra una persona: aplicado también a la IA, los partidos máquina contra máquina bajaban de 2,2 a 1,3 goles.
+- **Regates**: contra un defensa que espera (contener), un 83 de regate contra un 85 de defensa fallaba siempre
+  (calidad -0,52, hiciera lo que hiciera). Ahora el momento justo (a 1,6-2,6 m) pesa más: con buen momento superas a
+  un defensa claramente peor que tú en regate/defensa (unos 4 puntos); de tu nivel o mejor, no (antes ni con 10 puntos
+  de ventaja). Sin azar, como antes. Sólo para el jugador que llevas tú (con la
+  IA regateando más los partidos bajaban a 1,8 goles).
+- **Partidos** (24, máquina contra máquina, mismas semillas): 2,5 goles (v62: 2,2), tiros 14, pases buenos 87 %.
+- **Probado**: unitarias y las 23 suites de navegador en verde (`clip` falló una vez por lentitud al correr otra prueba
+  a la vez; sola, en verde). Escenario `regate_sin_caidas_y_segun_el_defensor` sigue exigiendo que un 78 no supere a
+  un 75 que espera.
+- **No probado**: en móvil real ni jugando una persona de verdad (sólo stick simulado).
