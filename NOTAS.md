@@ -1929,3 +1929,14 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
 - **Prueba de portero intermitente** (`portero_para_tiro_a_media_altura_cerca`): volvió a fallar una vez dentro de la tanda completa (1 parada de 16 a media altura) y pasa siempre sola. Descartado: carga de CPU, portero distinto (siempre 84), lluvia/día/noche. La prueba ahora imprime portero, tiempo, calidad gráfica y dificultad para que el próximo fallo diga la causa. **Pendiente.**
 
 **Probado:** banco de 90 faltas antes/después, prueba nueva de la barrera, captura en pantalla de móvil apaisado (botón 🧱 visible en el panel), `npm test` y las 23 suites (todo en verde salvo la prueba de portero intermitente de arriba). **No probado:** en móvil real; online (el invitado no tiene el botón de barrera: sólo lo ve quien defiende en su propio dispositivo como anfitrión).
+
+## v80 · Entradas de pie que roban sin tanta falta
+**Qué** (`js/contact.js` → `tackleContact`): la entrada de pie **de frente o de lado** que llega al balón lo gana aunque la pierna del rival esté a la misma distancia (antes, el pie tenía que llegar 15 cm antes al balón que al cuerpo), y el roce de pierna cuenta en un radio algo más estrecho (0,75 ×). **Por detrás sigue siendo falta.** La lectura de la IA (`ai.js` → `aiTackle`) y la presión automática usan la regla de antes (`strict`): con la nueva, la IA entraba muchas más veces (15,6 → 24,2 por partido) y hacía más faltas y penaltis (9 → 22 en 48 partidos).
+**Medido:**
+- Entrada humana a un conductor de la IA (`m81/poke.cjs`, 20 por ángulo): de lado, 3 robos / 7 faltas / 10 fallos → 8 / 1 / 11. De frente: 20 robos (igual). Por detrás: faltas (igual).
+- 48 partidos IA (v78 → v80): robos 13,6 → 15,4; faltas 2,9 → 2,9; penaltis 9 → 5; goles 2,09 → 1,95; pases 80,6 → 81,0; atascos 0.
+
+**Prueba nueva:** `scenarios` · `entrada_de_pie_de_lado_roba_sin_falta`.
+- La prueba nueva deja la plantilla como estaba al acabar (las faltas repetidas sacaban tarjetas y la prueba de la barrera de después encontraba 1 jugador).
+
+**Probado:** banco de entradas por ángulo, banco de 48 partidos (dos veces: la primera, sin `strict`, salieron demasiadas faltas y penaltis y se corrigió), `npm test` y las 23 suites (`scenarios` repetida sola tras arreglar el orden de las pruebas). **No probado:** en móvil real, jugando yo con el dedo.

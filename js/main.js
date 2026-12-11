@@ -1699,7 +1699,7 @@ function pressureUser(p,o,dt) {
   const ov=Math.hypot(o.vx,o.vz),speed=Math.min(7.4,Math.max(bd>2.2?7.4:bd>1.3?5:3.5,ov+.8))*spd(p);
   const angle=Math.atan2(ball.z-p.z,ball.x-p.x);
   const probe={x:p.x,z:p.z,face:angle};
-  const contact=tackleContact({kind:'poke',foot:footPoint(probe,'poke',.2),tackler:probe,ball,victim:o});
+  const contact=tackleContact({kind:'poke',foot:footPoint(probe,'poke',.2),tackler:probe,ball,victim:o,strict:true});
   p.pressRead=contact.hit==='ball'&&(o.immune||0)<=0?(p.pressRead||0)+dt:0;
   if(p.pressRead>=.19 && p.recoverT<=0 && p.stun<=0 && (p.pressCooldown||0)<=0) {
     p.face=angle;

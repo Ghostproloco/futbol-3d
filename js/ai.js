@@ -400,7 +400,7 @@ export function createPlayerAI(match) {
     const fo = { x: o.x + o.vx * la, z: o.z + o.vz * la, face: o.face };
     const fp = { x: p.x + p.vx * la * 0.5, z: p.z + p.vz * la * 0.5 };
     const probe = { ...fp, face: Math.atan2(fb.z - fp.z, fb.x - fp.x) };
-    const r = tackleContact({ kind: 'poke', foot: footPoint(probe, 'poke', 0.2), tackler: probe, ball: fb, victim: fo });
+    const r = tackleContact({ kind: 'poke', foot: footPoint(probe, 'poke', 0.2), tackler: probe, ball: fb, victim: fo, strict: true });
     const err = p.team === 1 ? match.diff.err : 0.08;
     if (r.hit === 'ball') return startTackle(p, 'poke');   // el pie llega al balón antes que al cuerpo
     // error de lectura: una vez por acercamiento (no una tirada cada pocos fotogramas) y sólo con el balón casi a su alcance
