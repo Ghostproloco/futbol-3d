@@ -431,6 +431,18 @@ export function createPlayerAI(match) {
           }
         }
         const k = clamp(od / 6, 0, 1);
+        // v70: perseguidor por detrás o al costado, a menos de 4 m de quien conduce rápido: en vez de seguir apuntando a un
+        // punto por delante (al que no llega nunca), esprinta hombro con hombro hacia el balón para quedar a la par y meter
+        // el pie por el lado del balón. Antes iba 6-8 s a 2-3 m detrás sin entrar.
+        const ov = Math.hypot(o.vx, o.vz);
+        if (od < 4 && ov > 3 && Math.hypot(-d * HL - o.x, o.z) > 19 && match.simT - (o.skillAt ?? -99) > 1.6) {   // no dentro del área (penalti) ni justo tras un regate (premia superarle)
+          const ux = o.vx / ov, uz = o.vz / ov, rx = p.x - o.x, rz = p.z - o.z, along = rx * ux + rz * uz;
+          if (along < 0.6) {
+            const lat = rx * -uz + rz * ux, side = Math.sign(lat) || 1;
+            const lead = 0.35 + clamp(-along, 0, 3) * 0.12;
+            steer(p, ball.x + o.vx * lead - uz * side * 0.55, ball.z + o.vz * lead + ux * side * 0.55, 7.2 * sm, dt); return;
+          }
+        }
         // v62: superado (el portador ya está entre él y su portería y corre hacia ella): esprint de recuperación (sólo si es el último)
         // para volver por el lado de la portería. Antes perseguía a 6,2 m/s detrás de quien conducía a 6,3 y no llegaba nunca.
         if ((p.x - o.x) * d > -0.3 && -o.vx * d > 2 && !match.teams[p.team].some(q => q !== p && q.role !== 'GK' && q.x * d < o.x * d - 1)) { steer(p, o.x + o.vx * 0.5 - d * 1.0, o.z + o.vz * 0.5, 7.7 * sm, dt); return; }
@@ -448,6 +460,15 @@ export function createPlayerAI(match) {
         if (rec && Math.hypot(rec.x - o.x, rec.z - o.z) < 22) { steer(p, o.x + (rec.x - o.x) * 0.62, o.z + (rec.z - o.z) * 0.62, 7.2 * sm, dt); return; }
       }
       const gx = -d * HL, vx = gx - o.x, vz = -o.z, L = Math.hypot(vx, vz) || 1;
+      // v70: si quien presiona va por detrás (o no hay nadie) y el portador ya encara la portería a menos de ~32 m,
+      // el que cubre sale a su encuentro: cuanto más cerca de la portería, más cerca se le pone, y le entra si llega.
+      // Antes se quedaba a 9 m reculando y el portador se plantaba en el área sin que nadie le saliera.
+      const pr = ch.press, behind = !pr || (pr.x - o.x) * d > -0.3;
+      if (behind && L < 32 && L > 20 && Math.abs(o.z) < 22) {
+        const stand = clamp((L - 17) * 0.5, 1.6, 9);
+        if (Math.hypot(o.x - p.x, o.z - p.z) < 3.2 && aiTackle(p, o, dt)) return;
+        steer(p, o.x + o.vx * 0.25 + vx / L * stand, o.z + o.vz * 0.25 + vz / L * stand, 7.3 * sm, dt); return;
+      }
       steer(p, o.x + vx / L * 9, o.z + vz / L * 9, 7 * sm, dt); return;
     }
     const bx = ball.x * d, ol = offLine(p.team), attacking = poss === p.team || (poss === -1 && !!ball.target && ball.target.team === p.team);
