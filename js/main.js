@@ -1707,11 +1707,23 @@ function pressureUser(p,o,dt) {
   const dx=target.x-p.x,dz=target.z-p.z,L=Math.hypot(dx,dz),v=speed*Math.min(1,L/.8);
   userAccel(p,L>.1?dx/L*v:0,L>.1?dz/L*v:0,dt);   // v58: el que manejas presiona con el mismo manejo rápido que con balón
 }
+// v75: CONTENER con el stick suelto: tu jugador se coloca solo entre el rival y tu portería, a unos 2 m, y le acompaña
+// a su ritmo mirándole (sin entrar: para robar, ENTRADA). Antes CONTENER sólo frenaba y, sin stick, se quedaba quieto.
+function containUser(p, o, dt) {
+  if (o.holdBall || o.holdThrow) { pressureUser(p, o, dt); return; }   // portero con el balón en las manos: se aparta igual que con PRESIÓN
+  const d = dirOf(p.team), lx = o.x + o.vx * 0.2, lz = o.z + o.vz * 0.2;
+  let ux = -d * HL - lx, uz = -lz; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+  const gap = clamp(ul * 0.06, 1.3, 2.2);                         // más pegado cuanto más cerca de tu portería
+  const tx = lx + ux * gap, tz = lz + uz * gap, dx = tx - p.x, dz = tz - p.z, L = Math.hypot(dx, dz);
+  const ov = Math.hypot(o.vx, o.vz), v = Math.min(6.6, Math.max(L > 3 ? 6.6 : 3.8, ov + 0.4)) * spd(p) * Math.min(1, L / 0.6);
+  userAccel(p, L > 0.1 ? dx / L * v : 0, L > 0.1 ? dz / L * v : 0, dt);
+}
 function controlUser(p, dt) {
   if (p.role === 'GK' && ball.owner === p && p.holdBall && state === 'play' && (p.hold += dt) > 6) { p.hold = 1.5; keeperAI(p, dt); return; }   // 6 s: saca solo
   if (state === 'freeze' && ball.owner === p) { accel(p, 0, 0, dt); if (p.holdThrow) { if (Math.hypot(input.x, input.z) > 0.2) p.face = Math.atan2(input.z, input.x); return; } if (Math.hypot(input.x, input.z) > 0.2) p.face = Math.atan2(input.z, input.x); return; }
   const m=Math.hypot(input.x,input.z),o=ball.owner;
   if(input.press && o && o.team!==p.team) {pressureUser(p,o,dt);return;}
+  if(input.jockey && m<.1 && o && o.team!==p.team) {containUser(p,o,dt);return;}   // v75: CONTENER sin stick: se coloca solo
   p.pressRead=0;
   if(!o && ball.target===p) {
     const queued=(firstTime&&firstTime.p===p)||p.wantHeader>0;

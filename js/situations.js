@@ -50,6 +50,6 @@ export const DRILLS = [
     a: [['MF', 38, -27], ['FW', 40, -2]], d: [['DF', 44, 5], ['DF', 47, 9]], gk: true, goal: 'gol' },
   { id: 'tiro', name: 'Tiro', hint: 'K / TIRO: mantén para más potencia; apunta con el stick.',
     a: [['FW', 30, 0]], d: [], gk: true, goal: 'gol' },
-  { id: 'defensa', name: 'Defensa y entradas', hint: 'K / ENTRADA cuando el rival se aleja el balón; I contiene.',
+  { id: 'defensa', name: 'Defensa y entradas', hint: 'Mantén I / CONTENER para ponerte delante del rival; K / ENTRADA cuando se aleje el balón.',
     a: [['DF', -20, 0]], d: [['FW', -6, 0]], gk: false, goal: 'robo', defOwns: true },
 ];

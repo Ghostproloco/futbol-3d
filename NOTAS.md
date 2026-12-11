@@ -1844,3 +1844,18 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   tanto (captura en scratchpad `m74/final-v74.png`, 844×390).
 
 **Probado:** `npm test` y las 23 suites en verde; partido simulado hasta el final y captura de la pantalla final a 844×390 (cuadran tiros a puerta con paradas y goles). **No probado:** en un iPhone real ni en vertical.
+
+## v75: CONTENER se coloca solo
+- **Problema**: en defensa, CONTENER sólo frenaba a tu jugador (a 3,8 m/s). Con el joystick suelto se quedaba quieto,
+  así que en el móvil no servía para defender: había que perseguir al rival a mano.
+- **Cambio** (`js/main.js`, `containUser`): manteniendo CONTENER **sin tocar el joystick**, tu jugador se coloca solo
+  entre el rival con balón y tu portería, a 1,3-2,2 m (más pegado cuanto más cerca de tu portería), le acompaña a su
+  ritmo y le mira (el giro de "jockey" ya existía). No entra solo: para robar, ENTRADA. Con el joystick movido sigue
+  como antes (te mueves tú, despacio). Si el rival es el portero con el balón en las manos, se aparta como con PRESIÓN.
+- **Textos**: ayuda del menú ("CONTENER: mantenlo sin tocar el joystick…") y pista del ejercicio de Defensa.
+- **Medido** (scratchpad `m75/contain.cjs`, 10 jugadas: un delantero conduce hacia tu portería y mantienes CONTENER
+  sin joystick): v74 a 4,8 m de media y por delante del rival sólo el 54 % del tiempo; v75 a 2,3 m y por delante el
+  99 %. El rival avanza 13 m en 4 s en vez de 22.
+- **Prueba nueva** en `tests/touch.cjs` (`contener_sin_stick_se_coloca`): con v74 falla (a 11,7 m), con v75 pasa (2,7 m).
+
+**Probado:** `npm test` y las 23 suites en verde (con la prueba nueva de CONTENER); banco de 10 jugadas. **No probado:** jugando a mano en un móvil real ni en online (el invitado envía CONTENER igual que antes, `j` en la entrada).
