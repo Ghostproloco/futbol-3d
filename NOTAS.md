@@ -1633,3 +1633,15 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   a la vez; sola, en verde). Escenario `regate_sin_caidas_y_segun_el_defensor` sigue exigiendo que un 78 no supere a
   un 75 que espera.
 - **No probado**: en móvil real ni jugando una persona de verdad (sólo stick simulado).
+
+## v64: saltar al cabecear
+- Antes se cabeceaba con los pies en el suelo (sólo la barrera saltaba). Ahora, si un balón alto va a pasar a la
+  altura de la cabeza o por encima en ~0,3 s y a menos de 1,3 m, el jugador se impulsa antes de que llegue: el pico
+  del salto coincide con el contacto y es más alto cuanto más alto viene el balón (0,1-0,6 m). El contacto ya subía
+  con el salto (`jumpY`), así que también llega a balones algo más altos. Usa la animación de salto (`Jump_Loop`).
+- Medido con `m62/hj2.cjs` (centros a 1,8-3,3 m al delantero con un defensa): salto de 0,21 a 0,48 m que empieza
+  0,25-0,3 s antes del cabezazo; los dos jugadores saltan en el duelo. Captura revisada.
+- **Partidos** (24, máquina contra máquina): 2,2 goles, 14 tiros; buscador de fallos sin errores (los avisos de
+  "12 s con el balón" son extremos conduciendo por la banda, también en v63, y no se repiten entre ejecuciones).
+- **Probado**: unitarias y las 23 suites; `scenarios` falló una vez (porteros) con la máquina cargada y pasó 3 de 3
+  ejecutada sola. **No probado**: en móvil real.
