@@ -1565,3 +1565,31 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
 - **Ficha** (`app/store/ficha.md`): respuestas de sobres, pagos, conexiones, borrar cuenta y nombres actualizadas.
 - **Probado**: unitarias; suites premium y codes; captura de las probabilidades; la copia de la app abre sin errores
   y sin peticiones externas. **No probado**: en Android real.
+
+## v61: partidos con más ocasiones, fallo de robos en bucle y estilos de club que se notan
+- **Medición nueva** (scratchpad `m61/bench.cjs` + `run.sh`): 24 partidos máquina contra máquina con semillas fijas;
+  cuenta todos los eventos (antes `lab.events` se cortaba a 600 y `tools/partidosbench.cjs` sumaba los de partidos
+  anteriores: los "40 robos por partido" eran falsos), posesiones y cómo acaba cada una, % de pases buenos, distancia
+  de tiro. `m61/style.cjs` mide estilo contra estilo; `m61/anom.cjs` busca fallos (jugadores fuera del campo, encima
+  uno de otro, quietos, balón parado sin dueño, portero que retiene, saque que no llega).
+- **Ojo**: en las pruebas con navegador automático (webdriver) los entrenadores no se activan (`coachLive`) y los dos
+  equipos juegan "equilibrado"; para medir estilos se usa `globalThis.__styleTest = [estiloA, estiloB]` (nuevo, solo
+  pruebas) o `__coachTest`.
+- **Fallo arreglado: robos de ida y vuelta.** En un choque de frente (`steal.block`) el que acababa de perder el balón
+  lo recuperaba a los 0,1 s, y así hasta 14 veces seguidas. Ahora quien lo pierde tarda 0,6 s en poder disputarlo
+  (`recoverT`) y el duelo lo ignora mientras. Robos en bloque: 10,8 → 4 por partido.
+- **Tiros con sentido.** El 70 % de los tiros eran desde 13-16 m con un rival a menos de 1 m y 2-4 defensas delante
+  (tapados). La IA ya no tira con un rival pegado y la línea tapada si hay otra cosa, y en el último tercio valora
+  dársela al compañero con mejor ángulo de tiro (pase atrás, al que entra solo).
+- **Resultado** (24 partidos, mismas semillas): goles 1,9 → 2,67 por partido; 0-0: 4 → 1; tiros iguales (13-14);
+  pases buenos 89 %. Con los entrenadores reales activados (6 partidos): 1,7 → 2,2 goles.
+- **Probado y descartado**: dos atacantes rompiendo al área con el balón por el centro: bajaba a 1,88 goles (quitado).
+- **Estilos**: posesión contra contraataque ya se notaba (57 % / 43 % de posesión, 66 / 35 pases). Juego directo: ahora
+  busca el balón largo a la carrera del delantero (balón largo 11 → 16 % de sus pases, pases al hueco 8-9 %). Presión
+  alta: en campo rival el segundo hombre tapa el pase al compañero más cercano del poseedor (robos 6 → 8 por partido
+  frente a un equilibrado).
+- **Buscador de fallos**: 3 partidos sin jugadores fuera, encima de otro, quietos ni balones muertos; el único aviso
+  (12 s con el balón) era un extremo conduciendo toda la banda, correcto.
+- **Probado**: unitarias 88/88 y las 23 suites de navegador en verde.
+- **No probado**: en móvil real ni jugando una persona; las metas de "15-20 robos" y "1 de cada 3 tiros de cerca" no se
+  han alcanzado del todo (de cerca: 20 → 21-24 %).

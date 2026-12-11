@@ -56,7 +56,9 @@ export function createPlayerAI(match) {
       const kind = gk && gkOut > 5 && distGoal > 11 && distGoal < 26 && Math.hypot(gk.x - p.x, gk.z - p.z) > 4 ? 'chip'
         : distGoal > 15 && distGoal < 25 && st(p, 'sho') >= 75 && Math.random() < 0.55 ? 'finesse'
         : distGoal < 12 && Math.random() < 0.4 ? 'low' : 'normal';
-      consider(xg * 14 - 1.2 + (distGoal > 20 && distGoal < 31 && block === 0 ? 0.25 + (st(p, 'sho') - 75) * 0.04 : 0) - (distGoal > 24 ? 0.6 : 0) + (distGoal < 11 ? 2 : 0) + (kind === 'chip' ? 0.6 : 0), () => doShot(p, clamp(distGoal / 26, 0.35, 0.9) + rnd(-0.1, 0.1), aiAim(p, gk, distGoal), kind), { k: 'tiro', dist: +distGoal.toFixed(1), block, kind });
+      // v61: tirar con un rival pegado y la línea tapada casi siempre acaba bloqueado: mejor buscar el pase o el hueco
+      const crowd = od < 1.6 ? (1.6 - od) * (block > 0 ? 1.6 : 0.6) : 0;
+      consider(xg * 14 - 1.2 - crowd + (distGoal > 20 && distGoal < 31 && block === 0 ? 0.25 + (st(p, 'sho') - 75) * 0.04 : 0) - (distGoal > 24 ? 0.6 : 0) + (distGoal < 11 ? 2 : 0) + (kind === 'chip' ? 0.6 : 0), () => doShot(p, clamp(distGoal / 26, 0.35, 0.9) + rnd(-0.1, 0.1), aiAim(p, gk, distGoal), kind), { k: 'tiro', dist: +distGoal.toFixed(1), block, kind });
     }
     // pases
     for (const t of match.teams[p.team]) {
@@ -84,6 +86,8 @@ export function createPlayerAI(match) {
       if (t === p.lastFrom && !wall) sc -= 1.8;                     // evitar la devolución inmediata (salvo la pared)
       if (t.role === 'GK') sc -= 4;
       if (tx > HL - 18 && Math.abs(t.z) < 16) sc += 1.4;            // compañero en el área
+      // v61: en el último tercio, dársela al que tiene mejor tiro que uno mismo (pase atrás al punto de penalti, al que entra solo)
+      if (x > HL - 35 && tx > HL - 24 && !lofted && recv > -0.2) { const gain = goalAngle({ team: p.team, x: pt.tx, z: pt.tz }) - goalAngle(p); if (gain > 0) sc += Math.min(gain, 0.5) * 7; }
       if (cross) {                                                  // centro: mejor cuantos más rematadores hay en el área
         let inBox = 0, defBox = 0;
         for (const q of match.teams[p.team]) if (q !== p && q.x * d > HL - 18 && Math.abs(q.z) < 12) inBox++;
@@ -92,6 +96,11 @@ export function createPlayerAI(match) {
       }
       if (p.role === 'GK' || p.role === 'DF') sc += prog > 0 ? 0.3 : 0;
       consider(sc, () => passTo(p, t, lofted), { k: sw ? 'cambio' : cross ? 'centro' : lofted ? 'alto' : prog < -4 ? 'atras' : 'pie', to: t.name, L: +L.toFixed(1), prog: +prog.toFixed(1), clr: +clr.toFixed(2), recv: +recv.toFixed(2), op: +op.toFixed(1), press: +press.toFixed(2) });
+      // v61: juego directo: balón largo a la carrera del delantero (aunque haya pase corto), segundas jugadas
+      if (teamSystem(p.team) === 'direct' && !lofted && t.role === 'FW' && prog > 10 && L > 20 && L < 46) {
+        const ptL = passPoint(p, t, true), airL = airContest(ptL.tx, ptL.tz, ptL.airT(Math.hypot(ptL.tx - ball.x, ptL.tz - ball.z)), match.teams[1 - p.team], t);
+        if (airL > -0.6) consider(2.1 + prog * 0.06 + clamp(airL, -0.6, 1) * 1.5 - press * 0.3, () => passTo(p, t, true), { k: 'largo', to: t.name, L: +L.toFixed(1), air: +airL.toFixed(2) });
+      }
       // al espacio: el punto de encuentro que elegiría el pase al hueco (carrera del compañero contra el rival más rápido)
       if (t.role !== 'GK' && t.role !== 'DF' && t.x * d > x + 2 && t.x * d > ol - 7 && t.x * d < ol + (Math.random() < 0.12 ? 1.6 : 0.3) && L < 40) {
         const tp = throughPoint(p, t);
@@ -407,6 +416,11 @@ export function createPlayerAI(match) {
       return;
     }
     if (ch.cover === p && o) { // cubre entre el balón y la portería
+      // v61: presión alta en campo rival: el segundo no espera atrás, tapa el pase al compañero más cercano del poseedor
+      if (teamSystem(p.team) === 'press' && o.x * d > 0) {
+        const rec = match.teams[o.team].filter(q => q !== o && q.role !== 'GK').sort((a, b) => Math.hypot(a.x - o.x, a.z - o.z) - Math.hypot(b.x - o.x, b.z - o.z))[0];
+        if (rec && Math.hypot(rec.x - o.x, rec.z - o.z) < 22) { steer(p, o.x + (rec.x - o.x) * 0.62, o.z + (rec.z - o.z) * 0.62, 7.2 * sm, dt); return; }
+      }
       const gx = -d * HL, vx = gx - o.x, vz = -o.z, L = Math.hypot(vx, vz) || 1;
       steer(p, o.x + vx / L * 9, o.z + vz / L * 9, 7 * sm, dt); return;
     }
