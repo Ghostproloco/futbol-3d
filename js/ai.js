@@ -534,7 +534,9 @@ export function createPlayerAI(match) {
     const o = ball.owner, poss = o ? o.team : -1;
     // con el balón suelto manda quien antes llega (tiempo de intercepción); si no, el más cercano
     const list = match.teams[team].filter(p => p.role !== 'GK' && p.stun <= 0)
-      .map(p => [p, o ? Math.hypot(p.x - ball.x, p.z - ball.z) : chasePoint(p).t * 7.4]).sort((a, b) => a[1] - b[1]);
+      .map(p => [p, o ? Math.hypot(p.x - ball.x, p.z - ball.z) + (o.team !== team && humanTeam(o.team) && o === ctrlOf(o.team) && (p.x - o.x) * dirOf(team) > 0.5 ? 3.5 : 0) : chasePoint(p).t * 7.4]).sort((a, b) => a[1] - b[1]);
+    // v63: contra el portador sale antes el que está por delante (entre él y la portería) que el que le persigue por
+    // detrás (contra una persona: antes el defensa de delante "cubría" retrocediendo hasta la línea de gol)
     if (!list.length) return res;
     if (poss === team) {
       res.support = list.filter(a => a[0] !== o && a[0] !== ctrlOf(team)).slice(0, 2).map(a => a[0]);

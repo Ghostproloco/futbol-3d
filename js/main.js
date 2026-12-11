@@ -593,9 +593,13 @@ function skillQuality(p, o, od) {
   if (!o) return 0.5;
   const oppDef = o.role !== 'GK' ? st(o, 'def') : 55;
   const rush = Math.max(0, -((o.vx * (o.x - p.x) + o.vz * (o.z - p.z)) / (od || 1)));
-  const dist = od < 1.2 ? -0.4 : od < 3.2 ? 0.25 : od < 4.5 ? 0 : -0.5;
-  const patient = rush < 1.5 ? -0.25 : 0;                               // defensor parado de cara (contener): difícil
-  return (st(p, 'dri') - oppDef) / 30 + dist + Math.min(rush, 6) * 0.08 + patient - (p.sta < 0.3 ? 0.3 : 0) + (o.balanceT > 0 ? 0.3 : 0) - 0.45;   // ya desequilibrado: fácil
+  // v63: el momento justo (a 1,6-2,6 m) cuenta más; antes un regateador de 83 contra un defensa de 85 que esperaba
+  // fallaba siempre (calidad -0,52). Ahora con buen momento supera a un defensa de su nivel o peor; peor, nunca.
+  // (sólo para la persona: con la IA regateando más, los partidos máquina contra máquina bajaban de 2,2 a 1,8 goles)
+  const you = p === ctrl && humanTeam(p.team);
+  const dist = od < 1.2 ? -0.4 : !you ? (od < 3.2 ? 0.25 : od < 4.5 ? 0 : -0.5) : od < 1.6 ? 0.2 : od < 2.6 ? 0.4 : od < 3.2 ? 0.2 : od < 4.5 ? 0 : -0.5;
+  const patient = rush < 1.5 ? (you ? -0.12 : -0.25) : 0;               // defensor parado de cara (contener): difícil
+  return (st(p, 'dri') - oppDef) / 30 + dist + Math.min(rush, 6) * 0.08 + patient - (p.sta < 0.3 ? 0.3 : 0) + (o.balanceT > 0 ? 0.3 : 0) - (you ? 0.3 : 0.45);   // ya desequilibrado: fácil
 }
 function skillWins(p, o, od) { return skillQuality(p, o, od) > 0; }
 function startSkill(p, gesture = null, forced = null) {
