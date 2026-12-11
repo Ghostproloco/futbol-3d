@@ -56,6 +56,13 @@ const PORT = 8775;
     const sw = await setup(() => ({ from: __from, to: __game.ctrl && __game.ctrl.name, ev: __game.lab.events.filter(e => e.type === 'switch').length }));
     check('boton_cambio_cambia_jugador', sw.to && sw.to !== sw.from && sw.ev === 1, sw);
 
+    // 4b. v71: el rival recibe lejos de tu jugador mientras mueves el stick: cambia solo una vez al mejor colocado
+    await setup(() => { const L = __game.lab; L.play(); L.setAutoplay(false); L.clear(); const a = L.teams[1].find(p => p.role === 'FW'); L.place(a, 5, 0, Math.PI);   // otro rival que el de la prueba 4
+      const far = L.teams[0].find(p => p.role === 'FW'); L.place(far, 30, 20, 0); L.setCtrl(far); window.__from = far.name; L.stick(1, 0); L.takeBall(a); });
+    await page.waitForTimeout(250);
+    const asw = await setup(() => { const r = { from: __from, to: __game.ctrl && __game.ctrl.name, ev: __game.lab.events.filter(e => e.type === 'auto_switch').length }; __game.lab.stick(0, 0); return r; });
+    check('cambio_auto_al_recibir_con_stick', asw.to && asw.to !== asw.from && asw.ev === 1, asw);
+
     check('sin_errores_js', errors.length === 0, { errors });
   } catch (e) { console.error(e); failed++; }
   finally { if (browser) await browser.close(); server.kill(); }
