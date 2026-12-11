@@ -1,7 +1,7 @@
 {
-  "actualizado": "2026-12-11T07:49:00Z",
-  "version": 70,
-  "fase": "Defensa que entra al que conduce",
+  "actualizado": "2026-12-11T09:02:45Z",
+  "version": 71,
+  "fase": "Cambio automático al defender",
   "progreso": 100,
   "trabajando": [
     {
