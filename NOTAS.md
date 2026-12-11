@@ -1645,3 +1645,17 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   "12 s con el balón" son extremos conduciendo por la banda, también en v63, y no se repiten entre ejecuciones).
 - **Probado**: unitarias y las 23 suites; `scenarios` falló una vez (porteros) con la máquina cargada y pasó 3 de 3
   ejecutada sola. **No probado**: en móvil real.
+
+## v65: el portero desvía a córner
+- **Medición nueva** (scratchpad `m61/sp.cjs`): 24 partidos máquina contra máquina contando saques (córner, banda,
+  puerta, falta, penalti) y los goles que llegan en los 12 s siguientes a cada uno.
+- **Antes**: ~1 córner por partido (27 en 24), porque el portero siempre rechazaba hacia el campo. Ahora, en un
+  paradón (no en blocajes ni en rechaces que caen al área), el 45 % de las veces la desvía por fuera del palo o por
+  encima del larguero, sólo si la trayectoria sale de verdad fuera (se calcula dónde cruza la línea; nunca hacia
+  dentro de su portería). Evento nuevo `tip`.
+- **Resultado** (24 partidos): córners 27 → 44, goles tras córner 3 → 9, goles por partido iguales (2,2), saques de
+  banda 25 → 46.
+- **Ojo / pendiente**: los córners son muy peligrosos (~20 % acaban en gol en los 12 s siguientes; en el fútbol real
+  ~3-5 %). Revisar marcajes en córner.
+
+**Probado:** `npm test` y las 23 suites en verde (clip falla con carga y pasa solo 2/2), 24 partidos máquina contra máquina. **No probado:** móvil real.
