@@ -2312,6 +2312,7 @@ function tickTimers(p, dt) {
 }
 // ---------- Dibujo ----------
 const camPos = new THREE.Vector3(0, 30, 40), camLook = new THREE.Vector3();
+const camFrustum = new THREE.Frustum(), _vpm = new THREE.Matrix4(), _vsph = new THREE.Sphere(new THREE.Vector3(), 2.6);
 function render(dt) {
   const tNow = performance.now() / 1000;
   const showroom=state==='menu' && !$('home').classList.contains('hide');
@@ -2319,6 +2320,7 @@ function render(dt) {
   for(const p of exhibitPlayers) { setDetail(p,true); animate(p,tNow,dt); }
   for(const p of players) { p.g.visible=state!=='menu' || !showroom; p.shadow.visible=p.g.visible; }
   ballMesh.visible=ballShadow.visible=!showroom;
+  camera.updateMatrixWorld(); camFrustum.setFromProjectionMatrix(_vpm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const p of players) {
     const sp = Math.hypot(p.vx, p.vz);
     p.celebrating = state === 'goal' && p === celebrant || state === 'trophy' && !!p.trophyCele;
@@ -2333,6 +2335,7 @@ function render(dt) {
     // detalle (cara, dedos, rodillera) según la distancia real a la cámara: así se ve en repeticiones,
     // celebraciones y cámara cercana sin pagar el coste en la vista de transmisión
     setDetail(p, (p._camD = camera.position.distanceTo(p.g.position)) < 16);
+    _vsph.center.set(p.x, 1, p.z); p._vis = camFrustum.intersectsSphere(_vsph);   // v81: ¿sale en pantalla? (anima menos si no)
     animate(p, tNow, dt);
     p.g.position.set(p.x, 0, p.z); p.g.rotation.y = -p.face;
     if (p.jumpY > 0) p.g.position.y = p.jumpY;

@@ -24,6 +24,7 @@ Los jugadores pueden escribir nombres ellos mismos con el editor; eso sí está 
 | Qué | Origen | Licencia | Uso comercial |
 |---|---|---|---|
 | `assets/players/jugador.glb` (cuerpo, cara, ojos) | Quaternius, Universal Base Characters | CC0 1.0 | Sí, sin condiciones |
+| `assets/players/jugador-lod.bin` (malla lejana: índices simplificados de `jugador.glb` con meshoptimizer) | Derivado del anterior | CC0 1.0 | Sí |
 | Animaciones de correr, andar, plancha, caídas, celebraciones (`anims.json`) | Quaternius, Universal Animation Library 1 y 2 | CC0 1.0 | Sí |
 | Tiros, pases, levantarse (`anims.json`) | Base de datos de captura de movimiento de CMU | Libre, también comercial; pide citarla (ya está en `assets/players/LICENCIA.txt`) | Sí |
 | Estadio, gradas, público, árbitro, balón | Hechos con código (geometría y texturas generadas en `js/`) | Tuyo | Sí |

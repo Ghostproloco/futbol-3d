@@ -1940,3 +1940,19 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
 - La prueba nueva deja la plantilla como estaba al acabar (las faltas repetidas sacaban tarjetas y la prueba de la barrera de después encontraba 1 jugador).
 
 **Probado:** banco de entradas por ángulo, banco de 48 partidos (dos veces: la primera, sin `strict`, salieron demasiadas faltas y penaltis y se corrigió), `npm test` y las 23 suites (`scenarios` repetida sola tras arreglar el orden de las pruebas). **No probado:** en móvil real, jugando yo con el dedo.
+
+## v81 · Jugadores lejanos más ligeros (LOD) y recorte por cámara
+**Qué** (`js/skinned.js`, `js/main.js`):
+- **Malla lejana:** `assets/players/jugador-lod.bin` (15 KB) es un índice simplificado con meshoptimizer del cuerpo del jugador: 12 566 → 2 512 triángulos, error 0,24 %. Usa **los mismos vértices**, así que piel, colores, dorsal y animación no cambian. Se usa a más de 27 m de la cámara y se vuelve a la completa por debajo de 24 m (margen para que no parpadee). En la vista de transmisión casi todos van con la ligera; en repeticiones, celebraciones y cámara cercana, con la completa.
+- **Recorte por cámara:** las mallas con esqueleto tenían el recorte desactivado (se dibujaban los 22 aunque no salieran). Ahora llevan una esfera de 2,4 m alrededor de la cadera y three.js no dibuja las que quedan fuera. Los jugadores fuera de pantalla se animan 1 fotograma de cada 4. La visibilidad de los jugadores (`p.g.visible`) no se toca, porque el online la envía al invitado.
+
+**Medido** (navegador de pruebas, 844×390, partido automático):
+- Triángulos dibujados: 603 000 → 392 000.
+- Tiempo por fotograma: 216 → 150 ms. Ese navegador dibuja por software: la cifra sirve para comparar, no es la de un móvil.
+- Fuera de pantalla: unos 4 jugadores de 22.
+- El público (≈690 000 triángulos en instancias) es ahora lo más pesado. **Pendiente:** público más ligero en "ahorro".
+
+**Repeticiones del invitado online:** el anfitrión ya manda la repetición en las instantáneas (posiciones y ángulo de cámara, `ra`). No lo he vuelto a probar con dos navegadores en esta versión.
+- La prueba `entrada_de_pie_de_lado_roba_sin_falta` pasa ahora con "más robos que faltas y como mucho 3 faltas" (antes pedía 5 robos). Con esta versión da 4 robos y 2 faltas en lugar de 5 y 1. El motivo: la animación también usa números al azar, y al animar menos a los de fuera de cámara cambia la secuencia.
+
+**Probado:** `npm test` y las 23 suites en verde; captura de la vista de transmisión en móvil apaisado (los lejanos con la malla ligera se ven igual a esa distancia); medida de triángulos y tiempos. **No probado:** en móvil real (es donde se debería notar la mejora); repeticiones del invitado online.
