@@ -209,6 +209,31 @@ export function createPlayerAI(match) {
     steer(p, tx, clamp(tz, -HW + 2.5, HW - 2.5), (p.carry > 0 && Math.hypot(tx - p.x, tz - p.z) > 0 ? 6.0 : 5.4) * sm * (0.9 + st(p, 'dri') / 700), dt);
   }
 
+  // v76: portero presionado con el balón en los pies: en vez de despejar al aire (lo perdía casi siempre: 20 de 20 en
+  // m75/gkc.cjs), busca en largo a un compañero sin rival a menos de 4 m, entre 18 y 55 m, con la salida del balón
+  // limpia (ningún rival en los primeros 7 m de la línea). Si no hay ninguno, despeja como antes.
+  function gkLong(p, d) {
+    let best = null, bs = -1e9;
+    for (const q of match.teams[p.team]) {
+      if (q === p || q.role === 'GK' || q.sentOff || q.stun > 0) continue;
+      const dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz);
+      if (L < 18 || L > 55 || dx * d < 8) continue;
+      let free = 99, blocked = false;
+      for (const o of match.teams[1 - p.team]) {
+        free = Math.min(free, Math.hypot(o.x - q.x, o.z - q.z));
+        const ox = o.x - p.x, oz = o.z - p.z, along = (ox * dx + oz * dz) / L;
+        if (along > -0.5 && along < 7 && Math.abs(ox * dz - oz * dx) / L < 2.2) blocked = true;
+      }
+      if (free < 4 || blocked) continue;
+      const sc = Math.min(free, 12) - L * 0.05 + (Math.abs(q.z) > 12 ? 1.5 : 0);   // mejor libre y, a igualdad, por fuera
+      if (sc > bs) { bs = sc; best = q; }
+    }
+    if (!best) return false;
+    const t = best, L = Math.hypot(t.x - p.x, t.z - p.z);
+    strike(p, 'shot', () => passTo(p, t, true));
+    logEvent('gk_long', { by: p.name, team: p.team, to: t.name, d: +L.toFixed(1) });
+    return true;
+  }
   function keeperAI(p, dt) {
     const d = dirOf(p.team), gx = -d * HL, line = -d * (HL - 0.8), gkS = st(p, 'gk');
     p.saveCd -= dt;
@@ -222,6 +247,7 @@ export function createPlayerAI(match) {
         const short = bestReceiver(p, { x: d, z: 0 }, false);
         const shortFree = short && !match.teams[1 - p.team].some(q => Math.hypot(q.x - short.x, q.z - short.z) < 4);
         if (!p.holdBall && near >= 7 && shortFree && Math.hypot(short.x - p.x, short.z - p.z) < 30) doPass(p, { x: short.x - p.x, z: short.z - p.z }, false);
+        else if (!p.holdBall && gkLong(p, d)) { /* v76: en largo a un compañero libre */ }
         else if (!p.holdBall) { let dz = p.z > 0 ? 0.55 : -0.55; for (const q of match.teams[1 - p.team]) { const qx = (q.x - p.x) * d, qz = q.z - p.z; if (qx > -1 && qx < 7 && Math.abs(qz - dz * qx) < 2.2) dz = qz > 0 ? -1.1 : 1.1; } strike(p, 'shot', () => doPass(p, { x: d, z: dz }, true, rnd(0.8, 1))); logEvent('gk_clear', { by: p.name, near: +near.toFixed(1) }); }
         else if (p.holdBall && short && Math.hypot(short.x - p.x, short.z - p.z) < 28 && Math.random() < 0.55) doPass(p, { x: short.x - p.x, z: short.z - p.z }, false);
         else {
