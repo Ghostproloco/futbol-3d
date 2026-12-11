@@ -1831,3 +1831,16 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   robos y entradas casi iguales (14,0 → 13,7 robos por partido).
 
 **Probado:** `npm test` y las 23 suites en verde; 48 partidos IA contra IA. **No probado:** jugando a mano en un móvil real.
+
+## v74: más estadísticas del partido
+- **Nuevas filas** al final del partido (y "A puerta" también en el descanso): **A puerta**, **Córners**, **Faltas** y
+  **Tarjetas** (🟨 amarillas, 🟥 rojas). Se cuentan a partir de los eventos del partido (`tally` en `logEvent`):
+  parada del portero rival o gol de un tiro = tiro a puerta; `restart` de córner; `foul` (y su tarjeta); `sendoff`.
+- **Fallo arreglado**: "Pases buenos" podía salir mayor que "Pases" (p. ej. 37 de 33). Contaba como pase bueno
+  cualquier balón que un compañero recibía después de tocarlo otro (despejes, rechaces, saques del portero), y los
+  pases al hueco no contaban como pase. Ahora sólo un pase contado deja "pasador" (`ball.passBy`, se pone al golpear
+  y se borra en cualquier otro golpeo) y el pase al hueco y el saque de banda cuentan como pase.
+- **Pantalla**: en el móvil en horizontal (altura ≤ 520 px) la tabla va en dos columnas, para que quepa sin bajar
+  tanto (captura en scratchpad `m74/final-v74.png`, 844×390).
+
+**Probado:** `npm test` y las 23 suites en verde; partido simulado hasta el final y captura de la pantalla final a 844×390 (cuadran tiros a puerta con paradas y goles). **No probado:** en un iPhone real ni en vertical.
