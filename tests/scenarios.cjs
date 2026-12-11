@@ -378,6 +378,18 @@ const PORT = 8771;
     check('descanso_con_cambios_en_el_campo', ht0.state === 'half' && ht0.visible && nCards === 11 && nBench > 0 && diff.length === 3 && ht1.half === 2,
       { ht0, nCards, nBench, cambiados: diff, ht1 });
 
+    // v78: con el balón en el centro del campo, el delantero se ofrece al hombro del último defensa (antes, 4-7 m por detrás)
+    const shoulder = await page.evaluate(() => {
+      const G = __game, L = G.lab; L.play(); L.setAutoplay(false); L.clear();
+      const { att, def } = L.situation({ a: [['MF', -2, 0], ['FW', 4, 3], ['MF', -8, -12]], d: [['DF', 20, -7], ['DF', 20, 7], ['MF', 8, 0]], gk: true });
+      const c = att[0], fw = att[1], d = G.t.flip; L.setCtrl(c); L.stick(0, 0); L.takeBall(c);
+      G.step(3);
+      const xs = def.filter(q => q.role !== 'GK').map(q => q.x * d).concat(def.filter(q => q.role === 'GK').map(q => q.x * d)).sort((a, b) => b - a);
+      const line = xs[1];
+      return { line: +line.toFixed(1), fw: +(fw.x * d).toFixed(1), gap: +(line - fw.x * d).toFixed(1), own: G.ball.owner && G.ball.owner.name === c.name };
+    });
+    check('delantero_al_hombro_del_ultimo_defensa', shoulder.own && shoulder.gap > -0.5 && shoulder.gap < 3, shoulder);
+
     check('sin_errores_js', errors.length === 0, { errors: errors.slice(0, 3) });
   } catch (e) { console.error(e); failed++; }
   finally { if (browser) await browser.close(); server.kill(); }

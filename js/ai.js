@@ -19,6 +19,13 @@ export function createPlayerAI(match) {
     steer, accel, steerReceiver, keeperSafe, logEvent, humanTeam, ctrlOf
   } = match;
 
+  function lineSeenOf(p, lineNow, dt) {
+    if (p.lineSeenT === match.simT) return Math.max(lineNow, p.lineSeen);
+    p.lineSeenT = match.simT;
+    p.lineSeen = p.lineSeen == null || Math.abs(p.lineSeen - lineNow) > 12 ? lineNow : p.lineSeen + (lineNow - p.lineSeen) * Math.min(1, dt * (window.__lineK ?? 2.5));
+    return Math.max(lineNow, p.lineSeen);
+  }
+
   const penHist = match.penHist || new Map();   // v55: lado de cada penalti por lanzador (toda la sesión)
   function openness(t) { let m = 99; for (const o of match.teams[1 - t.team]) m = Math.min(m, Math.hypot(o.x - t.x, o.z - t.z)); return m; }
   function goalAngle(p) {
@@ -521,7 +528,8 @@ export function createPlayerAI(match) {
     if (job) {
       // la línea se mueve: si se ha quedado por delante del penúltimo defensor, frena y vuelve (no espera el pase en fuera)
       let jx = job.x; const lineNow = offLine(p.team);
-      if (p.x * d > lineNow - 0.6 && p.x * d > ball.x * d) jx = (lineNow - 2) * d;
+      const seenL = lineSeenOf(p, lineNow, dt);
+      if (p.x * d > seenL - 0.6 && p.x * d > ball.x * d) jx = (seenL - 2) * d;
       steer(p, jx, job.z, Math.min(job.v, 7.8) * sm * (Math.hypot(jx - p.x, job.z - p.z) < 1.2 ? 0.4 : 1), dt); p.job = job.why; return;
     }
     p.job = null;
@@ -533,9 +541,19 @@ export function createPlayerAI(match) {
     if (!attacking && o && p.role === 'DF') {
       const zoneX = lx*d, threats = match.teams[1-p.team].filter(a=>a!==o && a.role!=='GK' && Math.abs(a.z-lz)<8 && a.x*d < bx+12);
       const mark = threats.sort((a,b)=>Math.hypot(a.x-zoneX,a.z-lz)-Math.hypot(b.x-zoneX,b.z-lz))[0];
-      if (mark && Math.hypot(mark.x-zoneX,mark.z-lz)<12) { lx=Math.min(lx,mark.x*d-1.6); lz=lz*0.4+mark.z*0.6; }
+      if (mark && Math.hypot(mark.x-zoneX,mark.z-lz)<12) {
+        // v78: defensa en línea. Con presión sobre el balón (un compañero encima del portador) y lejos de su área, los
+        // defensas no bajan con el delantero adelantado: mantienen la línea y le dejan en fuera de juego. Sin presión
+        // (el pasador tiene tiempo y espacio), siguen cubriendo la espalda como antes.
+        const hold = (window.__holdLine ?? 1) && nearestOpp(o)[1] < (window.__holdR ?? 3) && o.x * d > -HL + 30 && mark.x * d > -HL + 20;
+        const mx = mark.x * d - 1.6; lx = hold ? Math.min(lx, Math.max(mx, lx - (window.__holdGive ?? 1.5))) : Math.min(lx, mx);
+        lz=lz*0.4+mark.z*0.6; }
     }
     if (attacking) lx=Math.min(lx,Math.max(ol,bx,0)-1.2);
+    // v78: el delantero juega al hombro del último defensa (antes se quedaba 4-7 m por detrás de la línea y nunca la
+    // atacaba: casi no había pases al hueco ni fueras de juego). Ve la línea con ~0,4 s de retraso: si la defensa sube de
+    // golpe, puede quedarse adelantado.
+    if (attacking && p.role === 'FW' && ol > bx - 2 && ol < HL - 6) lx = Math.max(lx, Math.min(lineSeenOf(p, ol, dt), HL - 10) - (window.__shoulder ?? 0.8));
     // separación entre compañeros
     let tx = lx * d, tz = lz;
     for (const q of match.teams[p.team]) {
@@ -590,6 +608,9 @@ export function createPlayerAI(match) {
     for (const [p, sp] of got) {
       const e = escapeShadow(W(sp.x, sp.z), o, opps, 4);
       e.x = cap(e.x * d) * d;
+      // v78: el delantero que se ofrece por delante lo hace al hombro del último defensa (antes, a ~10 m del balón y
+      // 4-7 m por detrás de la línea: nunca la atacaba)
+      if (p.role === 'FW' && sp.k === 'delante' && ol > ax + 4 && ol < HL - 6) e.x = Math.max(e.x * d, Math.min(lineSeenOf(p, ol, 0), HL - 10) - (window.__shoulder ?? 0.8)) * d;
       P.map.set(p, { x: e.x, z: e.z, v: Math.hypot(e.x - p.x, e.z - p.z) > 6 ? 6.8 : 5.4, why: sp.k });
     }
     // 3) desmarque al espacio: el delantero libre más adelantado, si el poseedor tiene tiempo y hay espacio detrás
