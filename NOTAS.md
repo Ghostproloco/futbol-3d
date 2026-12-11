@@ -1761,3 +1761,28 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   y hay otras en la previa; no la toco sin que la persona lo pida.
 
 **Probado:** `npm test` y las 23 suites en verde; capturas antes/después del botón, de las vallas y del menú a 844×390. **No probado:** en un iPhone real.
+
+## v70: la defensa le entra al que conduce
+- **Problema** (scratchpad `m70/carry.cjs`, partidos con semilla fija):
+  - Un defensa de la IA perseguía al que conducía a 2-3 m, por detrás o al lado, durante 6-8 s sin entrarle nunca.
+    Apuntaba a un punto por delante del rival, al que no llegaba, y desde atrás la plancha no vale (sería falta).
+  - Por el centro nadie salía al que conducía: el que cubría se quedaba a 9 m reculando hasta el área.
+- **Cambios** (`js/ai.js`, `fieldAI`):
+  - **Hombro con hombro**: si el que presiona está detrás o al lado (a menos de 4 m) de un rival que conduce rápido,
+    esprinta hacia el lado del balón para ponerse a su altura y meter el pie (la entrada normal decide si llega al
+    balón antes que al cuerpo). Dentro del área no lo hace, para no regalar penaltis, ni durante 1,6 s después de
+    que el rival le haga un regate (superarle con un regate tiene que servir; `p.skillAt` en `startSkill`).
+  - **Salir al encuentro**: si el que presiona va por detrás (o no hay nadie) y el portador encara la portería entre
+    20 y 32 m, el que cubre sale a por él: cuanto más cerca de la portería, más cerca se pone, y le entra si llega.
+- **Medido**:
+  - Banco `m70/chase.cjs` (30 jugadas por caso, el defensa empieza detrás, en diagonal o al lado):
+    robos de v69 8/7/9 → v70 29/22/15. El atacante sin compañeros ya no se planta solo en el área (avanzaba 29-36 m y
+    tiraba 13-18 de 30; ahora avanza ~20 m, se frena y protege el balón).
+  - 48 partidos IA contra IA (`m61/sp.cjs`, semillas 200 y 300): goles por partido 2,54 → 2,24, tiros 13,4 → 12,8,
+    penaltis 18 → 8, faltas iguales (3,4 → 3,2). La defensa es más dura y regala menos penaltis.
+- **Prueba de entrenamiento**: "Conducción" fallaba (0 de 10: el defensa superado te cazaba al momento); con la
+  pausa tras el regate sale 7 de 10.
+- **Descartado**: entrar también dentro del área (penaltis 6 → 10 en 24 partidos) y ponerse a 1,4 m del portador en el
+  área (goles por partido 2,9 → 1,5: demasiada defensa).
+
+**Probado:** `npm test` y las 23 suites en verde (incluido el ejercicio de Conducción, 7 de 10); banco de persecuciones y 48 partidos IA contra IA comparados con v69. **No probado:** jugando a mano en un móvil real.

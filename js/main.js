@@ -638,7 +638,7 @@ function startSkill(p, gesture = null, forced = null) {
   // lanzado hacia él se come el amago; uno parado y cerca, no)
   const fit = forced ? skillFit(type, p, o, od) + 0.1 : 0;   // regate especial elegido a propósito: algo más de margen
   const sq = skillQuality(p, o, od) + fit, ok = sq > 0 || (!o && !!forced);
-  p.skillT = SKILL_DUR[type] || 0.5; p.skillDur = p.skillT; p.skillCd = 0.8; p.skillDir = side; p.skillType = type; p.skillOk = ok;
+  p.skillT = SKILL_DUR[type] || 0.5; p.skillDur = p.skillT; p.skillCd = 0.8; p.skillDir = side; p.skillType = type; p.skillOk = ok; p.skillAt = simT;
   if (ok && p.info && p.info.super) FX.sparkle(p.x, 0.4, p.z, 10);
   if (p === ctrl) { Sound.kick(0.05); if (ok) buzz([12, 30, 12]); }   // v53: se nota cada regate
   logEvent('skill', { by: p.name, team: p.team, move: type, ok, q: +sq.toFixed(2), od: o ? +od.toFixed(1) : null, dri: st(p, 'dri'), def: o ? st(o, 'def') : null });
