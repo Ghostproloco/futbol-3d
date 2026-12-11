@@ -213,7 +213,7 @@ export function createMatchRules(match) {
     else doPass(p,aim,command.action==='long',command.power);
     if(ctx.indirect&&ball.restartOrigin)ball.restartOrigin.indirect=true;
   }
-  // v79: falta directa de la IA. Antes usaba el stick del humano y casi todas daban en la barrera (0 goles de 60).
+  // v79: falta directa de la IA. Antes usaba el stick del humano y casi todas daban en la barrera (3 goles de 90).
   // Ahora: con rosca al palo que no tapa la barrera (a veces fuerte por encima, al palo de la barrera) y con la
   // altura justa para pasar por encima; según el tiro del lanzador, a veces se queda corta y da en la barrera.
   function aiFreeKick(p,ctx) {
