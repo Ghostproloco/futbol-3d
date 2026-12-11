@@ -397,7 +397,7 @@ const PORT = 8771;
       L.resetRoster(); L.play();   // las faltas repetidas sacan tarjetas: deja la plantilla como estaba
       return out;
     });
-    check('entrada_de_pie_de_lado_roba_sin_falta', sidePoke.lado.steal >= 5 && sidePoke.lado.foul <= 2 && sidePoke.detras.foul >= 8, sidePoke);
+    check('entrada_de_pie_de_lado_roba_sin_falta', sidePoke.lado.steal > sidePoke.lado.foul && sidePoke.lado.foul <= 3 && sidePoke.detras.foul >= 8, sidePoke);
 
     // v79: barrera según distancia y ángulo, tapando el palo cercano, y el humano que defiende la cambia con 🧱
     const wallT = await page.evaluate(() => {

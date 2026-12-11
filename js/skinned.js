@@ -16,6 +16,7 @@ import { clone as cloneSkinned } from '../lib/addons/SkeletonUtils.js';
 
 const URL_GLB = new URL('../assets/players/jugador.glb', import.meta.url).href;
 const URL_ANIM = new URL('../assets/players/anims.json', import.meta.url).href;
+const URL_LOD = new URL('../assets/players/jugador-lod.bin', import.meta.url).href;   // v81: índices simplificados (2 512 triángulos)
 // Zonas del cuerpo (atributo aRegion)
 const R = { head: 0, neck: 1, torso: 2, upper: 3, fore: 4, hand: 5, hips: 6, thigh: 7, shin: 8, foot: 9 };
 const regionOf = n => /^Head/.test(n) ? R.head : /neck/.test(n) ? R.neck : /spine|clavicle/.test(n) ? R.torso
@@ -39,8 +40,8 @@ const KICKS = ['10_01', '10_02', '10_03', '10_05', '10_06', '11_01'];
 const SHOT_KICKS = ['10_02', '10_03', '10_05', '10_06', '11_01'], PASS_KICKS = ['10_01', '10_05', '10_03'];
 
 let BASE = null;
-export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB, e => globalThis.__boot && globalThis.__boot.set(0.15 + 0.65 * Math.min(1, e.loaded / (e.total || 1150000)))), fetch(URL_ANIM).then(r => r.json())])
-  .then(([g, a]) => prepare(g, a)).catch(e => { console.warn('jugador.glb', e); return null; });
+export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB, e => globalThis.__boot && globalThis.__boot.set(0.15 + 0.65 * Math.min(1, e.loaded / (e.total || 1150000)))), fetch(URL_ANIM).then(r => r.json()), fetch(URL_LOD).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)])
+  .then(([g, a, lod]) => prepare(g, a, lod)).catch(e => { console.warn('jugador.glb', e); return null; });
 export const skinLoaded = () => !!BASE;
 
 const M = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);   // ejes del juego -> modelo
@@ -64,7 +65,7 @@ function clipsFrom(data) {
   return out;
 }
 
-function prepare(gltf, animData) {
+function prepare(gltf, animData, lodBuf) {
   const src = gltf.scene; src.updateMatrixWorld(true);
   const meshes = []; src.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
   const body = meshes.reduce((a, b) => (b.geometry.attributes.position.count > a.geometry.attributes.position.count ? b : a));
@@ -90,7 +91,12 @@ function prepare(gltf, animData) {
   }
   const K = {}; for (const [bn] of MAP) K[bn] = MI.clone().multiply(restWorld[bn]);
   const pelvis = src.getObjectByName('pelvis');
-  BASE = { tpl: src, clips, K, pelvisRest: pelvis.position.clone(), rootQI: pelvis.parent.getWorldQuaternion(new THREE.Quaternion()).invert(), phaseOff: {} };
+  // v81: malla lejana. Los mismos vértices (piel, colores y zonas idénticos) con un índice simplificado con
+  // meshoptimizer (12 566 → 2 512 triángulos, error 0,24 %): cambiar de una a otra no mueve nada, sólo quita detalle.
+  let lodGeo = null;
+  if (lodBuf && lodBuf.byteLength % 6 === 0) { const ix = new Uint16Array(lodBuf); let ok = true; for (let i = 0; i < ix.length; i++) if (ix[i] >= geo.attributes.position.count) { ok = false; break; }
+    if (ok) { lodGeo = new THREE.BufferGeometry(); for (const k in geo.attributes) lodGeo.setAttribute(k, geo.attributes[k]); lodGeo.setIndex(new THREE.BufferAttribute(ix, 1)); } }
+  BASE = { lodGeo, tpl: src, clips, K, pelvisRest: pelvis.position.clone(), rootQI: pelvis.parent.getWorldQuaternion(new THREE.Quaternion()).invert(), phaseOff: {} };
   // desfase de cada ciclo: momento en que el pie izquierdo va más adelantado (en el juego, p.phase = π/2)
   const tmp = cloneSkinned(src), mx = new THREE.AnimationMixer(tmp), fl = tmp.getObjectByName('foot_l'), fr = tmp.getObjectByName('foot_r');
   const pl = new THREE.Vector3(), pr = new THREE.Vector3();
@@ -281,7 +287,12 @@ export function attachSkin(p, look) {
   att.quaternion.copy(qb.clone().invert().multiply(M));
   att.position.set(0, 1.71 - pb.y, -0.01 - pb.z).applyQuaternion(qb.clone().invert());
   hb.add(att);
-  return { model, mesh, owned, small, mixer, loco, act, cur: null, bones, lean, head: att, w: 1, list: MAP.map(([bn, j]) => [bones[bn], BASE.K[bn], j]) };
+  // v81: recorte por cámara. El esqueleto mueve el cuerpo fuera de la pose de unión, así que la esfera es generosa
+  // (2,4 m alrededor de la cadera: cubre estiradas y planchas). Antes se dibujaban los 22 aunque no salieran en pantalla.
+  { const hip = bones.pelvis.getWorldPosition(new THREE.Vector3());
+    model.traverse(o => { if (!o.isSkinnedMesh) return; const sc = o.getWorldScale(new THREE.Vector3()).x || 1;
+      o.boundingSphere = new THREE.Sphere(o.worldToLocal(hip.clone()), 2.4 / sc); o.frustumCulled = true; }); }
+  return { geoHi: mesh && mesh.geometry, model, mesh, owned, small, mixer, loco, act, cur: null, bones, lean, head: att, w: 1, list: MAP.map(([bn, j]) => [bones[bn], BASE.K[bn], j]) };
 }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _l = new THREE.Quaternion(), _v = new THREE.Vector3();
@@ -394,9 +405,11 @@ const TAU = Math.PI * 2, frac = x => x - Math.floor(x);
 export function driveSkin(p, t, dt) {
   const S = p.skin; if (!S) return;
   S.acc = (S.acc || 0) + dt;
-  if ((p._camD || 0) > 30 && (S.f = (S.f || 0) + 1) % 2) return;
+  S.f = (S.f || 0) + 1;
+  if (p._vis === false ? S.f % 4 : (p._camD || 0) > 30 && S.f % 2) return;   // v81: fuera de cámara, 1 de cada 4 fotogramas
   dt = S.acc; S.acc = 0;
   const near = (p._camD || 0) < 22; if (S.smallOn !== near) { S.smallOn = near; for (const o of S.small) o.visible = near; }
+  if (BASE.lodGeo && S.mesh) { const far = (p._camD || 0) > (S.lod ? 24 : 27); if (S.lod !== far) { S.lod = far; S.mesh.geometry = far ? BASE.lodGeo : S.geoHi; } }   // v81: malla lejana (con margen para no parpadear)
   const sp = Math.hypot(p.vx || 0, p.vz || 0);
   // capa 2: acción capturada
   S.nowT = t;
