@@ -131,8 +131,8 @@ export function createPlayerAI(match) {
       let cover = 0; for (const o of match.teams[1 - p.team]) if (o !== opp && o.role !== 'GK') { const dq = Math.hypot(o.x - p.x, o.z - p.z); if (dq < 4.5) cover += (4.5 - dq) / 4.5; }
       consider(win ? 1.4 + (st(p, 'dri') - 70) * 0.05 + (ahead ? 0.6 : 0) + (x > HL - 30 ? 0.5 : 0) : -2, () => startSkill(p), { k: 'regate', win, cover: +cover.toFixed(2) });
     }
-    // proteger: de espaldas al rival, ganando tiempo hasta que aparezca una opción
-    if (opp && od < 2.4) consider(0.15 + press * 1.1 + (st(p, 'dri') - 70) * 0.02 + (p.role === 'FW' ? 0.4 : 0) - (x > HL - 25 ? 0.6 : 0), () => { p.shield = 0.7; p.carry = 0; }, { k: 'proteger' });
+    // proteger: de espaldas al rival, ganando tiempo hasta que aparezca una opción (v62: pierde valor si lleva rato protegiendo)
+    if (opp && od < 2.4) consider(0.15 + press * 1.1 + (st(p, 'dri') - 70) * 0.02 + (p.role === 'FW' ? 0.4 : 0) - (x > HL - 25 ? 0.6 : 0) - (p.shieldHeld || 0) * 1.1, () => { p.shield = 0.7; p.carry = 0; }, { k: 'proteger' });
     // esperar el desmarque: sin presión y con un compañero arrancando hacia el espacio, aguantar un momento
     if (od > 4.5) {
       const runner = match.teams[p.team].some(t => t !== p && t.role !== 'GK' && t.vx * d > 4 && t.x * d > x && t.x * d < ol + 0.3);
@@ -162,7 +162,7 @@ export function createPlayerAI(match) {
   function ownerAI(p, dt) {
     const d = dirOf(p.team), gx = d * HL;
     const sm = spd(p);
-    p.think -= dt; p.carry = (p.carry || 0) - dt; p.shield = (p.shield || 0) - dt; p.wait = (p.wait || 0) - dt;
+    p.think -= dt; p.carry = (p.carry || 0) - dt; p.shield = (p.shield || 0) - dt; p.shieldHeld = p.shield > 0 ? (p.shieldHeld || 0) + dt : Math.max(0, (p.shieldHeld || 0) - dt * 0.5); p.wait = (p.wait || 0) - dt;
     if (match.state === 'freeze') {
       accel(p, 0, 0, dt);
       if (p.think <= 0) {
@@ -408,6 +408,9 @@ export function createPlayerAI(match) {
           }
         }
         const k = clamp(od / 6, 0, 1);
+        // v62: superado (el portador ya está entre él y su portería y corre hacia ella): esprint de recuperación (sólo si es el último)
+        // para volver por el lado de la portería. Antes perseguía a 6,2 m/s detrás de quien conducía a 6,3 y no llegaba nunca.
+        if ((p.x - o.x) * d > -0.3 && -o.vx * d > 2 && !match.teams[p.team].some(q => q !== p && q.role !== 'GK' && q.x * d < o.x * d - 1)) { steer(p, o.x + o.vx * 0.5 - d * 1.0, o.z + o.vz * 0.5, 7.7 * sm, dt); return; }
         // v53: CONTENER. Si el portador cruza de lado (hacia dentro o hacia fuera), se adelanta a su camino en vez de
         // perseguirlo por el costado: con el balón pegado al pie hay que taparle el paso.
         const zl = Math.abs(o.vz) > 1.5 * Math.abs(o.vx) ? 0.3 + Math.min(0.45, od / 10) : 0.3;   // sólo si cruza de lado (no si encara hacia la portería)
