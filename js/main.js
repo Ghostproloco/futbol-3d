@@ -2226,6 +2226,7 @@ function idleTick(now) {
   const want = can && !moving && now - lastHumanT > 3000;
   if (want !== idleAI) setIdleAI(want);
 }
+const recvSeen = [null, null];
 function autoSwitch() {
   const T = curSlot;
   if(restart) { ctrl=restart.team===T&&humanTeam(T) ? restart.taker : nearestOf(T,ball.x,ball.z);return; }
@@ -2236,6 +2237,17 @@ function autoSwitch() {
   // pase propio en el aire: el controlado sigue siendo el receptor hasta que llegue (antes, en pases de más de 18 m con
   // el stick suelto, el control volvía al pasador a mitad de vuelo y el receptor quedaba sin asistencia)
   if (!ball.owner && ball.target && ball.target.team === T && ctrl === ball.target) return;
+  // v71: el rival recibe (pase, rechace o robo) lejos de tu jugador: cambia una vez al mejor colocado aunque estés moviendo el stick
+  // (antes, con el stick movido, nunca cambiaba solo y te quedabas con el defensa superado a 20 m de la jugada)
+  const o = ball.owner;
+  if (o && o.team !== T && o !== recvSeen[T]) {
+    recvSeen[T] = o;
+    if (simT - (o.gotAt ?? -99) < 0.3 && Math.hypot(ctrl.x - o.x, ctrl.z - o.z) > 9 && !(ctrl.tackleT > 0) && !(ctrl.slideT > 0)) {
+      let b = null, bs = -1e9; for (const p of teams[T]) { if (p.role === 'GK' || p.stun > 0.5 || p.sentOff) continue; const s = switchScore(p); if (s > bs) { bs = s; b = p; } }
+      if (b && b !== ctrl && bs > switchScore(ctrl) + 5) { ctrl = b; switchLock = 0.8; logEvent('auto_switch', { to: b.name, why: 'recibe' }); return; }
+    }
+  }
+  if (!o || o.team === T) recvSeen[T] = null;
   if (switchLock > 0) return;
   const dc = Math.hypot(ctrl.x - ball.x, ctrl.z - ball.z);
   if (dc < 18 || Math.hypot(input.x, input.z) > 0.2) return;

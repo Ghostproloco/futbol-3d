@@ -1786,3 +1786,21 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   área (goles por partido 2,9 → 1,5: demasiada defensa).
 
 **Probado:** `npm test` y las 23 suites en verde (incluido el ejercicio de Conducción, 7 de 10); banco de persecuciones y 48 partidos IA contra IA comparados con v69. **No probado:** jugando a mano en un móvil real.
+
+## v71: cambio automático de jugador cuando el rival recibe
+- **Problema**: defendiendo, el cambio automático sólo actuaba con el stick suelto y el jugador a más de 18 m del
+  balón. Como al defender casi siempre se mueve el stick, nunca cambiaba solo: si el rival pasaba a otro lado, seguías
+  con el defensa superado, lejos de la jugada, hasta pulsar CAMBIO.
+- **Cambio** (`js/main.js`, `autoSwitch`): en el momento en que un rival se hace con el balón (pase, rechace o robo) a
+  más de 9 m de tu jugador, se elige una vez al mejor colocado para defender (el mismo criterio de v58: cerca y entre
+  el balón y tu portería) y se cambia si es claramente mejor, aunque estés moviendo el stick. Sólo una vez por
+  recepción, para que no salte de un jugador a otro mientras defiendes. No cambia en mitad de una entrada.
+  Se anota como evento `auto_switch` (el `switch` sigue siendo el del botón CAMBIO).
+- **Prueba nueva** en `tests/touch.cjs` (`cambio_auto_al_recibir_con_stick`): un rival recibe a 25 m de tu jugador
+  con el stick movido y el control pasa a otro compañero.
+- **Banco** (scratchpad `m71/sw.cjs`, 20 jugadas con pase del rival y el stick hacia el balón): v70 no cambia nunca
+  (0 de 20); v71 cambia en 6, justo en las que el receptor quedaba lejos de tu jugador.
+- **Fallo propio encontrado al probar**: `ctrl.tackleT <= 0` con el valor sin definir (jugador que aún no ha entrado
+  nunca) daba falso y no cambiaba; ahora `!(ctrl.tackleT > 0)`.
+
+**Probado:** `npm test` y las 23 suites en verde (con la prueba nueva del cambio automático). **No probado:** jugando a mano en un móvil real ni en online.
