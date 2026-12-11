@@ -63,7 +63,7 @@ export function createMatchUI(view) {
     setTxt('b-sprint', att ? 'SPRINT\nregate' : 'SPRINT');
   }
   const txtCache = {};
-  function setTxt(id, t) { if (txtCache[id] !== t) { txtCache[id] = t; $(id).querySelector('span').textContent=t; } }
+  function setTxt(id, t) { if (txtCache[id] !== t) { txtCache[id] = t; $(id).querySelector('span').textContent=t; $(id).classList.toggle('long', Math.max(...t.split(/\s+/).map(l=>l.length)) > 7); } }   // v69: etiquetas largas (CONTENER) más pequeñas: antes se cortaban
   const tagV = new THREE.Vector3();
   function placeTag() {
     const { ctrl, shootHeld, shootPow, passHeld, passPow, setPiece, firstTime } = view;
@@ -152,7 +152,7 @@ export function createMatchUI(view) {
     // eventos
     const ev = Events.list(), left = ev.filter(e => !e.done);
     $('home-ev-coins').textContent = left.reduce((a, e) => a + e.reward, 0).toLocaleString('es-ES');
-    $('home-ev-sub').textContent = (ev.length - left.length) + ' de ' + ev.length + ' retos superados esta semana';
+    $('home-ev-sub').textContent = (ev.length - left.length) + ' de ' + ev.length + ' retos de la semana';
     // plantillas: una estrella distinta cada día
     const st = starOfDay(), img = $('home-star');
     img.dataset.face = faceKey(st); $('home-star-name').textContent = st.name; $('home-star-pos').textContent = st.pos + ' · ' + CLUBS[st.club].short + ' · ' + st.ovr;

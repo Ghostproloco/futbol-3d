@@ -1744,3 +1744,20 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   - Con v67 la misma prueba manda al invitado al menú y deja al anfitrión parado en 2,1 s.
 
 **Probado:** `npm test` y las 23 suites en verde; reconexión del invitado y del anfitrión con el servidor real en local (dos navegadores). **No probado:** contra el servidor de producción ni en móvil real (corte de cobertura o app en segundo plano de verdad).
+
+## v69: detalles visuales
+- **Revisión** (scratchpad `m69/`): capturas de un partido con semilla fija, del menú y de la previa a 844×390
+  (iPhone en horizontal), más un detector de textos que no caben (`m69/ovf.cjs`).
+- **Arreglos**:
+  - Botón **CONTENER** (defensa): se veía "CONTEN". Una etiqueta con una palabra de más de 7 letras lleva la clase
+    `long` (8 px, sin espaciado). "AL HUECO" y "PASE LARGO" se parten en dos líneas y no cambian.
+  - **Vallas publicitarias**: "NARANJAS DEL SUR" no cabía en su trozo de 256 px y se montaba encima de
+    "SUPERBOTAS". El texto se ajusta al ancho (`fillText` con ancho máximo).
+  - **Menú**: subtítulos cortados con "…" en Eventos ("0 de 6 retos superados esta se…" → "0 de 6 retos de la
+    semana") y Online ("Crea una sala o únete con un…" → "Juega con un código").
+- **v68, comprobado después en producción** (scratchpad `m68/rcprod.cjs`): con la web publicada y el servidor real
+  (`api.legendcourt.com`), al cortar el WebSocket del invitado, éste vuelve a entrar y el partido sigue.
+- **Visto y no cambiado**: con la cámara de retransmisión los jugadores se ven pequeños. Es la cámara por defecto
+  y hay otras en la previa; no la toco sin que la persona lo pida.
+
+**Probado:** `npm test` y las 23 suites en verde; capturas antes/después del botón, de las vallas y del menú a 844×390. **No probado:** en un iPhone real.
