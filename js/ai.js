@@ -57,8 +57,10 @@ export function createPlayerAI(match) {
         : distGoal > 15 && distGoal < 25 && st(p, 'sho') >= 75 && Math.random() < 0.55 ? 'finesse'
         : distGoal < 12 && Math.random() < 0.4 ? 'low' : 'normal';
       // v61: tirar con un rival pegado y la línea tapada casi siempre acaba bloqueado: mejor buscar el pase o el hueco
+      // v62: mano a mano: si el portero sale a por él, define antes de que le tape (antes conducía hasta 5 m y el portero, encima, la paraba)
+      const gkGap = gk ? Math.hypot(gk.x - p.x, gk.z - p.z) : 99, oneOnOne = block === 0 && distGoal < 17 && gkGap < 8 && gkOut > 2.5 ? 1.2 + (8 - gkGap) * 0.35 : 0;
       const crowd = od < 1.6 ? (1.6 - od) * (block > 0 ? 1.6 : 0.6) : 0;
-      consider(xg * 14 - 1.2 - crowd + (distGoal > 20 && distGoal < 31 && block === 0 ? 0.25 + (st(p, 'sho') - 75) * 0.04 : 0) - (distGoal > 24 ? 0.6 : 0) + (distGoal < 11 ? 2 : 0) + (kind === 'chip' ? 0.6 : 0), () => doShot(p, clamp(distGoal / 26, 0.35, 0.9) + rnd(-0.1, 0.1), aiAim(p, gk, distGoal), kind), { k: 'tiro', dist: +distGoal.toFixed(1), block, kind });
+      consider(xg * 14 - 1.2 - crowd + (distGoal > 20 && distGoal < 31 && block === 0 ? 0.25 + (st(p, 'sho') - 75) * 0.04 : 0) - (distGoal > 24 ? 0.6 : 0) + (distGoal < 11 ? 2 : 0) + (kind === 'chip' ? 0.6 : 0) + oneOnOne, () => doShot(p, clamp(distGoal / 26, 0.35, 0.9) + rnd(-0.1, 0.1), aiAim(p, gk, distGoal), kind), { k: 'tiro', dist: +distGoal.toFixed(1), block, kind });
     }
     // pases
     for (const t of match.teams[p.team]) {
@@ -156,7 +158,7 @@ export function createPlayerAI(match) {
   // de lejos, con menos precisión buscada. aimZ es la coordenada z de la portería / 3.
   function aiAim(p, gk, dist) {
     const gz = gk ? gk.z : 0, side = Math.abs(gz) > 0.4 ? -Math.sign(gz) : -(Math.sign(p.z) || 1);
-    const q = dist < 16 ? rnd(0.6, 0.92) : rnd(0.35, 0.9);
+    const q = dist < 16 ? rnd(0.72, 0.98) : rnd(0.35, 0.9);   // v62: de cerca, más al palo (a media altura del portero se la paraba casi siempre)
     return Math.random() < 0.15 ? -side * rnd(0.4, 0.8) : side * q;
   }
   function ownerAI(p, dt) {
@@ -241,7 +243,11 @@ export function createPlayerAI(match) {
     if (o && o.team !== p.team && Math.hypot(o.x - gx, o.z) < 17 && Math.abs(o.z) < 14) {
       const cover = match.teams[p.team].some(q => q !== p && q.x * d < o.x * d - 0.5 && Math.abs(q.z - o.z) < 4 && Math.hypot(q.x - o.x, q.z - o.z) < 9);
       if (!cover) {
-        tx = o.x - d * 1.2; tz = o.z; sp = 6 + gkS / 40;
+        // v62: sale a reducir el ángulo hasta una profundidad razonable y se planta; sólo se lanza a por el balón si el
+        // delantero se lo adelanta. Antes corría a 8 m/s hasta ponerse encima y paraba casi todo de cerca (18% de goles).
+        const dO = Math.hypot(o.x - gx, o.z) || 1, loose = Math.hypot(ball.x - o.x, ball.z - o.z) > 1.2;
+        if (loose) { tx = ball.x; tz = ball.z; sp = 6 + gkS / 40; }
+        else { const depth = clamp(dO * 0.56, 1.2, 7.5); tx = gx + (o.x - gx) / dO * depth; tz = o.z / dO * depth; sp = 6 + gkS / 80; }
         const bd2 = Math.hypot(ball.x - p.x, ball.z - p.z);
         if (bd2 < 1.9 && Math.hypot(ball.x - o.x, ball.z - o.z) > 0.55 && p.tackleT <= 0 && p.recoverT <= 0) { startTackle(p, 'slide'); return; }
       }
