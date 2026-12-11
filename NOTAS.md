@@ -1695,3 +1695,30 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   menos de 11 m 2-7 s después del saque). Hay que revisar los rechaces y quién se queda con el segundo balón.
 
 **Probado:** `npm test` y las 23 suites en verde (clip, que falla dentro de la tanda por el tiempo de espera, pasa sola 2/2); 240 córners forzados y 96 partidos máquina contra máquina por versión. **No probado:** móvil real.
+
+## v67: segundas jugadas en el área
+- **Diagnóstico** (scratchpad `m66/corg.cjs`): en cada tiro desde menos de 11 m o remate de cabeza tras un córner, se
+  mira cómo llegó el balón al que tira. Los orígenes más comunes:
+  - Un tiro bloqueado por un defensa con un "control largo" que dejaba el balón muerto delante del delantero.
+  - El remate directo del centro.
+  - Un defensa que controla en su área y pierde el balón (duelo, robo, despeje que da en un rival).
+- **Cambios**:
+  - `main.js`: un tiro rival que da en un defensa ya no cuenta como "control largo"; sale rebotado (a veces hacia la
+    línea de fondo).
+  - `main.js`: el despeje de primeras del defensa de la IA (antes sólo en centros) vale también para cualquier balón
+    rival que le llega en su área con un rival a menos de 2,2 m, aunque vaya raso (no para tiros, ni para el jugador
+    que lleva la persona).
+  - `ai.js` pickChasers: con el balón suelto en su propia área, va también el segundo defensa (antes sólo los
+    atacantes mandaban a un segundo jugador al rechace).
+- **Resultado** (240 córners, semillas 11-13, los dos equipos; v66 → v67):
+  - Goles: 27 → 23.
+  - Tiros desde menos de 11 m: 115 → 79.
+  - Despejes: 107 → 201.
+- **En 48 partidos** (v66 → v67):
+  - Goles por partido: 2,55 → 2,45.
+  - Penaltis: 24 → 16.
+- **Prueba intermitente arreglada** (`tests/goalkeeper.cjs`, cesión): fallaba ~1 de cada 8 veces, también en v66. La
+  traza mostró que no era un robo al portero: el portero despejaba, el rival tiraba de rosca y el balón entraba tras
+  tocar en un defensa. La prueba ya sólo cuenta los goles en los que el portero no llegó a jugar el balón.
+
+**Probado:** `npm test` y las 23 suites en verde; la del portero, 8 de 8 seguidas con el arreglo. 240 córners forzados y 48 partidos máquina contra máquina. **No probado:** móvil real.

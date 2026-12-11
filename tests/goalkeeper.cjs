@@ -64,9 +64,9 @@ try {
    gk.x=-d*49;gk.z=(k%3-1)*4;gk.vx=gk.vz=0;
    fw[0].x=gk.x+d*(2.5+k%4);fw[0].z=gk.z+(k%2?1.5:-1.5);fw[1].x=gk.x+d*7;fw[1].z=gk.z-4;
    Object.assign(g.ball,{x:gk.x+d*0.5,z:gk.z,y:0.11,vx:0,vy:0,vz:0,owner:null,target:null,noPick:null,noPickT:0,delivery:'foot'});
-   g.takeBall(gk,'feet');const s0=g.score.slice?g.score.slice():[g.score[0],g.score[1]];
+   g.takeBall(gk,'feet');g.lab.clear();const s0=g.score.slice?g.score.slice():[g.score[0],g.score[1]];
    for(let i=0;i<30;i++){g.step(0.1);if(g.ball.owner&&g.ball.owner.team===1&&Math.hypot(g.ball.x-gk.x,g.ball.z-gk.z)<3){lost++;window.__lostK=(window.__lostK||[]).concat(k+':'+g.lab.events.slice(-6).map(e=>e.type+(e.kind?'.'+e.kind:'')+(e.by?'@'+e.by:'')).join(','));break;}if(g.ball.owner&&g.ball.owner.team===0&&g.ball.owner!==gk)break;}
-   g.step(3);if(g.score[1]>s0[1])goals++;
+   g.step(3);const ev=g.lab.events;if(g.score[1]>s0[1]&&!ev.some(e=>e.type==='gk_clear'||(e.type==='pass'&&e.by===gk.name)))goals++;   // un gol después de que el portero ya la jugara (despeje que acaba en un tiro desviado) no es culpa de la cesión
    g.setAutoplay&&g.setAutoplay(false);
    if(g.state!=='play'){g.restartWith(g.players.find(q=>q.team===0&&q.role==='MF'),0,0,'',{kind:'fk'});g.step(3);g.action('passDown');g.action('passUp');g.step(1);}
   }

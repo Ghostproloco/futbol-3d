@@ -2072,7 +2072,8 @@ function ballContacts(a,maxT=1) {
     }
   }
   // despeje de volea: un defensa (de la IA) que llega a un centro rival en su área no la baja, la quita de ahí
-  if (!o && ball.aerialIntent === 'cross' && ball.last !== p.team && cy > 0.3 && p.x * dirOf(p.team) < -HL + 18 && Math.abs(p.z) < 20
+  // v67: también a ras de suelo y sin centro: balón rival que llega a un defensa en su área con un rival encima
+  if (!o && ball.last !== p.team && (ball.aerialIntent === 'cross' ? cy > 0.3 : p.x * dirOf(p.team) < -HL + 16 && nearestOpp(p)[1] < 2.2 && !ball.shot) && p.x * dirOf(p.team) < -HL + 18 && Math.abs(p.z) < 20
       && !(humanTeam(p.team) && p === ctrlOf(p.team) && !autoplay) && nearestOpp(p)[1] < 3) {
     ball.x = cx; ball.z = cz; ball.y = cy;
     if (touchBall(p)) {
@@ -2099,7 +2100,9 @@ function ballContacts(a,maxT=1) {
   if (!touchBall(p)) return;
   const wasShot = ball.shot;
   if (o) ball.owner = null;
-  if (out.kind === 'heavy') {
+  // v67: un tiro rival que da en un defensa sale rebotado (antes un "control largo" lo dejaba muerto delante del
+  // delantero, que volvía a tirar: era el origen más común de los goles tras córner)
+  if (out.kind === 'heavy' && !(wasShot && p.team !== ball.lastP?.team)) {
     // control largo: el balón queda delante pero se le escapa más cuanto peor ha sido el toque
     const fx = Math.cos(p.face), fz = Math.sin(p.face), bx = hs > 0.1 ? ball.vx / hs : fx, bz = hs > 0.1 ? ball.vz / hs : fz;
     let dx = fx * 0.55 + bx * 0.45, dz = fz * 0.55 + bz * 0.45; const L = Math.hypot(dx, dz) || 1;

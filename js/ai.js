@@ -573,6 +573,9 @@ export function createPlayerAI(match) {
       if (!(ball.target && ball.target.team !== team) && second && second[1] < 15 && second[1] < oppT + 4 && (cand[0]?.[1] ?? 0) > oppT - 4) res.press2 = second[0];
       // rechace en el área rival (parada, poste, despeje corto): los atacantes cerca acuden también, como en un partido real
       else if (!ball.target && second && ball.x * dirOf(team) > HL - 20 && Math.abs(ball.z) < 16 && second[1] < 12) res.press2 = second[0];
+      // v67: lo mismo en su propia área: tras un córner o una parada, el segundo defensa también va al rechace (antes sólo
+      // acudían los atacantes y se quedaban con el segundo balón: la mayoría de goles tras córner llegaban así)
+      else if (!(ball.target && ball.target.team === 1 - team) && second && ball.x * dirOf(team) < -HL + 18 && Math.abs(ball.z) < 20 && second[1] < 12) res.press2 = second[0];
       return res;
     }
     // contraataque: espera en su campo; sólo presiona cuando el rival entra en él
