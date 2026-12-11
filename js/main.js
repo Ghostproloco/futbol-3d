@@ -2901,7 +2901,7 @@ function loop(now) {
   idleTick(now);
   if (hitStop > 0) hitStop -= dt;
   accumulator=labHold ? 0 : Math.min(accumulator+dt*(hitStop > 0 ? 0.1 : 1)*(Admin.on&&Admin.flags.slow&&(state==='play'||state==='freeze')?0.45:1),0.15);   // admin: cámara lenta    // labHold: pruebas visuales, dibuja sin simular
-  const netHold = onlineGuest() || (onlineHost() && online.wait);   // invitado: no simula; anfitrión: espera si el amigo se cae
+  const netHold = onlineGuest() || (onlineHost() && (online.wait || online.selfWait));   // invitado: no simula; anfitrión: espera si el amigo se cae
   if (onlineGuest()) { accumulator = 0; guestTick(dt); }
   while(!netHold && accumulator>=FIXED_DT) {
     update(FIXED_DT);
@@ -3063,6 +3063,10 @@ async function onlineStart(role) {
     else if (m.state === 'back') { online.wait = false; netMsg(''); }
     else if (m.state === 'gone') { const live = online.live; onlineReset(); if (live) { flash('TU AMIGO SE HA IDO', 2500); setTimeout(() => { if (!online && state !== 'menu') toMenu(); }, 2500); } else onStatus('Tu amigo se ha ido', true); }
   });
+  // v68: la conexión se corta (cobertura, app en segundo plano): el anfitrión para el partido y los dos esperan a que
+  // vuelva sola (online.js reintenta 18 s); sólo si no vuelve llega 'close'
+  net.on('reconnecting', () => { if (!online) return; online.selfWait = true; netMsg('Conexión perdida… reconectando'); });
+  net.on('reconnected', () => { if (!online) return; online.selfWait = false; netMsg(''); });
   net.on('close', () => { if (!online) return; const live = online.live; onlineReset(); if (live) { flash('CONEXIÓN PERDIDA', 2500); setTimeout(() => { if (state !== 'menu') toMenu(); }, 2500); } else onStatus('Conexión perdida', true); });
   if (role === 'host') {
     $('on-pick').classList.add('hide'); $('on-wait').classList.remove('hide'); $('on-codebox').textContent = code;

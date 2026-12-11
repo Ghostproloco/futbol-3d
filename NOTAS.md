@@ -1722,3 +1722,25 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   tocar en un defensa. La prueba ya sólo cuenta los goles en los que el portero no llegó a jugar el balón.
 
 **Probado:** `npm test` y las 23 suites en verde; la del portero, 8 de 8 seguidas con el arreglo. 240 córners forzados y 48 partidos máquina contra máquina. **No probado:** móvil real.
+
+## v68: online, reconectar tras un corte
+- **Antes**: si al invitado o al anfitrión se le cortaba la conexión un momento (cobertura, la app pasa a segundo
+  plano en el móvil), su partido acababa en el acto ("CONEXIÓN PERDIDA" y al menú). El servidor (`FutbolRoom`, repo
+  de Legend Court) ya guardaba su sitio 20 s con `allowReconnection`, pero el cliente nunca volvía a entrar. El otro
+  jugador se quedaba con "Tu amigo se ha desconectado…" hasta que pasaban los 20 s.
+- **Ahora** (`js/online.js`):
+  - Si la sala se cierra sin que la persona haya salido (código distinto de 4000), el cliente reintenta
+    `client.reconnect(reconnectionToken)` cada 1,5 s durante 18 s y vuelve a enganchar los mensajes.
+  - Avisa con los eventos `reconnecting` y `reconnected`, y sólo si no lo consigue llega `close`.
+  - En `main.js`, mientras reconecta, sale el aviso "Conexión perdida… reconectando" y el anfitrión deja de simular
+    (`online.selfWait`), igual que cuando es el amigo el que se cae.
+- **Prueba** (scratchpad `m68/rc.cjs` y `m68/rcH.cjs`):
+  - Se arranca en local el servidor real (`createServer` del repo de Legend Court) y se abren dos navegadores
+    (anfitrión e invitado) con `?srv=ws://127.0.0.1:2599`.
+  - Se empieza el partido, se saca y se le cierra el WebSocket a uno con un código de error (3000).
+  - Invitado: aparece "reconectando", entra en un WebSocket nuevo, el reloj del anfitrión sigue
+    (1,9 → 6,4 s) y el invitado vuelve a recibir el estado (6,3 → 7,3 s).
+  - Anfitrión: también vuelve y el partido sigue.
+  - Con v67 la misma prueba manda al invitado al menú y deja al anfitrión parado en 2,1 s.
+
+**Probado:** `npm test` y las 23 suites en verde; reconexión del invitado y del anfitrión con el servidor real en local (dos navegadores). **No probado:** contra el servidor de producción ni en móvil real (corte de cobertura o app en segundo plano de verdad).

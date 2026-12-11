@@ -17,6 +17,9 @@ export function newCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let c =
 export const cleanCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 
 // Devuelve { role, room, send(type, msg), on(type, fn), leave() }. role: 'host' crea la sala, 'guest' entra en una que existe.
+// v68: si la conexión se corta sin querer (cobertura, la app pasa a segundo plano en el móvil), reintenta volver a la
+// misma sala durante el tiempo que la guarda el servidor (20 s). Avisa con 'reconnecting' y 'reconnected'; sólo si no
+// lo consigue llega 'close'.
 export async function connect({ code, role, name }) {
   const C = await load();
   const client = new C.Client(SERVER), opts = { code: cleanCode(code), name: String(name || 'Jugador').slice(0, 16), role };
@@ -26,13 +29,30 @@ export async function connect({ code, role, name }) {
     const m = String(e && e.message || e);
     throw new Error(role === 'guest' && /no rooms|not found|locked|full/i.test(m) ? 'No hay ninguna sala con ese código (o ya está llena)' : 'No se pudo conectar con el servidor');
   }
-  const handlers = {};
+  const handlers = {}, emit = (t, m) => (handlers[t] || []).forEach(f => f(m));
   const on = (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); };
-  for (const t of ['role', 'start', 'peer', 'cfg', 'st', 'ev', 'end', 'in', 'ac', 'rdy', 'pg']) room.onMessage(t, m => (handlers[t] || []).forEach(f => f(m)));
-  room.onLeave(code => (handlers.close || []).forEach(f => f(code)));
+  let left = false, retrying = false;
+  const bind = r => {
+    for (const t of ['role', 'start', 'peer', 'cfg', 'st', 'ev', 'end', 'in', 'ac', 'rdy', 'pg']) r.onMessage(t, m => emit(t, m));
+    r.onLeave(code => {
+      if (left || code === 4000) { emit('close', code); return; }       // 4000: salida pedida
+      reconnect(r.reconnectionToken, code);
+    });
+  };
+  async function reconnect(token, code) {
+    if (retrying) return; retrying = true; emit('reconnecting', code);
+    const until = Date.now() + 18000;
+    while (!left && Date.now() < until) {
+      try { room = await client.reconnect(token); bind(room); retrying = false; emit('reconnected'); return; }
+      catch (_) { await new Promise(r => setTimeout(r, 1500)); }
+    }
+    retrying = false; if (!left) emit('close', code);
+  }
+  bind(room);
   return {
-    role, room, on,
+    role, on,
+    get room() { return room; },
     send(type, msg) { try { room.send(type, msg); } catch (_) {} },
-    leave() { try { room.leave(true); } catch (_) {} },
+    leave() { left = true; try { room.leave(true); } catch (_) {} },
   };
 }
