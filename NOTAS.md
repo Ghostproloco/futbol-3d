@@ -1659,3 +1659,39 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   ~3-5 %). Revisar marcajes en córner.
 
 **Probado:** `npm test` y las 23 suites en verde (clip falla con carga y pasa solo 2/2), 24 partidos máquina contra máquina. **No probado:** móvil real.
+
+## v66: córners al área y defensa de los centros
+- **Diagnóstico** (scratchpad `m66/corner2.cjs`: 40 córners forzados por equipo y semilla, se mira qué pasa en los
+  12 s siguientes; `m66/cgoal.cjs` saca la secuencia de eventos de cada gol):
+  - El receptor por defecto de un córner era `bestReceiver`, que casi siempre escogía al que se ofrece en corto: los
+    córners de la persona y del modo automático eran siempre pase corto y centro raso por la línea de fondo.
+  - El portero sólo salía a un centro si era el jugador de su equipo más cercano al punto donde caía el balón al
+    suelo: casi nunca (2 blocajes en 240 córners).
+  - El defensa encargado del balón iba a donde estaba el rematador, no a donde caía el balón.
+  - Los duelos aéreos en el área iban al 50 %.
+  - Con el balón en su área y rodeado de rivales, el defensa controlaba y daba un pase corto, y se lo robaban.
+- **Cambios**:
+  - `rules.js`: receptor por defecto del córner: primer palo 35 %, segundo palo 30 %, penalti 20 %, en corto 15 %.
+    La persona sigue eligiendo con la dirección.
+  - `ai.js` keeperAI: un centro que baja dentro del área pequeña (≤5,5 m de la línea, |z|<6) es "del portero"
+    aunque haya un defensa más cerca. Va al punto en que el balón baja a la altura de sus manos si llega con margen
+    y no hay un rival ya debajo.
+  - `ai.js`: el defensa más cercano va al punto en que el balón baja a la altura del pecho.
+  - `main.js` aerialScore: +5 al defensa en su área, y el bonus del destino del pase baja de 6 a 4.
+  - `ai.js` aiDecide: despeje +1,6 si está en su área con 2 o más rivales a menos de 7 m.
+  - Probado y descartado: control más difícil del rematador con marca encima (no cambiaba los goles y dejaba más
+    balones sueltos).
+- **Resultado** (240 córners, los dos equipos, semillas 11-13; v65 → v66):
+  - Goles: 32 → 29.
+  - Remates: 93 → 87.
+  - Blocajes del portero: 2 → 26.
+  - Despejes: 51 → 143.
+  - Duelos aéreos ganados por el defensa: 43 → 65.
+- **En 96 partidos de cada** (máquina contra máquina):
+  - Goles por partido: 2,28 → 2,62 (más goles en juego abierto; el fútbol real anda por 2,7).
+  - Goles a ≤12 s de un córner: 27 % → 22 % de los córners.
+  - Penaltis: parecidos (47 → 53, dentro del ruido).
+- **Pendiente**: casi todos los goles tras córner llegan en la segunda jugada (rechaces dentro del área, tiros desde
+  menos de 11 m 2-7 s después del saque). Hay que revisar los rechaces y quién se queda con el segundo balón.
+
+**Probado:** `npm test` y las 23 suites en verde (clip, que falla dentro de la tanda por el tiempo de espera, pasa sola 2/2); 240 córners forzados y 96 partidos máquina contra máquina por versión. **No probado:** móvil real.
