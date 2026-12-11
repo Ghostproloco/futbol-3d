@@ -66,7 +66,7 @@ const PORT = 8775;
     // 4c. v75: CONTENER con el stick suelto: tu jugador se coloca entre el rival y tu portería y le acompaña
     await setup(() => { const L = __game.lab; L.setAutoplay(false); const { att, def } = L.situation({ a: [['DF', -4, 6]], d: [['FW', 16, 2]], defOwns: true, gk: true });
       window.__c = att[0]; window.__o = def[0]; L.stick(0, 0); L.action('cross', true); });
-    await page.waitForTimeout(1800);
+    await setup(() => __game.step(1.8));   // tiempo de juego fijo (con la máquina cargada, 1,8 s reales daban menos fotogramas)
     const ct = await setup(() => { const G = __game, c = __c, o = __o, d = G.t.flip, r = { ctrl: G.ctrl === c, dist: +Math.hypot(c.x - o.x, c.z - o.z).toFixed(2), goalSide: (c.x - o.x) * d < 0, own: G.ball.owner && G.ball.owner.name }; G.lab.action('cross', false); return r; });
     check('contener_sin_stick_se_coloca', ct.ctrl && ct.goalSide && ct.dist < 3.6, ct);
 

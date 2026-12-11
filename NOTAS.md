@@ -1859,3 +1859,19 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
 - **Prueba nueva** en `tests/touch.cjs` (`contener_sin_stick_se_coloca`): con v74 falla (a 11,7 m), con v75 pasa (2,7 m).
 
 **Probado:** `npm test` y las 23 suites en verde (con la prueba nueva de CONTENER); banco de 10 jugadas. **No probado:** jugando a mano en un móvil real ni en online (el invitado envía CONTENER igual que antes, `j` en la entrada).
+
+## v76: el portero presionado busca a un compañero en largo
+- **Problema** (scratchpad `m75/gkd.cjs`, 12 partidos IA contra IA): cuando el portero tenía el balón en los pies con un
+  rival encima (cesión), lo despejaba al aire en diagonal sin buscar a nadie: su equipo lo perdía 9 de 9 veces
+  (`gk_clear`). En el banco `m75/gkc.cjs` (portero presionado con compañeros libres arriba), 20 de 20.
+- **Cambio** (`js/ai.js`, `gkLong`): busca a un compañero entre 18 y 55 m, por delante, sin rival a menos de 4 m y con
+  la salida del balón limpia (ningún rival en los primeros 7 m de la línea); prefiere el más libre y, a igualdad, el
+  de banda. Le da un pase bombeado a él (`passTo`, evento `gk_long`). Si no hay ninguno, despeja como antes.
+- **Medido**: banco `m75/gkc.cjs` 0 de 20 → 20 de 20 conservados. En 12 partidos: 4 conservados, 3 perdidos y 3 fuera
+  de 10 (antes 0 de 9). 48 partidos IA contra IA: goles 2,16 → 2,09, tiros y pases iguales, sin atascos.
+- **Prueba arreglada**: `contener_sin_stick_se_coloca` (`tests/touch.cjs`) esperaba 1,8 s reales; con la máquina cargada
+  daba menos fotogramas y fallaba (4,0 m). Ahora avanza 1,8 s de juego fijos (`__game.step`): 2,6 m, 3 de 3.
+- **Partidos con toques al azar** (scratchpad `m76/fuzz.cjs`): 5 partidos enteros con la persona pulsando botones y
+  moviendo el stick al azar cada 0,2 s: todos llegan al final, sin errores JavaScript ni balón parado más de 1,4 s.
+
+**Probado:** `npm test` y las 23 suites en verde, banco del portero presionado (20 situaciones), 12 + 48 partidos máquina contra máquina, 5 partidos con toques al azar. **No probado:** móvil real.
