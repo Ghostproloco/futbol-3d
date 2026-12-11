@@ -1906,3 +1906,13 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   pasan las dos.
 
 **Probado:** `npm test` y las 23 suites en verde; prueba online en local con dos navegadores (saques del invitado y del anfitrión, y franja de apuntado del invitado al tirar: ya era correcta). **No probado:** dos móviles reales ni contra el servidor de producción.
+
+## v78 · Defensa en línea y delanteros al hombro (fuera de juego)
+**Qué:** la defensa ya no recula sola en cuanto el delantero se mueve: cada jugador "ve" la línea del último defensa con un pequeño retraso (`lineSeenOf`, suavizado ~0,4 s) y los defensas que marcan cerca de su par **aguantan la línea** (ceden como mucho 1,5 m en vez de pegarse detrás del delantero). Los delanteros, cuando su equipo ataca, se colocan **al hombro del último defensa** (0,8 m por detrás de la línea que ven) en vez de quedarse 4-7 m atrás. Todo en `js/ai.js`.
+**Por qué:** en 48 partidos IA contra IA había 0 fueras de juego y casi ningún pase al hueco: los delanteros nunca pisaban la línea, así que no había nada que tirar ni que defender.
+**Medido (48 partidos, v76 → v78):** goles 2,09 → 2,09; tiros 12,2 → 11,7; pases 85,3 → 80,6 (acierto 0,87 → 0,88); robos 14,0 → 13,6; atascos 0. Distancia mediana del delantero a la línea 7,3 → 3,2 m. Pases al hueco (12 partidos) 15 → 35, buenos 9 → 22.
+**Honesto:** entre IAs sigue habiendo **0 fueras de juego**, porque la IA nunca pasa a un compañero en posición adelantada (lo comprueba antes del pase). Probé que el pasador se equivocara a veces y que los desmarques salieran antes: seguía en 0 y empeoraba otras cosas, así que lo quité. La regla sí funciona: un pase al hueco forzado a un delantero adelantado da fuera de juego y falta. Un humano ahora sí puede quedar en fuera de juego al pasar pronto.
+**Prueba nueva:** `scenarios` · `delantero_al_hombro_del_ultimo_defensa` (con el balón en el centro, el delantero acaba a menos de 3 m de la línea). Ojo: con la versión anterior en esta misma jugada también quedaba a 2,3 m, así que vigila que no se rompa, no demuestra la mejora; la mejora la demuestra el banco de 48 partidos.
+- **Suites**: `npm test` y las 23 suites en verde salvo `scenarios` · `portero_para_tiro_a_media_altura_cerca`, que en la tanda completa dio 2 paradas de 16 y repetida sola pasó 3 veces (16/16). La prueba es determinista en tiempo de juego, así que algo del portero depende del rendimiento (¿calidad gráfica automática?). **Pendiente** investigarlo.
+
+**Probado:** banco de 48 partidos IA, banco de pases al hueco, distancia del delantero a la línea, `npm test` y suites. **No probado:** en móvil real ni jugando yo un partido entero contra la IA para notar la línea.
