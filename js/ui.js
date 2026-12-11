@@ -111,6 +111,9 @@ export function createMatchUI(view) {
     $('restart-help').textContent=ctx.phase==='stoppage'?'Juego detenido':ctx.phase==='formation'?'Recolocando los equipos…':ctx.team!==0||autoplay?'Saca el rival':ctx.phase==='setup'?'Preparando el saque…':ctx.phase==='windup'?'Lanzando…':ctx.kind==='throw'?'PASE corto · TIRO / CENTRO largo':'Elige dirección · PASE o TIRO';
     $('restart-receiver').textContent=ctx.selection?ctx.selection.name:'';
     $('restart-next').classList.toggle('hide',ctx.team!==0||!ctx.placed||ctx.phase==='formation'||ctx.phase==='windup');
+    const wallOn=ctx.kind==='fk'&&ctx.team!==0&&!autoplay&&ctx.wallN>0&&ctx.phase!=='formation'&&ctx.phase!=='windup';   // v79: el que defiende elige la barrera
+    $('restart-wall').classList.toggle('hide',!wallOn);if(wallOn)$('restart-wall-n').textContent=ctx.wallN;
+    if(wallOn&&ctx.team!==0)$('restart-help').textContent='Falta del rival · toca 🧱 para cambiar la barrera';
   }
 
   function drawShootout() {
