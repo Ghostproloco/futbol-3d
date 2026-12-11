@@ -190,7 +190,8 @@ export function createMatchRules(match) {
     }
     enforceRestartDistance();
     const human=humanTeam(ctx.team);
-    if(!ctx.pending && ((!human&&ctx.elapsed>ctx.rules.setup+0.45)||(human&&ctx.elapsed>12))) {
+    const wallWait=ctx.kind==='fk'&&ctx.wallN>0&&humanTeam(1-ctx.team)?2.4:0.45;   // v79: tiempo para elegir la barrera
+    if(!ctx.pending && ((!human&&ctx.elapsed>ctx.rules.setup+wallWait)||(human&&ctx.elapsed>12))) {
       const near=Math.hypot(dirOf(ctx.team)*HL-ctx.taker.x,ctx.taker.z)<28;
       ctx.request(ctx.kind==='pen'||(ctx.kind==='fk'&&near)?'shot':ctx.kind==='corner'?'long':'pass',0.65);
     }
@@ -205,11 +206,29 @@ export function createMatchRules(match) {
     const p=ctx.taker,t=ctx.selection,aim={x:Math.cos(p.face),z:Math.sin(p.face)};
     if(ctx.kind==='throw') {launchThrow(p,t,command.action!=='pass',aim);return;}
     if(ctx.kind==='gk'&&(command.action==='shot'||command.action==='long')) {gkLong(p,aim);return;}
+    if(command.action==='shot'&&ctx.kind==='fk'&&!humanTeam(ctx.team)) {aiFreeKick(p,ctx);return;}
     if(command.action==='shot')doShot(p,command.power,input.z);
     else if(command.action==='through')doThrough(p,aim);
     else if(t)passTo(p,t,command.action==='long'||ctx.kind==='corner');
     else doPass(p,aim,command.action==='long',command.power);
     if(ctx.indirect&&ball.restartOrigin)ball.restartOrigin.indirect=true;
+  }
+  // v79: falta directa de la IA. Antes usaba el stick del humano y casi todas daban en la barrera (3 goles de 90).
+  // Ahora: con rosca al palo que no tapa la barrera (a veces fuerte por encima, al palo de la barrera) y con la
+  // altura justa para pasar por encima; según el tiro del lanzador, a veces se queda corta y da en la barrera.
+  function aiFreeKick(p,ctx) {
+    const side=Math.sign(ctx.spot.z)||(Math.random()<0.5?1:-1),wall=players.filter(q=>q.wall),sho=p.info?.sho??70;
+    const near=Math.random()<0.25;
+    doShot(p,near?rnd(0.8,0.95):rnd(0.6,0.8),near?side*0.85:-side*rnd(0.85,1.02),near?'normal':'finesse');
+    if(!wall.length)return;
+    const wx=wall.reduce((a,q)=>a+q.x,0)/wall.length,wz=wall.reduce((a,q)=>a+q.z,0)/wall.length;
+    // Parábola que pasa por encima de la barrera (a) y baja a la altura elegida en la portería (b): golpeo con caída.
+    const hs0=Math.hypot(ball.vx,ball.vz)||1,ux=ball.vx/hs0,uz=ball.vz/hs0,A=Math.hypot(wx-ball.x,wz-ball.z),gx=dirOf(p.team)*HL;
+    const B=Math.max(A+4,(gx-ball.x)/(ux||1e-3)),clear=Math.random()<0.55+(sho-60)/80,y0=ball.y;
+    const hw=clear?rnd(2.35,2.6):rnd(1.5,2.1),hg=clear?rnd(1.2,2.5):rnd(1,2.2);
+    const u2=2*(B*(hw-y0)-A*(hg-y0))/(9.8*A*B*(B-A));if(!(u2>0))return;
+    const u=Math.sqrt(u2),hs=clamp(1/u,15,30),V=(hw-y0+4.9*A*A/(hs*hs))/A;
+    ball.vx=ux*hs;ball.vz=uz*hs;ball.vy=V*hs;
   }
   // Saque de puerta largo: busca al compañero más adelantado en la dirección del stick; si no, balón largo a esa zona.
   function gkLong(p,aim) {
@@ -268,12 +287,37 @@ export function createMatchRules(match) {
     } else if (match.setPiece === 'fk') {
       const dist = Math.hypot(gx - x, z);
       if (dist < 32) {
-        const ux = (gx - x) / dist, uz = -z / dist, wall = match.teams[1 - att].filter(q => q.role !== 'GK').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, dist < 22 ? 4 : 3);
-        wall.forEach((q, i) => { const o = (i - (wall.length - 1) / 2) * 0.7; q.x = x + ux * 9.15 - uz * o; q.z = z + uz * 9.15 + ux * o; q.vx = q.vz = 0; q.wall = true; });   // v55: saltan al golpeo
+        placeWall(att, x, z, match.restart && match.restart.wallN || wallCount(att, x, z));
         const atk = match.teams[att].filter(q => q !== taker && q.role !== 'GK').sort((a, b) => b.x * d - a.x * d).slice(0, 3);
         atk.forEach((q, i) => { q.x = gx - d * (9 + i * 3); q.z = (i - 1) * 6; });
       }
     }
+  }
+  // v79: barrera. Cuántos: por distancia y ángulo (de frente y cerca, 5; escorada, 2). Dónde: el extremo de fuera
+  // tapa el palo cercano y el resto se abre hacia el centro; el portero cubre el otro palo.
+  function wallCount(att, x, z) {
+    const gx = dirOf(att) * HL, dist = Math.hypot(gx - x, z), ang = Math.abs(Math.atan2(Math.abs(z), Math.abs(gx - x)));
+    return clamp(Math.round(5 - (dist - 18) / 6 - ang * 2.4), 2, 5);
+  }
+  function placeWall(att, x, z, n) {
+    for (const q of players) if (q.wall) q.wall = false;
+    const gx = dirOf(att) * HL, dist = Math.hypot(gx - x, z);
+    if (dist >= 32) return 0;
+    n = clamp(n | 0, 1, 5);
+    const side = Math.sign(z) || 1, post = { x: gx, z: side * 3.66 * (Math.abs(z) < 2 ? 0.3 : 1) };
+    const pl = Math.hypot(post.x - x, post.z - z), ux = (post.x - x) / pl, uz = (post.z - z) / pl;
+    let nx = -uz, nz = ux; if ((nz * -side) < 0 || (Math.abs(nz) < 1e-3 && nx * -side < 0)) { nx = -nx; nz = -nz; }   // abrirse hacia el centro
+    const wall = match.teams[1 - att].filter(q => q.role !== 'GK' && q !== match.restart?.taker).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, n);
+    wall.forEach((q, i) => { const o = -0.35 + i * 0.7; q.x = x + ux * 9.15 + nx * o; q.z = z + uz * 9.15 + nz * o; q.vx = q.vz = 0; q.wall = true; q.face = Math.atan2(z - q.z, x - q.x); });   // v55: saltan al golpeo
+    const gk = match.teams[1 - att].find(q => q.role === 'GK'); if (gk) { gk.x = gx - dirOf(att) * 0.9; gk.z = -side * (Math.abs(z) < 2 ? 0.2 : 0.5); }
+    if (match.restart) match.restart.wallN = wall.length;
+    return wall.length;
+  }
+  // El humano que defiende cambia el número de la barrera (2 → 3 → 4 → 5 → 2)
+  function cycleWall() {
+    const r = match.restart; if (!r || r.kind !== 'fk' || r.phase === 'windup' || r.phase === 'formation') return 0;
+    const cur = players.filter(q => q.wall).length; if (!cur) return 0;
+    return placeWall(r.team, r.spot.x, r.spot.z, cur >= 5 ? 2 : cur + 1);
   }
   function freeKick(att, x, z, msg) {
     x = clamp(x, -HL + 1, HL - 1); z = clamp(z, -HW + 1, HW - 1);
@@ -382,7 +426,7 @@ export function createMatchRules(match) {
   return {
     offLine, offsideMark, markOffsideAtKick, touchBall,
     restartWith, beginRestart, cycleRestartReceiver, restartInput, updateRestart,
-    launchThrow, gkLong, touchRestart, secondTouch, foul, sendOff, freeKick, penalty,
+    launchThrow, gkLong, touchRestart, cycleWall, wallCount, secondTouch, foul, sendOff, freeKick, penalty,
     awardRestart, isLegalGoal
   };
 }

@@ -1916,3 +1916,16 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
 - **Suites**: `npm test` y las 23 suites en verde salvo `scenarios` · `portero_para_tiro_a_media_altura_cerca`, que en la tanda completa dio 2 paradas de 16 y repetida sola pasó 3 veces (16/16). La prueba es determinista en tiempo de juego, así que algo del portero depende del rendimiento (¿calidad gráfica automática?). **Pendiente** investigarlo.
 
 **Probado:** banco de 48 partidos IA, banco de pases al hueco, distancia del delantero a la línea, `npm test` y suites. **No probado:** en móvil real ni jugando yo un partido entero contra la IA para notar la línea.
+
+## v79 · Barrera elegible y faltas directas de la IA con rosca
+**Barrera** (`js/rules.js` → `wallCount`, `placeWall`, `cycleWall`): el número sale de la distancia y el ángulo (de frente y cerca, 5; escorada o lejos, 2). El jugador de fuera tapa el palo cercano, el resto se abre hacia el centro y el portero se coloca un poco hacia el otro palo. **El humano que defiende la cambia** con el botón nuevo 🧱 Barrera N del panel de la falta (2 → 3 → 4 → 5 → 2). Cuando defiende un humano, la IA espera 2,4 s antes de lanzar (antes 0,45 s), para que dé tiempo a tocarlo.
+**Falta directa de la IA** (`aiFreeKick`). Había un fallo: la IA tiraba hacia donde apuntaba el stick del humano. Ahora:
+- El 75 % de las veces tira con rosca al palo que no tapa la barrera; el resto, fuerte al palo de la barrera.
+- Calcula una parábola que pasa por encima de la barrera y cae a la altura de la portería (golpeo con caída).
+- Según el tiro del lanzador, a veces se queda corta y da en la barrera.
+
+**Medido (90 faltas desde 6 sitios, `m80/fkb.cjs`):** goles 3 → 7 (≈8 %, como en el fútbol real); rechaces en la barrera 42 → 22; paradas 9 → 46; fuera 30 → 10.
+**Prueba nueva:** `scenarios` · `barrera_por_distancia_y_palo_cercano` (5 de frente a 19 m, 2 escorada, del lado del palo cercano; el botón sale y cambia de 3 a 4).
+- **Prueba de portero intermitente** (`portero_para_tiro_a_media_altura_cerca`): volvió a fallar una vez dentro de la tanda completa (1 parada de 16 a media altura) y pasa siempre sola. Descartado: carga de CPU, portero distinto (siempre 84), lluvia/día/noche. La prueba ahora imprime portero, tiempo, calidad gráfica y dificultad para que el próximo fallo diga la causa. **Pendiente.**
+
+**Probado:** banco de 90 faltas antes/después, prueba nueva de la barrera, captura en pantalla de móvil apaisado (botón 🧱 visible en el panel), `npm test` y las 23 suites (todo en verde salvo la prueba de portero intermitente de arriba). **No probado:** en móvil real; online (el invitado no tiene el botón de barrera: sólo lo ve quien defiende en su propio dispositivo como anfitrión).

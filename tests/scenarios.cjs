@@ -132,9 +132,10 @@ const PORT = 8771;
         }
         out[name] = r;
       }
+      const g = S.gk(1); out.dbg = { gk: g.info && g.info.gk, w: __game.weather && __game.weather(), q: __game.lab.quality, diff: __game.lab.diff && __game.lab.diff.name };   // diagnóstico del fallo intermitente
       return out;
     });
-    const consistent = Object.values(keeper).every(r => Math.max(r.save, r.goal, r.other) >= 14);
+    const consistent = ['centro', 'media', 'escuadra'].map(k => keeper[k]).every(r => Math.max(r.save, r.goal, r.other) >= 14);
     check('portero_consistente_mismo_tiro', consistent, keeper);
     check('portero_para_tiro_a_media_altura_cerca', keeper.media.save >= 14 && keeper.centro.save >= 15, keeper);
 
@@ -377,6 +378,24 @@ const PORT = 8771;
     const diff = before.split(',').filter(x => !after.split(',').includes(x));
     check('descanso_con_cambios_en_el_campo', ht0.state === 'half' && ht0.visible && nCards === 11 && nBench > 0 && diff.length === 3 && ht1.half === 2,
       { ht0, nCards, nBench, cambiados: diff, ht1 });
+
+    // v79: barrera según distancia y ángulo, tapando el palo cercano, y el humano que defiende la cambia con 🧱
+    const wallT = await page.evaluate(() => {
+      const G = __game, L = G.lab; L.setAutoplay(false); L.clear();
+      const d1 = -G.t.flip, wallOf = () => G.players.filter(q => q.wall);
+      const at = (dx, z) => { G.t.freeKick(1, d1 * (52.5 - dx), z, 'FALTA'); G.step(1.2); const w = wallOf(); return { n: w.length, z: w.map(q => +q.z.toFixed(1)), x: w.map(q => +q.x.toFixed(1)) }; };
+      const central = at(19, 0), wide = at(24, 20), side = at(22, -10);
+      L.hold(true); return { central, wide, side };
+    });
+    await page.waitForTimeout(300);
+    Object.assign(wallT, await page.evaluate(() => {
+      const G = __game, wallOf = () => G.players.filter(q => q.wall), btn = document.getElementById('restart-wall'), shown = !btn.classList.contains('hide');
+      const before = wallOf().length; btn.click(); G.step(0.05); const after = wallOf().length;
+      return { shown, before, after, state: G.state };
+    }));
+    await page.waitForTimeout(300);
+    wallT.label = await page.evaluate(() => { const l = document.getElementById('restart-wall-n').textContent; __game.lab.hold(false); return l; });
+    check('barrera_por_distancia_y_palo_cercano', wallT.central.n >= 4 && wallT.wide.n <= 3 && wallT.side.z.every(z => z < 0) && Math.min(...wallT.side.z) < -6 && wallT.shown && wallT.after === (wallT.before >= 5 ? 2 : wallT.before + 1) && +wallT.label === wallT.after, wallT);
 
     // v78: con el balón en el centro del campo, el delantero se ofrece al hombro del último defensa (antes, 4-7 m por detrás)
     const shoulder = await page.evaluate(() => {

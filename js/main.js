@@ -1132,7 +1132,7 @@ const {
 const {
   offLine, offsideMark, markOffsideAtKick, touchBall,
   restartWith, beginRestart, cycleRestartReceiver, restartInput, updateRestart,
-  launchThrow, gkLong, touchRestart, secondTouch, foul, sendOff, freeKick, penalty,
+  launchThrow, gkLong, touchRestart, cycleWall, secondTouch, foul, sendOff, freeKick, penalty,
   awardRestart, isLegalGoal
 } = createMatchRules({
   HL, HW, GOAL_W, GOAL_H, R, ball, players, forms, slots, input, officials,
@@ -2715,6 +2715,7 @@ function clearInput() {
 addEventListener('blur',()=>{ clearInput(); pauseGame(); });
 function pauseGame() { if (online && online.live) { $('pausem').classList.remove('hide'); return; } if (state !== 'play' && state !== 'freeze') return; clearInput(); prevState = state; state = 'pause'; $('pausem').classList.remove('hide'); }
 $('restart-next').onclick=cycleRestartReceiver;
+$('restart-wall').onclick=()=>{ if (cycleWall()) buzz(15); };   // v79: barrera de 2 a 5
 $('pause').onclick = pauseGame;
 $('resume').onclick = () => { if (online && online.live) { $('pausem').classList.add('hide'); return; } state = prevState; $('pausem').classList.add('hide'); $('subm').classList.add('hide'); };
 const toMenu = () => {
