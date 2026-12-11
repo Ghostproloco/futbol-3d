@@ -929,3 +929,5 @@ body.lowfx #packwalk .beam{animation:none;opacity:.5}
 .trainrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:12px}
 .trainrow button{background:#ffffff12;color:#fff;border:1px solid #ffffff2a;border-radius:9px;padding:5px 9px;font:inherit}
 .trainrow button.on{background:#3ddc84;color:#08210f;border-color:#3ddc84;font-weight:700}
+/* v69: etiqueta larga en un botón pequeño (CONTENER, PASE LARGO): sin espaciado y algo menor para que no se corte */
+#btns .b.long span{letter-spacing:0;font-size:8px;max-width:96%;padding:0}
