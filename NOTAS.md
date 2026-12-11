@@ -1804,3 +1804,20 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
   nunca) daba falso y no cambiaba; ahora `!(ctrl.tackleT > 0)`.
 
 **Probado:** `npm test` y las 23 suites en verde (con la prueba nueva del cambio automático). **No probado:** jugando a mano en un móvil real ni en online.
+
+## v72: el portero sale a los balones al hueco
+- **Problema** (scratchpad `m72/gk.cjs`: balón rodando hacia el área con el delantero detrás y los defensas superados):
+  el portero sólo salía con el balón ya dentro del área, lento (menos de 13 m/s) y siendo el más cercano a donde
+  estaba el balón, no a donde iba. Se quedaba en la línea: con balones lentos el delantero llegaba solo
+  (v71: 6 de 24 para el delantero, 2 goles; el portero nunca pasaba de 1-2 m de su línea).
+- **Cambio** (`js/ai.js`, `keeperAI`): con el balón suelto, jugado por el rival y yendo hacia su portería, calcula
+  dónde lo alcanzaría (`chasePoint`). Si ese punto está dentro de su área y llega antes que cualquier rival (con
+  0,15 s de margen) y antes, o casi, que sus defensas, sale a por él a esprint. Cada fotograma lo vuelve a mirar: si
+  el delantero pasa a llegar antes, vuelve a colocarse.
+- **Medido**:
+  - Banco `m72/gk.cjs` (24 balones a 9-14 m/s): v71 portero 18 / delantero 6 (2 goles); v72 portero 24 / delantero 0.
+    El portero sale hasta 8-10 m de su línea.
+  - 48 partidos IA contra IA: goles por partido 2,24 → 2,10, tiros 12,8 → 13,0, sin atascos. Penaltis 8 → 14:
+    ninguno lo comete el portero (`m72/fouls.cjs`: todos son entradas de defensas); es ruido (con v69 eran 18).
+
+**Probado:** `npm test` y las 23 suites en verde (incluida la del portero); banco de balones al hueco y 48 partidos IA contra IA. **No probado:** jugando a mano en un móvil real.

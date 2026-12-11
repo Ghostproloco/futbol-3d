@@ -332,6 +332,18 @@ export function createPlayerAI(match) {
         }
       }
     }
+    // v72: pase al hueco o balón largo hacia su área: sale a cortarlo si llega antes que cualquier rival (y antes, o casi,
+    // que sus defensas). Antes sólo salía con el balón ya dentro del área, lento (<13 m/s) y siendo el más cercano a
+    // donde estaba el balón (no a donde iba): se quedaba en la línea y el delantero llegaba solo.
+    if (!o && !shotOn && !ball.shot && ball.last !== p.team && -ball.vx * d > 2 && match.state === 'play') {
+      const c = chasePoint(p), depth = (c.x - gx) * d;
+      if (c.t < 3 && depth > 0.5 && depth < 15.5 && Math.abs(c.z) < 19) {
+        let tOpp = 99, tOwn = 99;
+        for (const q of match.teams[1 - p.team]) if (q.role !== 'GK' && q.stun <= 0 && !q.sentOff) tOpp = Math.min(tOpp, chasePoint(q).t);
+        for (const q of match.teams[p.team]) if (q !== p && q.role !== 'GK' && q.stun <= 0 && !q.sentOff) tOwn = Math.min(tOwn, chasePoint(q).t);
+        if (c.t < tOpp - 0.15 && (c.t < tOwn + 0.4 || tOwn > tOpp - 0.2)) { steer(p, c.x, c.z, 7.6, dt); return; }
+      }
+    }
     // Balón suelto en el área: sale a por él
     const inBox = Math.abs(ball.x - line) < 16 && Math.abs(ball.z) < 18;
     if (!o && !shotOn && inBox && nearestOf(p.team, ball.x, ball.z, false) === p && Math.hypot(ball.vx, ball.vz) < 13) { tx = ball.x; tz = ball.z; sp = 7; }
