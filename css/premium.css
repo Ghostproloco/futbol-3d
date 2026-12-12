@@ -159,3 +159,16 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 @media(max-height:500px){#home-myname{font-size:min(18px,6.5cqi)}}
 #t-my-sub{display:block;white-space:nowrap;overflow:visible;font-size:min(13px,3.4cqi)}
 @media(max-height:500px){#t-my-sub{font-size:min(9px,3.4cqi)}}
+/* Lanzamiento: en el móvil apaisado la pantalla final medía 640 px y "Otra vez" / "Menú" quedaban fuera, debajo.
+   Ahora los botones van en fila, pegados abajo y siempre visibles; las estadísticas se desplazan por detrás. */
+#endm .endbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#endm .endbtns .cta{margin:0;flex:1 1 140px}
+@media(max-height:560px){
+  #endm{align-items:flex-start}
+  #endm .card.wide{padding-bottom:0}
+  #endm .endbtns{position:sticky;bottom:0;z-index:5;padding:8px 0 max(8px,env(safe-area-inset-bottom));background:linear-gradient(#0c172600,#0c1726f2 30%)}
+  #endm .endbtns .cta{padding:9px 12px;font-size:14px}
+  #endm .reward:empty{display:none}
+}
+/* Lanzamiento: en la previa, "Entrar al estadio" quedaba casi entero por debajo del borde en móviles apaisados */
+@media(max-height:500px){#prem #kickoff{position:sticky;bottom:6px;z-index:5;box-shadow:0 -8px 22px #000a}}
