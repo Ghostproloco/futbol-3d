@@ -34,6 +34,8 @@ Aprende los controles paso a paso y practica con ejercicios.
 
 🔔 Recordatorios opcionales de tu próximo partido y de los retos de la semana.
 
+💾 Copia de tu partida: guárdala como un código (cópialo, compártelo o descárgalo) y recupérala en otro móvil sin crear cuenta.
+
 Sin anuncios y sin compras con dinero real. Todos los clubes y jugadores son inventados.
 
 **Categoría**: Juegos → Deportes
@@ -48,11 +50,15 @@ Sin anuncios y sin compras con dinero real. Todos los clubes y jugadores son inv
 
 ## Ficha en inglés (Play Console → Ficha principal → Gestionar traducciones → Añadir → English (United States))
 
+⚠️ El juego sólo está en español: la ficha en inglés lo dice en la descripción breve y en la primera línea de la completa, para que nadie lo instale esperando inglés (evita reseñas de 1 estrella y reembolsos). Si algún día se traduce, quita esas dos menciones.
+
 **Short description** (max. 80):
-Rule The Game. 3D football: career, league, cup and My Team.
+Rule The Game. 3D football in Spanish: career, league, cup and My Team.
 
 **Full description**:
 Eleven Reign 27 (ER27) is a 3D football game made for playing on your phone in landscape.
+
+🌐 LANGUAGE: the game is in Spanish (menus, tutorial and commentary). It is not translated into English yet.
 
 ⚽ MATCHES WITH REAL CONTROL
 Joystick and touch buttons: ground or lofted passes, through balls, crosses, curled shots, chips, gesture dribbles, tackles and pressing. Arrows on the pitch show the type of pass or shot before you release it.
@@ -79,6 +85,8 @@ Night, afternoon or rainy matches, Spanish commentary, replays and celebrations.
 Learn the controls step by step and practise with drills.
 
 🔔 Optional reminders for your next match and the weekly challenges.
+
+💾 Save backup: export your progress as a code (copy or share it) and restore it on a new phone, no account needed.
 
 No ads and no real-money purchases. All clubs and players are fictional.
 
