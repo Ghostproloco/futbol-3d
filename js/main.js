@@ -3067,6 +3067,7 @@ function hostAc(m) {
 }
 // ---- pantalla Online y conexión ----
 function openOnline() {
+  if (STORE) return;   // la app de tienda no se conecta a ningún servidor
   const sel = $('on-team');
   if (!sel.options.length) sel.innerHTML = CLUBS.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join('');
   sel.value = String(selHome);

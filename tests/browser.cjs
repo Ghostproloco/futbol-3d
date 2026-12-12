@@ -100,7 +100,7 @@ const path = require('node:path');
       simulations.push({tactic,difficulty,score:result.score,passes:result.passes,saves:result.saves,shots:result.stats.shots});
     }
     // Rebuilding teams must release their unique GPU textures/materials.
-    await match(); await page.waitForTimeout(300); const initial=await page.evaluate(()=>__game.diagnostics.models);
+    await match(); await page.waitForTimeout(300); const initial=await page.evaluate(()=>__game.diagnostics.models); const tex0=await page.evaluate(()=>__game.diagnostics.textures);
     for(let i=0;i<3;i++) {
       await page.click('#pause');await page.click('#quit');
       await page.click('#t-quick');await page.click('#play');await page.click('#kickoff');await page.click('#intro');
@@ -108,6 +108,8 @@ const path = require('node:path');
     await page.waitForTimeout(500);
     const final=await page.evaluate(()=>__game.diagnostics);
     assert.deepEqual(final.models,initial,'rebuilding the same teams releases per-player materials and cached kit textures');
+    // Lanzamiento: también las texturas de huesos (3 por jugador). Antes cada partido sumaba 66 en la GPU.
+    assert.ok(final.textures<=tex0+4,`GPU textures stay flat across rematches (${tex0} -> ${final.textures})`);
     await page.screenshot({path:path.join(artifacts,'match-mobile.png')});
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({simulations,diagnostics:final,errors,artifacts},null,2));

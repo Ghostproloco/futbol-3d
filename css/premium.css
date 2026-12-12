@@ -147,3 +147,9 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 .odds div b{width:100%;font-size:11px;opacity:.75}
 .odds span strong{font-variant-numeric:tabular-nums}
 .odds .t-star{color:#f5c542}.odds .t-gold{color:#e8c66a}.odds .t-silver{color:#c9d1d9}.odds .t-bronze{color:#d0925a}
+/* Lanzamiento: el título de cada ficha cabe siempre (antes "MODOS DE JUEGO" o "ENTRENAMIENTO" se cortaban en móviles
+   pequeños y en vertical). El tamaño sigue al ancho de la ficha; en fichas estrechas se quita la flecha » (toda la ficha
+   ya es el botón). */
+.tile{container-type:inline-size}
+.tile h3{font-size:clamp(9px,8cqi,17px);letter-spacing:clamp(.2px,.5cqi,1px)}
+@container (max-width:210px){button.tile h3::after{display:none}}
