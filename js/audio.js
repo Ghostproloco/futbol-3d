@@ -147,7 +147,8 @@ export const Sound = {
     const t = ac.currentTime; if (crowdGain._busyTo > t) return; crowdGain.gain.cancelScheduledValues(t); crowdGain.gain.setValueAtTime(crowdGain.gain.value, t); crowdGain.gain.linearRampToValueAtTime(lv, t + 0.8); },
   get on() { return soundOn; }, get voice() { return voice; }, get speaking() { return !!speaking; },
   init() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    // iPhone: tras una llamada o una alarma Safari deja el audio en 'interrupted' (no 'suspended'); se reanuda con cualquier toque
+    if (ac) { if (ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     master = ac.createGain(); master.gain.value = soundOn ? 1 : 0; master.connect(ac.destination);
     crowdGain = ac.createGain(); crowdGain.gain.value = 0.35; crowdGain.connect(master);

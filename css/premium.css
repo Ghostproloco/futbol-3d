@@ -171,4 +171,4 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
   #endm .reward:empty{display:none}
 }
 /* Lanzamiento: en la previa, "Entrar al estadio" quedaba casi entero por debajo del borde en móviles apaisados */
-@media(max-height:500px){#prem #kickoff{position:sticky;bottom:6px;z-index:5;box-shadow:0 -8px 22px #000a}}
+@media(max-height:500px){#prem #kickoff{position:sticky;bottom:max(6px,env(safe-area-inset-bottom));z-index:5;box-shadow:0 -8px 22px #000a}}
