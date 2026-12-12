@@ -653,6 +653,10 @@ body.playing #pwatip{display:none}
 /* Versión de tienda: sin cuenta de Google */
 body.store .account-strip,body.store #account-dialog{display:none!important}
 body.store #mytabs [data-v="codes"]{display:none!important}
+/* Lanzamiento: la versión de tienda no se conecta a internet (así lo declaran la ficha y "Seguridad de los datos").
+   Online usa el servidor api.legendcourt.com, así que allí no se ofrece. */
+body.store #t-online{display:none!important}
+body.store #t-train{grid-column:span 2}
 
 /* Marca Eleven Reign 27 */
 .brandmark.er{font-size:19px!important;letter-spacing:-1px;flex-direction:column;line-height:.9}.brandmark.er i{font-style:normal;font-size:10px;letter-spacing:0;display:block;position:static}

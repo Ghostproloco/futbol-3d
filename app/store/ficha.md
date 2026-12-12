@@ -20,6 +20,9 @@ Tablas, eliminatorias y tandas de penaltis jugadas. La Copa de Europa tiene himn
 🩹 PARTIDOS VIVOS
 Lesiones por entradas duras (el jugador sale cojeando y entra un suplente), cansancio que se arrastra entre partidos y obliga a rotar, charla del descanso que cambia el ritmo del equipo, barrera que salta en las faltas, córners ensayados y porteros que estudian a tus lanzadores de penalti.
 
+🎬 ANIMACIONES CAPTURADAS
+Regates, controles, tiros, paradas del portero, saques de banda, tarjetas del árbitro y celebraciones grabados con captura de movimiento de futbolistas.
+
 ⭐ MI EQUIPO
 Abre sobres, ficha en el mercado, mejora tu química y sube de división.
 
@@ -43,6 +46,42 @@ Sin anuncios y sin compras con dinero real. Todos los clubes y jugadores son inv
 - Gráfico destacado 1024×500: `grafico-destacado.png`
 - Capturas de teléfono (1920×1080): `capturas/*.jpg` (6 capturas de la versión de tienda, con nombres inventados). Para rehacerlas: `node tools/store-shots.cjs`
 
+## Ficha en inglés (Play Console → Ficha principal → Gestionar traducciones → Añadir → English (United States))
+
+**Short description** (max. 80):
+Rule The Game. 3D football: career, league, cup and My Team.
+
+**Full description**:
+Eleven Reign 27 (ER27) is a 3D football game made for playing on your phone in landscape.
+
+⚽ MATCHES WITH REAL CONTROL
+Joystick and touch buttons: ground or lofted passes, through balls, crosses, curled shots, chips, gesture dribbles, tackles and pressing. Arrows on the pitch show the type of pass or shot before you release it.
+
+👔 CAREER MODE
+Pick a club and live season after season: league and cup, board objectives, players who grow or retire, youth academy and transfers on a budget. Between matches, manager news: injuries, streaks, offers for your players, press conferences and dressing-room morale.
+
+🏆 LEAGUE, CUP AND EUROPEAN CUP
+Tables, knockout rounds and penalty shootouts you play yourself. The European Cup has its own anthem, an animated group draw, a dressed-up final stadium and a trophy ceremony.
+
+🩹 LIVING MATCHES
+Injuries from hard tackles (the player limps off and a substitute comes on), fatigue that carries over between matches so you must rotate, half-time team talks that change the pace, walls that jump at free kicks, rehearsed corners and keepers that study your penalty takers.
+
+🎬 MOTION-CAPTURED ANIMATIONS
+Dribbles, first touches, shots, goalkeeper saves, throw-ins, referee cards and celebrations recorded with motion capture of footballers.
+
+⭐ MY TEAM
+Open packs, trade on the market, build chemistry and climb divisions.
+
+🌧 ATMOSPHERE
+Night, afternoon or rainy matches, Spanish commentary, replays and celebrations.
+
+🎓 TUTORIAL AND TRAINING
+Learn the controls step by step and practise with drills.
+
+🔔 Optional reminders for your next match and the weekly challenges.
+
+No ads and no real-money purchases. All clubs and players are fictional.
+
 ## Respuestas de los formularios (Contenido de la app)
 - **Política de privacidad**: la URL de arriba.
 - **Anuncios**: No, la app no contiene anuncios.
@@ -52,7 +91,7 @@ Sin anuncios y sin compras con dinero real. Todos los clubes y jugadores son inv
 - **Seguridad de los datos**: ¿Recoge o comparte datos? **No**. (Todo se guarda en el dispositivo; no hay cuentas ni analítica. Las notificaciones son locales, programadas en el propio móvil.)
 - **App gubernamental / financiera / de salud**: No.
 - **Pagos (Google Play Billing)**: no hace falta: la app no vende nada con dinero real (monedas y gemas se ganan jugando). Si algún día se venden gemas, hay que usar Google Play Billing (no Stripe) y cambiar las respuestas de "Compras digitales" y de los sobres (con dinero real, PEGI añade "Compras en el juego (incluye elementos aleatorios)").
-- **Conexiones**: comprobado (v60) que la versión de tienda no hace ninguna petición a internet: sin cuenta, sin Firebase, sin analítica.
+- **Conexiones**: la versión de tienda no hace ninguna petición a internet: sin cuenta, sin Firebase, sin analítica y sin Online (v83: Online se oculta en la app porque usa un servidor). Lo comprueba `npm run test:store-offline`.
 - **Borrar cuenta**: no aplica (no hay cuentas en la versión de tienda).
 - **Nombres**: los clubes son inventados y los jugadores llevan nombres inventados que recuerdan a los reales (v59, `tools/store-names.cjs`). La app no lleva dentro nombres reales de jugadores, entrenadores ni súper cartas: `app/build-www.sh` los quita y falla si queda alguno.
 

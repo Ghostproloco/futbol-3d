@@ -697,6 +697,14 @@ export function releasePlayer(p) {
     material.dispose();
   }
   p.ownedMaterials=[];
+  // Lanzamiento: cada malla con huesos sube una textura de huesos a la GPU (3 por jugador). Sin esto cada partido dejaba
+  // 66 texturas vivas (132 → 198 → 264…) y en un móvil la app acaba cerrándose tras varios partidos seguidos.
+  const sk=p.skin; if(sk) {
+    const seen=new Set();
+    sk.model.traverse(o=>{ if(o.isSkinnedMesh && o.skeleton && !seen.has(o.skeleton)) { seen.add(o.skeleton); o.skeleton.dispose(); } });
+    for(const m of sk.owned || []) if(!seen.has(m)) { seen.add(m); m.dispose(); }
+    sk.mixer.stopAllAction(); sk.mixer.uncacheRoot(sk.model);
+  }
 }
 
 export function modelResources() {
