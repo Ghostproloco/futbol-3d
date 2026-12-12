@@ -1995,3 +1995,11 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
 - **Fallo:** a 960×540 (y en tabletas) el nombre del club de Mi Equipo saltaba a dos líneas y «Media · Química» se montaba sobre las casillas de abajo. Ahora el nombre va en una línea (tamaño según el ancho de la ficha, con «…» si es muy largo) y la línea de media y química no salta.
 
 **Probado:** capturas revisadas a ojo; menú en 6 tamaños de móvil sin textos cortados (salvo subtítulos largos con «…» en el más pequeño); suites `browser`, `menu-guide`, `modes`, `touch` y `store-offline`. **No probado:** las otras suites (no tocan el menú) ni en un móvil o tableta reales.
+
+## v85 · Pantalla final y previa: los botones principales siempre a la vista en el móvil
+Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descanso y final) en 5 tamaños (667×375, 844×390, 740×360, tableta 1024×768 y vertical).
+- **Fallo:** en el móvil apaisado la pantalla final medía 640 px de alto y «Otra vez» / «Menú» quedaban fuera, debajo de las valoraciones: al acabar el primer partido no se veía cómo seguir. Ahora los botones van en fila, pegados abajo y siempre visibles (`.endbtns` en `index.html`, estilos al final de `css/premium.css`); las estadísticas se desplazan por detrás.
+- **Fallo:** en la previa, «Entrar al estadio» quedaba casi entero por debajo del borde (terminaba en 397 px en pantallas de 360–390). Ahora se queda pegado abajo; las opciones de duración aparecen al desplazar.
+- Sin cambios: juego, pausa (tapa los botones a propósito), descanso, y en vertical el aviso de girar el móvil.
+
+**Probado:** posiciones medidas y capturas en esos tamaños; suites `modes`, `browser`, `career-browser`, `controls-flow`, `tutorial`, `menu-guide` y `store-offline`. **No probado:** el resto de suites (no tocan estas pantallas) ni un móvil real (barra de gestos del iPhone incluida).
