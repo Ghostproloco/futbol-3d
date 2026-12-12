@@ -2003,3 +2003,10 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 - Sin cambios: juego, pausa (tapa los botones a propósito), descanso, y en vertical el aviso de girar el móvil.
 
 **Probado:** posiciones medidas y capturas en esos tamaños; suites `modes`, `browser`, `career-browser`, `controls-flow`, `tutorial`, `menu-guide` y `store-offline`. **No probado:** el resto de suites (no tocan estas pantallas) ni un móvil real (barra de gestos del iPhone incluida).
+
+## v86 · Botón «atrás» de Android y sonido tras una llamada
+- **Fallo (app Android):** el botón «atrás» sólo pausaba en juego normal. En un gol, una repetición, el VAR, la pausa de hidratación o la pantalla del MVP no había nada que hacer y **cerraba la app de golpe** (se perdía el partido). Ahora en esos momentos no hace nada; sigue pausando al jugar, reanudando en pausa, saltando la presentación, volviendo atrás en los menús y cerrando la app sólo desde el inicio. La lógica pasa a `nativeBack()` en `js/main.js` (también en `__game.lab.back()`), con prueba nueva `tests/native-back.cjs` (`npm run test:back`; falla sin el arreglo).
+- **Fallo probable (iPhone):** tras una llamada o una alarma, Safari deja el audio en estado `interrupted`, no `suspended`, y el juego sólo reanudaba desde `suspended`: el partido podía quedarse sin sonido. Ahora se reanuda desde cualquier estado parado con el siguiente toque (`js/audio.js`).
+- «Entrar al estadio» (previa) deja sitio a la barra de inicio del iPhone (`safe-area-inset-bottom`).
+
+**Probado:** `tests/native-back.cjs` (8 comprobaciones; falla sin el arreglo); `npm test` y todas las suites. **No probado:** en un Android real con el botón físico ni el sonido tras una llamada real en un iPhone (aquí no se puede simular el estado `interrupted`).
