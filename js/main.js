@@ -43,6 +43,7 @@ import { moveVelocity, driveUser, TACTICS, groundPassSpeed, groundTravel, travel
 import { skinReady } from './skinned.js';
 import { INTRO_T, presentStep, presentCam, introPhase, WATER_T, waterStep, waterCam } from './presentation.js';
 import { buildTrophy, createShow, trophyStep, TROPHY_T, showDraw } from './europa.js';
+import { mountBackup } from './backup.js';
 // El futbolista con huesos (1 MB) se carga antes de crear a los jugadores; si tarda o falla, quedan los de siempre.
 await Promise.race([skinReady, new Promise(r => setTimeout(r, 8000))]);
 globalThis.__boot && globalThis.__boot.set(0.88, 'Preparando el estadio…');
@@ -3208,6 +3209,7 @@ function nativeBack() {
       if (state === 'pause') { $('resume').click(); return true; }
       if (!$('endm').classList.contains('hide')) { $('tomenu').click(); return true; }
       if (!$('htm').classList.contains('hide')) { $('ht-go').click(); return true; }
+      if (!$('bkm').classList.contains('hide')) { $('bk-close').click(); return true; }
       for (const id of ['subm', 'packm', 'account-dialog']) { const e = $(id); if (e && !e.classList.contains('hide') && e.offsetParent) { const b = e.querySelector('.back,[id$="close"]'); if (b) { b.click(); return true; } } }
       const scr = SCREENS.map($).find(e => e && !e.classList.contains('hide') && e.id !== 'home');
       if (scr) { const b = scr.querySelector('.back'); if (b) b.click(); else go('home'); return true; }
@@ -3215,6 +3217,7 @@ function nativeBack() {
       if (state !== 'menu') return true;
       return false;
 }
+mountBackup({ native: NATIVE });
 if (STORE) document.body.classList.add('store'); else mountAccount({canSwitch:()=>state==='menu',prepare:()=>writeProgress('gl_my',My.data)});
 
 for(const [id,kind] of [['b-shoot','shot'],['b-pass','pass'],['b-long','through'],['b-sprint','sprint'],['b-cross','cross']]){const e=document.getElementById(id);e.insertAdjacentHTML('afterbegin',actionIcon(kind));}

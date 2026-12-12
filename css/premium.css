@@ -172,3 +172,19 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 }
 /* Lanzamiento: en la previa, "Entrar al estadio" quedaba casi entero por debajo del borde en móviles apaisados */
 @media(max-height:500px){#prem #kickoff{position:sticky;bottom:max(6px,env(safe-area-inset-bottom));z-index:5;box-shadow:0 -8px 22px #000a}}
+/* Copia de mi partida (Ajustes) */
+.bk-sub{display:block;font-size:11px;opacity:.7;font-weight:600}
+.bk-btns{display:flex;gap:6px}
+#bkm{z-index:60}
+#bkm .bkcard{width:min(560px,100%);padding:16px;display:flex;flex-direction:column;gap:8px;text-align:left}
+#bkm h2{margin:0;font-size:18px}
+#bkm .help{margin:0;font-size:12px}
+#bk-code{width:100%;box-sizing:border-box;min-height:70px;font:11px/1.35 ui-monospace,monospace;color:#d8e6f0;background:#060d16;border:1px solid #ffffff22;border-radius:10px;padding:8px;resize:vertical;word-break:break-all}
+.bk-sum{margin:0;font-weight:800;color:#d5ff5f;font-size:13px}.bk-sum:empty{display:none}
+.bk-msg{margin:0;font-size:12px;color:#ffb3a8;min-height:1em}.bk-msg.ok{color:#9ff0b8}
+.bk-row{display:flex;flex-wrap:wrap;gap:8px}.bk-row .cta{flex:1 1 130px;margin:0}
+#bkm[data-mode="out"] .bk-in,#bkm[data-mode="in"] .bk-out{display:none}
+.bk-filebtn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+#bk-close{margin:0}
+@media(max-height:500px){#bkm{align-items:flex-start}#bkm .bkcard{padding:10px 12px;gap:6px}#bkm h2{font-size:15px}#bk-code{min-height:52px}}
+#bkm [hidden]{display:none!important}

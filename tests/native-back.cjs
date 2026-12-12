@@ -34,7 +34,7 @@ const PORT = 8792;
       if (await page.isVisible('#endm')) break;
     }
     check('estados_sin_pausa_no_cierran', seen.length > 0 && seen.every(x => x.endsWith(':true')), seen.slice(0, 6));
-    for (let i = 0; i < 200 && !(await page.isVisible('#endm')); i++) { await page.evaluate(() => __game.step(0.25)); if (i % 20 === 19) await page.mouse.click(420, 200); }
+    for (let i = 0; i < 200 && !(await page.isVisible('#endm')); i++) { await page.evaluate(() => __game.step(0.25)); if (i % 20 === 19) await page.evaluate(() => { const e = document.elementFromPoint(420, 200); if (e && !e.closest('#endm')) e.click(); }); }   // nunca pulsar «Menú» del final por accidente
     b = await back(); check('final_vuelve_al_menu', b.r === true && await page.isVisible('#t-quick'), b);
     check('sin_errores_js', errors.length === 0, errors.slice(0, 3));
   } finally { if (browser) await browser.close(); server.kill(); }

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ER27">
 <title>Eleven Reign 27</title>
-<link rel="stylesheet" href="css/style.css?v=86">
+<link rel="stylesheet" href="css/style.css?v=87">
 <link rel="stylesheet" href="css/premium.css?v=4">
 </head>
 <body>
@@ -185,6 +185,7 @@ setTimeout(function(){window.__boot.done();},20000);})();
     <div class="setrow"><span>Mi celebración de gol</span><button id="o-cele" class="tog on"></button></div>
     <div class="setrow"><span>Vibración (Android; el iPhone no la permite en la web)</span><button id="o-vib" class="tog"></button></div>
     <div class="setrow native-only"><span>Notificaciones (partidos, objetivos y eventos)</span><button id="o-notif" class="tog"></button></div>
+    <div class="setrow"><span>Copia de mi partida<small class="bk-sub">Para cambiar de móvil sin perder nada</small></span><span class="bk-btns"><button id="o-bk-out" class="tog on">Guardar</button><button id="o-bk-in" class="tog">Recuperar</button></span></div>
     <p class="help">Controles: PASE (toque corto, mantener = largo) · AL HUECO · TIRO (mantener para cargar) · SPRINT (mantener; toque con balón = regate).
     En defensa: CAMBIO, ENTRADA, PRESIÓN (tu jugador va a por el balón) y CONTENER (mantenlo sin tocar el joystick: tu jugador se pone entre el rival y tu portería y le acompaña). Cambios desde la pausa. Teclado: flechas o WASD · J pase/cambio · K tiro/entrada · L hueco/presión · I centro/contener · Shift sprint. Al soltar J, K, L o un toque de Shift: Q = arriba, F = abajo, E = lado, R = diagonal arriba, V = diagonal abajo.<br>
 <b>Arrastra el botón al soltarlo</b> (↑ arriba, ↓ abajo, ↔ lado, ↗ diagonal arriba, ↘ diagonal abajo):<br>
@@ -195,6 +196,17 @@ setTimeout(function(){window.__boot.done();},20000);})();
 Regate rápido: desliza por el campo o toca SPRINT.</p>
   </div>
 </div>
+
+<div id="bkm" class="screen hide" data-mode="out"><div class="card bkcard">
+  <h2 id="bk-title">Guardar copia de mi partida</h2>
+  <p id="bk-help" class="help"></p>
+  <p id="bk-sum" class="bk-sum"></p>
+  <textarea id="bk-code" rows="4" spellcheck="false" autocomplete="off" aria-label="Código de la copia" placeholder="Pega aquí el código de tu copia"></textarea>
+  <p id="bk-msg" class="bk-msg" role="status"></p>
+  <div class="bk-row bk-out"><button id="bk-copy" class="cta">Copiar código</button><button id="bk-share" class="cta ghost">Compartir</button><button id="bk-dl" class="cta ghost">Descargar archivo</button></div>
+  <div class="bk-row bk-in"><label class="cta ghost bk-filebtn">Elegir archivo<input id="bk-file" type="file" accept=".txt,text/plain" hidden></label><button id="bk-read" class="cta">Comprobar copia</button><button id="bk-confirm" class="cta" hidden>Sí, recuperar</button></div>
+  <button id="bk-close" class="cta ghost">Cerrar</button>
+</div></div>
 
 <div id="np"><span>♪</span><div><b></b><i></i></div></div>
 <aside id="gesture-guide" aria-label="Guía de gestos del botón" hidden></aside>
@@ -310,6 +322,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=86"></script>
+<script type="module" src="js/main.js?v=87"></script>
 </body>
 </html>
