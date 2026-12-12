@@ -153,3 +153,9 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 .tile{container-type:inline-size}
 .tile h3{font-size:clamp(9px,8cqi,17px);letter-spacing:clamp(.2px,.5cqi,1px)}
 @container (max-width:210px){button.tile h3::after{display:none}}
+/* Lanzamiento: el nombre de Mi Equipo no salta de línea (a 960×540 y en tabletas se montaba sobre las casillas de abajo) */
+.tile.t-my .tmy>div{min-width:0;overflow:visible}
+#home-myname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:min(26px,6.5cqi)}
+@media(max-height:500px){#home-myname{font-size:min(18px,6.5cqi)}}
+#t-my-sub{display:block;white-space:nowrap;overflow:visible;font-size:min(13px,3.4cqi)}
+@media(max-height:500px){#t-my-sub{font-size:min(9px,3.4cqi)}}
