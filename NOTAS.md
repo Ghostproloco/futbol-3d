@@ -1989,3 +1989,9 @@ ChatGPT con una guía de estilo común (azul noche #0B1630, verde #1DB954, dorad
 **Google Play:** `app/store/ficha.md` añade las animaciones capturadas y la ficha completa en inglés (descripción breve y completa); `privacidad.html` con fecha de hoy.
 
 **Probado:** `npm test` y las 24 suites (con `store-offline`; `touch` falló una vez en `boton_cambio_cambia_jugador` y pasó en 4 repeticiones seguidas: intermitente, sin relación con estos cambios); partidos completos en todos los modos citados arriba; capturas del menú en 6 tamaños. **No probado:** en un móvil real (ni rendimiento ni memoria reales), online (no cambia en la web), ni la subida a Play Console.
+
+## v84 · Capturas de Google Play nuevas y nombre de Mi Equipo que no se monta
+- **Capturas** (`app/store/capturas/*.jpg`) rehechas con `node tools/store-shots.cjs`: menú sin Online, partido con las animaciones de v82 y sin el aviso «AUTO · Juega la IA» (la herramienta ya lo oculta al fotografiar).
+- **Fallo:** a 960×540 (y en tabletas) el nombre del club de Mi Equipo saltaba a dos líneas y «Media · Química» se montaba sobre las casillas de abajo. Ahora el nombre va en una línea (tamaño según el ancho de la ficha, con «…» si es muy largo) y la línea de media y química no salta.
+
+**Probado:** capturas revisadas a ojo; menú en 6 tamaños de móvil sin textos cortados (salvo subtítulos largos con «…» en el más pequeño); suites `browser`, `menu-guide`, `modes`, `touch` y `store-offline`. **No probado:** las otras suites (no tocan el menú) ni en un móvil o tableta reales.

@@ -26,6 +26,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // partido rápido: vista de transmisión
   await page.click('#t-quick'); await page.click('#play'); await page.click('#kickoff'); await wait(1200); await page.click('#intro');
   await page.evaluate(() => __game.lab.play()); await wait(6000);
+  await page.addStyleTag({ content: '#autobadge{display:none!important}' });   // sin el aviso "AUTO · Juega la IA" en la foto
   await shot('2-partido.jpg');
   // Copa de Europa: sorteo animado (se recarga la página para volver al menú limpio)
   await page.evaluate(() => localStorage.removeItem('gl_comp'));
