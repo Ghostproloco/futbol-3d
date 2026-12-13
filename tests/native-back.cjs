@@ -30,7 +30,9 @@ const PORT = 8792;
     let seen = [];
     for (let i = 0; i < 80; i++) {
       const s = await page.evaluate(() => { __game.step(0.1); return __game.state; });
-      if (!['play', 'freeze', 'pause', 'menu'].includes(s) && !(await page.isVisible('#endm'))) { const r = await back(); seen.push(r.st + ':' + r.r); if (r.r !== true) break; }
+      // comprobar la pantalla final y pulsar «atrás» en el mismo paso: la pantalla final sale con un temporizador y, si
+      // aparece entre medias, «atrás» hace lo mismo que su botón «Menú» (antes la prueba fallaba a veces por eso)
+      if (!['play', 'freeze', 'pause', 'menu'].includes(s)) { const r = await page.evaluate(() => document.getElementById('endm').classList.contains('hide') ? { r: __game.lab.back(), st: __game.state } : null); if (!r) break; seen.push(r.st + ':' + r.r); if (r.r !== true) break; }
       if (await page.isVisible('#endm')) break;
     }
     check('estados_sin_pausa_no_cierran', seen.length > 0 && seen.every(x => x.endsWith(':true')), seen.slice(0, 6));

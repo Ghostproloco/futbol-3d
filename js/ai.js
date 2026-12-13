@@ -111,9 +111,13 @@ export function createPlayerAI(match) {
         if (airL > -0.6) consider(2.1 + prog * 0.06 + clamp(airL, -0.6, 1) * 1.5 - press * 0.3, () => passTo(p, t, true), { k: 'largo', to: t.name, L: +L.toFixed(1), air: +airL.toFixed(2) });
       }
       // al espacio: el punto de encuentro que elegiría el pase al hueco (carrera del compañero contra el rival más rápido)
-      if (t.role !== 'GK' && t.role !== 'DF' && t.x * d > x + 2 && t.x * d > ol - 7 && t.x * d < ol + (Math.random() < 0.12 ? 1.6 : 0.3) && L < 40) {
+      // v88: también al espacio por delante del que llega desde atrás (hasta 16 m antes de la línea) si hay mucho sitio
+      // (algo menos si ya va lanzado). Antes sólo contaba el que estaba pegado a la línea: casi nunca había pase al hueco.
+      const far = t.x * d <= ol - 7 && t.x * d > ol - 16;
+      if (t.role !== 'GK' && t.role !== 'DF' && t.x * d > x + 2 && (t.x * d > ol - 7 || far) && t.x * d < ol + (Math.random() < 0.12 ? 1.6 : 0.3) && L < 40) {
         const tp = throughPoint(p, t);
-        if (tp.sc > -0.1) consider(1.2 + T.through + Math.min(tp.sc, 1) * 2.5 + (tp.tx * d - x) * 0.09 + (st(p, 'pas') - 70) * 0.03 - (t.runCd > 0 || t.runT > 0 ? 0 : 0.3) + (t.runWhy === 'pared' && t.runT > 0 ? 0.7 : 0),
+        // v88: +0,5: con el hueco ya posible, la IA lo elegía 1 de cada 4 veces aunque 3 de cada 4 llegaban y la mitad acababan en tiro
+        if (tp.sc > (far ? 0.15 - (t.vx * d > 4 ? 0.15 : 0) : -0.1) && (!far || (tp.tx - t.x) * d > 6)) consider(1.7 + T.through + Math.min(tp.sc, 1) * 2.5 + (tp.tx * d - x) * 0.09 + (st(p, 'pas') - 70) * 0.03 - (t.runCd > 0 || t.runT > 0 ? 0 : 0.3) + (t.runWhy === 'pared' && t.runT > 0 ? 0.7 : 0),
           () => doThrough(p, null, t), { k: t.runWhy === 'pared' && t.runT > 0 ? 'pared' : 'hueco', to: t.name, sc: +tp.sc.toFixed(2) });
       }
     }
@@ -582,7 +586,6 @@ export function createPlayerAI(match) {
     const free = match.teams[team].filter(p => p !== o && p.role !== 'GK' && p.stun <= 0 && !(human && p === hc) && !p.sentOff);
     const W = (x, z) => ({ x: x * d, z });                         // coordenadas de ataque -> mundo
     const cap = x => Math.min(x, Math.max(ol, ax) - 1.5);           // nunca en fuera de juego al planificar (con margen por la inercia)
-    const pressed = nearestOpp(o)[1] < 3.5;
     // 1) área: balón en banda cerca del área rival
     if (ax > HL - 30 && Math.abs(bz) > 11) {
       const spots = boxSpots(Math.sign(bz)).map(sp => ({ ...sp, x: cap(sp.x) }));
@@ -620,11 +623,11 @@ export function createPlayerAI(match) {
     const going = free.filter(p => p.runT > 0);
     for (const g of going) P.map.set(g, { ...W(Math.min(g.runX ?? HL, ol - 1, HL - 8), g.runZ), v: 7.6, why: g.runWhy || 'desmarque' });
     if (going.length) { /* ya hay quien ataca el espacio */ }
-    else if (runner && !pressed && ax > -12 && HL - ol > 9 && (runner.runCd || 0) <= 0) {
+    else if (runner && nearestOpp(o)[1] > 2.4 && ax > -20 && HL - ol > 9 && (runner.runCd || 0) <= 0) {   // v88: también con algo de presión y desde más atrás
       const rz = clamp(runner.z + (Math.abs(runner.z) < 6 ? (runner.z >= 0 ? 4 : -4) : 0), -HW + 4, HW - 4);
       // llega a la línea lanzado: corre en diagonal y se queda medio metro antes de ella hasta que sale el pase
       P.map.set(runner, { ...W(Math.min(ol - 1, HL - 8), rz), v: 7.6, why: 'desmarque' });
-      runner.runT = 2.4; runner.runZ = rz; runner.runX = HL; runner.runWhy = 'desmarque'; runner.runCd = 5.5;     // 2,4 s de carrera y luego vuelve a su sitio
+      runner.runT = 2.4; runner.runZ = rz; runner.runX = HL; runner.runWhy = 'desmarque'; runner.runCd = 3.5;     // 2,4 s de carrera y luego vuelve a su sitio
     }
     return P.map;
   }
