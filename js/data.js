@@ -166,7 +166,10 @@ const NL = [
   C2('Almelo Hilos', 'AHI', 65, '#111111', '#ffffff', '#111111', '#111111', 'stripes'), C2('Róterdam Delfshaven', 'RDF', 64, '#111111', '#e30613', '#111111', '#111111', 'stripes'),
 ];
 const mk = (a, lg) => ({ name: a[0], short: a[1], rating: a[2], c1: a[3], c2: a[4], shorts: a[5], socks: a[6], pattern: a[7],
-  away: { c1: a[8][0], c2: a[8][1], shorts: a[8][2], socks: a[8][3], pattern: a[8][4] }, gk: a[9], league: lg });
+  away: { c1: a[8][0], c2: a[8][1], shorts: a[8][2], socks: a[8][3], pattern: awayPat(a[0], a[8][4]) }, gk: a[9], league: lg });
+// v91: las segundas equipaciones lisas toman un diseño propio de cada club (degradado, rayas finas, pico, paneles…)
+function awayPat(name, p) { if (p !== 'solid') return p; let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return ['solid', 'fade', 'pinstripes', 'chevron', 'panels', 'diagonal', 'sash', 'thinhoops'][h % 8]; }
 export const CLUBS = [...ES.map(a => mk(a, 0)), ...EN.map(a => mk(a, 1)), ...IT.map(a => mk(a, 2)), ...DE.map(a => mk(a, 3)), ...FR.map(a => mk(a, 4)),
   ...ES2.map(a => mk(a, 5)), ...EN2.map(a => mk(a, 6)), ...PT.map(a => mk(a, 7)), ...NL.map(a => mk(a, 8))];
 // Modo prueba con nombres reales (js/real.js): se quita antes de publicar en tiendas
