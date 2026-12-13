@@ -280,7 +280,7 @@ function lookFor(id, nat) {
   const r = rng(55331 + id * 2654435), pick = (a) => a[(r() * a.length) | 0];
   const skin = pick(SKIN_BY[nat] || [0, 1, 2, 3]), darkSk = skin >= 5;
   const hairCol = darkSk ? (r() < 0.85 ? 0 : 3) : pick(HAIRC_BY[nat] || [0, 1, 2]);
-  const hair = darkSk ? pick([1, 2, 6, 8, 7, 0, 5]) : pick([0, 0, 1, 3, 4, 5, 9, 9, 6, 7]);
+  const hair = darkSk ? pick([1, 2, 6, 8, 7, 0, 5, 10, 11, 12, 14]) : pick([0, 0, 1, 3, 4, 5, 9, 9, 6, 7, 10, 13, 13, 15, 14]);
   return { skin, hairCol: hair === 7 ? 0 : hairCol, hair, beard: r() < 0.45 ? 0 : 1 + ((r() * 4) | 0), height: +(0.93 + r() * 0.12).toFixed(3), build: +(0.92 + r() * 0.16).toFixed(3) };
 }
 const cache = new Map();

@@ -297,7 +297,7 @@ export function buildPlayer(info) {
     const gk = !!info.gk;
     P.skin = attachSkin(P, {
       c1: gk ? kit.gk : kit.c1, c2: gk ? '#111111' : kit.c2, pattern: gk ? 'solid' : kit.pattern,
-      shorts: gk ? '#1a1a1a' : kit.shorts, socks: gk ? '#1a1a1a' : kit.socks, boot: bootM.color.getHex(),
+      shorts: gk ? '#1a1a1a' : kit.shorts, socks: gk ? '#1a1a1a' : kit.socks, boot: bootM.color.getHex(), boot2: BOOTS[(BOOTS.indexOf(bootM) + 2 + (info.num || 0) % 4) % BOOTS.length].color.getHex(), cap: !!info.cap,
       skin: SKIN_TONES[(info.skin ?? 1) % SKIN_TONES.length], glove: gk ? gloveM.color.getHex() : null,
       sleeve: gk ? 0.70 : 0.34, num: info.num, name: info.name || '', short: kit.short || '', face: info.face || faceFor(info), decal: !kit.plain,
       c3: gk ? null : kit.c3, collar: gk ? 0 : kit.collar, tone: gk ? 3 : kit.tone, sponsor: kit.sponsor,

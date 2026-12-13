@@ -79,7 +79,7 @@ function clipsFrom(data) {
 function clothDrape(geo, reg) {
   const pos = geo.attributes.position, nor = geo.attributes.normal, n = pos.count;
   const isCloth = i => { const r = reg[i], y = pos.getY(i), ax = Math.abs(pos.getX(i));
-    return r === R.torso || r === R.hips || (r === R.neck && y < 1.47) || ((r === R.upper || r === R.fore) && ax < 0.34) || (r === R.thigh && y > 0.7); };
+    return r === R.torso || r === R.hips || (r === R.neck && y < 1.47) || ((r === R.upper || r === R.fore) && ax < 0.34) || (r === R.thigh && y > 0.7) || r === R.foot; };   // v92: el pie también, para que la bota tape los dedos
   // vértices duplicados en las costuras de UV: se unen por posición
   const key = i => Math.round(pos.getX(i) * 1e4) + ',' + Math.round(pos.getY(i) * 1e4) + ',' + Math.round(pos.getZ(i) * 1e4);
   const uid = new Int32Array(n), map = new Map(); let U = 0;
@@ -109,8 +109,9 @@ function clothDrape(geo, reg) {
     let base = r === R.upper || r === R.fore ? 0.009 : shorts ? 0.012 + 0.022 * Math.min(1, Math.max(0, (0.86 - y) / 0.15)) : 0.015;
     if (r === R.hips && y >= 0.98) base += 0.01 * Math.min(1, (1.06 - y) / 0.08);       // la camiseta cae por encima del pantalón
     if (r === R.neck) base = 0.006;
+    if (r === R.foot) { base = 0.003; if (ny < -0.4) { d = 0; base = 0; } }   // la suela se queda en el suelo
     d = Math.min(d, 0.05) + base;
-    off[u * 3] = nx * d; off[u * 3 + 1] = ny * d * 0.3; off[u * 3 + 2] = nz * d;
+    off[u * 3] = nx * d; off[u * 3 + 1] = r === R.foot ? 0 : ny * d * 0.3; off[u * 3 + 2] = nz * d;
     Q[u * 3] = P[u * 3] + off[u * 3]; Q[u * 3 + 1] = P[u * 3 + 1] + off[u * 3 + 1]; Q[u * 3 + 2] = P[u * 3 + 2] + off[u * 3 + 2];
   }
   // normales lisas de la tela (de la malla alisada) para que la luz no dibuje los músculos
@@ -212,7 +213,7 @@ float hairMaskV(vec3 P) {                    // para el volumen: borde más suav
   if (uHair2.w > 0.5) m *= smoothstep(0.04, 0.02, abs(P.x));
   return m;
 }\n`;
-const FRAG = `flat varying float vReg;\nvarying vec3 vBind;\nvarying vec3 vBN;\nuniform vec3 uC1,uC2,uC3,uShorts,uSocks,uBoot,uSkin,uGlove,uHairC;\nuniform float uPat,uSleeve,uNumOn,uBeard,uTat,uCollar,uTone,uDecal;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform sampler2D uNum;\nuniform sampler2D uTeam;\n
+const FRAG = `flat varying float vReg;\nvarying vec3 vBind;\nvarying vec3 vBN;\nuniform vec3 uC1,uC2,uC3,uShorts,uSocks,uBoot,uBoot2,uSkin,uGlove,uHairC;\nuniform float uCap,uPat,uSleeve,uNumOn,uBeard,uTat,uCollar,uTone,uDecal;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform sampler2D uNum;\nuniform sampler2D uTeam;\n
 float hash3(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float hairMask(vec3 P) {
   float line = mix(uHair.x, uHair.y, smoothstep(0.03, -0.09, P.z));
@@ -273,7 +274,9 @@ const FRAG_COLOR = `
       if (uCollar > 1.5 && P.z > 0.0 && abs(P.x) < 0.013 && cd > -0.1) { col = uC3;            // tapeta del polo con dos botones
         vec2 b1 = vec2(P.x, cd + 0.045), b2 = vec2(P.x, cd + 0.075);
         if (dot(b1, b1) < 0.000025 || dot(b2, b2) < 0.000025) col = mix(uC3, vec3(0.92), 0.6); } } }
-  else if (rg < 4.5) { float ax = abs(P.x); if (ax < uSleeve) { col = ax > uSleeve - 0.024 ? (ax > uSleeve - 0.016 && ax < uSleeve - 0.010 ? uC1 : uC3) : sleeve; cloth = 1.0; }
+  else if (rg < 4.5) { float ax = abs(P.x); if (uCap > 0.5 && P.x > 0.0 && ax > 0.252 && ax < 0.292) { cloth = 1.0;      // v92: brazalete de capitán (brazo izquierdo)
+      col = (ax < 0.257 || ax > 0.287) ? vec3(0.08) : vec3(1.0, 0.8, 0.12); }
+    else if (ax < uSleeve) { col = ax > uSleeve - 0.024 ? (ax > uSleeve - 0.016 && ax < uSleeve - 0.010 ? uC1 : uC3) : sleeve; cloth = 1.0; }
     // v48: tatuajes (1 manga en el brazo derecho, 2 los dos brazos, 3 sólo antebrazo izquierdo): tinta con motivo propio
     else if (uTat > 0.5) {
       bool arm = uTat < 1.5 ? P.x < 0.0 : uTat < 2.5 ? true : (P.x > 0.0 && ax > 0.46);
@@ -291,7 +294,11 @@ const FRAG_COLOR = `
     if (P.y >= 0.708 && abs(vBN.x) > 0.8) col = uC2 == uShorts ? uC3 : uC2; } }
   else if (rg < 8.5) { if (P.y < 0.48) { cloth = 1.0; col = uSocks;
     if (P.y > 0.462) col = mix(uSocks, uC3, 0.85); else if ((P.y > 0.438 && P.y < 0.446) || (P.y > 0.452 && P.y < 0.458)) col = uC2 == uSocks ? uC3 : uC2; } }
-  else { cloth = 1.0; col = P.y < 0.022 ? vec3(0.06) : uBoot; }
+  else if (P.y > 0.092) { cloth = 1.0; col = uSocks; }                 // v92: tobillo con la media (sin dientes en el borde)
+  else { cloth = 1.0; col = uBoot;                                     // v92: bota de dos colores (franja lateral, talón y suela)
+    if (P.y < 0.012) col = vec3(0.05); else if (P.y < 0.024) col = uBoot * 0.72;
+    else if (abs(vBN.x) > 0.55 && P.y > 0.034 && P.y < 0.052 + vBN.z * 0.02) col = uBoot2;
+    else if (vBN.z < -0.6 && P.y < 0.075) col = uBoot2; }
   // v91: escudo (pecho izquierdo), marca (pecho derecho), patrocinador (centro), nombre y dorsal (espalda), número en el pantalón
   if (uDecal > 0.5 && rg > 1.5 && rg < 2.5 && cloth > 0.0) {
     if (P.z > 0.03) {
@@ -325,7 +332,7 @@ export function kitMaterial(base, o) {
   const D = designFor({ short: o.short, name: o.short, c1: o.c1, c2: o.c2, pattern: o.pattern, c3: o.c3, collar: o.collar, tone: o.tone, sponsor: o.sponsor });
   const U = {
     uC1: { value: new THREE.Color(o.c1) }, uC2: { value: new THREE.Color(o.c2) }, uShorts: { value: new THREE.Color(o.shorts) },
-    uSocks: { value: new THREE.Color(o.socks) }, uBoot: { value: new THREE.Color(o.boot) },
+    uSocks: { value: new THREE.Color(o.socks) }, uBoot: { value: new THREE.Color(o.boot) }, uBoot2: { value: new THREE.Color(o.boot2 ?? 0xffffff) }, uCap: { value: o.cap ? 1 : 0 },
     uSkin: { value: skinTint(o.skin) },
     uGlove: { value: o.glove != null ? new THREE.Color(o.glove) : new THREE.Color(-1, -1, -1) }, uHairC: { value: new THREE.Color(o.hairColor ?? 0x15100a) },
     uPat: { value: PAT[o.pattern] ?? 0 }, uSleeve: { value: o.sleeve ?? 0.34 }, uBeard: { value: o.beard ?? 0 },
@@ -366,7 +373,7 @@ export function kitMaterial(base, o) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, vCloth * 0.95));');
   };
   m.addEventListener('dispose', () => { releaseDecal(U.uNum.value); releaseDecal(U.uTeam.value); });
-  m.customProgramCacheKey = () => 'kitskin4';
+  m.customProgramCacheKey = () => 'kitskin5';
   return m;
 }
 
