@@ -1,4 +1,5 @@
 import * as THREE from '../lib/three.module.min.js';
+import { tx } from './i18n.js';
 
 // v51: estadio de verdad en 3D (antes: cuatro planos inclinados con una foto de público).
 // Dos anillos de grada con escalones, ~20.000 espectadores en 3D (InstancedMesh: 2 llamadas de dibujo) que se
@@ -151,6 +152,7 @@ export function buildStadium(scene, { HL, HW, adTex }) {
     for (const z of [-7, 7]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.5, roofY - 7.6, 0.5), steel); leg.position.set(sg * (roofIn.x + 6.2), (roofY - 7.6) / 2, z); P.screen.add(leg); }
   }
   function setScreen(a = 'ELEVEN REIGN 27', b = '', c = '#ffd23c') {
+    a = tx(a); b = tx(b);   // v89: idioma
     const g = scrCv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 160);
     gr.addColorStop(0, '#0b1730'); gr.addColorStop(1, '#050a16'); g.fillStyle = gr; g.fillRect(0, 0, 512, 160);
     g.fillStyle = c; g.fillRect(0, 0, 512, 6); g.fillRect(0, 154, 512, 6);

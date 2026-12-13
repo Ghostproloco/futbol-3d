@@ -2,6 +2,7 @@
 // dorado y pancarta) y el capitán levantando el trofeo. El himno está sintetizado en audio.js (Sound.anthem).
 // Trofeo y adornos de diseño propio: copa de plata con banda dorada, asas finas y una estrella arriba.
 import * as THREE from '../lib/three.module.min.js';
+import { tx } from './i18n.js';
 
 // ---------- trofeo ----------
 export function buildTrophy() {
@@ -113,6 +114,7 @@ function starGeo(R, r, n) {
   return new THREE.ShapeGeometry(s);
 }
 function bannerTex(txt) {
+  txt = tx(txt);   // v89: idioma
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 104; const c = cv.getContext('2d');
   const gr = c.createLinearGradient(0, 0, 1024, 0); gr.addColorStop(0, '#0b1a4a'); gr.addColorStop(0.5, '#1d3c9e'); gr.addColorStop(1, '#0b1a4a');
   c.fillStyle = gr; c.fillRect(0, 0, 1024, 104); c.strokeStyle = '#ffd23c'; c.lineWidth = 6; c.strokeRect(3, 3, 1018, 98);
