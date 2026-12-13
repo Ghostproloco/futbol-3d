@@ -76,6 +76,23 @@ def gen(vk, key, i, text):
                       '-H', 'xi-api-key: ' + KEY, '-H', 'Content-Type: application/json', '-d', body], capture_output=True, text=True)
   if r.stdout != '200': print('ERROR', vk, key, i, r.stdout, open(f, 'rb').read()[:200]); os.remove(f)
 
+def gen_en():
+  # voz inglesa: añade a_en y b_en sin tocar las grabaciones españolas
+  sys.path.insert(0, os.path.dirname(__file__)); import comentarista_en as EN
+  VOICES.update(EN.VOICES_EN)
+  man = json.load(open(f'{OUT}/lines.json'))
+  man['a_en'] = {k: len(v) for k, v in EN.L.items()}
+  man['b_en'] = {k: ((len(v) + 1) // 2 if k != 'team' else len(v)) for k, v in EN.L.items()}
+  for vk in EN.VOICES_EN:
+    os.makedirs(f'{OUT}/{vk}', exist_ok=True)
+    for key, lines in EN.L.items():
+      for i, t in enumerate(lines[:man[vk][key]]): gen(vk, key, i, t)
+    n = sum(1 for k in man[vk] for i in range(man[vk][k]) if not os.path.exists(f'{OUT}/{vk}/{k}{i}.mp3'))
+    print('voz', vk, 'faltan', n); sys.stdout.flush()
+    if n: del man[vk]   # incompleta: el juego sigue con la voz española
+  json.dump(man, open(f'{OUT}/lines.json', 'w'))
+
+if __name__ == '__main__' and sys.argv[1:] == ['en']: gen_en(); sys.exit()
 if __name__ == '__main__':
   for vk in VOICES: os.makedirs(f'{OUT}/{vk}', exist_ok=True)
   man = {'a': {k: len(v) for k, v in L.items()}, 'b': B_KEYS}
