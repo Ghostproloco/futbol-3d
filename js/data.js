@@ -1,4 +1,5 @@
 import {SPECIAL_CARDS} from './special-cards.js';
+import { LANG } from './i18n.js';
 import {TOTW_BY_ID,TOTW_WEEK} from './totw-data.js';
 // Club and squad data. REAL_ON selects the named squads in real.js; appearance.js supplies stable visual IDs.
 
@@ -210,7 +211,7 @@ const NATNAME = { es: 'España', br: 'Brasil', fr: 'Francia', en: 'Inglaterra', 
 const SUBFLAG = { 'gb-eng': '🏴󠁧󠁢󠁥󠁮󠁧󠁿', 'gb-sct': '🏴󠁧󠁢󠁳󠁣󠁴󠁿', 'gb-wls': '🏴󠁧󠁢󠁷󠁬󠁳󠁿', 'gb-nir': '🇬🇧' };
 const SUBNAME = { 'gb-eng': 'Inglaterra', 'gb-sct': 'Escocia', 'gb-wls': 'Gales', 'gb-nir': 'Irlanda del Norte', xk: 'Kosovo' };
 let DN = null;
-const isoName = c => { if (SUBNAME[c]) return SUBNAME[c]; try { DN = DN || new Intl.DisplayNames(['es'], { type: 'region' }); return DN.of(c.toUpperCase()); } catch { return c.toUpperCase(); } };
+const isoName = c => { if (SUBNAME[c]) return SUBNAME[c]; try { DN = DN || new Intl.DisplayNames([LANG], { type: 'region' }); return DN.of(c.toUpperCase()); } catch { return c.toUpperCase(); } };
 const isoFlag = c => SUBFLAG[c] || String.fromCodePoint(...[...c.toUpperCase()].map(ch => 0x1F1A5 + ch.charCodeAt(0)));
 // código del país de un jugador real: por club y puesto en la plantilla, o por nombre (cartas guardadas, Equipo de la Semana)
 const natAt = (ci, i) => REAL_ON && REAL_NAT[ci] ? REAL_NAT[ci].split(',')[i] || '' : '';

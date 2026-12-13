@@ -1,3 +1,4 @@
+import { LANG, setLang } from './i18n.js';   // v89: idiomas (primero, para traducir desde el principio)
 import { createMatchUI, esc, SCREENS } from './ui.js';
 import {actionIcon,money as walletMoney} from './ui-art.js';
 import { createStadiumScene } from './scene.js';
@@ -1529,7 +1530,7 @@ function update(dt) {
   if (state === 'intro') {
     introT -= dt; const e = INTRO_T - introT;
     if (!onlineGuest()) presentStep(teams, e, dt, introSpot, stepRate);
-    const ph = $('inphase'); if (ph) { const n = introPhase(e); if (ph.textContent !== n) ph.textContent = n; }
+    const ph = $('inphase'); if (ph) { const n = introPhase(e); if (ph.dataset.src !== n) { ph.dataset.src = n; ph.textContent = n; } }   // v89: compara con el original (el inglés lo cambia en pantalla)
     if (introT <= 0) endIntro(); return;
   }
   if (state === 'trophy') {   // v54: el capitán levanta la Copa de Europa
@@ -2499,7 +2500,7 @@ function startMatch() {
   document.body.classList.toggle('eu-final', europaFinal);
   $('invs').textContent = clubs[0].name + ' vs ' + clubs[1].name;
   $('intro').classList.remove('hide'); state = 'intro'; introT = INTRO_T; introCut = ''; Sound.roar();
-  if ($('inphase')) $('inphase').textContent = introPhase(0);
+  if ($('inphase')) { $('inphase').textContent = $('inphase').dataset.src = introPhase(0); }
 }
 // Evento: marcador y minuto de salida, y uno menos si toca
 let curEvent = null, wasBehind = false;
@@ -3218,6 +3219,10 @@ function nativeBack() {
       return false;
 }
 mountBackup({ native: NATIVE });
+{ // v89: idioma (al cambiarlo se recarga el juego; la partida guardada no se toca)
+  const b = $('o-lang'); b.textContent = LANG === 'en' ? 'English' : 'Español';
+  b.onclick = () => { setLang(LANG === 'en' ? 'es' : 'en'); location.reload(); };
+}
 { // v89: formato de los clips de gol (vertical por defecto)
   const b = $('o-clipfmt'), paint = () => { const v = clipVertical(); b.textContent = v ? 'Vertical' : 'Horizontal'; b.classList.toggle('on', v); };
   b.onclick = () => { setClipVertical(!clipVertical()); paint(); }; paint();

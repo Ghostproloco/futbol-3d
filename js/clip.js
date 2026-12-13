@@ -1,11 +1,12 @@
 // Clips de goles: graba la repetición del gol (lo que se ve en pantalla) en vídeo, con un rótulo, para compartirlo
 // por WhatsApp/TikTok con el menú de compartir del móvil (o descargarlo si el navegador no puede compartir archivos).
 // Se dibuja cada fotograma del canvas 3D en un canvas 2D (≤ 720 px de ancho) y se graba ese con MediaRecorder.
+import { tx } from './i18n.js';
 let rec = null, cv = null, ctx = null, chunks = [], label = '', last = null, src = null, caption = '', vert = false;
 // v89: formato vertical 9:16 (TikTok, Shorts, Reels) por defecto; horizontal opcional (Ajustes → Formato de los clips)
 export const clipVertical = () => { try { return localStorage.getItem('gl_clipfmt') !== 'h'; } catch (_) { return true; } };
 export const setClipVertical = on => { try { localStorage.setItem('gl_clipfmt', on ? 'v' : 'h'); } catch (_) {} };
-export const clipCaption = t => { caption = t || ''; };   // p. ej. «CÁMARA LENTA» en la segunda vista de la repetición
+export const clipCaption = t => { caption = tx(t || ''); };   // p. ej. «CÁMARA LENTA» en la segunda vista de la repetición
 const logo = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'icons/icon-192.png' }) : null;
 const logoOk = () => logo && logo.complete && logo.naturalWidth > 0;
 export const clipSupported = () => typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream;
@@ -13,7 +14,7 @@ const pickType = () => ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs
 export function clipStart(source, text) {
   if (!clipSupported() || rec) return false;
   try {
-    src = source; label = text; caption = ''; vert = clipVertical();
+    src = source; label = tx(text); caption = ''; vert = clipVertical();
     cv = document.createElement('canvas');
     if (vert) { cv.width = 720; cv.height = 1280; }
     else { const k = Math.min(1, 720 / source.width); cv.width = Math.round(source.width * k / 2) * 2; cv.height = Math.round(source.height * k / 2) * 2; }
@@ -50,7 +51,7 @@ export function clipFrame() {
   ctx.drawImage(src, (sw - crop) / 2, 0, crop, sh, 0, vy, w, vh);
   ctx.fillStyle = '#d8ff5a'; ctx.fillRect(0, vy - 6, w, 6); ctx.fillRect(0, vy + vh, w, 6);
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#d8ff5a'; fitText('¡GOLAZO!', w - 80, 96, 900); ctx.fillText('¡GOLAZO!', w / 2, vy - 120);
+  ctx.fillStyle = '#d8ff5a'; const G = tx('¡GOLAZO!'); fitText(G, w - 80, 96, 900); ctx.fillText(G, w / 2, vy - 120);
   ctx.fillStyle = '#fff'; fitText(label, w - 60, 40, 800); ctx.fillText(label, w / 2, vy - 50);
   if (caption) { ctx.font = `900 34px ${FONT}`; const cw = ctx.measureText(caption).width + 40; ctx.fillStyle = '#0b1422d8'; ctx.fillRect((w - cw) / 2, vy + 18, cw, 50); ctx.fillStyle = '#fff'; ctx.fillText(caption, w / 2, vy + 55); }
   const by = vy + vh + 50;
@@ -91,7 +92,7 @@ export async function clipShare(clip = last) {
   const ext = clip.type.includes('mp4') ? 'mp4' : 'webm';
   const file = new File([clip.blob], `golazo-eleven-reign.${ext}`, { type: clip.type });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], text: `¡Golazo! ${clip.label} · Eleven Reign 27` }); return 'shared'; } catch (e) { return e && e.name === 'AbortError' ? 'cancel' : 'error'; }
+    try { await navigator.share({ files: [file], text: `${tx('¡Golazo!')} ${clip.label} · Eleven Reign 27` }); return 'shared'; } catch (e) { return e && e.name === 'AbortError' ? 'cancel' : 'error'; }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); return 'download';

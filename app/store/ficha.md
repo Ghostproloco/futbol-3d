@@ -50,15 +50,15 @@ Sin anuncios y sin compras con dinero real. Todos los clubes y jugadores son inv
 
 ## Ficha en inglés (Play Console → Ficha principal → Gestionar traducciones → Añadir → English (United States))
 
-⚠️ El juego sólo está en español: la ficha en inglés lo dice en la descripción breve y en la primera línea de la completa, para que nadie lo instale esperando inglés (evita reseñas de 1 estrella y reembolsos). Si algún día se traduce, quita esas dos menciones.
+ℹ️ Desde la v89 los menús, el tutorial y los textos del partido están en inglés (se elige solo según el idioma del móvil; Ajustes → Idioma · Language). La voz del comentarista sigue en español: la ficha en inglés lo dice para que nadie se lleve una sorpresa.
 
 **Short description** (max. 80):
-Rule The Game. 3D football in Spanish: career, league, cup and My Team.
+Rule The Game. 3D football on your phone: career, league, cup and My Team.
 
 **Full description**:
 Eleven Reign 27 (ER27) is a 3D football game made for playing on your phone in landscape.
 
-🌐 LANGUAGE: the game is in Spanish (menus, tutorial and commentary). It is not translated into English yet.
+🌐 LANGUAGE: menus, tutorial and match texts in English and Spanish. The commentator's voice is in Spanish.
 
 ⚽ MATCHES WITH REAL CONTROL
 Joystick and touch buttons: ground or lofted passes, through balls, crosses, curled shots, chips, gesture dribbles, tackles and pressing. Arrows on the pitch show the type of pass or shot before you release it.

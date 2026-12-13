@@ -188,3 +188,5 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 #bk-close{margin:0}
 @media(max-height:500px){#bkm{align-items:flex-start}#bkm .bkcard{padding:10px 12px;gap:6px}#bkm h2{font-size:15px}#bk-code{min-height:52px}}
 #bkm [hidden]{display:none!important}
+/* v89: en móviles bajos, cada dato de la tarjeta Mi Equipo en dos líneas (etiqueta encima) para que no se pisen, ni en español ni en inglés */
+@media(max-height:500px){.tile.t-my .tmy li{flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;overflow:hidden}.tile.t-my .tmy li span,.tile.t-my .tmy li b{max-width:100%;overflow:hidden;text-overflow:ellipsis}.tile.t-my .tmy{padding-bottom:30px;padding-top:0}.tile.t-my .tmy li{padding:1px 5px;line-height:1.05}.tile.t-my .tmy img{width:38px;height:38px}.tile.t-my .tmy b{font-size:14px;line-height:1.1}.tile.t-my .tmy span{font-size:11px;line-height:1.1}.tile.t-my .tmy small{line-height:1.1}}

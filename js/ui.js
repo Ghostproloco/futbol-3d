@@ -87,7 +87,7 @@ export function createMatchUI(view) {
     const q = firstTime && firstTime.p === ctrl ? { k: firstTime.kind, txt: 'DE PRIMERAS: ' + ({ pass: 'PASE', through: 'HUECO', shot: 'TIRO' })[firstTime.kind] }
       : ctrl.tackleQueued > 0 ? { k: 'tackle', txt: 'ENTRADA…' } : null, ql = $('qlbl');
     ql.classList.toggle('hide', !q);
-    if (q && ql.textContent !== q.txt) { ql.textContent = q.txt; ql.dataset.k = q.k; }
+    if (q && ql.dataset.src !== q.txt) { ql.dataset.src = q.txt; ql.textContent = q.txt; ql.dataset.k = q.k; }
   }
   let giT = null;
   function showGoalInfo(team, p, min) {
