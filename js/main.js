@@ -153,7 +153,9 @@ function teamData(t) {
   return { club: CLUBS[ci], list: squad(ci) };
 }
 const backName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 && /^(de|da|van|di|del|el)$/i.test(w[w.length - 2]) ? w.slice(-2).join(' ') : w[w.length - 1] || ''; };   // v91: apellido en la espalda
-const meshFor = (t, info, role) => buildPlayer({ kit: kits[t], num: info.num, name: backName(info.name), gk: role === 'GK', skin: info.skin, hair: info.hair, hairCol: info.hairCol, beard: info.beard, height: info.height, build: info.build });
+// v92: el capitán es el de más media del once (lleva brazalete)
+const capOf = t => { const xi = (squads[t] || []).slice(0, 11); return xi.reduce((b, q) => (q.ovr || 0) > (b?.ovr || 0) ? q : b, xi[0]); };
+const meshFor = (t, info, role) => buildPlayer({ kit: kits[t], num: info.num, name: backName(info.name), gk: role === 'GK', cap: info === capOf(t), skin: info.skin, hair: info.hair, hairCol: info.hairCol, beard: info.beard, height: info.height, build: info.build });
 function makeTeams() {
   for (const p of roster) { scene.remove(p.g); scene.remove(p.shadow); releasePlayer(p); }
   players.length = 0; roster.length = 0; teams = [[], []];

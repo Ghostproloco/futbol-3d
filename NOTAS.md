@@ -2066,3 +2066,11 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 - Blender no está instalado en el servidor de trabajo: todo se hace en el shader y en texturas dibujadas por código, sin modelos nuevos (no aumenta la descarga).
 
 **Probado:** `npm test` (95); capturas antes/después de frente, espalda y de cerca de varios clubes (cuellos, escudo, patrocinador, nombre, número, medias, degradado de la segunda equipación); caras de varios jugadores; FPS con el mismo software gráfico igual que antes (6,7 frente a 6,7); pantallas a 667 y 844 sin errores de JavaScript; `app/build-www.sh` sin nombres reales; las suites del navegador (`scenarios` dio otra vez el fallo intermitente conocido del portero a media altura y se repitió sola). **No probado:** en la GPU de un móvil real (la tela y los dibujos van en el shader); ver de cerca cada uno de los 300+ equipos.
+
+## v92 · Brazalete de capitán, botas de dos colores y más peinados
+- **Capitán**: el jugador de más media del once lleva brazalete amarillo con bordes negros en el brazo izquierdo (`capOf` en `js/main.js`, `uCap` en `js/skinned.js`). Si lo cambian, el que entra no lo hereda.
+- **Botas**: cada jugador tiene un segundo color (franja lateral y talón) además del principal; suela oscura. La malla del pie entra en el cálculo de la tela, así que la bota tapa la forma de los dedos, y el tobillo se pinta con la media (se acaba el borde en dientes de sierra entre media y bota).
+- **Peinados**: los jugadores generados ya usan también degradado, rizos con degradado, rastas, raya al lado, rizos largos y mullet (antes sólo 10 estilos).
+- Voces inglesas: la clave de ElevenLabs sigue sin permiso `text_to_speech` (401); sigue pendiente.
+
+**Probado:** `npm test` (95); suites `appearance`, `browser`, `premium` y `modes`; capturas de cerca del brazalete y de las botas. **No probado:** en un móvil real.
