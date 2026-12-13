@@ -2019,3 +2019,19 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 - **Ficha de Google Play en inglés** (`app/store/ficha.md`): dice que el juego está en español en la descripción breve («3D football in Spanish») y en la primera línea de la completa, para que nadie lo instale esperando inglés. Las dos fichas mencionan la copia de la partida.
 
 **Probado:** `tests/backup.test.js` (ida y vuelta, saltos de línea al pegar, código cortado o tocado, texto cualquiera, formato sin comprimir); `tests/backup-browser.cjs` (`npm run test:backup`) a 844×390 y 667×375: guardar, copiar al portapapeles, perder el progreso, avisos con código malo o cortado, nada cambia sin confirmar, recuperar y reiniciar con las monedas de vuelta, «atrás» cierra la ventana; capturas en la web y en la versión de tienda (sin descarga ni peticiones a internet); `npm test` (93) y las suites `store-offline`, `native-back`, `menu-guide`, `premium`, `tutorial` y `browser`. **No probado:** en un Android/iPhone reales (el menú Compartir del sistema y copiar en el WebView de la app), ni pasar una copia de verdad entre dos móviles.
+
+## v88 · IA que ataca el espacio y clips de gol verticales (TikTok, Shorts, Reels)
+**IA en ataque** (`js/ai.js`). Medición nueva (scratchpad `m61/benchT.cjs`): pases al hueco, cuántos llegan y cuántos acaban en tiro.
+- Diagnóstico: sólo el 3 % de las decisiones en campo rival tenía un pase al hueco posible, porque sólo contaba el compañero pegado a la última línea. Un tercio de los que llegaban desde atrás (7-16 m antes de la línea) tenía espacio libre delante y se descartaba. Con el hueco ya posible, la IA lo elegía 1 de cada 4 veces, aunque 3 de cada 4 llegaban.
+- Cambios: pase al espacio también al que llega desde atrás si hay mucho sitio (algo menos si ya va lanzado); el hueco vale +0,5 en la decisión; desmarques más frecuentes (cada 3,5 s en vez de 5,5) y también con algo de presión y desde más atrás.
+- Resultado, 48 partidos máquina contra máquina con las mismas semillas, antes → después: pases al hueco 2,8 → 4,9; que llegan 2,0 → 4,0; que acaban en tiro 1,0 → 1,6; goles 1,84 → 2,40; acierto en el pase 88 % → 88 %; atascos 0.
+- Ojo: más goles también para la máquina contra ti. Si se nota demasiado difícil, se baja `1.7` (valor del hueco) en `js/ai.js`.
+
+**Clips de gol** (`js/clip.js`, `js/replay.js`):
+- **Vertical 9:16 (720×1280) por defecto**: arriba «¡GOLAZO!» y el goleador con el marcador, el partido en el centro (sobre la misma imagen ampliada y oscurecida), abajo el logo y «ELEVEN REIGN 27 · Rule The Game». Horizontal opcional en **Ajustes → Formato de los clips de gol**.
+- Rótulo **«CÁMARA LENTA»** durante la segunda vista de la repetición (ya iba a media velocidad).
+- **Logo** en el clip horizontal y **tarjeta final** de 1 s con logo y nombre (medida en tiempo: en un móvil lento ya no se alarga).
+
+**Prueba arreglada:** `tests/native-back.cjs` fallaba a veces: la pantalla final sale con un temporizador y, si aparecía entre la comprobación y el «atrás», este hacía de «Menú» (correcto). Ahora comprueba y pulsa en el mismo paso (6 de 6 bien). No era un fallo del juego.
+
+**Probado:** `npm test` y las 25 suites con la IA nueva (todas bien); `clip` (vídeo 720×1280 y cambio a horizontal), `store-offline`, `menu-guide`, `backup` y `native-back` con los clips; fotogramas sacados del vídeo y revisados a ojo (rótulos, cámara lenta, logo, tarjeta final). **No probado:** jugando yo contra la IA nueva (sólo máquina contra máquina), ni subir un clip de verdad a TikTok o Instagram desde un móvil.
