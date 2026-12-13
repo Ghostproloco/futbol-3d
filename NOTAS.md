@@ -2074,3 +2074,11 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 - Voces inglesas: la clave de ElevenLabs sigue sin permiso `text_to_speech` (401); sigue pendiente.
 
 **Probado:** `npm test` (95); suites `appearance`, `browser`, `premium` y `modes`; capturas de cerca del brazalete y de las botas. **No probado:** en un móvil real.
+
+## v93 · La ropa vive el partido: barro, hierba y lluvia
+- **Barro y hierba** (`kitWear` en `js/main.js`, `uDirt` en `js/skinned.js`): cada entrada en plancha (+0,3), estirada del portero (+0,22) o levantarse del suelo (+0,12) ensucia la ropa de ese jugador. Las manchas salen sobre todo en la parte de atrás del pantalón, los muslos, las medias y el bajo de la espalda, y crecen con cada acción. Con lluvia, correr fuerte también ensucia poco a poco. No se limpia en el descanso.
+- **Lluvia**: la ropa se va oscureciendo y brilla más (mojada) a lo largo del partido. Se usa el tiempo real del partido (`wxNow`), así que «azar» también funciona.
+- **Brazalete**: si cambian al capitán, el brazalete pasa al jugador en el campo con más media.
+- Sólo es dibujo: no cambia el juego.
+
+**Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
