@@ -2047,3 +2047,11 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 - Prueba nueva `tests/i18n.test.js` (diccionario sin traducciones vacías ni marcas `{x}` inventadas; en Node sigue en español).
 
 **Probado:** `npm test` (95); la herramienta de textos sin traducir (sin errores de JavaScript); capturas en inglés a 667×375 y 844×390 de inicio, ajustes, Mi Equipo, modos, carrera, previa, partido y pausa, comprobando que ningún botón ni título se corta; la tarjeta Mi Equipo en los dos idiomas; `app/build-www.sh` (incluye `js/i18n.js` y `js/lang/en.js` y no tiene nombres reales); las suites del navegador (ver abajo). **No probado:** en un móvil real con el sistema en inglés; la calidad del inglés no la ha revisado un nativo; pantallas poco frecuentes (noticias de la carrera de varias temporadas, final de la Copa de Europa, online) pueden tener algún texto suelto en español.
+
+## v90 · Preparado el comentarista en inglés (falta grabarlo)
+- `tools/comentarista_en.py`: las mismas 341 frases del comentarista, en inglés (mismas claves y número por situación; goles de equipo como «Goal for Manchester Reds!»). Voces previstas: Daniel (presentador británico) para Clásico y Callum (intenso) para Épico; se cambian en `VOICES_EN`.
+- `python3 tools/comentarista.py en` graba lo que falte en `assets/voz/a_en` y `b_en` y las añade a `lines.json` **sólo si están completas**.
+- `js/audio.js`: en inglés usa `a_en`/`b_en` si existen en `lines.json`; si no, la voz española, como hasta ahora.
+- **Bloqueado:** la clave de ElevenLabs conectada a la sesión ya no tiene permiso `text_to_speech` (ni `voices_read`): devuelve 401. Hay que darle ese permiso en ElevenLabs (Developers → API Keys) y volver a lanzar el comando.
+
+**Probado:** `npm test` (95); en el navegador, sin grabación inglesa el juego en inglés carga la voz española sin errores; con una grabación `a_en` simulada (copia de la española) en inglés carga `a_en` y en español `a`. **No probado:** las voces inglesas de verdad (no se pudieron generar).

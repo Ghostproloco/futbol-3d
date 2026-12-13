@@ -1,8 +1,10 @@
 // Audio: comentarista grabado (dos voces), ambiente de estadio y efectos.
 // Todo pasa por "master" para poder silenciarlo de golpe.
+import { isEN } from './i18n.js';
 let ac = null, master = null, crowdGain = null, crowdSrc = null, lines = null, allLines = null;
 const buf = {};
 let soundOn = true, voice = 'a';          // 'a' Clásico, 'b' Épico, 'off'
+let vdir = 'a';   // carpeta de la voz: 'a', 'b' o, en inglés y si está grabada, 'a_en', 'b_en'
 let speaking = null, speakPrio = 0, lastKey = {}, lastIdx = {};
 try { soundOn = localStorage.getItem('gl_snd') !== '0'; voice = localStorage.getItem('gl_voz') || 'a'; } catch (e) {}
 
@@ -18,10 +20,11 @@ async function load(name, url) {
 async function loadVoice() {
   if (voice === 'off' || !ac) return;
   if (!allLines) { try { allLines = await (await fetch('assets/voz/lines.json')).json(); } catch (e) { allLines = {}; } }
-  lines = allLines[voice] || {};
+  vdir = isEN && allLines[voice + '_en'] ? voice + '_en' : voice;   // sin grabación inglesa: la española
+  lines = allLines[vdir] || {};
   // primero lo importante (goles, árbitro), luego el resto, de 6 en 6 para no saturar el móvil
   const keys = Object.keys(lines).sort((a, b) => (/goal|team|save|kickoff|^k_/.test(b) ? 1 : 0) - (/goal|team|save|kickoff|^k_/.test(a) ? 1 : 0));
-  const list = []; for (const k of keys) for (let i = 0; i < lines[k]; i++) list.push([`${voice}/${k}${i}`, `assets/voz/${voice}/${k}${i}.mp3`]);
+  const list = []; for (const k of keys) for (let i = 0; i < lines[k]; i++) list.push([`${vdir}/${k}${i}`, `assets/voz/${vdir}/${k}${i}.mp3`]);
   for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(([n, u]) => load(n, u)));
 }
 function play(b, gain = 1, rate = 1, dest = master) {
@@ -181,7 +184,7 @@ export const Sound = {
     let i = idx;
     if (i === null) { const n = lines[key]; i = (Math.random() * n) | 0; if (n > 1 && i === lastIdx[key]) i = (i + 1) % n; }
     if (i >= lines[key]) i = lines[key] - 1;
-    const b = buf[`${voice}/${key}${i}`]; if (!b) return false;
+    const b = buf[`${vdir}/${key}${i}`]; if (!b) return false;
     if (speaking) { try { speaking.stop(); } catch (e) {} }
     lastKey[key] = now; lastIdx[key] = i;
     const s = play(b, 1.15); speaking = s; speakPrio = prio;
