@@ -171,6 +171,14 @@ const mat = (c) => matCache[c] || (matCache[c] = L(new THREE.Color(c)));
 // piezas pequeñas que sólo se dibujan de cerca (rizos y trenzas sueltos, orejas, cuello, moño): de lejos no se
 // distinguen y cada una es una llamada de dibujo más (v43: ~520 → menos por fotograma)
 const DETAIL_GEO = new Set([G.curl, G.braid, G.ear, G.collar, G.bun, G.goatee]);
+// v91: facciones de cada jugador [mandíbula, barbilla, nariz, pómulos], fijas por nombre y dorsal; la mandíbula va con
+// la complexión (los más fuertes, más anchos)
+function faceFor(info) {
+  let h = 2166136261; for (const ch of String(info.name || '') + '#' + (info.num ?? '') + '#' + (info.skin ?? '')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const r = k => (((h >>> (k * 7)) & 127) / 127) * 2 - 1;     // -1..1
+  const build = (info.build || 1) - 1;
+  return [Math.max(-0.12, Math.min(0.16, r(0) * 0.11 + build * 1.5)), r(1) * 0.01, 0.003 + r(2) * 0.009, r(3) * 0.08];
+}
 export function buildPlayer(info) {
   const { kit } = info;
   const shirt = mat(info.gk ? kit.gk : kit.c1), sleeve = mat(info.gk ? kit.gk : kit.pattern === 'sleeves' ? kit.c2 : kit.c1);
@@ -291,7 +299,8 @@ export function buildPlayer(info) {
       c1: gk ? kit.gk : kit.c1, c2: gk ? '#111111' : kit.c2, pattern: gk ? 'solid' : kit.pattern,
       shorts: gk ? '#1a1a1a' : kit.shorts, socks: gk ? '#1a1a1a' : kit.socks, boot: bootM.color.getHex(),
       skin: SKIN_TONES[(info.skin ?? 1) % SKIN_TONES.length], glove: gk ? gloveM.color.getHex() : null,
-      sleeve: gk ? 0.70 : 0.34, num: info.num,
+      sleeve: gk ? 0.70 : 0.34, num: info.num, name: info.name || '', short: kit.short || '', face: info.face || faceFor(info), decal: !kit.plain,
+      c3: gk ? null : kit.c3, collar: gk ? 0 : kit.collar, tone: gk ? 3 : kit.tone, sponsor: kit.sponsor,
       hair: Math.max(0, Math.min(16, info.hair ?? 0)), hairColor: HAIR_COLORS[(info.hairCol ?? 0) % HAIR_COLORS.length], beard: (info.beard ?? 0) % 5,
       tattoo: info.tattoo ?? (((info.num || 0) * 7 + (info.hair || 0) * 3 + (info.skin || 0)) % 5 === 0 ? 1 + (info.num || 0) % 3 : 0),   // v48: ~1 de cada 5 con tatuajes
     });

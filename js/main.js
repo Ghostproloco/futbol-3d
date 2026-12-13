@@ -152,7 +152,8 @@ function teamData(t) {
   const ci = t === 0 ? selHome : selAway;
   return { club: CLUBS[ci], list: squad(ci) };
 }
-const meshFor = (t, info, role) => buildPlayer({ kit: kits[t], num: info.num, gk: role === 'GK', skin: info.skin, hair: info.hair, hairCol: info.hairCol, beard: info.beard, height: info.height, build: info.build });
+const backName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 && /^(de|da|van|di|del|el)$/i.test(w[w.length - 2]) ? w.slice(-2).join(' ') : w[w.length - 1] || ''; };   // v91: apellido en la espalda
+const meshFor = (t, info, role) => buildPlayer({ kit: kits[t], num: info.num, name: backName(info.name), gk: role === 'GK', skin: info.skin, hair: info.hair, hairCol: info.hairCol, beard: info.beard, height: info.height, build: info.build });
 function makeTeams() {
   for (const p of roster) { scene.remove(p.g); scene.remove(p.shadow); releasePlayer(p); }
   players.length = 0; roster.length = 0; teams = [[], []];

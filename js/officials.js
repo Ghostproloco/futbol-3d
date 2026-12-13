@@ -7,7 +7,7 @@ import { buildPlayer, animate, setDetail } from './models.js';
 const HL = 52.5, HW = 34;
 const _hv = new THREE.Vector3();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const KIT = { name: 'Árbitro', short: 'ARB', c1: '#161616', c2: '#e8c816', shorts: '#111111', socks: '#111111', pattern: 'plain', gk: '#161616' };
+const KIT = { plain: true, name: 'Árbitro', short: 'ARB', c1: '#161616', c2: '#e8c816', shorts: '#111111', socks: '#111111', pattern: 'plain', gk: '#161616' };
 
 function official(scene, num) {
   const p = buildPlayer({ kit: KIT, num: '', gk: false, skin: num % 4, hair: num % 3, hairCol: 1, beard: num === 0 ? 1 : 0, height: 1, build: 1 });
