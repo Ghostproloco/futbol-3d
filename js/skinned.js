@@ -213,8 +213,11 @@ float hairMaskV(vec3 P) {                    // para el volumen: borde más suav
   if (uHair2.w > 0.5) m *= smoothstep(0.04, 0.02, abs(P.x));
   return m;
 }\n`;
-const FRAG = `flat varying float vReg;\nvarying vec3 vBind;\nvarying vec3 vBN;\nuniform vec3 uC1,uC2,uC3,uShorts,uSocks,uBoot,uBoot2,uSkin,uGlove,uHairC;\nuniform float uCap,uPat,uSleeve,uNumOn,uBeard,uTat,uCollar,uTone,uDecal;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform sampler2D uNum;\nuniform sampler2D uTeam;\n
+const FRAG = `flat varying float vReg;\nvarying vec3 vBind;\nvarying vec3 vBN;\nuniform vec3 uC1,uC2,uC3,uShorts,uSocks,uBoot,uBoot2,uSkin,uGlove,uHairC;\nuniform vec2 uDirt;\nuniform float uCap,uPat,uSleeve,uNumOn,uBeard,uTat,uCollar,uTone,uDecal;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform sampler2D uNum;\nuniform sampler2D uTeam;\n
 float hash3(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vnoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float hairMask(vec3 P) {
   float line = mix(uHair.x, uHair.y, smoothstep(0.03, -0.09, P.z));
   float m = smoothstep(line - 0.004, line + 0.004, P.y);
@@ -317,6 +320,16 @@ const FRAG_COLOR = `
   // v91: pliegues suaves de la tela en la cintura y bajo las axilas
   if (cloth > 0.0 && rg > 1.5 && rg < 6.5 && P.y > 0.97) col *= 1.0 - 0.05 * smoothstep(1.16, 0.99, P.y) * (0.5 + 0.5 * sin(P.y * 70.0 + sin(P.x * 32.0) * 1.8));
   if (cloth > 0.0) col *= 0.93 + 0.07 * hash3(floor(P * 900.0));          // trama de la tela
+  // v93: barro y hierba (entradas y caídas) y ropa mojada con lluvia
+  if (cloth > 0.0 && (uDirt.x > 0.01 || uDirt.y > 0.01)) {
+    float w = rg > 5.5 && rg < 7.5 ? 1.0 + 0.4 * step(P.z, 0.0) : rg > 7.5 ? 0.85 : (rg > 1.5 && rg < 2.5 && P.y < 1.25) ? 0.55 * step(P.z, 0.02) : 0.25;
+    float n = vnoise(P * 26.0) * 0.65 + vnoise(P * 71.0) * 0.35;
+    float th = 0.95 - 0.46 * uDirt.x * w;
+    float st = smoothstep(th, th + 0.15, n) * step(0.01, uDirt.x);
+    vec3 mud = mix(vec3(0.24, 0.2, 0.12), vec3(0.2, 0.33, 0.12), vnoise(P * 9.0 + 3.1));
+    col = mix(col, col * 0.4 + mud * 0.6, st * 0.85);
+    col *= 1.0 - 0.24 * uDirt.y;
+  }
   diffuseColor.rgb = col;
   float vCloth = cloth;
 `;
@@ -332,7 +345,7 @@ export function kitMaterial(base, o) {
   const D = designFor({ short: o.short, name: o.short, c1: o.c1, c2: o.c2, pattern: o.pattern, c3: o.c3, collar: o.collar, tone: o.tone, sponsor: o.sponsor });
   const U = {
     uC1: { value: new THREE.Color(o.c1) }, uC2: { value: new THREE.Color(o.c2) }, uShorts: { value: new THREE.Color(o.shorts) },
-    uSocks: { value: new THREE.Color(o.socks) }, uBoot: { value: new THREE.Color(o.boot) }, uBoot2: { value: new THREE.Color(o.boot2 ?? 0xffffff) }, uCap: { value: o.cap ? 1 : 0 },
+    uSocks: { value: new THREE.Color(o.socks) }, uBoot: { value: new THREE.Color(o.boot) }, uBoot2: { value: new THREE.Color(o.boot2 ?? 0xffffff) }, uCap: { value: o.cap ? 1 : 0 }, uDirt: { value: new THREE.Vector2(0, 0) },
     uSkin: { value: skinTint(o.skin) },
     uGlove: { value: o.glove != null ? new THREE.Color(o.glove) : new THREE.Color(-1, -1, -1) }, uHairC: { value: new THREE.Color(o.hairColor ?? 0x15100a) },
     uPat: { value: PAT[o.pattern] ?? 0 }, uSleeve: { value: o.sleeve ?? 0.34 }, uBeard: { value: o.beard ?? 0 },
@@ -369,11 +382,11 @@ export function kitMaterial(base, o) {
         transformed += objectNormal * inflate; }`);
     sh.fragmentShader = FRAG + sh.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + FRAG_COLOR)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.88, vCloth);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.88 - 0.38 * uDirt.y, vCloth);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, vCloth * 0.95));');
   };
   m.addEventListener('dispose', () => { releaseDecal(U.uNum.value); releaseDecal(U.uTeam.value); });
-  m.customProgramCacheKey = () => 'kitskin5';
+  m.customProgramCacheKey = () => 'kitskin6';
   return m;
 }
 

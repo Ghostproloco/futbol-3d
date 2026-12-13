@@ -111,6 +111,7 @@ const { renderer, scene, camera, FX, resize, applyWeather, rainTick, animateCrow
 // v54: Copa de Europa: fuegos, confeti, adornos de la final y el trofeo
 const show = createShow(scene); let trophy = null, trophyE = 0, trophyCap = null, europaFinal = false;
 const WEATHERS = ['noche', 'dia', 'lluvia', 'azar'];
+let wxNow = 'noche';                     // v93: tiempo real del partido (resuelve «azar»), para mojar la ropa
 let weatherPref = 'noche'; try { weatherPref = localStorage.getItem('gl_clima') || 'noche'; } catch (_) {}
 if (!WEATHERS.includes(weatherPref)) weatherPref = 'noche';
 
@@ -191,9 +192,13 @@ function replacePlayer(p, info) {
   const t = p.team, b = benches[t], i = b.indexOf(info);
   if (i < 0 || subsLeft[t] <= 0 || !players.includes(p)) return false;
   b.splice(i, 1); subsLeft[t]--;
+  const capU = q => q.skin && q.skin.mesh && q.skin.mesh.material.userData.U && q.skin.mesh.material.userData.U.uCap;
+  const hadCap = !!(capU(p) && capU(p).value > 0.5);
   scene.remove(p.g); releasePlayer(p);
   const m = meshFor(t, info, p.role); scene.add(m.g);
   Object.assign(p, m, { info, name: info.name, ovr: info.ovr, num: info.num, sta: info.fit != null ? Math.max(0.55, Math.min(1, info.fit / 100)) : 1, yellow: 0, stun: 0, hurt: false });
+  if (hadCap) { const nx = teams[t].filter(q => players.includes(q) && q !== p).sort((a, b) => (b.ovr || 0) - (a.ovr || 0))[0];   // v93: el brazalete pasa al de más media
+    if (nx && capU(nx)) capU(nx).value = 1; }
   flash('CAMBIO · ' + info.name + ' (' + shortOf(t) + ')', 1500); Sound.say('sub', 2);
   return true;
 }
@@ -1275,8 +1280,20 @@ function userAccel(p, vx, vz, dt) {
   if (ball.owner === p && state === 'play' && Math.hypot(vx, vz) > 0.5) { p.wantDir = p._sT ? Math.atan2(p._sz, p._sx) : Math.atan2(vz, vx); p._wantTick = ballTick; }
 }
 // All facing, gait and action timers belong to simulation, including headless matches.
+// v93: la ropa se ensucia con entradas, estiradas y caídas, y se moja con lluvia (sólo dibujo)
+function kitWear(p, dt, sp) {
+  const U = p.skin && p.skin.mesh && p.skin.mesh.material && p.skin.mesh.material.userData.U;
+  if (!U || !U.uDirt) return;
+  const ev = (k, add) => { const on = p[k] > 0; if (on && !p['_w' + k]) p.dirt = Math.min(1, (p.dirt || 0) + add); p['_w' + k] = on; };
+  ev('slideT', 0.3); ev('diveT', 0.22); ev('getUpT', 0.12);
+  const rain = wxNow === 'lluvia';
+  if (rain && sp > 5) p.dirt = Math.min(1, (p.dirt || 0) + dt * 0.004);
+  p.wet = rain ? Math.min(0.85, Math.max(p.wet || 0, 0.3) + dt * 0.004) : 0;
+  U.uDirt.value.set(p.dirt || 0, p.wet);
+}
 function stepPlayer(p, dt) {
   const sp = Math.hypot(p.vx, p.vz), o = ball.owner;
+  kitWear(p, dt, sp);
   const jockey = o && o.team !== p.team && p.role !== 'GK' && Math.hypot(o.x-p.x,o.z-p.z)<7 && sp<6.8;
   p.jockeyD = jockey ? Math.hypot(o.x-p.x,o.z-p.z) : 0;   // v82: para la postura de defensa capturada (sólo dibujo)
   const watch = p.role === 'GK' && p.gkReady && o !== p;
@@ -2493,7 +2510,7 @@ function startMatch() {
   document.body.classList.add('playing'); Music.setMatch(true);
   applyEventSetup();
   { const nx = mode === 'champ' ? (Comp.use('champ'), Comp.next()) : null; europaFinal = !!(nx && /FINAL/.test(nx.label)); }
-  applyWeather(europaFinal ? 'noche' : weatherPref);   // v54: la final de la Copa de Europa, siempre de noche y con su estadio
+  wxNow = applyWeather(europaFinal ? 'noche' : weatherPref);   // v54: la final de la Copa de Europa, siempre de noche y con su estadio
   show.clear(); show.finalDress(europaFinal);
   if (mode === 'champ') { Sound.anthem(europaFinal ? 1 : 0.75); if (europaFinal) for (let i = 0; i < 8; i++) setTimeout(() => { if (state === 'intro') show.fountain((i % 4 - 1.5) * 14, (i < 4 ? -1 : 1) * 35, 1.6); }, 6600 + i * 180); }
   placeAll(0);
