@@ -23,7 +23,7 @@ import { createMatchRules } from './rules.js';
 import { createPlayerAI, DIFFS } from './ai.js';
 import { coachFor, coachBoost, hireable, STYLES } from './coaches.js';
 import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, TACKLE } from './contact.js';
-import { clipFrame, lastClip, clipReset } from './clip.js';
+import { clipFrame, lastClip, clipReset, clipVertical, setClipVertical, clipSupported } from './clip.js';
 import { createReplay } from './replay.js';
 import { keeperAbility, keeperContact, saveResult } from './keeper.js';
 import { DRILLS } from './situations.js';
@@ -3218,6 +3218,11 @@ function nativeBack() {
       return false;
 }
 mountBackup({ native: NATIVE });
+{ // v89: formato de los clips de gol (vertical por defecto)
+  const b = $('o-clipfmt'), paint = () => { const v = clipVertical(); b.textContent = v ? 'Vertical' : 'Horizontal'; b.classList.toggle('on', v); };
+  b.onclick = () => { setClipVertical(!clipVertical()); paint(); }; paint();
+  if (!clipSupported()) b.closest('.setrow').hidden = true;
+}
 if (STORE) document.body.classList.add('store'); else mountAccount({canSwitch:()=>state==='menu',prepare:()=>writeProgress('gl_my',My.data)});
 
 for(const [id,kind] of [['b-shoot','shot'],['b-pass','pass'],['b-long','through'],['b-sprint','sprint'],['b-cross','cross']]){const e=document.getElementById(id);e.insertAdjacentHTML('afterbegin',actionIcon(kind));}

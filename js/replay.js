@@ -1,4 +1,4 @@
-import { clipStart, clipStop, clipShare } from './clip.js';
+import { clipStart, clipStop, clipShare, clipCaption } from './clip.js';
 
 const REC_N = 480, REC_F = 22 * 6 + 3;
 
@@ -34,7 +34,7 @@ export function createReplay(match) {
   function stepReplay(dt) {
     rp.t += dt * (replayAngle === 0 ? 0.75 : 0.5);
     if (rp.t >= rp.dur) {
-      if (replayAngle === 0) { replayAngle = 1; rp.t = Math.max(0, rp.dur - 2.6); rp.k = 0; flash('REPETICIÓN · OTRO ÁNGULO', 9000); return; }   // segunda vista: los últimos 2,6 s a cámara lenta
+      if (replayAngle === 0) { replayAngle = 1; rp.t = Math.max(0, rp.dur - 2.6); rp.k = 0; flash('REPETICIÓN · OTRO ÁNGULO', 9000); clipCaption('CÁMARA LENTA'); return; }   // segunda vista: los últimos 2,6 s a cámara lenta
       endReplay(); return;
     }
     const T = rp.t0 + rp.t, n = rp.idx.length;
