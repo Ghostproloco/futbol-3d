@@ -190,3 +190,19 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 #bkm [hidden]{display:none!important}
 /* v89: en móviles bajos, cada dato de la tarjeta Mi Equipo en dos líneas (etiqueta encima) para que no se pisen, ni en español ni en inglés */
 @media(max-height:500px){.tile.t-my .tmy li{flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;overflow:hidden}.tile.t-my .tmy li span,.tile.t-my .tmy li b{max-width:100%;overflow:hidden;text-overflow:ellipsis}.tile.t-my .tmy{padding-bottom:30px;padding-top:0}.tile.t-my .tmy li{padding:1px 5px;line-height:1.05}.tile.t-my .tmy img{width:38px;height:38px}.tile.t-my .tmy b{font-size:14px;line-height:1.1}.tile.t-my .tmy span{font-size:11px;line-height:1.1}.tile.t-my .tmy small{line-height:1.1}}
+/* v103: botones del partido más de consola: relleno de color por acción, brillo de cristal arriba, aro interior fino,
+   icono con sombra y pulsación con rebote suave (antes eran discos casi iguales y planos) */
+#btns .b{background:radial-gradient(120% 120% at 32% 8%,var(--bf1,#4a6584) 0%,var(--bf2,#16263b) 58%,var(--bf3,#0a1422) 100%)!important;
+  border-color:var(--brim,#d5e8ff99)!important;transition:transform .14s cubic-bezier(.3,1.6,.5,1),filter .1s ease,box-shadow .14s ease}
+#btns .b::before{inset:2px;border:1px solid #ffffff22;background:linear-gradient(180deg,#ffffff38 0%,#ffffff10 34%,#ffffff00 50%);
+  -webkit-mask:radial-gradient(130% 90% at 50% 0%,#000 55%,transparent 56%);mask:radial-gradient(130% 90% at 50% 0%,#000 55%,transparent 56%)}
+#btns .b .control-icon{filter:drop-shadow(0 2px 2px #000a)}
+#btns .b span{font-size:10px;letter-spacing:.9px;opacity:.95}
+#btns #b-shoot{--bf1:#ff8a63;--bf2:#b83a2e;--bf3:#4c1514;--brim:#ffb49a;color:#fff3ea}
+#btns #b-pass{--bf1:#4fe0ad;--bf2:#16805f;--bf3:#08332a;--brim:#8af0c8;color:#effff8}
+#btns #b-long{--bf1:#6fb6ff;--bf2:#1f5ea6;--bf3:#0b2343;--brim:#a3d1ff;color:#f0f8ff}
+#btns #b-cross{--bf1:#9aa6ff;--bf2:#3b45a8;--bf3:#141a44;--brim:#c3caff;color:#f3f4ff}
+#btns #b-sprint{--bf1:#ffd76e;--bf2:#a97b14;--bf3:#3f2c06;--brim:#ffe39a;color:#fffaf0}
+#btns .b.down{transform:translateY(2px) scale(.9);filter:brightness(1.35) saturate(1.15)}
+@media (prefers-reduced-motion:reduce){#btns .b{transition:none}}
+#btns #b-shoot,#btns #b-pass,#btns #b-long,#btns #b-cross,#btns #b-sprint{background:radial-gradient(120% 120% at 32% 8%,var(--bf1) 0%,var(--bf2) 58%,var(--bf3) 100%)!important;border-color:var(--brim)!important}

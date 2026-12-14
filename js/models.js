@@ -302,7 +302,7 @@ export function buildPlayer(info) {
       sleeve: gk ? 0.70 : 0.34, num: info.num, name: info.name || '', short: kit.short || '', face: info.face || faceFor(info), decal: !kit.plain,
       c3: gk ? null : kit.c3, collar: gk ? 0 : kit.collar, tone: gk ? 3 : kit.tone, sponsor: kit.sponsor,
       hair: Math.max(0, Math.min(16, info.hair ?? 0)), hairColor: HAIR_COLORS[(info.hairCol ?? 0) % HAIR_COLORS.length], beard: (info.beard ?? 0) % 5,
-      tattoo: info.tattoo ?? (((info.num || 0) * 7 + (info.hair || 0) * 3 + (info.skin || 0)) % 5 === 0 ? 1 + (info.num || 0) % 3 : 0),   // v48: ~1 de cada 5 con tatuajes
+      tattoo: info.tattoo ?? (((info.num || 0) * 7 + (info.hair || 0) * 3 + (info.skin || 0)) % 5 === 0 ? 1 + ((info.num || 0) * 5 + (info.hair || 0)) % 6 : 0),   // v48: ~1 de cada 5 con tatuajes (v103: 6 estilos)
     });
     if (P.skin) { for (const o of [...head.children]) P.skin.head.add(o); P.ownedMaterials.push(P.skin.mesh.material); }
   }
