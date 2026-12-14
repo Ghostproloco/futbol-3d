@@ -1,6 +1,6 @@
 // Encuadre de la cámara (sin Three.js): devuelve la posición deseada y el punto al que mirar como [x, y, z].
 // render() en main.js sólo suaviza hacia estos valores. Así el encuadre se prueba en node (tests/camera.test.js).
-const HL = 52.5;
+const HL = 52.5, HW = 34;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // s: { state, mode, portrait, ball:{x,z,vx}, ctrl:{x,z}|null, restart:{taker,selection}|null, showroom, t }
 export function cameraFrame(s) {
@@ -16,6 +16,14 @@ export function cameraFrame(s) {
     const p = s.restart.taker, t = s.restart.selection || p;
     const cx = clamp(p.x * 0.4 + t.x * 0.6, -HL + 10, HL - 10), cz = p.z * 0.4 + t.z * 0.6;
     return { pos: [cx - 2, 25 * spread, Math.min(46, cz * 0.5 + 33 * spread)], look: [cx, 0, cz * 0.75 + 3] };
+  }
+  // v101: descanso: la cámara sigue por detrás a tu jugador camino del túnel
+  if (s.htWalk) { const f = s.ctrl || { x: 0, z: 0 }; return { pos: [f.x + 3.5, 3.6, f.z + 10.5], look: [f.x * 0.8, 1.1, f.z - 9] }; }   // por detrás y arriba: se ve el túnel al fondo
+  // v101: pitido final: travelling lento que se acerca girando al mejor del equipo que gana (de 11 a 5,5 m)
+  if (s.focus && s.state === 'final') {
+    const f = s.focus, k = Math.min(1, (s.ftT || 0) / 4.4), e = k * k * (3 - 2 * k), sz = Math.sign(f.z) || 1;
+    const a = Math.atan2(-sz, -(Math.sign(f.x) || 1) * 0.6) + (e - 0.5) * 0.7, d = 11 - e * 5.5;
+    return { pos: [f.x + Math.cos(a) * d, 2.3 - e * 0.8, f.z + Math.sin(a) * d], look: [f.x, 0.55 + e * 0.25, f.z] };   // mirando algo bajo: los jugadores quedan por encima del rótulo
   }
   // gol y jugador del partido: plano cercano desde dentro del campo hacia la grada (se ve la celebración)
   if (s.focus && (s.state === 'goal' || s.state === 'mvp')) {

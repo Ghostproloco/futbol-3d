@@ -162,6 +162,7 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
   }
   // Mi Equipo: el estadio que mejoras se ve en el partido (entrada y estado del césped)
   function applyStadium(stadium, seat, home, away) {
+    tunnelM.color.set(home || seat || '#1d2635').multiplyScalar(0.85);   // v101: túnel con el color del local
     arena && arena.setLevels(stadium || null);   // v52: en Mi Equipo se ve lo que has construido
     if (stadium) {
       const fill = Math.min(1, 0.3 + stadium.stands * 0.12 + stadium.lights * 0.04);
@@ -200,18 +201,32 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
 
   // v51: estadio 3D (js/stadium3d.js): gradas de dos anillos, público en 3D, techo y focos
   let arena = null;
+  const tunnelM = new THREE.MeshLambertMaterial({ color: 0x1d2635, side: THREE.DoubleSide });
   function setCrowd(fill, seat, home, away) { arena && arena.setFill(fill, seat, home, away); }
   {
     // v47: túnel de vestuarios entre los banquillos (de aquí salen los equipos en la presentación); hueco en las vallas
+    // v101: túnel de los de verdad: arco con el color del local y costillas metálicas, tira de luz en la boca, pasillo
+    // iluminado al fondo y alfombra hasta el césped
     {
       const g = new THREE.Group(); g.position.set(0, 0, -40.6);
-      const wallM = new THREE.MeshLambertMaterial({ color: 0x1d2635 }), darkM = new THREE.MeshBasicMaterial({ color: 0x030507 }), trimM = new THREE.MeshLambertMaterial({ color: 0xffd23c });
-      for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.3, 5.4), wallM); w.position.set(sx * 2.75, 1.65, 0); g.add(w); }
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(6, 0.5, 5.4), wallM); roof.position.set(0, 3.45, 0); g.add(roof);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(6.04, 0.16, 0.06), trimM); trim.position.set(0, 3.3, 2.72); g.add(trim);
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.3), darkM); back.position.set(0, 1.65, -2.4); g.add(back);
-      const inner = new THREE.Mesh(new THREE.PlaneGeometry(5, 5.4), darkM); inner.rotation.x = Math.PI / 2; inner.position.set(0, 3.19, 0); g.add(inner);
-      for (const sx of [-1, 1]) { const iw = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.2), new THREE.MeshLambertMaterial({ color: 0x0b0f16 })); iw.rotation.y = -sx * Math.PI / 2; iw.position.set(sx * 2.49, 1.6, 0); g.add(iw); }
+      const L = 5.6, R = 2.9, SY = 1.18;
+      const arch = new THREE.Mesh(new THREE.CylinderGeometry(R, R, L, 22, 1, true, -Math.PI / 2, Math.PI), tunnelM);
+      arch.rotation.x = -Math.PI / 2; arch.scale.set(1, 1, SY); g.add(arch);
+      const ribM = new THREE.MeshLambertMaterial({ color: 0xc9d1dc }), ledM = new THREE.MeshBasicMaterial({ color: 0x8ff5c0 });
+      for (const z of [-L / 2 + 0.25, -0.9, 0.9]) { const r = new THREE.Mesh(new THREE.TorusGeometry(R + 0.04, 0.07, 6, 22, Math.PI), ribM); r.scale.y = SY; r.position.z = z; g.add(r); }
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(R + 0.05, 0.13, 6, 24, Math.PI), ribM); lip.scale.y = SY; lip.position.z = L / 2; g.add(lip);
+      const led = new THREE.Mesh(new THREE.TorusGeometry(R - 0.1, 0.045, 4, 24, Math.PI), ledM); led.scale.y = SY; led.position.z = L / 2 - 0.05; g.add(led);
+      // fondo: pasillo con luz cálida (textura dibujada; sin luces de verdad, no cuesta nada)
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const c = cv.getContext('2d');
+      c.fillStyle = '#05070b'; c.fillRect(0, 0, 256, 160);
+      const gr = c.createRadialGradient(128, 92, 6, 128, 92, 120); gr.addColorStop(0, '#fff3d6'); gr.addColorStop(0.18, '#e6c88f'); gr.addColorStop(0.55, '#3a3226'); gr.addColorStop(1, '#05070b');
+      c.fillStyle = gr; c.fillRect(0, 0, 256, 160);
+      c.strokeStyle = 'rgba(255,240,210,.35)'; c.lineWidth = 2; for (const [x0, x1] of [[0, 104], [256, 152]]) { c.beginPath(); c.moveTo(x0, 160); c.lineTo(x1, 112); c.moveTo(x0, 10); c.lineTo(x1, 66); c.stroke(); }
+      c.fillStyle = 'rgba(255,250,235,.9)'; c.fillRect(104, 66, 48, 46);   // la puerta del vestuario, al fondo
+      const backT = new THREE.CanvasTexture(cv); backT.colorSpace = THREE.SRGBColorSpace;
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * R, R * SY), new THREE.MeshBasicMaterial({ map: backT })); back.position.set(0, R * SY / 2, -L / 2 + 0.3); g.add(back);
+      const mat = new THREE.Mesh(new THREE.PlaneGeometry(4.2, L + 3.2), new THREE.MeshLambertMaterial({ color: 0x272c35 })); mat.rotation.x = -Math.PI / 2; mat.position.set(0, 0.015, 1.4); g.add(mat);
+      for (const sx of [-1, 1]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(0.16, L + 3.2), tunnelM); st.rotation.x = -Math.PI / 2; st.position.set(sx * 2.0, 0.02, 1.4); g.add(st); }
       scene.add(g);
     }
     // vallas publicitarias
