@@ -2089,7 +2089,7 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 - **Límite de FPS** (Ajustes: «Fotogramas por segundo»: Máxima / 60 / 30 · ahorro): salta fotogramas sin frenar el reloj del partido (comprobado: 2 s de juego avanzan 2,12-2,13 s con los tres). Con 120 Hz dibuja 240/120/60 fotogramas en 2 s.
 - **Calidad automática**: no cuenta los 2 s tras volver al juego (compilación de sombreadores y texturas) ni los tirones sueltos de más de 0,1 s, que antes podían bajar la resolución para todo el partido; si va sobrado 15 s seguidos (menos de 1/56 s por fotograma) recupera un escalón de resolución, nunca el que ya fue lento. Con el límite de 30 el umbral de «lento» pasa a 1/26 s.
 - El perfil de CPU (6 s de partido) da ~7 % de tiempo en JavaScript: lo que pesa en el móvil es la GPU, por eso no se ha tocado la lógica.
-- Probado: suites (abajo); capturas de tiempo con 120 Hz, 60 Hz, 45 FPS e irregular; sin errores de JS.
+- Probado: 95 unitarias y las suites browser, back, premium y modes (todas bien); medición con 120 Hz, 60 Hz, 45 FPS e irregular; sin errores de JS.
 - No probado: en un móvil real (ni Android de 120 Hz ni iPhone); la calidad automática hacia arriba no se ha visto actuar aquí (el servidor de pruebas no tiene GPU y va a ~6 FPS).
 
 ## v109 · Resumen final y descanso con estilo de retransmisión
