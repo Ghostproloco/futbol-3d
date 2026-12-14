@@ -2083,6 +2083,16 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v105 · Menú y textos: nombres que caben, temporada más clara, cartas con acabado
+- **Nombres que caben** (`js/fit-text.js`, nuevo): los apellidos largos de las cartas grandes (`.pc .pn`) y de las pequeñas del campo (`.mc .mn`) se encogen hasta caber en vez de salir cortados con «…» (p. ej. «MAXENCE LACROIX», «HENRIKH MKHITARYAN», «Maitland-Niles»). Las grandes bajan hasta el 58 % y las pequeñas hasta el 70 %; la etiqueta de las pequeñas sobresale 5 px por cada lado. Si aun así no cabe, quedan los «…» de siempre. Vigila el DOM con un MutationObserver y vuelve a medir al girar la pantalla.
+- **Temporada en Mi Equipo** (`js/myteam.js`): ganados, empatados y perdidos, partidos que quedan, un punto por jornada con el color del resultado (verde, amarillo, rojo) y una barra hacia el ascenso (13 pts) con la marca de permanencia (7 pts). El bloque va alineado a la izquierda. La cabecera muestra «0 G · 0 E · 0 P».
+- **Inicio**: si el club se sigue llamando «Mi Equipo», la tarjeta dice «Tu club».
+- **Cartas** (`css/premium.css`): brillo arriba y grabado diagonal en bronce, plata y oro; la media con degradado.
+- Traducciones al inglés de los textos nuevos en `js/lang/en.js`.
+- Comprobado: el portero «sin figura» del Mercado no es un fallo; las figuras se dibujan una tras otra y aún no le había tocado.
+- Probado: capturas del inicio y de las pestañas Club, Plantilla, Sobres, Mercado y Estadio a 844×390; medidas de los nombres en el campo; sin errores de JS; 95 unitarias y las suites premium, appearance, browser, modes y back (todas bien).
+- No probado: en un móvil real.
+
 ## v104 · Fiesta: banderas y bufandas en la grada, chispas en el túnel, confeti y fuegos al pitido final
 - **Banderas** (`js/stadium3d.js`): ~46 banderas con mástil en las primeras filas, a rayas con el color del local (y del visitante en su rincón). Ondean con el viento y en los goles se agitan más rápido y arriba y abajo. Una sola llamada de dibujo; la onda va en el sombreador.
 - **Bufandas**: uno de cada tres aficionados lleva bufanda a rayas del color de su camiseta (sólo sombreador, no cuesta nada).

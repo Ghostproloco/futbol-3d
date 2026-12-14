@@ -1,5 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { setControlGuideContext } from './gesture-guide.js';
+import './fit-text.js';   // v105: nombres de carta que caben
 import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, crestURL, flagHTML } from './data.js';
 import { My, faces, TOTW_ON } from './myteam.js';
 import { pitchHTML, miniCard } from './lineup.js';
@@ -218,7 +219,7 @@ export function createMatchUI(view) {
     $('mycoinsm').textContent=My.coins.toLocaleString('es-ES');$('mygemsm').textContent=My.gems.toLocaleString('es-ES');
     // Mi Equipo
     const mc = My.club(), o = My.ovr(), se = My.season, dl = My.daily;
-    $('home-mycrest').src = crestURL(mc, 96); $('home-myname').textContent = mc.name;
+    $('home-mycrest').src = crestURL(mc, 96); $('home-myname').textContent = /^mi equipo$/i.test(mc.name.trim()) ? 'Tu club' : mc.name;   // v105: sin «MI EQUIPO» repetido
     $('home-mystars').textContent = '★'.repeat(starsOf(o)) + '☆'.repeat(5 - starsOf(o));
     $('t-my-sub').textContent = 'Media ' + o + ' · Química ' + My.chem;
     $('home-myinfo').innerHTML = `<li><span>División ${My.div}</span><b>${se.pts} pts</b></li><li><span>Temporada</span><b>Partido ${Math.min(7, se.p + 1)} de 7</b></li><li><span>Objetivos de hoy</span><b>${dl.list.filter(x => x.done).length}/${dl.list.length}</b></li>${TOTW_ON ? `<li class="home-totw"><span>★ Equipo de la Semana</span><b>${My.totw.filter(x => x.got).length}/${My.totw.length}</b></li>` : ''}`;
