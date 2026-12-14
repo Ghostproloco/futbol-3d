@@ -14,6 +14,7 @@
 <title>Eleven Reign 27</title>
 <link rel="stylesheet" href="css/style.css?v=97">
 <link rel="stylesheet" href="css/premium.css?v=4">
+<link rel="stylesheet" href="css/menu.css?v=1">
 </head>
 <body>
 <!-- v48: pantalla de carga (estilos en línea para que salga al instante, antes que el CSS y los módulos) -->
@@ -61,6 +62,7 @@ setTimeout(function(){window.__boot.done();},20000);})();
 </div>
 
 <div id="home" class="screen menu2">
+  <div class="home-fx" aria-hidden="true"><i class="beam b1"></i><i class="beam b2"></i><i class="beam b3"></i><i class="haze"></i></div>
   <header class="topbar homebar">
     <div class="brand"><span class="brandmark er">ER<i>27</i></span><div class="logo">ELEVEN <span>REIGN</span> 27<small>RULE THE GAME</small></div></div>
     <nav class="homenav" aria-label="Menú principal"><span class="active">Jugar</span><button data-go="mym">Mi club</button></nav>
@@ -70,7 +72,7 @@ setTimeout(function(){window.__boot.done();},20000);})();
   <main class="homebody tiles" aria-label="Menú principal">
     <button class="tile t-my span2" id="mybtn"><img class="tile-art" src="assets/menu/tunnel.webp" alt="" decoding="async"><h3>MI EQUIPO</h3><div class="tmy"><img id="home-mycrest" alt=""><div><b id="home-myname"></b><span id="home-mystars"></span><small id="t-my-sub"></small></div>
       <ul id="home-myinfo"></ul></div><p>Construye tu once y súbelo de división</p></button>
-    <button class="tile t-quick" id="t-quick"><img class="tile-art" src="assets/menu/match.webp" alt="" decoding="async"><h3>PARTIDO RÁPIDO</h3><div class="tvs"><img id="featured-home" alt=""><b>V</b><img id="featured-away" alt=""></div><p id="featured-names"></p></button>
+    <button class="tile t-quick" id="t-quick"><img class="tile-art" src="assets/menu/match.webp" alt="" decoding="async"><h3>PARTIDO RÁPIDO</h3><div class="tvs"><img id="featured-home" alt=""><b>V</b><img id="featured-away" alt=""></div><span class="playpill">▶ JUGAR</span><p id="featured-names"></p></button>
     <button class="tile t-modes" id="t-modes"><img class="tile-art" src="assets/menu/trophy.webp" alt="" decoding="async"><h3>MODOS DE JUEGO</h3><div class="tmodes"><span>▤ Liga</span><span>🏆 Copa</span><span>★ Campeones</span></div><p id="home-modes-sub">Liga · Copa · Copa de Europa</p></button>
     <button class="tile t-ev" id="h-events"><img class="tile-art" src="assets/menu/trophy.webp" alt="" decoding="async"><h3>EVENTOS</h3><div class="tbig"><b id="home-ev-coins"></b><small>monedas por ganar</small></div><p id="home-ev-sub"></p></button>
     <button class="tile t-sq" id="t-squads"><img class="tile-art" src="assets/menu/tunnel.webp" alt="" decoding="async"><h3>PLANTILLAS</h3><img class="tface" id="home-star" alt=""><div class="tstar"><b id="home-star-name"></b><small id="home-star-pos"></small></div><p>Los 96 clubes, con su once</p></button>
@@ -78,6 +80,7 @@ setTimeout(function(){window.__boot.done();},20000);})();
     <button class="tile t-tr" id="t-train"><img class="tile-art" src="assets/menu/training.webp" alt="" decoding="async"><h3>ENTRENAMIENTO</h3><div class="tbig"><b>◎</b><small>6 ejercicios</small></div><p>Tutorial y ejercicios</p></button>
     <div class="tile t-shop"><img class="tile-art" src="assets/menu/trophy.webp" alt="" decoding="async"><h3>TIENDA</h3><button id="t-packs">▱ Sobres<small>Tu próxima estrella</small></button><button id="t-market">⇄ Mercado<small>Ficha a quien quieras</small></button></div>
   </main>
+  <div id="home-news" aria-label="Noticias"><b>EN DIRECTO</b><div class="nw"><div id="home-news-t"></div></div></div>
   <div class="account-strip"><div><span class="account-dot" aria-hidden="true"></span><small id="account-status" aria-live="polite">Guardado en este dispositivo</small></div><button id="account-open">Guardar con Google</button><button id="admin-open" class="admin-btn" type="button">👑 ADMIN</button></div>
 
 </div>
