@@ -265,7 +265,8 @@ export function buildStadium(scene, { HL, HW, adTex }) {
   flagI.frustumCulled = poleI.frustumCulled = false; P.low.add(flagI, poleI);
 
   let lastKey = '', fill = 1, detail = 1;
-  const applyCount = () => { for (const c of crowds) c.torso.count = c.head.count = Math.round(c.n * fill * detail); };
+  const applyCount = () => { for (const c of crowds) c.torso.count = c.head.count = Math.round(c.n * fill * detail);
+    flagI.count = poleI.count = Math.round(flagN * (detail < 1 ? 0.5 : 1)); };   // v104: con detalle bajo, la mitad de banderas
   function setDetail(k) { detail = k; applyCount(); }
   function setFill(f = 0.94, seat = '#2b3342', home = null, away = null) {
     const key = f.toFixed(2) + seat + home + away; if (key === lastKey) return; lastKey = key;

@@ -2083,6 +2083,16 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v104 · Fiesta: banderas y bufandas en la grada, chispas en el túnel, confeti y fuegos al pitido final
+- **Banderas** (`js/stadium3d.js`): ~46 banderas con mástil en las primeras filas, a rayas con el color del local (y del visitante en su rincón). Ondean con el viento y en los goles se agitan más rápido y arriba y abajo. Una sola llamada de dibujo; la onda va en el sombreador.
+- **Bufandas**: uno de cada tres aficionados lleva bufanda a rayas del color de su camiseta (sólo sombreador, no cuesta nada).
+- **Túnel**: dos fuentes de chispas a los lados de la boca del túnel cuando salen los equipos (tres tandas durante la salida).
+- **Pitido final**: si alguien gana, cae confeti encima de los que celebran, salen chispas a su lado, ruge el público y hay fuegos artificiales desde las gradas en dos tandas. `show.confetti` acepta ahora la altura de salida para que se vea caer enseguida.
+- Fallo encontrado al probar: el confeti salía a 9-18 m y no llegaba a verse en los ~4 s del pitido final; ahora sale a 2,5-11,5 m.
+- Probado: capturas de la grada con banderas y bufandas, del túnel con chispas en la presentación y del pitido final 2-0 con confeti; 95 unitarias y las suites browser, modes, back, camera, restarts y realism (todas bien); sin errores de JS.
+- Con «detalle bajo» se ven la mitad de banderas (además de la mitad de público, como antes).
+- No probado: en un móvil real (rendimiento de las banderas en un móvil lento); no he oído el sonido del pitido final.
+
 ## v103 · Jugadores más vivos (ojos, boca, respiración, sudor, tatuajes), defensa a dos y botones nuevos
 - **Ojos** (`eyeMaterial` y `faceLife` en `js/skinned.js`): cada jugador tiene su material de ojos; parpadea cada 2-5 s, mira al balón (relativo a hacia dónde gira la cabeza) con saltitos pequeños de la mirada, entrecierra los ojos cansado y los cierra si está en el suelo. Sólo cerca de la cámara.
 - **Boca**: se abre al protestar, pedir, discutir o empujar (habla), al celebrar (grita), al caer y al respirar fuerte; dientes y labios dibujados en el sombreador.
