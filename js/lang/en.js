@@ -1016,6 +1016,7 @@ export default {
   "¡FALLADO!": "MISSED!",
   "¡GANAS": "YOU WIN",
   "¡GOL!": "GOAL!",
+  "GOL ·": "GOAL ·",
   "¡GOLAZO!": "WHAT A GOAL!",
   "¡GOOOL!": "GOOOAL!",
   "¡Gol!": "Goal!",

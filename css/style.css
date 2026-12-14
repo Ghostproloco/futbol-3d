@@ -957,3 +957,65 @@ body.online #mental,body.training #mental{display:none}
 /* v96: viñeta suave de retransmisión sobre el partido (gratis: no pasa por la GPU del juego) */
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 52%,transparent 58%,rgba(0,8,18,.32) 100%)}
 body.lowfx #vig{display:none}
+/* ===== v98: HUD del partido de retransmisión ===== */
+#score{top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));display:grid;grid-template-columns:auto auto auto auto;align-items:stretch;
+  border:0;border-radius:7px;overflow:hidden;background:linear-gradient(180deg,#121d2ef2,#0a1220f2);box-shadow:0 8px 24px #0006,inset 0 1px 0 #ffffff1c;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:13px;height:auto}
+#score>*{padding:0;display:flex;align-items:center}
+#score .sbt{position:relative;gap:6px;padding:0 10px 0 12px;height:34px;font:900 14px/1 system-ui,sans-serif;letter-spacing:.8px}
+#score #sbt1{padding:0 12px 0 10px}
+#score .sbt::before{content:'';position:absolute;top:0;bottom:0;width:4px;background:var(--tc,#fff);box-shadow:0 0 10px var(--tc,#fff)}
+#score #sbt0::before{left:0}#score #sbt1::before{right:0}
+#score .sbt img{width:22px;height:22px;object-fit:contain;filter:drop-shadow(0 1px 2px #0008)}
+#score .sbt img:not([src]),#score .sbt img[src=""]{display:none}
+#score .tm{background:none!important;color:#fff!important;padding:0}
+#score b{background:#ffffff0f;min-width:0;gap:0;padding:0 2px;font-size:19px;letter-spacing:0;font-variant-numeric:tabular-nums}
+#score b span{min-width:24px;text-align:center;display:inline-block}
+#score b s{text-decoration:none;opacity:.35;font-size:13px;margin:0 1px}
+#score i#clock{background:var(--accent);color:var(--ink);font:900 14px/1 system-ui,sans-serif;min-width:46px;padding:0 9px;justify-content:center;gap:3px;font-variant-numeric:tabular-nums;font-style:normal}
+#clock em{font-style:normal;font-size:11px;background:#0a1018;color:#ff6a5a;border-radius:3px;padding:2px 4px;margin-left:2px}
+#score>#momentum{grid-column:1/-1;position:relative;top:auto;left:auto;width:auto;height:3px;display:block;background:#ffffff14;border-radius:0}
+#score.pop{animation:scorepop98 1.8s ease-out}
+#score.pop b{animation:scoreflash98 1.8s ease-out}
+@keyframes scorepop98{0%{transform:scale(1)}10%{transform:scale(1.16)}26%{transform:scale(.98)}40%,100%{transform:scale(1)}}
+@keyframes scoreflash98{0%,45%{background:var(--accent);color:var(--ink)}100%{background:#ffffff0f;color:#fff}}
+#mental{top:calc(max(10px,env(safe-area-inset-top)) + 44px)}
+/* franja de avisos bajo el marcador (cambios, lesiones, fuera de juego, tiempo añadido, táctica) */
+#ticker{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 41px);left:max(12px,env(safe-area-inset-left));max-width:min(70vw,420px);
+  overflow:hidden;pointer-events:none;clip-path:inset(0 100% 0 0);transition:clip-path .35s cubic-bezier(.2,.8,.2,1);z-index:3}
+#ticker.on{clip-path:inset(0 0 0 0)}
+#ticker span{display:block;padding:6px 12px 6px 30px;background:linear-gradient(90deg,#0a1220f5,#121d2ee8);border-left:3px solid var(--accent);
+  font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.6px;color:#fff;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;position:relative;box-shadow:0 6px 16px #0005}
+#ticker span::before{content:'⇄';position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--accent);font-size:12px}
+#ticker[data-k=inj] span{border-color:#ff5a4a}#ticker[data-k=inj] span::before{content:'✚';color:#ff5a4a}
+#ticker[data-k=ref] span{border-color:#ffd23c}#ticker[data-k=ref] span::before{content:'⚑';color:#ffd23c}
+#ticker[data-k=time] span{border-color:#ff6a5a}#ticker[data-k=time] span::before{content:'⏱';color:#ff6a5a}
+#ticker[data-k=tac] span{border-color:#6fb4ff}#ticker[data-k=tac] span::before{content:'◆';color:#6fb4ff}
+body.training #ticker{display:none}
+/* radar */
+#radar{width:138px;height:89px;opacity:.92;border:1px solid #ffffff2a;border-radius:8px;box-shadow:0 6px 18px #0005}
+/* jugador controlado: nombre, media y resistencia; flecha hacia el jugador */
+#tag{background:linear-gradient(180deg,#121d2ef0,#0a1220f0);border:0;border-radius:5px;padding:4px 8px 6px;font:800 10.5px/1.1 system-ui,sans-serif;letter-spacing:.3px;box-shadow:0 4px 12px #0006}
+#tag::after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#0a1220f0}
+#tag i{background:var(--accent);color:var(--ink);border-radius:3px;padding:1px 4px;margin-left:6px;font-size:9.5px}
+#tag.st-mid,#tag.st-lo,#tag.st-hi{box-shadow:0 4px 12px #0006}
+#tagsta{position:absolute;left:6px;right:6px;bottom:2px;height:2px;background:#ffffff1f;border-radius:1px;overflow:hidden;text-decoration:none}
+#tagsta s{display:block;height:100%;width:100%;background:#3ddc84;transition:width .3s,background .3s}
+#tag.st-mid #tagsta s{background:#ffd23c}#tag.st-lo #tagsta s{background:#ff4b4b}
+/* rótulo grande: franja que entra de lado */
+#banner{top:31%;font:900 italic clamp(26px,5.4vw,56px)/1 system-ui,sans-serif;letter-spacing:-.5px;text-transform:uppercase;padding:14px 12px;
+  text-shadow:0 3px 18px #000a;transform:none;opacity:0;transition:opacity .2s;background:linear-gradient(90deg,transparent,#0a1220d8 18%,#0a1220d8 82%,transparent);
+  clip-path:inset(0 50% 0 50%)}
+#banner::after{content:'';position:absolute;left:22%;right:22%;bottom:0;height:3px;background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+#banner.on{opacity:1;transform:none;animation:band98 .45s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes band98{from{clip-path:inset(0 50% 0 50%)}to{clip-path:inset(0 0 0 0)}}
+/* rótulo de gol */
+#goalinfo{top:calc(31% + 92px);gap:0;padding:0;border-radius:6px;overflow:hidden;background:#0a1220f0;box-shadow:0 10px 28px #0007;font-size:16px}
+#goalinfo img{width:40px;height:40px;padding:6px;box-sizing:content-box;background:var(--tc,#d5ff5f)}
+#goalinfo div{display:flex;flex-direction:column;padding:5px 14px 6px 12px;line-height:1.15}
+#goalinfo small{font:900 10px/1 system-ui,sans-serif;letter-spacing:1.5px;color:var(--accent)}
+#goalinfo b{font:900 18px/1.15 system-ui,sans-serif;margin-top:3px}
+#goalinfo>i{align-self:stretch;display:flex;align-items:center;padding:0 12px;background:var(--accent);color:var(--ink);font:900 16px/1 system-ui,sans-serif;font-style:normal}
+#pause{border-radius:50%;width:40px;height:40px;background:linear-gradient(180deg,#121d2ee8,#0a1220e8);border:1px solid #ffffff26;box-shadow:0 6px 16px #0005;font-weight:900;letter-spacing:-1px}
+@media (max-height:420px){#score .sbt{height:30px;font-size:13px}#score b{font-size:17px}#score i#clock{font-size:13px}#ticker{top:calc(max(8px,env(safe-area-inset-top)) + 37px)}#mental{top:calc(max(10px,env(safe-area-inset-top)) + 40px)}#radar{width:120px;height:78px}}
+#ticker[data-e="1"] span{padding-left:12px}#ticker[data-e="1"] span::before{display:none}
