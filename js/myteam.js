@@ -321,12 +321,14 @@ export const My = {
 // ---------- Interfaz ----------
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// v106: línea del puesto (color de la etiqueta en la carta, como en las cartas de los juegos de fútbol)
+const posLine = pos => pos === 'POR' ? 'gk' : /^(DFC|LD|LI|CAD|CAI|DF)/.test(pos) ? 'df' : /^(MC|MD|MI|MCD|MCO|MF)/.test(pos) ? 'mf' : 'fw';
 export function cardHTML(p, extra = '') {
   const stats = p.pos === 'POR' ? [['POR', p.gk], ['REF', p.def], ['VEL', p.pac], ['PAS', p.pas]] : [['VEL', p.pac], ['TIR', p.sho], ['PAS', p.pas], ['REG', p.dri], ['DEF', p.def], ['FIS', p.sta]];
-  return `<div class="pc ${tier(p.ovr)}${p.ovr >= 90 && !p.super ? ' elite' : ''}${p.special&&!p.totw?' historic':''}${p.totw?' totw':''}${p.super?' super':''}">${p.super?'<i class="sfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>':''}<div class="pt"><b>${p.ovr}</b><small>${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt="">${(c => c ? `<i class="flag" title="${c.name}">${c.flag}</i>` : '')(country(p))}</div>
+  return `<div class="pc ${tier(p.ovr)}${p.ovr >= 90 && !p.super ? ' elite' : ''}${p.special&&!p.totw?' historic':''}${p.totw?' totw':''}${p.super?' super':''}">${p.super?'<i class="sfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>':''}<div class="pt"><b>${p.ovr}</b><small class="ln-${posLine(p.pos)}">${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt="">${(c => c ? `<i class="flag" title="${c.name}">${c.flag}</i>` : '')(country(p))}</div>
     <img class="face" data-face="${faceKey(p)}" alt="">
     <div class="pn">${esc(p.name)}</div>${p.edition?`<div class="edition">${esc(p.edition)}</div>`:''}
-    <div class="ps">${stats.map(([k, v]) => `<span${v > 99 ? ' class="xs"' : ''}><b>${v}</b> ${k}</span>`).join('')}</div>${p.super && p.skills ? `<div class="skl">${p.skills.slice(0, 2).map(k => `<span class="sk">★ ${esc(k)}</span>`).join('')}</div>` : ''}${extra}</div>`;
+    <div class="ps">${stats.map(([k, v]) => `<span class="${v > 99 ? 'xs ' : ''}${v >= 85 ? 'shi' : v < 60 ? 'slo' : ''}"><b>${v}</b> ${k}</span>`).join('')}</div>${p.super && p.skills ? `<div class="skl">${p.skills.slice(0, 2).map(k => `<span class="sk">★ ${esc(k)}</span>`).join('')}</div>` : ''}${extra}</div>`;
 }
 const byKey = k => card(+k.split(':')[0]);
 export const faces = root => fillFaces(root, byKey);

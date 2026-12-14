@@ -225,3 +225,9 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 .divs .sdots i{width:14px;height:14px}
 /* v105: la etiqueta del nombre de las cartas pequeñas sobresale un poco de la carta para que quepan los apellidos largos */
 .mc .mn{margin-left:-5px;margin-right:-5px;position:relative;z-index:1;box-shadow:0 1px 3px #0008}
+/* v106: en la carta, la etiqueta del puesto lleva el color de su línea y las medias altas o bajas se distinguen */
+.pc .pt small[class^="ln-"]{padding:1px 4px;border-radius:4px;margin-top:2px;color:#fff;text-shadow:none;font-size:10px}
+.pc .pt small.ln-gk{background:#d98a12}.pc .pt small.ln-df{background:#2f6fd6}.pc .pt small.ln-mf{background:#1f9d55}.pc .pt small.ln-fw{background:#d23b3b}
+.pc:is(.bronze,.silver,.gold) .ps span.shi b{color:#0b7a3b}
+.pc:is(.bronze,.silver,.gold) .ps span.slo b{color:#9c2b1f}
+.pc:is(.star,.elite,.super,.historic,.totw) .ps span.shi b{color:#9ff2b8}
