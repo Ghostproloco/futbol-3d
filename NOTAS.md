@@ -2083,6 +2083,15 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v101 · Cinemáticas: pitido final con reacciones, descanso camino del túnel, alineaciones y túnel nuevo
+- **Pitido final** (`startFinal`/`endFinal` en `js/main.js`, plano en `js/camera.js`): antes del jugador del partido y del resumen, ~4,4 s como en la tele: el equipo que gana lo celebra (brazos al cielo, saltos, baile, «sí» con el puño; capturas que ya había), el que pierde se queda cabizbajo; con empate se juntan andando hacia el centro. La cámara se acerca despacio girando al mejor del equipo que gana. Rótulo «FINAL DEL PARTIDO» (en inglés «FULL TIME») con escudos, resultado, penaltis si los hubo y goleadores de cada equipo. Tocar la pantalla o el «atrás» de Android lo salta. No sale en línea ni en el tutorial.
+- **Descanso**: al pitar, 2,8 s sin botones: los jugadores caminan hacia el túnel, cada uno a su ritmo, y la cámara sigue por detrás a tu jugador con el túnel al fondo; después sale el menú del descanso como antes. Sin cambios en línea ni con el modo automático.
+- **Alineaciones** en la presentación (fase ALINEACIONES): dos paneles, uno por equipo, con escudo, color del club, dorsal y nombre (portero primero), que entran por los lados.
+- **Túnel nuevo** (`js/scene.js`): arco con el color del local y costillas metálicas, tira de luz en la boca, pasillo iluminado al fondo con la puerta del vestuario (textura dibujada, sin luces de verdad) y alfombra hasta el césped. Antes era una caja negra.
+- Fallo encontrado al probar: los paneles de alineación no entraban (una regla por id ganaba a la de la clase `.on`); arreglado.
+- Probado: 95 unitarias; suites browser, modes, career, back, admin, tutorial, controls, scenarios, touch, camera, restarts y clip pasan; capturas 844×390 del pitido final (español e inglés), del descanso camino del túnel, de las alineaciones y del túnel de cerca y desde dentro; sin errores de JS.
+- No probado: en un móvil real. En el navegador de pruebas (sin GPU, fotogramas muy lentos) la animación de entrada de las alineaciones no se ve avanzar; se comprobó con «reducir movimiento», que las muestra sin animación.
+
 ## v100 · Marcador de retransmisión v2 y público hecho con Blender (brazos, piernas, celebraciones, afición visitante)
 - **Marcador** (`index.html`, `css/style.css`, `js/ui.js`): pestaña con la competición (AMISTOSO, LIGA, COPA, COPA DE EUROPA, CARRERA, MI EQUIPO, EVENTO, ONLINE); paneles inclinados con brillo que los cruza; entra con animación al empezar el partido; reloj con la parte (1T/2T), barra de progreso de la parte y el tiempo añadido en rojo; DESC. y FINAL.
 - **Gol en el marcador**: el número que cambia gira (como un marcador de paletas), destello del color del equipo y rótulo «GOL» encima; luego salen los **goleadores** de cada equipo bajo el marcador (7 s).
