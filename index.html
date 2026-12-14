@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ER27">
 <title>Eleven Reign 27</title>
-<link rel="stylesheet" href="css/style.css?v=99">
+<link rel="stylesheet" href="css/style.css?v=100">
 <link rel="stylesheet" href="css/premium.css?v=4">
-<link rel="stylesheet" href="css/menu.css?v=99">
+<link rel="stylesheet" href="css/menu.css?v=100">
 </head>
 <body>
 <!-- v48: pantalla de carga (estilos en línea para que salga al instante, antes que el CSS y los módulos) -->
@@ -35,9 +35,11 @@ setTimeout(function(){window.__boot.done();},20000);})();
 
 <div id="hud" class="hide">
   <div id="adminlive" class="admin-live" aria-hidden="true"></div>
-  <div id="score"><span class="sbt" id="sbt0"><img id="sbc0" alt=""><span class="tm" id="sb0">HAL</span></span><b id="sc">0 - 0</b><span class="sbt" id="sbt1"><span class="tm" id="sb1">TOR</span><img id="sbc1" alt=""></span><i id="clock">0'</i>
+  <div id="score"><span id="sbcomp">AMISTOSO</span><span class="sbt" id="sbt0"><img id="sbc0" alt=""><span class="tm" id="sb0">HAL</span></span><b id="sc">0 - 0</b><span class="sbt" id="sbt1"><span class="tm" id="sb1">TOR</span><img id="sbc1" alt=""></span><i id="clock"><u id="sbhalf">1T</u><span id="clockt">0'</span><q id="clockbar"></q></i>
     <div id="momentum" title="Dominio del partido"><i id="mom0"></i><i id="mom1"></i></div></div>
   <div id="ticker" aria-live="polite"><span></span></div>
+  <div id="sbgoals" aria-hidden="true"><div id="sbg0"></div><div id="sbg1"></div></div>
+  <div id="statcard" aria-hidden="true"><small></small><div><b></b><span><i></i><i></i></span><b></b></div></div>
   <button id="mental" class="hide">EQUILIBRADA</button>
   <button id="pause" aria-label="Pausa">II</button>
   <div id="autobadge" class="hide"><b>AUTO</b> Juega la IA · toca para volver</div>
@@ -331,6 +333,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=99"></script>
+<script type="module" src="js/main.js?v=100"></script>
 </body>
 </html>

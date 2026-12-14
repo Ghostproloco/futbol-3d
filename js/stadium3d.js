@@ -1,6 +1,6 @@
 import * as THREE from '../lib/three.module.min.js';
 import { tx } from './i18n.js';
-import { FAN } from './crowd-fan.js';
+import { FAN2 as FAN } from './crowd-fan2.js';
 
 // v51: estadio de verdad en 3D (antes: cuatro planos inclinados con una foto de público).
 // Dos anillos de grada con escalones, ~20.000 espectadores en 3D (InstancedMesh, v96: 1 llamada por parte) que se
@@ -26,7 +26,11 @@ export function buildStadium(scene, { HL, HW, adTex }) {
   fanG.setAttribute('position', new THREE.Float32BufferAttribute(FAN.p, 3));
   fanG.setAttribute('normal', new THREE.Float32BufferAttribute(FAN.n, 3));
   fanG.setAttribute('aMask', new THREE.Float32BufferAttribute(FAN.m, 1));
+  fanG.setAttribute('aArm', new THREE.Float32BufferAttribute(FAN.a, 1));
   fanG.rotateY(Math.PI); fanG.scale(1.05, 1.05, 1.05); fanG.translate(0, 0.12, 0);   // el instanciado espera el frente en +z
+  // v101: hombros con las mismas transformaciones que la malla (giro de 180º, escala y subida): los brazos giran ahí
+  const shR = new THREE.Vector3(FAN.sh[0], FAN.sh[1], FAN.sh[2]).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI).multiplyScalar(1.05).add(new THREE.Vector3(0, 0.12, 0));
+  U.uSh = { value: new THREE.Vector3(Math.abs(shR.x), shR.y, shR.z) };
   const people = [];            // {x,y,z,ry} en coordenadas del mundo
   const crowdMat = (base) => {
     const m = new THREE.MeshLambertMaterial({ color: base });
@@ -37,16 +41,39 @@ export function buildStadium(scene, { HL, HW, adTex }) {
         {
           vec3 shirt = diffuseColor.rgb;
           vec3 hair = mix(vec3(0.035, 0.025, 0.02), vec3(0.32, 0.22, 0.12), step(0.82, fract(vPh * 13.0)));
-          vec3 c = vMask < 0.5 ? vSkin : (vMask < 1.5 ? shirt : vec3(0.07, 0.075, 0.09) + 0.08 * fract(vPh * 5.0));
+          // v101: 0 piel, 1 camiseta, 2 pantalón, 4 manga, 5 mano (entre manga y mano se mezcla: manga remangada)
+          float skinW = 1.0 - smoothstep(0.0, 1.0, vMask) + smoothstep(4.0, 5.0, vMask);
+          vec3 trou = vec3(0.07, 0.075, 0.09) + 0.08 * fract(vPh * 5.0);
+          vec3 c = mix(mix(shirt, trou, step(1.5, vMask) * step(vMask, 2.5)), vSkin, clamp(skinW, 0.0, 1.0));
           if (vMask < 0.5 && vY > 1.0 && (vY > 1.11 || vBack > 0.0)) c = hair;
           float ao = 0.5 + 0.5 * smoothstep(0.2, 0.95, vY);
           diffuseColor.rgb = c * ao * (0.78 + 0.3 * fract(vPh * 3.7));
         }`);
-      sh.vertexShader = 'uniform float uT; uniform float uJump; uniform float uHype; attribute float aPh; attribute float aMask; attribute vec3 aSkin;\nvarying float vMask; varying vec3 vSkin; varying float vY; varying float vPh; varying float vBack;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      // v101: brazos que se levantan al celebrar (casi todos los dos; algunos uno o con el puño), aplausos con tensión y
+      // de pie en los goles; giran alrededor del hombro y las normales con ellos
+      const ARM = `
+        float armAx = 0.0, armAz = 0.0; vec3 armS = vec3(0.0);
+        if (abs(aArm) > 0.5) {
+          float ph0 = aPh * 6.2831, style = fract(aPh * 11.0), side = aArm;
+          float g = uJump * (style < 0.55 ? 1.0 : style < 0.8 ? (side > 0.0 ? 1.0 : 0.2) : 0.55);
+          float pump = g * 0.45 * sin(uT * 9.0 + ph0 + side);
+          float clap = (1.0 - uJump) * uHype * 0.55 * max(0.0, sin(uT * 8.0 + ph0)) * step(0.62, fract(aPh * 17.0));
+          armS = vec3(sign(position.x) * uSh.x, uSh.y, uSh.z);
+          armAx = -(g * 2.55 + pump + clap);
+          armAz = -sign(position.x) * g * 0.4;
+        }`;
+      const rot = v => `{ float c = cos(armAx), s = sin(armAx); ${v} = vec3(${v}.x, c * ${v}.y - s * ${v}.z, s * ${v}.y + c * ${v}.z);
+          c = cos(armAz); s = sin(armAz); ${v} = vec3(c * ${v}.x - s * ${v}.y, s * ${v}.x + c * ${v}.y, ${v}.z); }`;
+      sh.vertexShader = 'uniform float uT; uniform float uJump; uniform float uHype; uniform vec3 uSh; attribute float aPh; attribute float aMask; attribute float aArm; attribute vec3 aSkin;\nvarying float vMask; varying vec3 vSkin; varying float vY; varying float vPh; varying float vBack;\n'
+        + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + ARM + '\n if (abs(aArm) > 0.5) ' + rot('objectNormal'))
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (abs(aArm) > 0.5) { vec3 q = transformed - armS; ${rot('q')} transformed = armS + q; }
         vMask = aMask; vSkin = aSkin; vY = position.y; vPh = aPh; vBack = -position.z - 0.03;
         float ph = aPh * 6.2831;
-        float hop = max(0.0, sin(uT * 10.0 + ph)) * (0.22 + 0.2 * fract(aPh * 7.0));
-        transformed.y += uJump * hop + uHype * 0.04 * sin(uT * 2.3 + ph * 3.0);
+        float stand = clamp(uJump * 1.6 - fract(aPh * 3.1) * 0.5, 0.0, 1.0);          // en el gol casi todos se levantan
+        float hop = max(0.0, sin(uT * 10.0 + ph)) * (0.16 + 0.16 * fract(aPh * 7.0));
+        transformed.y += stand * 0.3 + uJump * hop + uHype * 0.04 * sin(uT * 2.3 + ph * 3.0);
+        transformed.z += stand * 0.06;
         transformed.x += 0.05 * sin(uT * 1.3 + ph * 5.0) * (0.4 + uHype);`);
     };
     return m;
@@ -201,20 +228,22 @@ export function buildStadium(scene, { HL, HW, adTex }) {
     });
     torso.frustumCulled = false; P[part].add(torso);
     // un tercio con la camiseta del local: se recolorean en setFill
-    const homeIdx = []; for (let i = 0; i < n; i++) if (Math.random() < 0.35) homeIdx.push(i);
-    return { torso, head, n, homeIdx };
+    // v100: rincón de la afición visitante (medio fondo izquierdo): casi todos con la camiseta del rival
+    const homeIdx = [], awayIdx = [];
+    for (let i = 0; i < n; i++) { const p = list[i]; if (p.x < -HL - 1 && p.z > -2) { if (Math.random() < 0.78) awayIdx.push(i); } else if (Math.random() < 0.4) homeIdx.push(i); }
+    return { torso, head, n, homeIdx, awayIdx };
   });
   const N = crowds.reduce((a, c) => a + c.n, 0);
 
   let lastKey = '', fill = 1, detail = 1;
   const applyCount = () => { for (const c of crowds) c.torso.count = c.head.count = Math.round(c.n * fill * detail); };
   function setDetail(k) { detail = k; applyCount(); }
-  function setFill(f = 0.94, seat = '#2b3342', home = null) {
-    const key = f.toFixed(2) + seat + home; if (key === lastKey) return; lastKey = key;
+  function setFill(f = 0.94, seat = '#2b3342', home = null, away = null) {
+    const key = f.toFixed(2) + seat + home + away; if (key === lastKey) return; lastKey = key;
     fill = Math.max(0, Math.min(1, f)); applyCount();
     seatM.color.set(seat).multiplyScalar(0.8);
     const c = new THREE.Color();
-    for (const cr of crowds) { cr.homeIdx.forEach((i, k) => cr.torso.setColorAt(i, home ? c.set(home) : c.setHex(shirts[k % shirts.length]))); cr.torso.instanceColor.needsUpdate = true; }
+    for (const cr of crowds) { cr.homeIdx.forEach((i, k) => cr.torso.setColorAt(i, home ? c.set(home) : c.setHex(shirts[k % shirts.length]))); cr.awayIdx.forEach((i, k) => cr.torso.setColorAt(i, away ? c.set(away) : c.setHex(shirts[k % shirts.length]))); cr.torso.instanceColor.needsUpdate = true; }
   }
   // Mi Equipo: gradas 0-1 sólo el primer anillo, 2-3 segundo anillo en las bandas, 4-5 en todo el estadio.
   // Techo (necesita gradas 2), focos en el borde del techo o torres clásicas, videomarcador y palcos VIP.

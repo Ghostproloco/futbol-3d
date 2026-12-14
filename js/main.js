@@ -131,8 +131,9 @@ let auraKey = '';
 let crowdJump = 0, screenKey = '';
 
 function applyStadium() {
-  if (mode === 'my') matchScene.applyStadium(My.stadium, My.club().c1);
-  else matchScene.applyStadium(null, null, clubs[0] && clubs[0].c1);
+  const away = clubs[1] && clubs[1].c1;   // v100: rincón de la afición visitante con el color de su club
+  if (mode === 'my') matchScene.applyStadium(My.stadium, My.club().c1, undefined, away);
+  else matchScene.applyStadium(null, null, clubs[0] && clubs[0].c1, away);
 }
 
 // Sombras redondas (más baratas que shadow maps en móvil)
@@ -1138,6 +1139,10 @@ const matchUI = createMatchUI({
   get sqLg() { return sqLg; },
   get sqClub() { return sqClub; },
   get compKind() { return compKind; },
+  // v100: marcador de retransmisión (competición, parte, avance de la parte, goleadores, estadísticas)
+  get mode() { return mode; }, get half() { return half; }, get isOnline() { return !!online; },
+  get halfFrac() { const h = MATCH_SECONDS / 2; return clamp((half === 1 ? clock : clock - h) / h, 0, 1); },
+  get minute() { return Math.floor(clock / MATCH_SECONDS * 90); }, get goals() { return stats.goals; }, statRows: () => statRows(),
   get carTab() { return carTab; },
   get carSel() { return carSel; },
   get carSign() { return carSign; },

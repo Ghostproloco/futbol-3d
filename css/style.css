@@ -1019,3 +1019,83 @@ body.training #ticker{display:none}
 #pause{border-radius:50%;width:40px;height:40px;background:linear-gradient(180deg,#121d2ee8,#0a1220e8);border:1px solid #ffffff26;box-shadow:0 6px 16px #0005;font-weight:900;letter-spacing:-1px}
 @media (max-height:420px){#score .sbt{height:30px;font-size:13px}#score b{font-size:17px}#score i#clock{font-size:13px}#ticker{top:calc(max(8px,env(safe-area-inset-top)) + 37px)}#mental{top:calc(max(10px,env(safe-area-inset-top)) + 40px)}#radar{width:120px;height:78px}}
 #ticker[data-e="1"] span{padding-left:12px}#ticker[data-e="1"] span::before{display:none}
+
+/* ===== v100: marcador de retransmisión v2 ===== */
+#score{overflow:visible;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;filter:drop-shadow(0 8px 18px #0008)}
+#score>.sbt,#score>b,#score>i#clock{height:36px;background:linear-gradient(180deg,#17253af5,#0b1424f5)}
+#score>.sbt{overflow:hidden}
+#score #sbt0{clip-path:polygon(9px 0,100% 0,100% 100%,0 100%);padding-left:15px}
+#score #sbt1{padding-right:12px}
+#score .sbt::before{width:6px;background:linear-gradient(180deg,var(--tc,#fff),color-mix(in srgb,var(--tc,#fff) 55%,#000))}
+#score #sbt0::before{left:5px;transform:skewX(-14deg)}
+#score .sbt img{width:24px;height:24px}
+#score b{background:linear-gradient(180deg,#0e1828,#060c16);padding:0 6px;font-size:21px;box-shadow:inset 0 0 0 1px #ffffff12}
+#score b span{min-width:22px;perspective:200px}
+#score b span.flip{animation:flip100 .7s cubic-bezier(.2,.8,.2,1.2)}
+@keyframes flip100{0%{transform:rotateX(90deg);color:var(--accent)}60%{transform:rotateX(-12deg);color:var(--accent)}100%{transform:none}}
+#score i#clock{position:relative;clip-path:polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%);padding:0 16px 0 8px;min-width:64px;gap:6px;
+  background:linear-gradient(180deg,#e6ff86,var(--accent) 55%,#a9d43a);overflow:hidden}
+#score i#clock.word #clockt{font-size:12px;letter-spacing:1px}
+#sbhalf{text-decoration:none;font:900 9px/1 system-ui,sans-serif;background:#0a1018;color:var(--accent);border-radius:3px;padding:3px 4px;letter-spacing:.5px}
+#clockbar{position:absolute;left:0;right:9px;bottom:0;height:3px;background:#0a101899;transform-origin:left;transform:scaleX(0);transition:transform .9s linear}
+#clockbar::before,#clockbar::after{content:none}
+#score #clock em{position:absolute;right:-2px;top:0;bottom:0;display:flex;align-items:center;margin:0;border-radius:0;padding:0 7px 0 10px;font:900 12px/1 system-ui,sans-serif;
+  background:#e0302a;color:#fff;clip-path:polygon(8px 0,100% 0,calc(100% - 9px) 100%,0 100%);transform:translateX(105%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+#score #clock em:empty{display:none}
+#score i#clock.add{overflow:visible;margin-right:44px}
+#score i#clock.add em{transform:translateX(100%)}
+/* pestaña de la competición encima */
+#sbcomp{position:absolute;left:10px;bottom:100%;margin-bottom:0;padding:3px 10px 2px 8px;font:900 8.5px/1.1 system-ui,sans-serif;letter-spacing:1.6px;color:#fff;
+  background:linear-gradient(90deg,#0b1424f0,#17253ae6);clip-path:polygon(0 0,calc(100% - 7px) 0,100% 100%,0 100%);display:block!important;height:auto!important;opacity:.95}
+#sbcomp::before{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px;box-shadow:0 0 6px var(--accent)}
+#score{top:calc(max(10px,env(safe-area-inset-top)) + 12px)}
+/* brillo que cruza el marcador de vez en cuando */
+#score::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,#ffffff2e 50%,transparent 60%);background-size:250% 100%;
+  background-position:120% 0;animation:sheen100 9s ease-in-out 3s infinite;mix-blend-mode:screen}
+@keyframes sheen100{0%,82%{background-position:120% 0}100%{background-position:-30% 0}}
+/* entrada al empezar el partido: se abre de izquierda a derecha y cada parte aparece después */
+#score.intro{animation:sbin100 .7s cubic-bezier(.2,.8,.2,1) both}
+#score.intro>*{animation:sbpart100 .5s cubic-bezier(.2,.8,.2,1) both}
+#score.intro>#sbt0{animation-delay:.15s}#score.intro>b{animation-delay:.28s}#score.intro>#sbt1{animation-delay:.4s}#score.intro>#clock{animation-delay:.52s}#score.intro>#sbcomp{animation-delay:.65s}
+@keyframes sbin100{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(-20px -60px -10px -10px)}}
+@keyframes sbpart100{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+/* gol: el equipo que marca se enciende con su color y sale «GOL» */
+#score .sbt::after{content:attr(data-gol);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 italic 17px/1 system-ui,sans-serif;letter-spacing:2px;
+  color:#fff;text-shadow:0 2px 8px #0008;background:var(--tc,#d5ff5f);transform:translateX(-102%)}
+#score.g0 #sbt0::after,#score.g1 #sbt1::after{animation:golin100 2.4s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes golin100{0%{transform:translateX(-102%)}14%,78%{transform:none}100%{transform:translateX(102%)}}
+#score.pop{animation:scorepop98 1.4s ease-out}
+/* goleadores bajo el marcador */
+#sbgoals{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 53px);left:max(12px,env(safe-area-inset-left));display:flex;gap:2px;pointer-events:none;z-index:3;
+  clip-path:inset(0 100% 0 0);transition:clip-path .4s cubic-bezier(.2,.8,.2,1)}
+#sbgoals.on{clip-path:inset(0 0 0 0)}
+#sbgoals>div{background:#0b1424e8;padding:4px 10px;font:700 10px/1.2 system-ui,sans-serif;color:#e8eef8;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+#sbgoals>div:not(:empty)::before{content:'⚽ ';font-size:9px}
+#sbgoals>div:empty{display:none}
+#sbgoals>#sbg1{text-align:right}
+/* tarjeta de estadística (posesión, tiros) */
+#statcard{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 53px);left:max(12px,env(safe-area-inset-left));width:250px;padding:6px 10px 8px;pointer-events:none;z-index:3;
+  background:linear-gradient(180deg,#17253af2,#0b1424f2);border-left:3px solid var(--accent);box-shadow:0 8px 20px #0006;clip-path:inset(0 100% 0 0);transition:clip-path .45s cubic-bezier(.2,.8,.2,1)}
+#statcard.on{clip-path:inset(0 0 0 0)}
+#statcard small{display:block;text-align:center;font:900 9px/1 system-ui,sans-serif;letter-spacing:1.8px;color:var(--accent);margin-bottom:5px}
+#statcard>div{display:flex;align-items:center;gap:8px}
+#statcard b{font:900 14px/1 system-ui,sans-serif;min-width:42px;font-variant-numeric:tabular-nums}
+#statcard b:last-child{text-align:right}
+#statcard span{flex:1;display:flex;gap:2px;height:6px}
+#statcard span i{display:block;height:100%;border-radius:2px;background:var(--c0);transition:width .8s cubic-bezier(.2,.8,.2,1) .3s;box-shadow:0 0 8px var(--c0)}
+#statcard span i+i{background:var(--c1);box-shadow:0 0 8px var(--c1)}
+#ticker{top:calc(max(10px,env(safe-area-inset-top)) + 53px)}
+#mental{top:calc(max(10px,env(safe-area-inset-top)) + 56px)}
+body.training #sbgoals,body.training #statcard{display:none}
+@media(prefers-reduced-motion:reduce){#score::after,#score.intro,#score.intro>*{animation:none!important}}
+body.lowfx #score::after{display:none}
+@media (max-height:420px){
+  #score{top:calc(max(8px,env(safe-area-inset-top)) + 11px)}
+  #score>.sbt,#score>b,#score>i#clock{height:31px}#score b{font-size:18px}#score .sbt img{width:21px;height:21px}
+  #ticker,#sbgoals,#statcard{top:calc(max(8px,env(safe-area-inset-top)) + 47px)}
+  #mental{top:calc(max(8px,env(safe-area-inset-top)) + 50px)}
+  #statcard{width:220px;padding:5px 9px 6px}
+}
+#mental{transition:opacity .25s}
+#ticker.on~#mental,#sbgoals.on~#mental,#statcard.on~#mental{opacity:0;pointer-events:none}
+#score.pop b{animation:none}#score.pop b span.flip{animation:flip100 .7s cubic-bezier(.2,.8,.2,1.2)}
