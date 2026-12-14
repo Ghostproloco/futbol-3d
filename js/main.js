@@ -1744,6 +1744,8 @@ function update(dt) {
   if (state === 'intro') {
     introT -= dt; const e = INTRO_T - introT;
     if (!onlineGuest()) presentStep(teams, e, dt, introSpot, stepRate);
+    // v104: chispas a los dos lados de la boca del túnel cuando salen los equipos (y otra tanda al formar)
+    if (!onlineGuest() && mode !== 'train') for (const k of [0.4, 2.2, 4.6]) if (e >= k && e - dt < k) { show.fountain(-3.5, -36.4, 1.5); show.fountain(3.5, -36.4, 1.5); }
     const ph = $('inphase'); if (ph) { const n = introPhase(e); if (ph.dataset.src !== n) { ph.dataset.src = n; ph.textContent = n; } }
     { const on = e > 6.4 && e < 10.4; for (const t of [0, 1]) { const el = $('inlu' + t); if (el && el.classList.contains('on') !== on) el.classList.toggle('on', on); } }   // v101: alineaciones   // v89: compara con el original (el inglés lo cambia en pantalla)
     if (introT <= 0) endIntro(); return;
@@ -1763,6 +1765,11 @@ function update(dt) {
       stepPlayer(q, dt); q.x += q.vx * dt; q.z += q.vz * dt;
     }
     if (ftFocus) { ftFocus.vx = ftFocus.vz = 0; const c = camera.position; ftFocus.face = Math.atan2(c.z - ftFocus.z, c.x - ftFocus.x); }
+    // v104: fiesta del que gana: confeti encima de los suyos y fuegos artificiales desde las gradas en dos tandas
+    if (ftWin >= 0 && !onlineGuest()) {
+      if (ftT >= 0.5 && ftT - dt < 0.5) { const f = ftFocus || { x: 0, z: 0 }; show.confetti(f.x, f.z, 9, 2.5); show.fountain(f.x - 4, f.z + 2, 1.8); show.fountain(f.x + 4, f.z + 2, 1.8); Sound.roar(); for (let i = 0; i < 8; i++) setTimeout(() => { if (state === 'final') show.rocket((i - 3.5) * 13, (i % 2 ? 1 : -1) * 46); }, i * 230); }
+      if (ftT >= 2.4 && ftT - dt < 2.4) for (let i = 0; i < 6; i++) setTimeout(() => { if (state === 'final') show.rocket((i - 2.5) * 17, (i % 2 ? -1 : 1) * 46); }, i * 280);
+    }
     ballPhysics(dt);
     if (ftT >= FT_T) endFinal();
     return;

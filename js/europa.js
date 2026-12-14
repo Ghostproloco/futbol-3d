@@ -58,9 +58,9 @@ export function createShow(scene) {
   }
   // fuentes de chispas a ras de césped (pirotecnia de la final)
   function fountain(x, z, dur = 2.5) { active = true; sparks.visible = true; for (let i = 0, n = low ? 24 : 60; i < n; i++) setTimeout(() => spawn(x, 0.2, z, (Math.random() - 0.5) * 2.5, 9 + Math.random() * 5, (Math.random() - 0.5) * 2.5, 0.9 + Math.random() * 0.4, Math.random() < 0.7 ? 0xffd23c : 0xffffff), Math.random() * dur * 1000); }
-  function confetti(cx, cz, r = 12) {
+  function confetti(cx, cz, r = 12, y0 = 9) {   // v104: y0 más bajo para que se vea caer enseguida (pitido final)
     active = true; conf.visible = true; conf.count = low ? CN >> 1 : CN;
-    for (const c of C) Object.assign(c, { x: cx + (Math.random() - 0.5) * r * 2, y: 9 + Math.random() * 9, z: cz + (Math.random() - 0.5) * r * 2, vx: (Math.random() - 0.5) * 0.8, vz: (Math.random() - 0.5) * 0.8, a: Math.random() * 6, s: 2 + Math.random() * 6, on: true });
+    for (const c of C) Object.assign(c, { x: cx + (Math.random() - 0.5) * r * 2, y: y0 + Math.random() * 9, z: cz + (Math.random() - 0.5) * r * 2, vx: (Math.random() - 0.5) * 0.8, vz: (Math.random() - 0.5) * 0.8, a: Math.random() * 6, s: 2 + Math.random() * 6, on: true });
   }
   function update(dt) {
     if (!active) return;

@@ -46,6 +46,8 @@ export function buildStadium(scene, { HL, HW, adTex }) {
           vec3 trou = vec3(0.07, 0.075, 0.09) + 0.08 * fract(vPh * 5.0);
           vec3 c = mix(mix(shirt, trou, step(1.5, vMask) * step(vMask, 2.5)), vSkin, clamp(skinW, 0.0, 1.0));
           if (vMask < 0.5 && vY > 1.0 && (vY > 1.11 || vBack > 0.0)) c = hair;
+          // v104: uno de cada tres lleva bufanda a rayas del color de su camiseta
+          if (fract(vPh * 7.3) < 0.33 && vMask < 3.5 && vY > 0.86 && vY < 0.975) c = mix(shirt, vec3(0.93), step(0.5, fract(vY * 40.0)));
           float ao = 0.5 + 0.5 * smoothstep(0.2, 0.95, vY);
           diffuseColor.rgb = c * ao * (0.78 + 0.3 * fract(vPh * 3.7));
         }`);
@@ -235,14 +237,44 @@ export function buildStadium(scene, { HL, HW, adTex }) {
   });
   const N = crowds.reduce((a, c) => a + c.n, 0);
 
+  // v104: banderas que ondean en las primeras filas (más fuerte y más rápido en los goles), con los colores de los dos
+  // equipos (el visitante en su rincón); un solo dibujo para todas: plano con mástil, la onda va en el sombreador
+  const front = people.filter(p => p.part === 'low' && p.y < 4.2);
+  const flagN = Math.min(46, front.length), flagPick = [];
+  for (let i = 0; i < flagN; i++) flagPick.push(front[(Math.random() * front.length) | 0]);
+  const flagG = new THREE.PlaneGeometry(1.5, 0.95, 10, 2); flagG.translate(0.75, 2.05, 0);
+  const flagM = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  flagM.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'uniform float uT; uniform float uJump; varying float vFx; varying float vFy;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float k = position.x / 1.5, ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.61;
+      float sp = 3.0 + 4.0 * uJump, amp = (0.12 + 0.22 * uJump) * k;
+      transformed.z += amp * sin(uT * sp + ph - position.x * 3.2);
+      transformed.y += -0.12 * k * k * (1.0 - uJump) + uJump * 0.35 * sin(uT * 6.0 + ph);
+      vFx = k; vFy = position.y;`);
+    sh.fragmentShader = 'varying float vFx; varying float vFy;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95), step(0.34, fract(vFx * 1.5 + 0.17)) * step(fract(vFx * 1.5 + 0.17), 0.66));`);
+  };
+  const flagI = new THREE.InstancedMesh(flagG, flagM, flagN), poleI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.025, 0.025, 2.6, 5).translate(0, 1.3, 0), steel, flagN);
+  const flagAway = [];
+  flagPick.forEach((p, i) => {
+    q.setFromEuler(e.set(0, p.ry + Math.PI + (Math.random() - 0.5) * 0.6, 0)); mtx.compose(pos.set(p.x, p.y + 0.4, p.z), q, sc.set(1, 1, 1));
+    flagI.setMatrixAt(i, mtx); poleI.setMatrixAt(i, mtx); flagI.setColorAt(i, col.setHex(0xffffff));
+    flagAway.push(p.x < -HL - 1 && p.z > -2);
+  });
+  flagI.frustumCulled = poleI.frustumCulled = false; P.low.add(flagI, poleI);
+
   let lastKey = '', fill = 1, detail = 1;
-  const applyCount = () => { for (const c of crowds) c.torso.count = c.head.count = Math.round(c.n * fill * detail); };
+  const applyCount = () => { for (const c of crowds) c.torso.count = c.head.count = Math.round(c.n * fill * detail);
+    flagI.count = poleI.count = Math.round(flagN * (detail < 1 ? 0.5 : 1)); };   // v104: con detalle bajo, la mitad de banderas
   function setDetail(k) { detail = k; applyCount(); }
   function setFill(f = 0.94, seat = '#2b3342', home = null, away = null) {
     const key = f.toFixed(2) + seat + home + away; if (key === lastKey) return; lastKey = key;
     fill = Math.max(0, Math.min(1, f)); applyCount();
     seatM.color.set(seat).multiplyScalar(0.8);
     const c = new THREE.Color();
+    for (let i = 0; i < flagN; i++) flagI.setColorAt(i, c.set((flagAway[i] ? away : home) || (i % 2 ? '#d6262b' : '#1d4fa3')));
+    if (flagI.instanceColor) flagI.instanceColor.needsUpdate = true;
     for (const cr of crowds) { cr.homeIdx.forEach((i, k) => cr.torso.setColorAt(i, home ? c.set(home) : c.setHex(shirts[k % shirts.length]))); cr.awayIdx.forEach((i, k) => cr.torso.setColorAt(i, away ? c.set(away) : c.setHex(shirts[k % shirts.length]))); cr.torso.instanceColor.needsUpdate = true; }
   }
   // Mi Equipo: gradas 0-1 sólo el primer anillo, 2-3 segundo anillo en las bandas, 4-5 en todo el estadio.
