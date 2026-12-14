@@ -2094,7 +2094,9 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 - **Rótulo grande** (`#banner`): franja oscura que se abre desde el centro con línea verde. **Rótulo de gol**: escudo sobre el color del equipo, «GOL · BET», goleador y minuto.
 - **Radar** con las líneas del campo (áreas, círculo), puntos con el color de la camiseta de cada equipo y tu jugador con aro verde.
 - **Jugador controlado**: etiqueta con flecha, media en verde y barra de resistencia debajo (verde, amarilla, roja).
-- Probado: 95 pruebas unitarias; suites (ver abajo); medidas de conducción; primeros planos del pie en el pico del toque (correr, esprint, zigzag: 4 de 4 tocan el balón); capturas 844×390 del marcador, aviso de lesión, gol y radar sin errores de JS.
+- **Presionado, más pegado todavía**: con un rival a menos de 1,8 m el toque llega 0,06 m antes y el balón vuelve al pie rápido. Fallo encontrado con la prueba `scenarios`: al ir el balón de verdad algo más adelantado, la entrada de pie de lado fallaba el balón por 1 cm y daba en la pierna (robos 3, faltas 3; antes 5 y 2). Con el arreglo: 5 robos y 1 falta.
+- Probado: 95 pruebas unitarias; suites browser, scenarios, touch, controls, reception, camera, restarts, training, modes, appearance, tutorial, weather, career, realism, premium, goalkeeper, aerial y back pasan; medidas de conducción; primeros planos del pie en el pico del toque (correr, esprint, zigzag: 4 de 4 tocan el balón); capturas 844×390 del marcador, aviso de lesión, gol y radar sin errores de JS.
+- `attack` falla en la tanda completa sólo en «hueco» (10 bien, 0 de la defensa; pide al menos 1 intervención). Sola da lo mismo que v96: 9/0/1 con 10 intentos y 19/0/1 con 20. Depende del orden de las pruebas, no es un cambio del juego; no se ha tocado la prueba.
 - No probado: en un móvil real; cómo se ve el toque desde la cámara de juego a 60 fps (las capturas son fotogramas sueltos).
 
 ## v96 · Gráficos más realistas: césped hecho con Blender, sombras reales, público nuevo y luz de estadio
