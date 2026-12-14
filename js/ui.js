@@ -8,6 +8,7 @@ import { Music } from './music.js';
 import { Sound } from './audio.js';
 import { Native, NATIVE } from './native.js';
 import { DRILLS } from './situations.js';
+import { tx } from './i18n.js';
 import { FORMS } from './formations.js';
 import { Comp, COMP_NAME, GROUPS } from './competitions.js';
 import { Events } from './events.js';
@@ -68,7 +69,7 @@ export function createMatchUI(view) {
     }
     if (ctrl) { const [x, y] = P(ctrl.x, ctrl.z); rg.fillStyle = col(ctrl.team); rg.strokeStyle = '#d5ff5f'; rg.lineWidth = 2.2; rg.beginPath(); rg.arc(x, y, 4.6, 0, 7); rg.fill(); rg.stroke(); }
     const [bx, by] = P(ball.x, ball.z); rg.fillStyle = '#fff'; rg.strokeStyle = '#000'; rg.lineWidth = 1; rg.beginPath(); rg.arc(bx, by, 2.8, 0, 7); rg.fill(); rg.stroke();
-    const ms = minuteStr(); if (ms !== clockTxt) { clockTxt = ms; const [m, add] = ms.split('+'); $('clock').innerHTML = m + "'" + (add ? '<em>+' + add + '</em>' : ''); }
+    sbTick(state);
     $('pw').style.height = (shootHeld ? shootPow * 100 : 0) + '%';
     $('sw').style.height = Math.round((ctrl ? ctrl.sta : 1) * 100) + '%';
     $('ppw').style.height = (passHeld ? passPow * 100 : 0) + '%';
@@ -82,6 +83,52 @@ export function createMatchUI(view) {
     setTxt('b-sprint', att ? 'SPRINT\nregate' : 'SPRINT');
   }
   let clockTxt = '';
+  // ===== v100: marcador de retransmisión =====
+  // reloj con la parte (1T/2T), barra de lo que va de parte, DESC./FINAL; tiempo añadido que sale del reloj;
+  // tarjetas de estadísticas que salen bajo el marcador en los minutos 15, 30, 60 y 75 (si no hay un aviso)
+  let sbHalf = '', sbFrac = -1, sbAdd = '', statT = 0, statDone = {}, statQ = null;
+  const STAT_AT = [15, 30, 60, 75];
+  function sbTick(state) {
+    const ms = state === 'half' ? 'DESC.' : state === 'end' ? 'FINAL' : minuteStr();
+    if (ms !== clockTxt) {
+      clockTxt = ms; const [m, add] = ms.split('+'), ct = $('clockt');
+      ct.textContent = /^\d/.test(m) ? m + "'" : m; $('clock').classList.toggle('word', !/^\d/.test(m));
+      const a = add ? '+' + add : '';
+      if (a !== sbAdd) { sbAdd = a; let em = $('clock').querySelector('em'); if (!em) { em = document.createElement('em'); $('clock').appendChild(em); } em.textContent = a; $('clock').classList.toggle('add', !!a); }
+    }
+    const h = (view.half || 1) === 1 ? '1T' : '2T'; if (h !== sbHalf) { sbHalf = h; $('sbhalf').textContent = h; }
+    const f = Math.round((view.halfFrac || 0) * 200) / 200; if (f !== sbFrac) { sbFrac = f; $('clockbar').style.transform = 'scaleX(' + f + ')'; }
+    if (state === 'play' && view.statRows && !view.isOnline) {
+      const min = view.minute || 0, at = STAT_AT.find(x => min >= x && min < x + 3 && !statDone[x]);
+      if (at != null) { statDone[at] = 1; statQ = at; }
+      if (statQ != null && !$('ticker').classList.contains('on') && !$('sbgoals').classList.contains('on')) { showStat(statQ); statQ = null; }
+    }
+  }
+  function showStat(at) {
+    const rows = view.statRows(), kc = view.kits || [], el = $('statcard');
+    const kind = at === 15 || at === 60 ? 'pos' : 'shots';
+    let lab, a, b, wa;
+    if (kind === 'pos') { const r = rows[0]; lab = 'POSESIÓN'; a = r[1]; b = r[2]; wa = parseInt(a) || 50; }
+    else { const t = rows[1], o = rows[2]; lab = 'TIROS (A PUERTA)'; a = t[1] + ' (' + o[1] + ')'; b = t[2] + ' (' + o[2] + ')'; wa = (+t[1] + +t[2]) ? +t[1] / (+t[1] + +t[2]) * 100 : 50; }
+    el.querySelector('small').textContent = lab;
+    const bs = el.querySelectorAll('b'); bs[0].textContent = a; bs[1].textContent = b;
+    const is = el.querySelectorAll('span i'); is[0].style.width = wa + '%'; is[1].style.width = (100 - wa) + '%';
+    el.style.setProperty('--c0', (kc[0] && kc[0].c1) || '#4d8dff'); el.style.setProperty('--c1', (kc[1] && kc[1].c1) || '#ff4b4b');
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(statT); statT = setTimeout(() => el.classList.remove('on'), 5200);
+  }
+  // goleadores bajo el marcador unos segundos después de cada gol (como en la tele)
+  let goalsT = 0;
+  function showScorers() {
+    const g = view.goals || [], el = $('sbgoals');
+    for (const t of [0, 1]) {
+      const by = {}; for (const x of g) if (x.team === t) (by[x.name || '—'] = by[x.name || '—'] || []).push(x.min + "'");
+      $('sbg' + t).textContent = Object.entries(by).map(([n, m]) => n + ' ' + m.join(', ')).join(' · ');
+    }
+    el.classList.toggle('one', !g.some(x => x.team === 0) || !g.some(x => x.team === 1));
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(goalsT); goalsT = setTimeout(() => el.classList.remove('on'), 7000);
+  }
   const txtCache = {};
   function setTxt(id, t) { if (txtCache[id] !== t) { txtCache[id] = t; $(id).querySelector('span').textContent=t; $(id).classList.toggle('long', Math.max(...t.split(/\s+/).map(l=>l.length)) > 7); } }   // v69: etiquetas largas (CONTENER) más pequeñas: antes se cortaban
   const tagV = new THREE.Vector3();
@@ -122,8 +169,15 @@ export function createMatchUI(view) {
   function updateScore() {
     const { score } = view;
     const el = $('sc'), txt = score[0] + ' - ' + score[1], changed = el.dataset.s !== undefined && el.dataset.s !== txt;
+    const prev = (el.dataset.s || '').split(' - ').map(Number);
     el.dataset.s = txt; el.innerHTML = `<span>${score[0]}</span><s>-</s><span>${score[1]}</span>`;   // v98: dos casillas
-    if (changed) { const sb = $('score'); sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop'); }   // marcador: destello al cambiar
+    if (changed) {
+      // v100: el equipo que marca se enciende con su color y «GOL»; su número entra girando; luego salen los goleadores
+      const sb = $('score'), up = [0, 1].filter(t => score[t] > (prev[t] || 0));
+      sb.classList.remove('pop', 'g0', 'g1'); void sb.offsetWidth; sb.classList.add('pop'); for (const t of up) { sb.classList.add('g' + t); el.children[t * 2].classList.add('flip'); }
+      clearTimeout(updateScore.t); updateScore.t = setTimeout(() => sb.classList.remove('g0', 'g1'), 2600);
+      if (up.length) setTimeout(showScorers, 2700);
+    }
   }
 
   function drawRestartPanel(ctx, visible, autoplay) {
@@ -434,9 +488,15 @@ export function createMatchUI(view) {
     for (const t of [0, 1]) {
       const el = $('sb' + t), k = kits[t];
       el.textContent = shortOf(t); el.style.background = ''; el.style.color = '';
-      $('sbt' + t).style.setProperty('--tc', k.c1);   // v98: franja con el color de la camiseta y el escudo al lado
+      $('sbt' + t).style.setProperty('--tc', k.c1); $('sbt' + t).dataset.gol = tx('GOL');   // v98: franja con el color de la camiseta y el escudo al lado
       const cr = $('sbc' + t); if (cr && view.clubs && view.clubs[t]) cr.src = crestURL(view.clubs[t], 48);
     }
+    // v100: pestaña de la competición y entrada animada del marcador al empezar
+    const md = view.mode, ck = view.compKind;
+    $('sbcomp').textContent = view.isOnline ? 'ONLINE' : md === 'league' ? 'LIGA' : md === 'cup' ? 'COPA' : md === 'champ' ? 'COPA DE EUROPA' : md === 'career' ? (ck === 'cup' ? 'COPA · CARRERA' : 'LIGA · CARRERA')
+      : md === 'my' ? 'MI EQUIPO' : md === 'event' ? 'EVENTO' : md === 'train' ? 'ENTRENAMIENTO' : 'AMISTOSO';
+    statDone = {}; statQ = null; clockTxt = ''; sbHalf = ''; sbFrac = -1; sbAdd = ''; $('statcard').classList.remove('on'); $('sbgoals').classList.remove('on');
+    const sb = $('score'); sb.classList.remove('intro', 'g0', 'g1'); void sb.offsetWidth; sb.classList.add('intro');
   }
 
   function renderPick() {
