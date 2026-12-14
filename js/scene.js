@@ -161,14 +161,14 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
     }
   }
   // Mi Equipo: el estadio que mejoras se ve en el partido (entrada y estado del césped)
-  function applyStadium(stadium, seat, home) {
+  function applyStadium(stadium, seat, home, away) {
     arena && arena.setLevels(stadium || null);   // v52: en Mi Equipo se ve lo que has construido
     if (stadium) {
       const fill = Math.min(1, 0.3 + stadium.stands * 0.12 + stadium.lights * 0.04);
-      setCrowd(fill, seat || '#2b3342', home || seat);
+      setCrowd(fill, seat || '#2b3342', home || seat, away);
       pitchMat.color.setRGB(0.86 + stadium.pitch * 0.028, 0.86 + stadium.pitch * 0.028, 0.8 + stadium.pitch * 0.04);
     } else {
-      setCrowd(0.94, '#2b3342', home);
+      setCrowd(0.94, '#2b3342', home, away);
       pitchMat.color.setRGB(1, 1, 1);
     }
   }
@@ -200,7 +200,7 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
 
   // v51: estadio 3D (js/stadium3d.js): gradas de dos anillos, público en 3D, techo y focos
   let arena = null;
-  function setCrowd(fill, seat, home) { arena && arena.setFill(fill, seat, home); }
+  function setCrowd(fill, seat, home, away) { arena && arena.setFill(fill, seat, home, away); }
   {
     // v47: túnel de vestuarios entre los banquillos (de aquí salen los equipos en la presentación); hueco en las vallas
     {

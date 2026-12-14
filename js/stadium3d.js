@@ -228,20 +228,22 @@ export function buildStadium(scene, { HL, HW, adTex }) {
     });
     torso.frustumCulled = false; P[part].add(torso);
     // un tercio con la camiseta del local: se recolorean en setFill
-    const homeIdx = []; for (let i = 0; i < n; i++) if (Math.random() < 0.35) homeIdx.push(i);
-    return { torso, head, n, homeIdx };
+    // v100: rincón de la afición visitante (medio fondo izquierdo): casi todos con la camiseta del rival
+    const homeIdx = [], awayIdx = [];
+    for (let i = 0; i < n; i++) { const p = list[i]; if (p.x < -HL - 1 && p.z > -2) { if (Math.random() < 0.78) awayIdx.push(i); } else if (Math.random() < 0.4) homeIdx.push(i); }
+    return { torso, head, n, homeIdx, awayIdx };
   });
   const N = crowds.reduce((a, c) => a + c.n, 0);
 
   let lastKey = '', fill = 1, detail = 1;
   const applyCount = () => { for (const c of crowds) c.torso.count = c.head.count = Math.round(c.n * fill * detail); };
   function setDetail(k) { detail = k; applyCount(); }
-  function setFill(f = 0.94, seat = '#2b3342', home = null) {
-    const key = f.toFixed(2) + seat + home; if (key === lastKey) return; lastKey = key;
+  function setFill(f = 0.94, seat = '#2b3342', home = null, away = null) {
+    const key = f.toFixed(2) + seat + home + away; if (key === lastKey) return; lastKey = key;
     fill = Math.max(0, Math.min(1, f)); applyCount();
     seatM.color.set(seat).multiplyScalar(0.8);
     const c = new THREE.Color();
-    for (const cr of crowds) { cr.homeIdx.forEach((i, k) => cr.torso.setColorAt(i, home ? c.set(home) : c.setHex(shirts[k % shirts.length]))); cr.torso.instanceColor.needsUpdate = true; }
+    for (const cr of crowds) { cr.homeIdx.forEach((i, k) => cr.torso.setColorAt(i, home ? c.set(home) : c.setHex(shirts[k % shirts.length]))); cr.awayIdx.forEach((i, k) => cr.torso.setColorAt(i, away ? c.set(away) : c.setHex(shirts[k % shirts.length]))); cr.torso.instanceColor.needsUpdate = true; }
   }
   // Mi Equipo: gradas 0-1 sólo el primer anillo, 2-3 segundo anillo en las bandas, 4-5 en todo el estadio.
   // Techo (necesita gradas 2), focos en el borde del techo o torres clásicas, videomarcador y palcos VIP.

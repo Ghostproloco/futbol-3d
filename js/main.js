@@ -131,8 +131,9 @@ let auraKey = '';
 let crowdJump = 0, screenKey = '';
 
 function applyStadium() {
-  if (mode === 'my') matchScene.applyStadium(My.stadium, My.club().c1);
-  else matchScene.applyStadium(null, null, clubs[0] && clubs[0].c1);
+  const away = clubs[1] && clubs[1].c1;   // v100: rincón de la afición visitante con el color de su club
+  if (mode === 'my') matchScene.applyStadium(My.stadium, My.club().c1, undefined, away);
+  else matchScene.applyStadium(null, null, clubs[0] && clubs[0].c1, away);
 }
 
 // Sombras redondas (más baratas que shadow maps en móvil)
