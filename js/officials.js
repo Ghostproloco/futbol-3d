@@ -27,7 +27,7 @@ export function createOfficials(scene) {
     const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.28), new THREE.MeshBasicMaterial({ color: i ? 0xff3b30 : 0xffd400, side: THREE.DoubleSide }));
     stick.position.y = 0.27; cloth.position.set(0.15, 0.44, 0); f.add(stick, cloth); scene.add(f); return f;
   });
-  let cardT = 0, flagT = 0, flagSide = 0;
+  let cardT = 0, flagT = 0, flagSide = 0, refGo = null;   // v102: refGo = {x, z, lx, lz}: el árbitro va a ese punto (cinemática de falta)
   const move = (o, tx, tz, vmax, dt) => {
     const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
     const v = d > 0.4 ? Math.min(vmax, d * 1.6) : 0, k = 1 - Math.exp(-dt * 4);
@@ -47,9 +47,10 @@ export function createOfficials(scene) {
         move(lines[0], clamp(ctx.lineA, 0, HL), -HW - 1.6, 7.5, dt); lines[0].z = -HW - 1.6;
         move(lines[1], clamp(ctx.lineB, -HL, 0), HW + 1.6, 7.5, dt); lines[1].z = HW + 1.6;
       } else { for (const o of [ref, ...lines]) { o.vx *= 0.9; o.vz *= 0.9; } }
+      if (refGo) move(ref, refGo.x, refGo.z, 6.8, dt);
       ref.cardShow = cardT > 0 ? Math.min(2.8, (2.6 - cardT) * 1.08) : null;   // v82: gesto capturado de enseñar la tarjeta
       for (const o of [ref, ...lines]) {
-        face(o, b.x, b.z, dt); const sp = Math.hypot(o.vx, o.vz);
+        if (o === ref && refGo) face(o, refGo.lx, refGo.lz, dt); else face(o, b.x, b.z, dt); const sp = Math.hypot(o.vx, o.vz);
         o.phase += dt * (sp > 0.3 ? 3 + sp * 0.9 : 0);
         if (ctx.cam) setDetail(o, ctx.cam.position.distanceTo(o.g.position) < 16);
         animate(o, t, dt);
@@ -76,6 +77,8 @@ export function createOfficials(scene) {
     },
     card(color) { card.material.color.setHex(color === 'red' ? 0xe8202a : 0xffd400); cardT = 2.6; },
     flag(x) { flagSide = x >= 0 ? 0 : 1; flagT = 2.4; },
+    goTo(g) { refGo = g; },   // v102: null = vuelve a seguir el juego
+    get ref() { return ref; },
     get cardUp() { return cardT > 0; }, get flagUp() { return flagT > 0; },
     setVisible(v, withLines = true) { ref.g.visible = v; for (const o of lines) o.g.visible = v && withLines; for (const f of flags) f.visible = v && withLines; if (!v) card.visible = false; },
   };

@@ -213,7 +213,7 @@ function replacePlayer(p, info) {
   Object.assign(p, m, { info, name: info.name, ovr: info.ovr, num: info.num, sta: info.fit != null ? Math.max(0.55, Math.min(1, info.fit / 100)) : 1, yellow: 0, stun: 0, hurt: false });
   if (hadCap) { const nx = teams[t].filter(q => players.includes(q) && q !== p).sort((a, b) => (b.ovr || 0) - (a.ovr || 0))[0];   // v93: el brazalete pasa al de más media
     if (nx && capU(nx)) capU(nx).value = 1; }
-  flash('CAMBIO · ' + info.name + ' (' + shortOf(t) + ')', 1500); Sound.say('sub', 2);
+  flash('CAMBIO · ' + info.name + ' (' + shortOf(t) + ')', 1500); Sound.say('sub', 2, Math.random() < 0.6 ? ['c_sub', null] : null);
   return true;
 }
 // La IA cambia a sus 2 jugadores más cansados en el descanso
@@ -720,7 +720,7 @@ function startSkill(p, gesture = null, forced = null) {
       const k = clamp(0.35 + skillQuality(p, o, od) * 0.3, 0.3, 0.55);   // (con el balón ya no pegado al pie, un amago bueno tiene que dar ventaja real)
       o.vx = -px * 3.5 + o.vx * 0.3; o.vz = -pz * 3.5 + o.vz * 0.3; o.balanceT = Math.max(o.balanceT || 0, k);
     }
-    if (dri >= 80 || Math.random() < 0.45) Sound.say('skill', 1);   // sin texto en pantalla: se ve en la animación
+    if (dri >= 80 || Math.random() < 0.45) Sound.say('skill', 1, Math.random() < 0.35 ? ['c_skill', null] : null);   // sin texto en pantalla: se ve en la animación
     if (Sound.ooh && dri >= 85 && Math.random() < 0.35) Sound.ooh();
   } else { p.immune = 0; p.balanceT = Math.max(p.balanceT || 0, 0.25); if (!['knock', 'rainbow', 'nutmeg'].includes(type)) { p.skillV.x *= 0.5; p.skillV.z *= 0.5; } }   // amago leído: el que regatea queda a contrapié
 }
@@ -1180,6 +1180,7 @@ const {
   HL, HW, GOAL_W, GOAL_H, R, ball, players, forms, slots, input, officials,
   dirOf, clamp, rnd, msOf, shortOf, buzz, logEvent, flash, clearInput, setCtrl,
   humanTeam, nearestOf, bestReceiver, kick, ballPhysics, doShot, doThrough, injure,
+  foulCine: (...a) => foulCine(...a), appealOff: (...a) => appealOff(...a), protest: (...a) => restartProtest(...a),   // v102
   shapeSlot: shapeSlotOf,
   passTo, doPass, prepareReceiver,
   get noVar() { return !!online || mode === 'train' || !!shootout; },
@@ -1518,14 +1519,16 @@ function shootoutTick(dt) {
   return false;
 }
 function startVar() {
-  state = 'var'; const c = varCase; varT = c.check ? 1.8 : 3.6;
-  flash(c.check ? '📺 VAR · COMPROBANDO EL GOL' : '📺 VAR · REVISANDO POSIBLE FUERA DE JUEGO', varT * 1000 - 200);
+  state = 'var'; const c = varCase; varT = c.check && !c.asked ? 1.8 : 3.6; hideAppeal();
+  flash(c.check && !c.asked ? '📺 VAR · COMPROBANDO EL GOL' : '📺 VAR · REVISANDO POSIBLE FUERA DE JUEGO', varT * 1000 - 200);
   if (!c.check) { varLines[0].position.x = c.ax; varLines[1].position.x = c.dx; for (const m of varLines) m.visible = true; }
+  else if (c.line) { varLines[0].position.x = c.line.ax; varLines[1].position.x = c.line.dx; for (const m of varLines) m.visible = true; }   // v102: se ve que estaba en posición correcta
   logEvent('var_check', { team: c.scorer, offside: !c.check });
 }
 function endVar() {
   const c = varCase; varCase = null; for (const m of varLines) m.visible = false;
-  if (!c || c.check) { flash('✓ GOL VÁLIDO', 1300); if (replay.canStart()) startReplay(); else afterGoal(); return; }
+  if (!c || c.check) { flash(c && c.asked ? '✓ GOL VÁLIDO · NO HAY FUERA DE JUEGO' : '✓ GOL VÁLIDO', 1500); if (c && c.asked) Sound.say('var_no', 3); if (replay.canStart()) startReplay(); else afterGoal(); return; }
+  Sound.say('var_yes', 3);
   score[c.scorer] = Math.max(0, score[c.scorer] - 1); updateScore();
   const g = stats.goals.pop(); if (celebrant && g && g.id != null && celebrant.team === c.scorer) msOf(celebrant).g = Math.max(0, msOf(celebrant).g - 1);
   for (const p of players) p.celebrating = p.celeMate = p.dejected = false;
@@ -1533,6 +1536,155 @@ function endVar() {
   Sound.whistle(1); state = 'play'; $('goalinfo').classList.remove('on');
   freeKick(1 - c.scorer, c.ax, c.az ?? 0, 'GOL ANULADO · VAR');
 }
+// ---------- v102: cinemática de falta y protestas ----------
+// A veces, tras una falta (siempre con roja; a menudo con amarilla o entrada dura): el que la recibe se queda en el
+// suelo, un compañero suyo va a encararse con el infractor, uno del otro equipo se mete a separar, llega el árbitro
+// corriendo, habla con ellos y enseña la tarjeta; con roja, el expulsado se va andando cabizbajo. El saque (falta o
+// penalti) se prepara al acabar. Tocando la pantalla se salta. No en online, entrenamiento, tutorial ni tanda.
+let cine = null, cineN = [0, 0];
+const cineOK = () => !online && mode !== 'train' && !tut && !shootout && (!navigator.webdriver || globalThis.__cineTest);
+function gest(p, g, dur) { if (!p) return; if (p.gesture !== g) p.gestureT = 0; p.gesture = g; p.gestureLeft = dur; }
+function foulCine(off, vic, card, info, done, txt, pen) {
+  if (!cineOK() || state !== 'play' || !off || !vic) return false;
+  const hard = info.kind === 'slide' || (info.speed || 0) > 6 || (info.behind || 0) > 0.5;
+  const ch = globalThis.__cineTest ? 1 : card === 'red' ? 1 : card ? 0.55 : pen ? 0.5 : hard ? 0.3 : 0.08;
+  if (card !== 'red' && cineN[half - 1] >= 2) return false;
+  if (Math.random() >= ch) return false;
+  cineN[half - 1]++;
+  const near = (team, not, x, z) => { let b = null, bd = 22; for (const q of teams[team]) { if (q === not || q.role === 'GK' || !q.g.visible) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } return b; };
+  const mate = near(vic.team, vic, off.x, off.z), sep = near(off.team, off, off.x, off.z);
+  ball.owner = null; ball.vx *= 0.2; ball.vz *= 0.2; ball.vy = 0;
+  vic.stun = Math.max(vic.stun, card === 'red' ? 2.6 : 2.2);
+  for (const q of players) { q.tackleT = q.slideT = q.pokeT = 0; q.windup = 0; q.strikeT = q.swingK = 0; q.strikeFn = null; }
+  cine = { t: 0, T: card === 'red' ? 5.6 : card ? 4.6 : 3.6, off, vic, mate, sep, card, done, txt, cardAt: 2.5, x: (off.x + vic.x) / 2, z: (off.z + vic.z) / 2, shown: false };
+  state = 'cine'; shootHeld = false; $('hud').classList.add('cinemode');
+  Sound.crowd(0.7, 2.5); if (card || hard) Sound.fx('boo', 2);
+  Sound.say('brawl', 2, [card === 'red' ? 'c_red' : card ? 'c_card' : 'c_brawl', null]);
+  logEvent('foul_cine', { by: off.name, team: off.team, card: card || null });
+  return true;
+}
+function cineStep(dt) {
+  const c = cine; c.t += dt; const { off, vic, mate, sep } = c, t = c.t;
+  const reF = (p, q) => { if (p && q) p.face = Math.atan2(q.z - p.z, q.x - p.x); };
+  const ref = officials.ref;
+  for (const q of players) {
+    if (q === mate && t > 0.3) {                       // va a por el infractor
+      const dx = off.x - q.x, dz = off.z - q.z, d = Math.hypot(dx, dz) || 1;
+      if (d > 0.9) steer(q, off.x - dx / d * 0.8, off.z - dz / d * 0.8, 6.8, dt); else accel(q, 0, 0, dt);
+    } else if (q === sep && t > 0.8 && mate) {           // se mete en medio
+      const mx = (off.x + mate.x) / 2, mz = (off.z + mate.z) / 2, nx = -(mate.z - off.z), nz = mate.x - off.x, L = Math.hypot(nx, nz) || 1;
+      steer(q, mx + nx / L * 0.7, mz + nz / L * 0.7, 5.5, dt);
+    } else if (q === off && c.card === 'red' && t > c.cardAt + 1.1) {   // expulsado: se va hacia la banda
+      steer(q, q.x * 0.9, (Math.sign(q.z) || 1) * (HW + 3), 1.7, dt);
+    } else if (q !== vic && Math.hypot(q.x - c.x, q.z - c.z) < 14 && t > 0.6) {   // los de alrededor se acercan andando
+      const dx = c.x - q.x, dz = c.z - q.z, d = Math.hypot(dx, dz) || 1;
+      if (d > 4.5) steer(q, c.x - dx / d * 4.2, c.z - dz / d * 4.2, 1.8, dt); else accel(q, 0, 0, dt);
+    } else accel(q, 0, 0, dt);
+    stepPlayer(q, dt); q.x += q.vx * dt; q.z += q.vz * dt;
+  }
+  // caras y gestos
+  if (mate) {
+    const dm = Math.hypot(off.x - mate.x, off.z - mate.z);
+    reF(mate, off); if (dm < 1.8) { reF(off, mate); gest(mate, t > 1.5 && t < 1.85 ? 'push' : 'argue', 0.4); }
+    if (t > 1.6 && t < 1.7 && !c.pushed && dm < 1.4) { c.pushed = true; off.stun = Math.max(off.stun, 0.24); Sound.fx('thud', 0.6); }
+  }
+  if (sep && t > 0.8) { if (mate) reF(sep, mate); gest(sep, 'calm', 0.4); }
+  if (!(c.card === 'red' && t > c.cardAt + 1.1)) { if (!mate || Math.hypot(off.x - mate.x, off.z - mate.z) >= 1.8) reF(off, ref); gest(off, t > c.cardAt - 0.2 ? 'appeal' : 'no', 0.4); }
+  else gest(off, 'sad', 0.4);
+  // el árbitro llega corriendo, habla y enseña la tarjeta
+  if (ref) {
+    const ox = off.x - c.x, oz = off.z - c.z, L = Math.hypot(ox, oz) || 1;
+    officials.goTo({ x: off.x + ox / L * 1.3 + (oz / L) * 0.6, z: off.z + oz / L * 1.3 - (ox / L) * 0.6, lx: off.x, lz: off.z });
+    const dr = Math.hypot(ref.x - off.x, ref.z - off.z);
+    if (dr < 2.4 && !(officials.cardUp)) gest(ref, 'talk', 0.4);
+    if (c.card && !c.shown && t >= c.cardAt && (dr < 3 || t > c.cardAt + 0.8)) {
+      c.shown = true; officials.card(c.card); flash(c.txt, 1500); Sound.whistle(1);
+      if (c.card === 'red') { Sound.fx('boo', 2.5); Sound.crowd(0.75, 2.5); }
+    }
+  }
+  ballPhysics(dt);
+  if (t >= c.T) endCine();
+}
+function endCine() {
+  const c = cine; if (!c) return; cine = null; officials.goTo(null);
+  for (const q of [c.off, c.mate, c.sep, officials.ref]) if (q) { q.gesture = null; q.gestureLeft = null; }
+  if (c.card && !c.shown) officials.card(c.card);
+  $('hud').classList.remove('cinemode');
+  state = 'play'; c.done(true);
+}
+// Defensas que levantan el brazo pidiendo fuera de juego cuando un rival sale justo en la línea (sólo gesto)
+function appealOff(team) {
+  if (online || state !== 'play') return;
+  const dfs = teams[team].filter(q => q.role === 'DF' && q !== ctrl && q.g.visible).sort((a, b) => Math.hypot(a.x - ball.x, a.z - ball.z) - Math.hypot(b.x - ball.x, b.z - ball.z));
+  for (const q of dfs.slice(0, Math.random() < 0.5 ? 1 : 2)) gest(q, 'offside', 1.1);
+}
+// Saque de banda o córner: a veces uno del otro equipo protesta (brazos abiertos) o señala que es suya
+function restartProtest(team, x, z) {
+  if (online || Math.random() > 0.35) return;
+  const q = nearestOf(team, x, z); if (q && q !== ctrl && Math.hypot(q.x - x, q.z - z) < 14) gest(q, Math.random() < 0.6 ? 'appeal' : 'point', 1.4);
+}
+
+// ---------- v102: botones para pedir (VAR tras un gol rival, falta o penalti tras una entrada dudosa) ----------
+let appeal = null, varFoul = null;
+const appealOK = () => !online && !autoplay && !idleAI && mode !== 'train' && !tut && !shootout && (!navigator.webdriver || globalThis.__cineTest);
+function showAppeal(label, dur, fn, data) {
+  appeal = { t: dur, fn, data }; const b = $('appealb'); b.textContent = tr(label); b.classList.remove('hide'); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go');
+}
+function hideAppeal() { appeal = null; $('appealb').classList.add('hide'); }
+function appealTick(dt) { if (appeal && ((appeal.t -= dt) <= 0 || (appeal.fn === askVar ? state !== 'goal' : state !== 'play'))) hideAppeal(); }
+// v102: con el balón parado, los cansados apoyan las manos en las rodillas y respiran
+function tiredTick(dt) {
+  if (online) return;
+  for (const p of players) if (!p.gesture && p.role !== 'GK' && p !== ctrl && (!restart || p !== restart.taker) && (p.sta ?? 1) < 0.62 && Math.hypot(p.vx, p.vz) < 0.4 && Math.random() < dt * 0.25) gest(p, 'tired', 2.4);
+}
+function pressAppeal() { if (!appeal) return; const a = appeal; hideAppeal(); Sound.ui('click'); a.fn(a.data); }
+// gol del rival: PEDIR VAR. Si el asistente se comió un fuera de juego (ball.varFlag), el VAR lo anula; si no, lo
+// revisa y lo da por bueno enseñando las dos líneas (el goleador y el penúltimo defensor en el último pase)
+function askVar(d) {
+  if (state !== 'goal') return;
+  for (const q of teams[1 - d.scorer]) if (q.role !== 'GK' && Math.hypot(q.x - ball.x, q.z - ball.z) < 25 && Math.random() < 0.6) gest(q, Math.random() < 0.5 ? 'var' : 'offside', 2.4);
+  if (ctrl) gest(ctrl, 'var', 2.4);
+  Sound.say('var', 3, ['c_var', null]);
+  logEvent('var_asked', { team: 1 - d.scorer, flag: !!d.flag });
+  if (d.flag) varCase = { ...d.flag, scorer: d.scorer, asked: true };
+  else { const sn = d.snap && d.snap.team === d.scorer && d.who && d.snap.pos.get(d.who); varCase = { check: true, asked: true, scorer: d.scorer, line: sn ? { ax: sn[0], dx: d.snap.dx } : null }; }
+}
+// entrada que se lleva balón y jugador al que manejas: PEDIR FALTA (fuera del área el árbitro hace un gesto de que
+// siga) o PEDIR PENALTI (en el área: revisión del VAR; es penalti si la entrada fue por detrás o en plancha a mucha
+// velocidad, la misma regla que usa el árbitro para las tarjetas)
+function contactAppeal(tackler, victim, kind, r, speed) {
+  if (!appealOK() || state !== 'play' || !humanTeam(victim.team) || humanTeam(tackler.team)) {
+    if (!online && !humanTeam(victim.team) && Math.random() < 0.4) gest(victim, 'appeal', 1.3);   // la IA también protesta
+    return;
+  }
+  const d = dirOf(victim.team), inArea = victim.x * d > HL - 16.5 && Math.abs(victim.z) < 20.16;
+  const foulish = r.behind > 0.5 || (kind === 'slide' && speed > 7);
+  const snap = { players: players.map(p => [p, p.x, p.z, p.face]), ball: { x: ball.x, y: ball.y, z: ball.z } };
+  showAppeal(inArea ? '✋ PEDIR PENALTI' : '✋ PEDIR FALTA', 2.6, askFoul, { tackler, victim, kind, behind: r.behind, speed, inArea, foulish, snap });
+}
+function askFoul(a) {
+  if (state !== 'play') return;
+  gest(a.victim, 'appeal', 1.8); if (ctrl && ctrl !== a.victim) gest(ctrl, 'appeal', 1.8);
+  logEvent('foul_asked', { area: a.inArea, foulish: a.foulish });
+  if (!a.inArea) { gest(officials.ref, 'point', 1.4); flash('EL ÁRBITRO DICE QUE SIGA', 1300); Sound.say('appeal', 2, ['c_appeal', null]); return; }
+  varFoul = { ...a, t: 0 }; state = 'varfoul'; varT = 3.2; shootHeld = false; $('hud').classList.add('cinemode');
+  flash('📺 VAR · REVISANDO POSIBLE PENALTI', 3000); Sound.say('var', 3, ['c_var', null]);
+  gest(officials.ref, 'talk', 3.2);
+}
+function varFoulStep(dt) {
+  for (const p of players) { accel(p, 0, 0, dt); stepPlayer(p, dt); }
+  varT -= dt; if (varT > 0) return;
+  const a = varFoul; varFoul = null; $('hud').classList.remove('cinemode');
+  if (a.foulish && players.includes(a.tackler) && players.includes(a.victim)) {
+    for (const [p, x, z, f] of a.snap.players) if (players.includes(p)) { p.x = x; p.z = z; p.face = f; p.vx = p.vz = 0; }
+    ball.x = a.snap.ball.x; ball.z = a.snap.ball.z; ball.y = a.snap.ball.y; ball.vx = ball.vy = ball.vz = 0; ball.owner = null;
+    state = 'play'; Sound.say('var_yes', 3);
+    foul(a.tackler, a.victim, { kind: a.kind, behind: a.behind, speed: a.speed });
+  } else {
+    state = 'play'; flash('✗ NO ES PENALTI · SIGUE EL JUEGO', 1500); Sound.say('var_no', 3); Sound.whistle(1);
+  }
+}
+
 function afterGoal() {
   if (clock >= halfEnd()) (half === 1 ? startHalftime() : endMatch());
   else placeAll(restartAct);
@@ -1540,7 +1692,7 @@ function afterGoal() {
 function startHalftime() {
   Sound.fx('applause', 3, 1);
   state = 'half'; celebrate = 3; ball.owner = null; shootHeld = false;
-  flash('DESCANSO', 2800); Sound.whistle(2); Sound.say('half', 2);
+  flash('DESCANSO', 2800); Sound.whistle(2); Sound.say('half', 2, ['c_half', null]);
   celebrate = autoplay ? 3 : 5;
   // v101: primero se ve a los jugadores caminar hacia el túnel (plano general) y luego sale el menú del descanso
   htWalk = !online && !autoplay; if (htWalk) { htDelay = 2.8; htWait = true; celebrate = 6; $('hud').classList.add('hide'); } else if (!online) showHT();
@@ -1587,7 +1739,7 @@ function humanTick(dt) {
   if (ctrl) { const own = ball.owner === ctrl && !ctrl.holdBall && !ctrl.holdThrow; ctrl.windKind = own && shootHeld ? 'shot' : own && passHeld ? 'pass' : null; ctrl.windC = shootHeld ? shootPow : passHeld ? passPow : 0; }
 }
 function update(dt) {
-  tutTick(dt);
+  tutTick(dt); appealTick(dt);
   if (mode === 'train' && train && trainTick(dt)) return;
   if (state === 'intro') {
     introT -= dt; const e = INTRO_T - introT;
@@ -1645,10 +1797,13 @@ function update(dt) {
     for (const p of players) p.gkReady=false;
     for (const p of players) stepPlayer(p,dt);
     celebrate -= dt; celebrateAI(dt); ballPhysics(dt);
+    if (celebrate <= 0 && appeal && appeal.fn === askVar) celebrate = 0.05;   // v102: espera a que decidas si pides el VAR
     if (celebrate <= 0) { if (varCase) startVar(); else if (replay.canStart()) startReplay(); else afterGoal(); }
     return;
   }
   if (state === 'water') { waterT -= dt; waterStep(teams, WATER_T - waterT); if (waterT <= 0) endWater(); return; }
+  if (state === 'cine') { cineStep(dt); return; }
+  if (state === 'varfoul') { varFoulStep(dt); return; }
   if (state === 'var') {
     for (const p of players) { p.gkReady = false; stepPlayer(p, dt); }
     celebrateAI(dt); ballPhysics(dt); varT -= dt;
@@ -1670,7 +1825,7 @@ function update(dt) {
     const f = (clock - (half === 1 ? 0 : MATCH_SECONDS / 2)) / (MATCH_SECONDS / 2);
     if (f > 0.55 && f < 0.9) { startWater(); return; }
   }
-  if (state === 'freeze' && restart) { withSlot(slotOf({ team: restart.team }), () => updateRestart(dt)); return; }
+  if (state === 'freeze' && restart) { tiredTick(dt); withSlot(slotOf({ team: restart.team }), () => updateRestart(dt)); return; }
   if (state === 'freeze') { freeze -= dt; if (freeze <= 0) state = 'play'; }
   else if (mode !== 'train' && !shootout && !tut) clock += dt;   // en el tutorial el reloj no corre
   if (state === 'play') {   // v94: dominio: quién tiene el balón y lo cerca que está de la portería rival (media de ~15 s)
@@ -1761,8 +1916,17 @@ function director(dt) {
   if (frac > 0.85 && Math.random() < 0.35) key = 'late';
   else if (frac > 0.55 && score[0] === 0 && score[1] === 0 && Math.random() < 0.15) key = 'draw0';
   lastZone = key;
-  Sound.say(key, 1);
+  // v102: de vez en cuando, en una fase tranquila, el narrador le pregunta al analista y este da su opinión del partido
+  askT -= talkT;
+  if (askT <= 0 && (key === 'filler' || key === 'build' || key === 'mid' || key === 'draw0')) {
+    askT = rnd(28, 45); const dg = Math.abs(score[0] - score[1]);
+    const op = frac > 0.8 ? 'c_late' : dg >= 1 ? 'c_view_lead' : score[0] + score[1] === 0 && frac > 0.3 ? 'c_view_00' : Math.random() < 0.5 ? 'c_view_even' : 'c_tactic';
+    if (Sound.say('ask', 1, [op, null])) return;
+  }
+  const then = key === 'counter' && Math.random() < 0.3 ? ['c_counter', null] : key === 'late' && Math.random() < 0.3 ? ['c_late', null] : null;
+  Sound.say(key, 1, then);
 }
+let askT = 20;
 
 // Recepción: seguir la trayectoria actual de un raso; reservar el punto de caída para un balón alto.
 function recvPoint(p,dt) {
@@ -1883,6 +2047,7 @@ function tackles(dt) {
       logEvent('steal', { by: p.name, team: p.team, kind, victim: o ? o.name : null, footD: +r.dBall.toFixed(2), contact: 'ball', ballD: +Math.hypot(p.x - ball.x, p.z - ball.z).toFixed(2) });
       Sound.kick(0.35); if (p === ctrl || Math.random() < 0.4) Sound.say('tackle', 1);
       if (p.role === 'GK' && Math.hypot(ball.x - p.x, ball.z - p.z) < 1.6) { ball.vx *= 0.2; ball.vz *= 0.2; }
+      if (o && r.body) contactAppeal(p, o, kind, r, p.tackleSpeed || Math.hypot(p.vx, p.vz));   // v102: se llevó balón y jugador
     } else if (r.hit === 'player' && victim) {
       p.tackleDone = true;
       foul(p, victim, { kind, behind: r.behind, speed: p.tackleSpeed || Math.hypot(p.vx, p.vz) });
@@ -2089,7 +2254,7 @@ function ballPhysics(dt) {
         if ((nearPost || nearBar) && Math.sign(px) === s && Math.abs(px) < HL) {
           ball.x = gx - s * 0.3; ball.vx = -ball.vx * 0.55; ball.vz += rnd(-2, 2);
           if (nearBar) ball.vy = -Math.abs(ball.vy) * 0.5;
-          flash(nearBar ? '¡LARGUERO!' : '¡AL PALO!', 700); Sound.ooh(); Sound.say('post', 2); Sound.fx('post', Math.min(1, 0.4 + Math.hypot(ball.vx, ball.vy, ball.vz) / 30));
+          flash(nearBar ? '¡LARGUERO!' : '¡AL PALO!', 700); Sound.ooh(); Sound.say('post', 2, Math.random() < 0.6 ? ['c_post', null] : null); Sound.fx('post', Math.min(1, 0.4 + Math.hypot(ball.vx, ball.vy, ball.vz) / 30));
         }
       }
     }
@@ -2288,7 +2453,7 @@ function keeperContacts(a,maxT=1) {
       ball.noPick = p; ball.noPickT = 0.2; ball.shot = false; ball.target = null; logEvent('deflect', { who: p.name, team: p.team, gk: 1 }); return;
     }
     const wasShot = ball.shot, res = saveResult(speed, c, ab, !!dive);
-    if (wasShot) { Sound.crowd(0.62, 2.2); crowdJump = Math.max(crowdJump, 1.2); if (p.team === 0 || ball.shooter === ctrl) buzz(35); saveCount++; msOf(p).sv++; logEvent('save', { by: p.name, team: p.team, part: c.part, res, dive: dive ? dive.height : 'stand', speed: +speed.toFixed(1) }); Sound.say('save', 2); }
+    if (wasShot) { Sound.crowd(0.62, 2.2); crowdJump = Math.max(crowdJump, 1.2); if (p.team === 0 || ball.shooter === ctrl) buzz(35); saveCount++; msOf(p).sv++; logEvent('save', { by: p.name, team: p.team, part: c.part, res, dive: dive ? dive.height : 'stand', speed: +speed.toFixed(1) }); Sound.say('save', 2, Math.random() < 0.5 ? ['c_save', null] : null); }
     else logEvent('claim', { by: p.name, team: p.team, res });
     if (res === 'catch') { const by = ball.y; if (takeBall(p, 'hands')) { p.catchKind = dive ? 'chest' : by > 1.55 ? 'high' : by < 0.55 ? 'low' : 'chest'; p.catchT = 0.45; flash(wasShot ? '¡PARADA!' : 'BLOCA EL PORTERO', 700); if (!wasShot) Sound.say('catch', 1); } return; }
     if (!touchBall(p)) return;
@@ -2329,15 +2494,21 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       { const ro = ball.restartOrigin, direct = ro && ball.lastTouch === ro.taker;   // v56: título de la repetición
         replayTitle = direct && ro.kind === 'fk' ? (ball.fkWall?.how === 'under' ? 'REPETICIÓN · ¡POR DEBAJO DE LA BARRERA!' : ball.fkWall?.how === 'over' ? 'REPETICIÓN · FALTA POR ENCIMA DE LA BARRERA' : 'REPETICIÓN · GOL DE FALTA DIRECTA') : direct && ro.kind === 'pen' ? 'REPETICIÓN · PENALTI' : direct && ro.kind === 'corner' ? 'REPETICIÓN · ¡GOL OLÍMPICO!' : 'REPETICIÓN'; }
       // v47 VAR: fuera de juego justo que el asistente no pitó → revisión; a veces, comprobación rápida de un gol limpio
-      varCase = ball.varFlag && ball.varFlag.team === scorer ? { ...ball.varFlag, scorer } : (!autoplay && !online && !shootout && mode !== 'train' && Math.random() < 0.2 ? { check: true, scorer } : null); ball.varFlag = null;
+      varCase = ball.varFlag && ball.varFlag.team === scorer ? { ...ball.varFlag, scorer } : (!autoplay && !online && !shootout && mode !== 'train' && Math.random() < 0.2 ? { check: true, scorer } : null);
       celebrant = (ball.lastP && ball.lastP.team === scorer && players.includes(ball.lastP)) ? ball.lastP : nearestOf(scorer, ball.x, ball.z);
+      // v102: gol del rival: decides tú si pedir el VAR (el fuera de juego que se comió el asistente sólo se revisa si lo pides)
+      if (appealOK() && !humanTeam(scorer) && humanTeam(1 - scorer)) {
+        const fl = ball.varFlag && ball.varFlag.team === scorer ? ball.varFlag : null; varCase = null;
+        setTimeout(() => { if (state === 'goal') showAppeal('📺 PEDIR VAR', 3.4, askVar, { scorer, flag: fl, snap: ball.kickSnap, who: celebrant }); }, 500);
+      }
+      ball.varFlag = null;
       ball.owner = null; ball.vx *= 0.3; ball.vz *= 0.3;
       flash('¡GOOOL!', 2400); Sound.roar(); Sound.fx('net'); shake = 0.4; buzz(scorer === 0 ? [80, 50, 80, 50, 160] : 120); crowdJump = 3;
       const diffG = score[scorer] - score[1 - scorer];
       let gk = 'goal';
       if (Math.random() < 0.65) gk = clock > MATCH_SECONDS * 0.86 ? 'goal_late' : diffG === 0 ? 'goal_tie' : diffG === 1 ? 'goal_lead' : diffG >= 2 ? 'goal_extend' : 'goal';
       const ti = clubs[scorer].mine ? 40 : CLUBS.indexOf(clubs[scorer]);
-      Sound.say(gk, 3, clubs[scorer].renamed || clubs[scorer].real || (!clubs[scorer].mine && ti >= 40) ? undefined : ['team', ti]);
+      Sound.say(gk, 3, clubs[scorer].renamed || clubs[scorer].real || (!clubs[scorer].mine && ti >= 40) ? [['c_goal', null]] : [['team', ti], ['c_goal', null]]);   // v102: y el analista lo comenta
       addT[half - 1] += MATCH_SECONDS * 0.006;
       if (celebrant && celebrant.team === scorer) msOf(celebrant).g++;
       if (celebrant) celebrant.celeType = humanTeam(celebrant.team) && matchUI.celePref >= 0 ? matchUI.celePref : (Math.random() * 8) | 0;
@@ -2488,7 +2659,7 @@ function render(dt) {
   $('tag').classList.toggle('hide', !ctrl || !(state === 'play' || state === 'freeze'));
   if (!ctrl) nextRing.visible = false;
   if (ctrl) {
-    ring.visible = arrow.visible = state !== 'menu' && state !== 'replay' && state !== 'intro' && state !== 'trophy' && state !== 'mvp' && state !== 'final' && !(state === 'half' && htWalk);
+    ring.visible = arrow.visible = state !== 'menu' && state !== 'replay' && state !== 'intro' && state !== 'trophy' && state !== 'mvp' && state !== 'final' && state !== 'cine' && state !== 'varfoul' && !(state === 'half' && htWalk);
     ring.position.x = ctrl.x; ring.position.z = ctrl.z;
     { const defending = state === 'play' && !autoplay && !onlineGuest() && ctrl && ball.owner !== ctrl && !(ball.owner && ball.owner.team === ctrl.team) && ring.visible;
       nextT -= 1 / 60; if (defending && nextT <= 0) { nextT = 0.2; nextP = switchCandidate(true); }
@@ -2539,7 +2710,7 @@ function render(dt) {
     officials.update(state === 'replay' ? 0 : dt, tNow, { ball, lineA: lineOf(1), lineB: lineOf(-1), live: state === 'play' || state === 'freeze', cam: camera });
   }
   if (shotCam && (shotCam.t -= dt) <= 0) shotCam = null;
-  const camIn = ({ shooter: shotCam ? { x: shotCam.p.x, z: shotCam.p.z, k: Math.min(1, shotCam.t / 0.3) } : null, focus: state === 'goal' ? celebrant : state === 'mvp' ? mvpP : state === 'final' ? ftFocus : null, ftT, htWalk: state === 'half' && htWalk, state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle: replay.angle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
+  const camIn = ({ shooter: shotCam ? { x: shotCam.p.x, z: shotCam.p.z, k: Math.min(1, shotCam.t / 0.3) } : null, focus: state === 'goal' ? celebrant : state === 'mvp' ? mvpP : state === 'final' ? ftFocus : null, ftT, htWalk: state === 'half' && htWalk, cine: state === 'cine' && cine ? { x: cine.x, z: cine.z, t: cine.t } : state === 'varfoul' && varFoul ? { x: varFoul.victim.x, z: varFoul.victim.z, t: 3.2 - varT } : null, state, mode: cameraMode, portrait: camera.aspect < 1.2, ball, ctrl, restart, showroom, t: tNow, replayAngle: replay.angle, boxZoom, attackDir: ctrl ? dirOf(ctrl.team) : 1 });
   const fr = onlineGuest() ? guestFrame(camIn) : cameraFrame(camIn);
   let want = new THREE.Vector3(...fr.pos), look = new THREE.Vector3(...fr.look);
   if (state === 'water') {   // v48: planos de la pausa de hidratación
@@ -2751,7 +2922,7 @@ function endMatch() {
   if (isComp(mode)) Comp.use(mode);
   if (isComp(mode) && Comp.isKO && !autoplay && !shootout && !lastPens && score[0] === score[1]) { startShootout(); return; }   // copa: empate → penaltis
   if (mode === 'career' && Career.isKO && !autoplay && !shootout && !lastPens && score[0] === score[1]) { startShootout(); return; }
-  state = 'end'; setPiece = null; Sound.whistle(3); Sound.say('end', 3);
+  state = 'end'; setPiece = null; Sound.whistle(3); Sound.say('end', 3, ['c_end', null]);
   $('end-share').hidden = !lastClip(); $('share-goal').hidden = true;
   if (onlineHost()) { online.net.send('end', { sc: score.slice() }); $('again').classList.add('hide'); showRematch(); }
   if (autoplay) return;
@@ -2848,7 +3019,9 @@ function endFinal() {
   $('mvpshow').classList.add('hide'); $('mvpshow').classList.remove('ft');
   const n = ftNext; ftNext = null; ftFocus = null; if (n) n();
 }
-addEventListener('pointerdown', () => { if (state === 'final' && ftT > 0.8) endFinal(); }, true);
+addEventListener('pointerdown', () => { if (state === 'final' && ftT > 0.8) endFinal(); if (state === 'cine' && cine && cine.t > 0.8) endCine(); }, true);
+$('appealb').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pressAppeal(); });
+addEventListener('keydown', e => { if ((e.key === 'v' || e.key === 'V') && appeal) pressAppeal(); });
 function startTrophy() {
   const team = teams[0].filter(q => q.g.visible);
   trophyCap = team.filter(q => q.role !== 'GK').sort((a, b) => (b.info?.ovr || b.ovr || 0) - (a.info?.ovr || a.ovr || 0))[0] || team[0];
@@ -3049,7 +3222,7 @@ $('diff').addEventListener('click', e => {
 bindCelebrations();
 const CELE_BTN = { passDown: 5, shootDown: 4, cross: 6, long: 7, skill: 1 };
 $('o-snd').onclick = () => { Sound.init(); Sound.setSound(!Sound.on); syncOpts(); };
-$('o-voice').onclick = () => { Sound.init(); const order = ['a', 'b', 'off']; Sound.setVoice(order[(order.indexOf(Sound.voice) + 1) % 3]); syncOpts(); if (Sound.voice !== 'off') setTimeout(() => Sound.say('goal', 3), 900); };
+$('o-voice').onclick = () => { Sound.init(); Sound.setVoice(Sound.voice === 'off' ? 'duo' : 'off'); syncOpts(); if (Sound.voice !== 'off') setTimeout(() => Sound.say('goal', 3, ['c_goal', null]), 900); };
 function setLowDetail(on) { lowDetail = on; { const sh = !on && !(weakDevice && quality === 'auto'); matchScene.setShadows(sh, quality === 'media' ? 1024 : 2048); shadowMat.opacity = sh ? 0.6 : 1; } setStandsVisible(!on); show.low = on; document.body.classList.toggle('lowfx', on || weakDevice && quality === 'auto'); }
 // Medidor de FPS (Ajustes): media de 0,5 s arriba a la izquierda; en rojo si baja de 30
 const fpsEl = document.createElement('div'); fpsEl.id = 'fpsm'; fpsEl.className = 'hide'; document.body.appendChild(fpsEl);
@@ -3349,7 +3522,7 @@ window.__game = { get net() { return { online, slots, curSlot, gSnaps: onlineSyn
       }
       state = 'play'; return r; },
     lab: { get teams() { return teams; }, get ball() { return ball; }, get ball() { return ball; }, get events() { return events; }, get diff() { return diff; }, setDiff(i) { diff = DIFFS[i]; },
-      takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
+      takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, foul, get cine() { return cine && { t: cine.t, card: cine.card }; }, get appeal() { return appeal && { fn: appeal.fn.name, t: appeal.t }; }, pressAppeal, contactAppeal, askVar, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
       get quality() { return { quality, pr, lowDetail }; }, back: () => nativeBack(), layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, get ms() { return matchScene; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, hint: passHint.visible ? (passHintT && passHintT.name) : null, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
@@ -3369,7 +3542,8 @@ if (NATIVE) {
 // Botón «atrás» de Android (app de tienda). Devuelve false sólo en el inicio (entonces se cierra la app).
 function nativeBack() {
       if (state === 'intro') { endIntro(); return true; }
-      if (state === 'final') { endFinal(); return true; }   // v101: el atrás salta el pitido final
+      if (state === 'final') { endFinal(); return true; }
+      if (state === 'cine') { endCine(); return true; }   // v102   // v101: el atrás salta el pitido final
       if (state === 'play' || state === 'freeze') { pauseGame(); return true; }
       if (state === 'pause') { $('resume').click(); return true; }
       if (!$('endm').classList.contains('hide')) { $('tomenu').click(); return true; }

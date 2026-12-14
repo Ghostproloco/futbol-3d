@@ -440,6 +440,8 @@ const hashN = (p, k) => ((((p.num || 0) * 7 + (p.team || 0) * 13 + k) % 997) + 9
 function actionFor(p, S, dt) {
   if (p.forceAct) return p.forceAct;                     // pruebas: fija una acción y un instante
   if (p.cardShow != null && BASE.clips.AR_Card) return { name: 'AR_Card', time: p.cardShow, weight: 1 };   // v82: árbitro enseña la tarjeta
+  if (p.gesture === 'no' && BASE.clips.Idle_No_Loop && !(p.stun > 0.25)) return { name: 'Idle_No_Loop', time: null, weight: 1 };   // v102: niega con la cabeza
+  if (p.gesture === 'fold' && BASE.clips.Idle_FoldArms_Loop && !(p.stun > 0.25)) return { name: 'Idle_FoldArms_Loop', time: null, weight: 1 };
   if ((p.holdThrow || p.throwT > 0) && BASE.clips.AR_Throw) {   // v82: saque de banda: balón sobre la cabeza y lanzamiento
     if (p.holdThrow) return { name: 'AR_Throw', time: 1.3 + Math.sin(S.nowT * 2.2) * 0.04, weight: 1 };
     return { name: 'AR_Throw', time: 1.45 + 0.75 * Math.min(1, 1 - p.throwT / 0.45), weight: 1 };
@@ -544,6 +546,7 @@ function procWanted(p, sp) {
   if (p.headT > 0 || p.throwT > 0 || p.holdThrow || p.holdBall || p.catchT > 0 || p.punchT > 0) return 1;
   if (p.pokeT > 0 || p.diveT > 0 || p.getUpT > 0 || (p.slideT > 0 && p.role === 'GK')) return 1;
   if ((p.celebrating && !arCele(p)) || p.waving || p.celeMate || p.drinking || p.lifting > 0) return 1;
+  if (p.gesture && !(p.stun > 0.25)) return 1;   // v102: gestos (protestar, pedir VAR, encararse...)
   if (p.gkReady || (p.shield || 0) > 0 || (p.carryT > 0 && Math.abs(p.turnK || 0) > 0.9 && sp < 6)) return 1;
   // v49: hacia atrás y de lado ya no pasan al muñeco procedural: hay clips de captura para eso
   return 0;

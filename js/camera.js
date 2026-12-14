@@ -25,6 +25,12 @@ export function cameraFrame(s) {
     const a = Math.atan2(-sz, -(Math.sign(f.x) || 1) * 0.6) + (e - 0.5) * 0.7, d = 11 - e * 5.5;
     return { pos: [f.x + Math.cos(a) * d, 2.3 - e * 0.8, f.z + Math.sin(a) * d], look: [f.x, 0.55 + e * 0.25, f.z] };   // mirando algo bajo: los jugadores quedan por encima del rótulo
   }
+  // v102: cinemática de falta / revisión de penalti: plano a la altura de los jugadores que gira despacio alrededor
+  if (s.cine) {
+    const c = s.cine, k = Math.min(1, c.t / 1.2), e = k * k * (3 - 2 * k), a = -0.55 + c.t * 0.16, d = 10 - e * 3.2;
+    const pz = Math.min(HW + 4, c.z + Math.cos(a) * d);
+    return { pos: [c.x + Math.sin(a) * d, 2.6 - e * 0.9, pz], look: [c.x, 1.05, c.z] };
+  }
   // gol y jugador del partido: plano cercano desde dentro del campo hacia la grada (se ve la celebración)
   if (s.focus && (s.state === 'goal' || s.state === 'mvp')) {
     const f = s.focus, sz = Math.sign(f.z) || 1, sx = Math.sign(f.x) || 1, near = s.state === 'mvp' ? 4.2 : 6.5;

@@ -1125,3 +1125,18 @@ body.lowfx #score::after{display:none}
 @media (max-height:360px){.inlu{font-size:10.5px}.inlu p{padding:1px 8px}}
 @media (prefers-reduced-motion:reduce){.inlu{transition:none}.inlu.on p{animation:none}}
 .inlu.on p:nth-of-type(1){animation-delay:0.04s}.inlu.on p:nth-of-type(2){animation-delay:0.08s}.inlu.on p:nth-of-type(3){animation-delay:0.12s}.inlu.on p:nth-of-type(4){animation-delay:0.16s}.inlu.on p:nth-of-type(5){animation-delay:0.20s}.inlu.on p:nth-of-type(6){animation-delay:0.24s}.inlu.on p:nth-of-type(7){animation-delay:0.28s}.inlu.on p:nth-of-type(8){animation-delay:0.32s}.inlu.on p:nth-of-type(9){animation-delay:0.36s}.inlu.on p:nth-of-type(10){animation-delay:0.40s}.inlu.on p:nth-of-type(11){animation-delay:0.44s}
+
+/* v102: botón para pedir (VAR, falta, penalti): aparece a la derecha, a media altura, con una barra que se vacía */
+#appealb{position:fixed;right:calc(env(safe-area-inset-right,0px) + 16px);top:38%;z-index:30;padding:11px 18px 13px;border-radius:14px;border:1px solid rgba(255,255,255,.35);
+  background:linear-gradient(180deg,rgba(30,36,52,.92),rgba(12,15,24,.92));color:#fff;font:800 14px/1 system-ui,sans-serif;letter-spacing:.06em;box-shadow:0 6px 22px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18);overflow:hidden;touch-action:none}
+#appealb::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:#3ddc84;transform-origin:left}
+#appealb.go{animation:apin102 .35s cubic-bezier(.2,1.4,.4,1)}
+#appealb.go::after{animation:apbar102 3.2s linear forwards}
+#appealb:active{transform:scale(.95)}
+@keyframes apin102{from{opacity:0;transform:translateX(40px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes apbar102{to{transform:scaleX(0)}}
+/* v102: modo cinemática (falta, revisión del VAR): fuera mandos, franjas negras de cine; el marcador y los avisos siguen */
+#hud.cinemode #joy,#hud.cinemode #btns,#hud.cinemode #radar,#hud.cinemode #pause,#hud.cinemode #mental,#hud.cinemode #tag,#hud.cinemode #autobadge,#hud.cinemode #restart-panel{display:none!important}
+#hud::before,#hud::after{content:"";position:fixed;left:0;right:0;height:0;background:#000;z-index:0;pointer-events:none;transition:height .45s ease}
+#hud::before{top:0}#hud::after{bottom:0}
+#hud.cinemode::before,#hud.cinemode::after{height:8.5vh}
