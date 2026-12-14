@@ -231,3 +231,17 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 .pc:is(.bronze,.silver,.gold) .ps span.shi b{color:#0b7a3b}
 .pc:is(.bronze,.silver,.gold) .ps span.slo b{color:#9c2b1f}
 .pc:is(.star,.elite,.super,.historic,.totw) .ps span.shi b{color:#9ff2b8}
+/* v107: próxima jornada y resultados de la temporada en Mi Equipo › Club */
+.nextm{background:linear-gradient(135deg,#ffffff12,#ffffff05);border:1px solid #ffffff1f;border-radius:12px;padding:8px 12px;margin:0 0 8px;text-align:center}
+.nextm>small{display:block;font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;opacity:.75}
+.nm-row{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0 2px}
+.nm-t{display:flex;align-items:center;gap:8px;min-width:0;flex:1}.nm-t:first-child{justify-content:flex-end}
+.nm-t img{width:34px;height:34px;object-fit:contain;filter:drop-shadow(0 2px 3px #0008)}
+.nm-t b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nm-t em{font-style:normal;font-weight:900;font-size:13px;background:#0006;border-radius:6px;padding:2px 6px;color:var(--accent)}
+.nm-row>i{font-style:normal;font-weight:900;font-size:13px;opacity:.6}
+.nm-hint{display:block;font-size:11px;opacity:.8}.nm-hint.hard{color:#ff8a7a}.nm-hint.easy{color:#7be0a0}
+.slog{text-align:left;background:#ffffff0d;border-radius:12px;padding:8px 12px;margin:10px 0;display:flex;flex-direction:column;gap:4px}
+.slr{display:flex;align-items:center;gap:8px;font-size:13px}.slr small{opacity:.6;width:22px}.slr img{width:20px;height:20px;object-fit:contain}
+.slr span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slr em{font-style:normal;font-weight:900;border-radius:5px;padding:1px 7px;color:#08111e}
+.slr.w em{background:#3ddc84}.slr.d em{background:#ffd23c}.slr.l em{background:#ff6a5a}

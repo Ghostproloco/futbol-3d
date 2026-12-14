@@ -3000,7 +3000,7 @@ function endMatch() {
     $('reward').innerHTML = (r.ok ? '<b>✅ Reto superado: ' + esc(ev.name) + '</b>' + (r.coins ? '<br>+' + r.coins + ' monedas para Mi Equipo' : '<br><small>Ya lo cobraste esta semana</small>') : '<b>❌ Reto no superado</b><br><small>' + esc(ev.desc) + '</small>');
   }
   { const sum = k => squads[0].reduce((a, i) => a + ((i.ms && i.ms[k]) || 0), 0);
-    if (mode === 'my') $('reward').innerHTML = '+' + My.reward(score[0], score[1], { tackles: sum('t'), passes: sum('pc'), shots: stats.shots[0], headers: stats.goals.filter(g => g.team === 0 && g.head).length, wasBehind, maxScorer: (() => { const by = {}; for (const g of stats.goals) if (g.team === 0 && g.name) by[g.name] = (by[g.name] || 0) + 1; return Math.max(0, ...Object.values(by)); })() }) + ' monedas · total ' + My.coins.toLocaleString('es-ES')
+    if (mode === 'my') $('reward').innerHTML = '+' + My.reward(score[0], score[1], { opp: selAway, tackles: sum('t'), passes: sum('pc'), shots: stats.shots[0], headers: stats.goals.filter(g => g.team === 0 && g.head).length, wasBehind, maxScorer: (() => { const by = {}; for (const g of stats.goals) if (g.team === 0 && g.name) by[g.name] = (by[g.name] || 0) + 1; return Math.max(0, ...Object.values(by)); })() }) + ' monedas · total ' + My.coins.toLocaleString('es-ES')
       + ' · '+walletMoney(My.lastGems,'gem')+ My.lastNotes.map(n => '<br><b>' + esc(n) + '</b>').join('') + '<br><small>Temporada: ' + My.season.pts + ' pts en ' + My.season.p + ' partidos · División ' + My.div + '</small>';
     else if (!isComp(mode) && mode !== 'event' && mode !== 'career') $('reward').innerHTML = ''; }
   if (!tut && !autoplay) setTimeout(() => Native.maybeAsk(), 2500);   // app: permiso de notificaciones tras el primer partido
@@ -3193,7 +3193,7 @@ for (const k of ['rv']) {
     mode = 'my'; selAway = +b.dataset.ci; openPrem('rivalm');
   });
 }
-$('rv-rand').onclick = () => { mode = 'my'; selAway = My.rival(); openPrem('rivalm'); };
+$('rv-rand').onclick = () => { mode = 'my'; selAway = My.rival(true); openPrem('rivalm'); };
 // --- Previa: alineaciones, dificultad y duración ---
 let premBack = 'menu';
 // previa: alineación en el campo con cartas y caras (las dos), con la media del once
