@@ -2928,10 +2928,23 @@ function statRows() {
     ['Pases buenos', sum(0, 'pc'), sum(1, 'pc')], ['Robos', sum(0, 't'), sum(1, 't')], ['Paradas', sum(0, 'sv'), sum(1, 'sv')],
     ['Córners', stats.corners[0], stats.corners[1]], ['Faltas', stats.fouls[0], stats.fouls[1]], ['Tarjetas', cards(0), cards(1)]];
 }
+// v109: resumen final como en la tele: goleadores bajo cada escudo y una barra por estadística con el color de cada club
+function endStatsHTML(nRows = 99, goals = true) {
+  const num = v => typeof v === 'number' ? v : (parseFloat(String(v).replace(/[^0-9.]/g, '')) || 0);
+  const col = t => { const c = clubs[t].c1 || (t ? '#ffffff' : '#d5ff5f'); return c; };
+  let c0 = col(0), c1 = col(1); if (String(c0).toLowerCase() === String(c1).toLowerCase()) c1 = clubs[1].c2 || '#ffffff';
+  const sc = t => stats.goals.filter(g => g.team === t).map(g => `<li><span>${esc(g.name)}</span><em>${g.min}'</em></li>`).join('') || '<li class="none">Sin goles</li>';
+  const team = t => `<div class="sx-t${t ? ' r' : ''}"><div class="sx-th"><img src="${crestURL(clubs[t], 40)}" alt=""><b>${esc(clubs[t].short)}</b></div><ul>${sc(t)}</ul></div>`;
+  const rows = statRows().slice(0, nRows).map(([k, a, b]) => {
+    const x = num(a), y = num(b), tot = x + y, bar = k !== 'Tarjetas' && tot > 0;
+    return `<div class="sx-row"><b class="${x > y ? 'hi' : ''}">${a}</b><span>${k}</span><b class="${y > x ? 'hi' : ''}">${b}</b>${bar ? `<i class="sx-bar"><i style="width:${(x / tot * 100).toFixed(1)}%"></i></i>` : ''}</div>`;
+  }).join('');
+  return `${goals ? `<div class="sx-goals" style="--c0:${c0};--c1:${c1}">${team(0)}<div class="sx-mid">GOLES</div>${team(1)}</div>` : ''}<div class="sx-rows" style="--c0:${c0};--c1:${c1}">${rows}</div>`;
+}
 function showHT() {
   if (autoplay) return;
   $('htscore').textContent = clubs[0].short + ' ' + score[0] + ' - ' + score[1] + ' ' + clubs[1].short;
-  $('htstats').innerHTML = rowsHTML(statRows().slice(0, 5));
+  $('htstats').innerHTML = endStatsHTML(5, score[0] + score[1] > 0);   // v109: mismas barras que el resumen final
   $('htm').classList.remove('hide'); htWait = true;   // no sigue solo: Continuar o Cambios
   for (const b of document.querySelectorAll('#httalk button')) { b.disabled = false; b.classList.remove('on'); }
   $('httalkres').textContent = 'Elige qué les dices en el vestuario';
@@ -3011,8 +3024,7 @@ function endMatch() {
     const coins = got.reduce((a, x) => a + x.coins, 0); if (coins) My.addCoins(coins);
     if (got.length) $('reward').innerHTML += got.map(a => `<div class="achnew">${a.icon} Logro: <b>${esc(a.name)}</b>${a.coins ? ' · +' + a.coins + ' monedas' : ''}</div>`).join('');
   }
-  const sc = t => stats.goals.filter(g => g.team === t).map(g => esc(g.name) + ' ' + g.min + "'").join('<br>') || '—';
-  $('stats').innerHTML = rowsHTML(statRows()) + `<tr><td>${sc(0)}</td><th>Goles</th><td>${sc(1)}</td></tr>`;
+  $('stats').innerHTML = endStatsHTML();
   const all = [0, 1].flatMap(t => squads[t].filter(i => i.played).map(i => ({ i, t, r: rating(i, t) })));
   const best = all.slice().sort((a, b) => b.r - a.r || ((b.i.ms.g || 0) - (a.i.ms.g || 0)))[0];
   const mine = all.filter(a => a.t === 0).sort((a, b) => b.r - a.r);

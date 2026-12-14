@@ -13,6 +13,8 @@ export default {
   "{n} E": "{n} D",
   "{n} P": "{n} L",
   "Jornada {n}": "Matchday {n}",
+  "Sin goles": "No goals",
+  "GOLES": "GOALS",
   "Vas {n}º de 8": "You are {n}th of 8",
   "zona de ascenso": "promotion zone",
   "zona de descenso": "relegation zone",

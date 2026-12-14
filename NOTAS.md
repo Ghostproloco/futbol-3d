@@ -2083,6 +2083,13 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v109 · Resumen final y descanso con estilo de retransmisión
+- **Final** (`js/main.js`: `endStatsHTML`; `index.html`: `#stats` pasa de tabla a `div.statsx`): arriba los **goleadores bajo cada escudo** (minuto, «Sin goles» si no marcó), y debajo cada estadística en una fila con los dos números y una **barra partida con los colores de los clubes** (la parte de cada uno es su proporción). En horizontal van en dos columnas. Las tarjetas no llevan barra.
+- **Descanso** (`#htstats`): las mismas barras con las 5 primeras estadísticas; el bloque de goleadores solo sale si hubo goles.
+- Textos nuevos traducidos («Sin goles», «GOLES»). Estilos en `css/premium.css` (bloque v109).
+- Probado: capturas del final (con goles de los dos equipos) y del descanso en 844×390, sin errores de JS; 95 unitarias y las suites premium, browser, back y modes (todas bien).
+- No probado: en un móvil real.
+
 ## v108 · Mi Equipo: liga de 8 con clasificación, ascensos y descensos por puesto
 - **Liga de la división** (`js/myteam.js`: `league`, `roundPairs`, `playRound`, `standings`, `myPos`): cada temporada tu club y 7 clubes de media parecida a la de la división (los 18 más cercanos, barajados) juegan todos contra todos en 7 jornadas (método del círculo). Tu partido es el que juegas; los otros tres de la jornada se simulan con goles tipo Poisson según la media de cada club y una semilla de la temporada.
 - **Rival**: el de «Próximo partido» es el que toca en el calendario (antes era uno al azar). El botón «Aleatorio» de la pantalla de elegir rival sigue funcionando, pero el resultado cuenta para la jornada igualmente.
