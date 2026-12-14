@@ -482,6 +482,7 @@ export function createMatchUI(view) {
     if (NATIVE) T('o-notif', Native.on, Native.on ? 'Sí' : 'No');
     T('o-q', true, QNAME[quality]);
     T('o-fps', view.fpsOn, view.fpsOn ? 'Sí' : 'No');
+    T('o-cap', true, view.fpsCapName);
   }
 
   function setScoreboard() {

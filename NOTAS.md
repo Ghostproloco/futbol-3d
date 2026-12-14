@@ -2083,6 +2083,15 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v110 · Fluidez en el móvil: dibujo interpolado, límite de FPS y calidad automática que no se asusta
+- **Dibujo interpolado** (`js/main.js`: `snapPrev`, `markCur`, `interpPlace`): la física sigue a 60 pasos fijos por segundo, pero ahora los jugadores, el balón, sus sombras y los aros se dibujan en el punto intermedio entre los dos últimos pasos según lo que sobra del acumulador. Antes, con una pantalla de 120 Hz (muchos Android y iPhone Pro) o con FPS irregulares, los jugadores avanzaban a saltitos: un fotograma 2 pasos y el siguiente 0. Si algo mueve a un jugador fuera del bucle (saques, situaciones, online, pruebas) o salta más de 1,5 m, se dibuja donde está, sin deslizarse.
+- **Medido** con un reloj de fotogramas sintético (`hz110.cjs`, mismo partido automático): error de la velocidad dibujada frente a la física, de media: 120 Hz 99,8 % → 0 %; 45 FPS 33 % → 1 %; ritmo irregular (17-40 ms) 10 % → 0,6 %; 60 Hz igual (≈1 %).
+- **Límite de FPS** (Ajustes: «Fotogramas por segundo»: Máxima / 60 / 30 · ahorro): salta fotogramas sin frenar el reloj del partido (comprobado: 2 s de juego avanzan 2,12-2,13 s con los tres). Con 120 Hz dibuja 240/120/60 fotogramas en 2 s.
+- **Calidad automática**: no cuenta los 2 s tras volver al juego (compilación de sombreadores y texturas) ni los tirones sueltos de más de 0,1 s, que antes podían bajar la resolución para todo el partido; si va sobrado 15 s seguidos (menos de 1/56 s por fotograma) recupera un escalón de resolución, nunca el que ya fue lento. Con el límite de 30 el umbral de «lento» pasa a 1/26 s.
+- El perfil de CPU (6 s de partido) da ~7 % de tiempo en JavaScript: lo que pesa en el móvil es la GPU, por eso no se ha tocado la lógica.
+- Probado: suites (abajo); capturas de tiempo con 120 Hz, 60 Hz, 45 FPS e irregular; sin errores de JS.
+- No probado: en un móvil real (ni Android de 120 Hz ni iPhone); la calidad automática hacia arriba no se ha visto actuar aquí (el servidor de pruebas no tiene GPU y va a ~6 FPS).
+
 ## v109 · Resumen final y descanso con estilo de retransmisión
 - **Final** (`js/main.js`: `endStatsHTML`; `index.html`: `#stats` pasa de tabla a `div.statsx`): arriba los **goleadores bajo cada escudo** (minuto, «Sin goles» si no marcó), y debajo cada estadística en una fila con los dos números y una **barra partida con los colores de los clubes** (la parte de cada uno es su proporción). En horizontal van en dos columnas. Las tarjetas no llevan barra.
 - **Descanso** (`#htstats`): las mismas barras con las 5 primeras estadísticas; el bloque de goleadores solo sale si hubo goles.
