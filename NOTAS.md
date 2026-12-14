@@ -2090,7 +2090,7 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 - **Cartas** (`css/premium.css`): brillo arriba y grabado diagonal en bronce, plata y oro; la media con degradado.
 - Traducciones al inglés de los textos nuevos en `js/lang/en.js`.
 - Comprobado: el portero «sin figura» del Mercado no es un fallo; las figuras se dibujan una tras otra y aún no le había tocado.
-- Probado: capturas del inicio y de las pestañas Club, Plantilla, Sobres, Mercado y Estadio a 844×390; medidas de los nombres en el campo; sin errores de JS; suites (ver la entrada de la PR).
+- Probado: capturas del inicio y de las pestañas Club, Plantilla, Sobres, Mercado y Estadio a 844×390; medidas de los nombres en el campo; sin errores de JS; 95 unitarias y las suites premium, appearance, browser, modes y back (todas bien).
 - No probado: en un móvil real.
 
 ## v104 · Fiesta: banderas y bufandas en la grada, chispas en el túnel, confeti y fuegos al pitido final
