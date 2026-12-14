@@ -2083,6 +2083,20 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v96 · Gráficos más realistas: césped hecho con Blender, sombras reales, público nuevo y luz de estadio
+- **Blender en el flujo de trabajo**: se instala como módulo de Python (`pip install bpy`, Blender 5.3) y los scripts están en `tools/blender/`.
+  - `grass.py`: renderiza con Cycles 24.000 briznas de hierba vistas desde arriba (con suelo, sol y cielo) en una baldosa de 1 m que se repite sin cortes (se copia el parche 3×3 con la misma semilla) → `assets/grass.jpg` (1024², 212 KB).
+  - `fan.py`: modela un aficionado sentado de 48 triángulos (tronco con hombros, brazos hacia el regazo, cabeza) → `js/crowd-fan.js`.
+- **Césped** (`js/pitch.js`, `js/scene.js`): verde natural de retransmisión (antes azulado y plano), manchas grandes, detalle de briznas de Blender que se suaviza con la distancia y **franjas de corte que cambian de brillo según desde dónde mira la cámara** (como en la tele). El césped estaba sobreexpuesto (el verde se quemaba y escondía sombras y detalle): ahora se multiplica por `uPitchK` (0,62 noche, 0,6 tarde, 0,95 lluvia).
+- **Sombras reales** de jugadores y balón: mapa de sombras de 2048 (1024 en calidad media) que sigue a la cámara en pasos de un texel (no tiemblan). Sin sombras en calidad baja y en «automática» de móviles flojos. Las sombras redondas siguen, más suaves, como contacto. Fallo encontrado: sin `updateProjectionMatrix()` la cámara de sombras medía ±5 m y no se veía nada.
+- **Luz de entorno**: un estadio de noche simplificado (cielo, césped, grada y cuatro bandas de focos) convertido en PMREM una vez al arrancar; da reflejos suaves en camisetas, piel y botas (`environmentIntensity` 0,45). Luz ambiente más baja y sol/focos más fuertes → más volumen.
+- **Público**: el aficionado de Blender sustituye a caja + cabeza (una llamada de dibujo por parte de la grada en vez de dos). Piel por persona, pelo oscuro o castaño, parte baja en la sombra de la fila de delante, brillo distinto por persona y ropa menos chillona.
+- **Viñeta** suave de retransmisión en CSS (`#vig`, gratis para la GPU; oculta en ahorro).
+- Coste: triángulos por fotograma 0,76 M → 1,1 M (público 32 → 48 triángulos por persona + pasada de sombras). Medido con render por software (SwiftShader, no representa un móvil): alta 3,8 → 2,8 fps.
+- Probado: pruebas unitarias (95); suites browser, touch, controls, modes, tutorial, weather, training y appearance; capturas 844×390 de noche, tarde y lluvia (TV, cerca, grada) sin errores de JS; comparación antes/después.
+- **No probado**: en un móvil real (rendimiento con sombras y el público nuevo). Si va lento, en Ajustes → Calidad «Media» usa sombras de 1024 y «Baja» las quita.
+- Pendiente: si los móviles aguantan, posprocesado (brillo de focos, corrección de color) y jugadores con normal maps hechos en Blender.
+
 ## v95 · Táctica rápida durante el partido y barra de dominio
 - **Táctica rápida** (como la mentalidad de FIFA): botón pequeño bajo el marcador (EQUILIBRADA). Cada toque pasa a OFENSIVA → MUY OFENSIVA → MUY DEFENSIVA → DEFENSIVA → EQUILIBRADA, con aviso «TÁCTICA: …». Usa las tácticas que ya movía la IA (`allout`, `press`, `balanced`, `counter`, `park`). Lo que elijas dura ese partido; al empezar el siguiente vuelve la táctica de antes. Oculto en online, entrenamiento y tanda de penaltis. `cycleMental()` / `showMental()` en `js/main.js`.
 - **Barra de dominio** (momentum): línea fina bajo el marcador con los colores de cada equipo. Crece hacia quien ataca más: suma por tener el balón en campo rival, por cada tiro (+0,14) y por gol (+0,25), y vuelve a 0 poco a poco (unos 15 s). Si los dos equipos visten parecido, usa el segundo color del visitante.

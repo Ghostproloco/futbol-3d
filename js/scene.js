@@ -22,6 +22,39 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
   const sun = new THREE.DirectionalLight(0xfff6e8, 1.8);
   sun.position.set(-30, 60, 40);
   scene.add(sun);
+  // v96: sombras reales de jugadores y balón (mapa de sombras que sigue a la cámara); en calidad baja no
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 10, far: 200 }); sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2;
+  scene.add(sun.target);
+  const sunDir = new THREE.Vector3(-30, 60, 40).normalize();
+  let shadowsOn = true;
+  function setShadows(on, size = 2048) {
+    if (on === shadowsOn && sun.shadow.mapSize.x === size) return;
+    shadowsOn = on; sun.castShadow = on;
+    if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    renderer.shadowMap.enabled = on; scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+  }
+  function shadowFollow(look) {
+    // el mapa se mueve en pasos de un texel para que las sombras no tiemblen al moverse la cámara
+    const step = 80 / sun.shadow.mapSize.x, x = Math.round(look.x / step) * step, z = Math.round(look.z / step) * step;
+    sun.target.position.set(x, 0, z); sun.position.set(x + sunDir.x * 90, sunDir.y * 90, z + sunDir.z * 90);
+  }
+  // v96: luz de entorno (reflejos suaves en camisetas, piel y botas) generada una vez: cielo oscuro,
+  // césped verde abajo y cuatro bandas de focos alrededor, como un estadio de noche.
+  {
+    const env = new THREE.Scene();
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), new THREE.MeshBasicMaterial({ color: 0x1a2740, side: THREE.BackSide })); env.add(sky);
+    const grass = new THREE.Mesh(new THREE.CircleGeometry(49, 24), new THREE.MeshBasicMaterial({ color: 0x2f5a22 })); grass.rotation.x = -Math.PI / 2; grass.position.y = -6; env.add(grass);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + Math.PI / 4, lamp = new THREE.Mesh(new THREE.PlaneGeometry(26, 5), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+      lamp.material.color.setScalar(6); lamp.position.set(Math.cos(a) * 40, 22, Math.sin(a) * 40); lamp.lookAt(0, 0, 0); env.add(lamp);
+    }
+    const stand = new THREE.Mesh(new THREE.CylinderGeometry(46, 46, 14, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x2a3140, side: THREE.BackSide })); stand.position.y = 4; env.add(stand);
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0.04).texture; pm.dispose();
+    scene.environmentIntensity = 0.45;
+  }
   // ---------- Clima: noche (focos), tarde (sol) o lluvia (gris, gotas y césped mojado) ----------
   let weather = 'noche';
   const skyTex = (a, b, c) => {
@@ -32,9 +65,9 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
   };
   const SKIES = { noche: scene.background, dia: skyTex('#3f86d6', '#8cc2ee', '#dcecf7'), lluvia: skyTex('#2a3038', '#4a525c', '#6b737c') };
   const WX = {
-    noche: { fog: 0x1a2d50, near: 140, far: 260, hs: 0xe8f2ff, hg: 0x2a5a2a, hi: 1.5, sc: 0xfff6e8, si: 1.8, exp: 1.15, glow: true },
-    dia: { fog: 0xc8def0, near: 150, far: 300, hs: 0xffffff, hg: 0x3d6b35, hi: 1.75, sc: 0xffeccc, si: 2.4, exp: 1.05, glow: false },
-    lluvia: { fog: 0x56606a, near: 70, far: 210, hs: 0xc9d3dd, hg: 0x2b4630, hi: 1.25, sc: 0xdfe6ee, si: 0.9, exp: 1.1, glow: true },
+    noche: { fog: 0x1a2d50, near: 140, far: 260, hs: 0xe8f2ff, hg: 0x2a5a2a, hi: 1.15, sc: 0xfff6e8, si: 2.3, exp: 1.15, glow: true, dir: [-22, 62, 28], pk: 0.62 },
+    dia: { fog: 0xc8def0, near: 150, far: 300, hs: 0xffffff, hg: 0x3d6b35, hi: 1.3, sc: 0xffeccc, si: 2.9, exp: 1.05, glow: false, dir: [-30, 60, 40], pk: 0.6 },
+    lluvia: { fog: 0x56606a, near: 70, far: 210, hs: 0xc9d3dd, hg: 0x2b4630, hi: 1.25, sc: 0xdfe6ee, si: 0.9, exp: 1.1, glow: true, dir: [-10, 70, 14], pk: 0.95 },
   };
   const glows = [];
   let rain = null;
@@ -62,6 +95,7 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
     scene.background = SKIES[weather]; scene.fog.color.setHex(c.fog); scene.fog.near = c.near; scene.fog.far = c.far;
     hemi.color.setHex(c.hs); hemi.groundColor.setHex(c.hg); hemi.intensity = c.hi;
     sun.color.setHex(c.sc); sun.intensity = c.si; renderer.toneMappingExposure = c.exp;
+    sunDir.set(...c.dir).normalize(); grassU.uPitchK.value = c.pk; sun.shadow.intensity = weather === 'dia' ? 0.85 : 0.6;
     for (const g of glows) g.visible = c.glow;
     if (weather === 'lluvia' && !rain) rain = makeRain();
     if (rain) rain.visible = weather === 'lluvia';
@@ -81,7 +115,32 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
 
   // Césped con textura determinista: detalle fino y desgaste sin añadir geometría.
 
-  const pitchMat = new THREE.MeshLambertMaterial({ map: createPitchTexture(renderer), bumpMap: createGrassDetail(), bumpScale: 0.6 });
+  // v96: césped con detalle real (textura de briznas renderizada en Blender, assets/grass.jpg, repetida cada 1,6 m)
+  // y franjas de corte que cambian de brillo según desde dónde se miran, como en la tele.
+  const pitchMat = new THREE.MeshLambertMaterial({ map: createPitchTexture(renderer), bumpMap: createGrassDetail(), bumpScale: 0.35 });
+  // v96: el césped estaba sobreexpuesto (el verde se quemaba y no se veían sombras ni detalle)
+  const grassU = { uGrass: { value: null }, uGrassOn: { value: 0 }, uPitchK: { value: 0.62 } };
+  new THREE.TextureLoader().load('assets/grass.jpg', t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); grassU.uGrass.value = t; grassU.uGrassOn.value = 1; });
+  pitchMat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, grassU);
+    sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform sampler2D uGrass; uniform float uGrassOn; uniform float uPitchK; varying vec3 vWp;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        // detalle de briznas (media lineal del render: GM) que se suaviza con la distancia
+        const vec3 GM = vec3(0.0179, 0.0515, 0.0108);
+        vec3 g1 = texture2D(uGrass, vWp.xz / 1.6).rgb, g2 = texture2D(uGrass, vWp.zx / 5.3 + 0.37).rgb;
+        vec3 gd = mix(vec3(dot(g1, vec3(0.3, 0.6, 0.1)) / 0.0371), g1 / GM, 0.35);
+        vec3 gd2 = mix(vec3(dot(g2, vec3(0.3, 0.6, 0.1)) / 0.0371), g2 / GM, 0.35);
+        float far = smoothstep(18.0, 70.0, distance(cameraPosition, vWp));
+        vec3 det = mix(gd, mix(gd, gd2, 0.5), far);
+        diffuseColor.rgb *= mix(vec3(1.0), clamp(det, 0.45, 1.7), uGrassOn * (0.85 - 0.45 * far));
+        // franjas del cortacésped: la hierba tumbada hacia un lado se ve clara de un lado y oscura del otro
+        float st = mod(floor((vWp.x + 52.5) / 7.5), 2.0) * 2.0 - 1.0;
+        vec3 vd = normalize(cameraPosition - vWp);
+        float sheen = st * (0.09 + 0.12 * vd.x);
+        diffuseColor.rgb *= (1.0 + sheen) * uPitchK;
+      }`);
+  };
   {
     const around = new THREE.Mesh(new THREE.PlaneGeometry(140, 100), new THREE.MeshLambertMaterial({ color: 0x2f6a45 }));
     around.rotation.x = -Math.PI / 2; around.position.y = -0.02; scene.add(around);
@@ -89,7 +148,8 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
     const track = new THREE.MeshLambertMaterial({ color: 0x3a2f2c });
     for (const [w, d, x, z] of [[134, 6, 0, -42], [134, 6, 0, 42], [6, 78, -61, 0], [6, 78, 61, 0]]) { const t = new THREE.Mesh(new THREE.PlaneGeometry(w, d), track); t.rotation.x = -Math.PI / 2; t.position.set(x, -0.015, z); scene.add(t); }
     const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), pitchMat);
-    pitch.rotation.x = -Math.PI / 2; scene.add(pitch);
+    pitch.rotation.x = -Math.PI / 2; pitch.receiveShadow = true; scene.add(pitch);
+    around.receiveShadow = true;
     // banquillos con techo transparente a un lado
     const benchM = new THREE.MeshLambertMaterial({ color: 0x1b2433 }), seatM = new THREE.MeshLambertMaterial({ color: 0x2d7dd2 }), glassM = new THREE.MeshLambertMaterial({ color: 0xbfd8ff, transparent: true, opacity: 0.35 });
     for (const sx of [-1, 1]) {
@@ -180,7 +240,7 @@ export function createStadiumScene({ canvas, pixelRatio, HL, HW, GOAL_W, GOAL_H 
   function setScreen(a, b, c) { arena.setScreen(a, b, c); }
 
   return {
-    renderer, scene, camera, FX, resize, applyWeather, rainTick, applyStadium, animateCrowd, setStandsVisible, setScreen,
+    renderer, scene, camera, FX, resize, applyWeather, setShadows, shadowFollow, rainTick, applyStadium, animateCrowd, setStandsVisible, setScreen,
     get weather() { return weather; },
   };
 }

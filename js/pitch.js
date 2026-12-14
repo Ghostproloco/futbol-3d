@@ -3,7 +3,11 @@ import * as THREE from '../lib/three.module.min.js';
 export function createPitchTexture(renderer){
  const s=18,W=105*s,H=68*s,cv=document.createElement('canvas');cv.width=W;cv.height=H;
  const g=cv.getContext('2d');let seed=90317;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
- for(let i=0;i<14;i++){g.fillStyle=i%2?'#376b3d':'#40794a';g.fillRect(i*W/14,0,W/14+1,H);}
+ // v96: verde natural de retransmisión (las franjas del corte con brillo según la vista van en el sombreador, js/scene.js)
+ g.fillStyle='#3d6c2b';g.fillRect(0,0,W,H);
+ for(let i=0;i<14;i++)if(i%2){g.fillStyle='rgba(20,40,10,.05)';g.fillRect(i*W/14,0,W/14+1,H);}
+ // manchas grandes y suaves: el césped real nunca es de un solo color
+ for(let i=0;i<260;i++){const r=(2+random()*7)*s,x=random()*W,y=random()*H,gr=g.createRadialGradient(x,y,0,x,y,r),c=random()<.5?'60,92,30':'28,62,22';gr.addColorStop(0,`rgba(${c},.10)`);gr.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r);}
  // corte cruzado suave (dibujo de cortacésped en cuadros) y luz más clara en el centro
  for(let j=0;j<8;j++)if(j%2){g.fillStyle='rgba(255,255,230,.035)';g.fillRect(0,j*H/8,W,H/8+1);}
  const vig=g.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,W*.62);vig.addColorStop(0,'rgba(255,255,220,.05)');vig.addColorStop(1,'rgba(0,20,0,.16)');g.fillStyle=vig;g.fillRect(0,0,W,H);

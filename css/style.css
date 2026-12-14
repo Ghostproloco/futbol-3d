@@ -954,3 +954,6 @@ body.lowfx #packwalk .beam{animation:none;opacity:.5}
 #mental{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 52px);left:max(12px,env(safe-area-inset-left));padding:3px 9px;border-radius:10px;border:1px solid #ffffff55;background:#0b1528cc;color:#fff;font:800 9px/1.2 system-ui,sans-serif;letter-spacing:.6px}
 #mental[data-m=park],#mental[data-m=counter]{border-color:#6fb4ff;color:#b9dbff}#mental[data-m=press],#mental[data-m=allout]{border-color:#ffb03c;color:#ffd9a0}
 body.online #mental,body.training #mental{display:none}
+/* v96: viñeta suave de retransmisión sobre el partido (gratis: no pasa por la GPU del juego) */
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 70% at 50% 52%,transparent 58%,rgba(0,8,18,.32) 100%)}
+body.lowfx #vig{display:none}

@@ -168,7 +168,8 @@ function teamData(t) {
 const backName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 && /^(de|da|van|di|del|el)$/i.test(w[w.length - 2]) ? w.slice(-2).join(' ') : w[w.length - 1] || ''; };   // v91: apellido en la espalda
 // v92: el capitán es el de más media del once (lleva brazalete)
 const capOf = t => { const xi = (squads[t] || []).slice(0, 11); return xi.reduce((b, q) => (q.ovr || 0) > (b?.ovr || 0) ? q : b, xi[0]); };
-const meshFor = (t, info, role) => buildPlayer({ kit: kits[t], num: info.num, name: backName(info.name), gk: role === 'GK', cap: info === capOf(t), skin: info.skin, hair: info.hair, hairCol: info.hairCol, beard: info.beard, height: info.height, build: info.build });
+const castAll = m => { m.g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return m; };   // v96: sombras reales
+const meshFor = (t, info, role) => castAll(buildPlayer({ kit: kits[t], num: info.num, name: backName(info.name), gk: role === 'GK', cap: info === capOf(t), skin: info.skin, hair: info.hair, hairCol: info.hairCol, beard: info.beard, height: info.height, build: info.build }));
 function makeTeams() {
   for (const p of roster) { scene.remove(p.g); scene.remove(p.shadow); releasePlayer(p); }
   players.length = 0; roster.length = 0; teams = [[], []];
@@ -397,6 +398,7 @@ function ballTexture() {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 14), new THREE.MeshLambertMaterial({ map: ballTexture() }));
+ballMesh.castShadow = true;
 scene.add(ballMesh);
 const ballShadow = blob(0.7);
 // Estado del balón. owner = quien lo controla; lastTouch = último que lo tocó; lastP = último que lo golpeó;
@@ -2519,6 +2521,7 @@ function render(dt) {
     let key = ''; for (const q of players) if (gold(q)) key += q.info.id + ':' + q.team + q.idx + ','; if (key !== auraKey) { auraKey = key; FX.setAuras(players.filter(gold)); } }
   show.update(dt);
   if (state !== 'replay') FX.trail(ball, dt, Admin.on && Admin.flags.fire); FX.update(dt, { ball, visible: !showroom && state !== 'menu' && !lowDetail });
+  matchScene.shadowFollow(camLook);
   renderer.render(scene, camera);
   clipFrame();
   drawHUD();
@@ -2961,7 +2964,7 @@ bindCelebrations();
 const CELE_BTN = { passDown: 5, shootDown: 4, cross: 6, long: 7, skill: 1 };
 $('o-snd').onclick = () => { Sound.init(); Sound.setSound(!Sound.on); syncOpts(); };
 $('o-voice').onclick = () => { Sound.init(); const order = ['a', 'b', 'off']; Sound.setVoice(order[(order.indexOf(Sound.voice) + 1) % 3]); syncOpts(); if (Sound.voice !== 'off') setTimeout(() => Sound.say('goal', 3), 900); };
-function setLowDetail(on) { lowDetail = on; setStandsVisible(!on); show.low = on; document.body.classList.toggle('lowfx', on || weakDevice && quality === 'auto'); }
+function setLowDetail(on) { lowDetail = on; { const sh = !on && !(weakDevice && quality === 'auto'); matchScene.setShadows(sh, quality === 'media' ? 1024 : 2048); shadowMat.opacity = sh ? 0.6 : 1; } setStandsVisible(!on); show.low = on; document.body.classList.toggle('lowfx', on || weakDevice && quality === 'auto'); }
 // Medidor de FPS (Ajustes): media de 0,5 s arriba a la izquierda; en rojo si baja de 30
 const fpsEl = document.createElement('div'); fpsEl.id = 'fpsm'; fpsEl.className = 'hide'; document.body.appendChild(fpsEl);
 const fpsM = { t: 0, n: 0 };
@@ -3263,7 +3266,7 @@ window.__game = { get net() { return { online, slots, curSlot, gSnaps: onlineSyn
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get quality() { return { quality, pr, lowDetail }; }, back: () => nativeBack(), layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, hint: passHint.visible ? (passHintT && passHintT.name) : null, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, back: () => nativeBack(), layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, get ms() { return matchScene; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, hint: passHint.visible ? (passHintT && passHintT.name) : null, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },

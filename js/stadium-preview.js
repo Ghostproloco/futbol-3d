@@ -21,7 +21,7 @@ function setup() {
   const sun = new THREE.DirectionalLight(0xfff6e8, 1.8); sun.position.set(-30, 60, 40); scene.add(sun);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshLambertMaterial({ color: 0x1d2a22 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; scene.add(ground);
   const around = new THREE.Mesh(new THREE.PlaneGeometry(140, 100), new THREE.MeshLambertMaterial({ color: 0x2f6a45 })); around.rotation.x = -Math.PI / 2; around.position.y = -0.02; scene.add(around);
-  const pitchMat = new THREE.MeshLambertMaterial({ map: createPitchTexture(renderer) });
+  const pitchMat = new THREE.MeshLambertMaterial({ map: createPitchTexture(renderer), color: 0xb4b4b4 });   // v96: textura nueva más clara (las franjas van en el sombreador del partido)
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), pitchMat); pitch.rotation.x = -Math.PI / 2; scene.add(pitch);
   const arena = buildStadium(scene, { HL: 52.5, HW: 34 });
   arena.setScreen('TU ESTADIO', 'ELEVEN REIGN 27');

@@ -1,8 +1,9 @@
 import * as THREE from '../lib/three.module.min.js';
 import { tx } from './i18n.js';
+import { FAN } from './crowd-fan.js';
 
 // v51: estadio de verdad en 3D (antes: cuatro planos inclinados con una foto de público).
-// Dos anillos de grada con escalones, ~20.000 espectadores en 3D (InstancedMesh: 2 llamadas de dibujo) que se
+// Dos anillos de grada con escalones, ~20.000 espectadores en 3D (InstancedMesh, v96: 1 llamada por parte) que se
 // mueven en el sombreador (de pie, balanceo, saltos en el gol), techo con cerchas y focos en el borde, cinta LED
 // entre anillos, videomarcadores en los fondos y esquinas cerradas. Todo generado aquí, sin recursos externos.
 
@@ -20,14 +21,29 @@ export function buildStadium(scene, { HL, HW, adTex }) {
   const roofM = new THREE.MeshLambertMaterial({ color: 0x2a303b, side: THREE.DoubleSide });
 
   // ---- público: torso (caja con hombros) y cabeza, color por persona; se anima en el sombreador ----
-  const torsoG = new THREE.BoxGeometry(0.46, 0.62, 0.3); torsoG.translate(0, 0.62, 0);
-  const headG = new THREE.IcosahedronGeometry(0.13, 0); headG.translate(0, 1.08, 0.02);
+  // v96: un aficionado modelado en Blender (js/crowd-fan.js) en vez de caja + cabeza: una sola malla por parte de grada.
+  const fanG = new THREE.BufferGeometry();
+  fanG.setAttribute('position', new THREE.Float32BufferAttribute(FAN.p, 3));
+  fanG.setAttribute('normal', new THREE.Float32BufferAttribute(FAN.n, 3));
+  fanG.setAttribute('aMask', new THREE.Float32BufferAttribute(FAN.m, 1));
+  fanG.rotateY(Math.PI); fanG.scale(1.05, 1.05, 1.05); fanG.translate(0, 0.12, 0);   // el instanciado espera el frente en +z
   const people = [];            // {x,y,z,ry} en coordenadas del mundo
   const crowdMat = (base) => {
     const m = new THREE.MeshLambertMaterial({ color: base });
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U);
-      sh.vertexShader = 'uniform float uT; uniform float uJump; uniform float uHype; attribute float aPh;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      // v96: piel, pelo y pantalón por persona; la parte baja queda en la sombra de la fila de delante
+      sh.fragmentShader = 'varying float vMask; varying vec3 vSkin; varying float vY; varying float vPh; varying float vBack;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec3 shirt = diffuseColor.rgb;
+          vec3 hair = mix(vec3(0.035, 0.025, 0.02), vec3(0.32, 0.22, 0.12), step(0.82, fract(vPh * 13.0)));
+          vec3 c = vMask < 0.5 ? vSkin : (vMask < 1.5 ? shirt : vec3(0.07, 0.075, 0.09) + 0.08 * fract(vPh * 5.0));
+          if (vMask < 0.5 && vY > 1.0 && (vY > 1.11 || vBack > 0.0)) c = hair;
+          float ao = 0.5 + 0.5 * smoothstep(0.2, 0.95, vY);
+          diffuseColor.rgb = c * ao * (0.78 + 0.3 * fract(vPh * 3.7));
+        }`);
+      sh.vertexShader = 'uniform float uT; uniform float uJump; uniform float uHype; attribute float aPh; attribute float aMask; attribute vec3 aSkin;\nvarying float vMask; varying vec3 vSkin; varying float vY; varying float vPh; varying float vBack;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vMask = aMask; vSkin = aSkin; vY = position.y; vPh = aPh; vBack = -position.z - 0.03;
         float ph = aPh * 6.2831;
         float hop = max(0.0, sin(uT * 10.0 + ph)) * (0.22 + 0.2 * fract(aPh * 7.0));
         transformed.y += uJump * hop + uHype * 0.04 * sin(uT * 2.3 + ph * 3.0);
@@ -164,25 +180,26 @@ export function buildStadium(scene, { HL, HW, adTex }) {
   setScreen();
 
   // ---- instancias del público: un juego por parte de la grada (primer anillo, segundo en bandas, segundo en fondos) ----
-  const shirts = [0x263446, 0x3f5068, 0x6b5650, 0x8a9092, 0xa3927f, 0x343b47, 0x1f2a37, 0x8a2b2b, 0xd9d2c0, 0x2f5f8a, 0xc7a43a, 0x1c1c1c, 0xe8e8e8];
+  const shirts = [0x263446, 0x3f5068, 0x6b5650, 0x7d8285, 0x8f8272, 0x343b47, 0x1f2a37, 0x7a3030, 0xb9b3a4, 0x2f5577, 0xa88f40, 0x1c1c1c, 0xcfcfcf, 0x4a5a3a];
   const skins = [0xf1c9a5, 0xe0ac82, 0xc98f62, 0xa8714a, 0x7a4b30, 0x4a2a19];
   const col = new THREE.Color(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
   const crowds = ['low', 'upS', 'upE'].map(part => {
     const list = people.filter(p => p.part === part);
     // orden aleatorio fijo: al bajar el aforo se vacían asientos repartidos, no filas enteras
     for (let i = list.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [list[i], list[j]] = [list[j], list[i]]; }
-    const n = list.length, tg = torsoG.clone(), hg = headG.clone();
+    const n = list.length, tg = fanG.clone();
     const ph = new Float32Array(n); for (let i = 0; i < n; i++) ph[i] = Math.random();
-    tg.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1)); hg.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1));
-    const torso = new THREE.InstancedMesh(tg, crowdMat(0xffffff), n), head = new THREE.InstancedMesh(hg, crowdMat(0xffffff), n);
+    const skin = new Float32Array(n * 3);
+    tg.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1)); tg.setAttribute('aSkin', new THREE.InstancedBufferAttribute(skin, 3));
+    const torso = new THREE.InstancedMesh(tg, crowdMat(0xffffff), n), head = torso;
     list.forEach((p, i) => {
       q.setFromEuler(e.set(0, p.ry + Math.PI + (Math.random() - 0.5) * 0.4, 0));
       sc.set(0.9 + Math.random() * 0.25, 0.92 + Math.random() * 0.16, 1);
       mtx.compose(pos.set(p.x, p.y, p.z), q, sc); torso.setMatrixAt(i, mtx); head.setMatrixAt(i, mtx);
       torso.setColorAt(i, col.setHex(shirts[(Math.random() * shirts.length) | 0]));
-      head.setColorAt(i, col.setHex(skins[(Math.random() * skins.length) | 0]));
+      col.setHex(skins[(Math.random() * skins.length) | 0]); skin[i * 3] = col.r; skin[i * 3 + 1] = col.g; skin[i * 3 + 2] = col.b;
     });
-    torso.frustumCulled = head.frustumCulled = false; P[part].add(torso, head);
+    torso.frustumCulled = false; P[part].add(torso);
     // un tercio con la camiseta del local: se recolorean en setFill
     const homeIdx = []; for (let i = 0; i < n; i++) if (Math.random() < 0.35) homeIdx.push(i);
     return { torso, head, n, homeIdx };
