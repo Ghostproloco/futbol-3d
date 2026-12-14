@@ -289,10 +289,10 @@ const FRAG_COLOR = `
       col = (ax < 0.257 || ax > 0.287) ? vec3(0.08) : vec3(1.0, 0.8, 0.12); }
     else if (ax < uSleeve) { col = ax > uSleeve - 0.024 ? (ax > uSleeve - 0.016 && ax < uSleeve - 0.010 ? uC1 : uC3) : sleeve; cloth = 1.0; }
     // v48: tatuajes (1 manga en el brazo derecho, 2 los dos brazos, 3 sólo antebrazo izquierdo): tinta con motivo propio
-    // v103: más estilos, todos genéricos (4 brazalete tribal en el bíceps, 5 letras en el antebrazo, 6 manga entera de
+    // v103: más estilos, todos genéricos (4 brazalete tribal en el bíceps, 5 dos aros con puntos en los antebrazos, 6 manga entera de
     // motivos geométricos con estrella en el hombro). No copian tatuajes de nadie.
     else if (uTat > 0.5) {
-      bool arm = uTat < 1.5 ? P.x < 0.0 : uTat < 2.5 ? true : uTat < 3.5 ? (P.x > 0.0 && ax > 0.46) : uTat < 4.5 ? true : uTat < 5.5 ? (P.x < 0.0 && ax > 0.47) : true;
+      bool arm = uTat < 1.5 ? P.x < 0.0 : uTat < 2.5 ? true : uTat < 3.5 ? (P.x > 0.0 && ax > 0.46) : uTat < 4.5 ? true : uTat < 5.5 ? ax > 0.47 : true;
       if (arm && ax < 0.655) {
         float a = atan(P.z, P.y - 1.42), ink = 0.0;
         float edge = smoothstep(uSleeve, uSleeve + 0.03, ax) * smoothstep(0.655, 0.62, ax);
@@ -303,10 +303,10 @@ const FRAG_COLOR = `
         } else if (uTat < 4.5) {                                          // brazalete tribal con puntas
           float c = 0.385, spike = 0.012 + 0.014 * pow(abs(sin(a * 4.0)), 3.0);
           ink = smoothstep(0.004, 0.0, abs(ax - c) - spike) * step(uSleeve + 0.01, ax);
-        } else if (uTat < 5.5) {                                          // dos líneas de «letras» por dentro del antebrazo
-          float lineA = smoothstep(0.004, 0.0, abs(ax - 0.535) - 0.006), lineB = smoothstep(0.004, 0.0, abs(ax - 0.565) - 0.006);
-          float glyph = step(0.38, fract(sin(floor(a * 14.0) * 12.9898 + floor(ax * 90.0) * 7.3) * 43758.5)) * step(0.15, fract(a * 14.0 / 6.2832 * 6.2832));
-          ink = (lineA + lineB) * glyph * smoothstep(-0.2, 0.4, cos(a - 1.6));
+        } else if (uTat < 5.5) {                                          // dos aros finos con una fila de puntos en el antebrazo
+          float lineA = smoothstep(0.004, 0.0, abs(ax - 0.530) - 0.004), lineB = smoothstep(0.004, 0.0, abs(ax - 0.570) - 0.004);
+          vec2 dq = vec2((ax - 0.550) * 160.0, fract(a * 2.5) - 0.5);
+          ink = lineA + lineB + smoothstep(0.30, 0.18, length(dq));
         } else {                                                          // manga geométrica + estrella
           vec2 q = vec2(ax * 26.0, a * 1.6); vec2 f = abs(fract(q) - 0.5);
           float tri = smoothstep(0.09, 0.0, abs(f.x + f.y - 0.38)) + step(f.x + f.y, 0.12) * 0.9;
