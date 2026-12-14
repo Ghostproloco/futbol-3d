@@ -1845,6 +1845,7 @@ function update(dt) {
   if (ball.owner && state === 'play') stats.poss[ball.owner.team] += dt;
 
   if (autoplay) ctrl = null;
+  pickHelper(dt);
   switchLock -= dt;
   const ch0 = pickChasers(0), ch1 = pickChasers(1);
   ch0.plan = planSupport(0, dt); ch1.plan = planSupport(1, dt);
@@ -1876,6 +1877,7 @@ function update(dt) {
     else if (p.role === 'GK') keeperAI(p, dt);
     else if (ball.owner === p) ownerAI(p, dt);
     else if (state === 'freeze') accel(p, 0, 0, dt);
+    else if (p === helpP) helpPress(p, ball.owner, dt);
     else fieldAI(p, dt, p.team === 0 ? ch0 : ch1);
   }
   // movimiento + separación
@@ -1961,6 +1963,35 @@ function pressureUser(p,o,dt) {
   }
   const dx=target.x-p.x,dz=target.z-p.z,L=Math.hypot(dx,dz),v=speed*Math.min(1,L/.8);
   userAccel(p,L>.1?dx/L*v:0,L>.1?dz/L*v:0,dt);   // v58: el que manejas presiona con el mismo manejo rápido que con balón
+}
+// v102: defensa a dos (como la presión del compañero de FIFA): con PRESIÓN o CONTENER mantenidos más de 0,3 s, el
+// compañero más cercano al rival con balón sale a cerrarle por el otro lado (el que tú no tapas) y mete el pie cuando lo
+// tiene a tiro con el camino limpio, con las mismas reglas de contacto que el resto. Se suelta al dejar el botón.
+let helpP = null, helpHold = 0;
+function pickHelper(dt) {
+  const o = ball.owner, on = state === 'play' && !autoplay && !idleAI && !onlineGuest() && ctrl && o && o.team !== ctrl.team && !o.holdBall && (input.press || input.jockey);
+  helpHold = on ? helpHold + dt : 0;
+  if (!on || helpHold < 0.3) { helpP = null; return; }
+  if (helpP && (helpP.team !== ctrl.team || helpP === ctrl || Math.hypot(helpP.x - o.x, helpP.z - o.z) > 24)) helpP = null;
+  if (!helpP) {
+    let bd = 20; for (const q of teams[ctrl.team]) { if (q === ctrl || q.role === 'GK' || !q.g.visible || q.stun > 0) continue; const d = Math.hypot(q.x - o.x, q.z - o.z); if (d < bd) { bd = d; helpP = q; } }
+    if (helpP && Math.random() < 0.5) Sound.say('double', 1, Math.random() < 0.5 ? ['c_double', null] : null);
+  }
+}
+function helpPress(p, o, dt) {
+  if (!o || o.team === p.team) { fieldAI(p, dt, p.team === 0 ? pickChasers(0) : pickChasers(1)); return; }
+  // cierra el lado libre: el opuesto a tu jugador respecto al rival, algo hacia la portería que defiende
+  const d = dirOf(p.team), cx = ctrl ? ctrl.x - o.x : -d, cz = ctrl ? ctrl.z - o.z : 0, L = Math.hypot(cx, cz) || 1;
+  let tx = o.x - cx / L * 1.4 - d * 0.6, tz = o.z - cz / L * 1.4;
+  const dd = Math.hypot(tx - p.x, tz - p.z), ov = Math.hypot(o.vx, o.vz);
+  steer(p, tx + o.vx * 0.25, tz + o.vz * 0.25, Math.min(7.6, Math.max(dd > 3 ? 7.6 : 4.5, ov + 0.6)) * spd(p), dt);
+  p.jockeyD = Math.hypot(o.x - p.x, o.z - p.z);
+  if (p.jockeyD < 1.6 && p.recoverT <= 0 && p.stun <= 0 && (p.pressCooldown || 0) <= 0 && (o.immune || 0) <= 0) {
+    const angle = Math.atan2(ball.z - p.z, ball.x - p.x), probe = { x: p.x, z: p.z, face: angle };
+    const c = tackleContact({ kind: 'poke', foot: footPoint(probe, 'poke', 0.2), tackler: probe, ball, victim: o, strict: true });
+    p.helpRead = c.hit === 'ball' ? (p.helpRead || 0) + dt : 0;
+    if (p.helpRead > 0.28) { p.face = angle; if (startTackle(p, 'poke')) { p.helpRead = 0; p.pressCooldown = 0.9; } }
+  }
 }
 // v75: CONTENER con el stick suelto: tu jugador se coloca solo entre el rival y tu portería, a unos 2 m, y le acompaña
 // a su ritmo mirándole (sin entrar: para robar, ENTRADA). Antes CONTENER sólo frenaba y, sin stick, se quedaba quieto.
@@ -3525,7 +3556,7 @@ window.__game = { get net() { return { online, slots, curSlot, gSnaps: onlineSyn
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, foul, get cine() { return cine && { t: cine.t, card: cine.card }; }, get appeal() { return appeal && { fn: appeal.fn.name, t: appeal.t }; }, pressAppeal, contactAppeal, askVar, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get quality() { return { quality, pr, lowDetail }; }, back: () => nativeBack(), layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, get ms() { return matchScene; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, hint: passHint.visible ? (passHintT && passHintT.name) : null, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, back: () => nativeBack(), layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, get helpP() { return helpP; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, get ms() { return matchScene; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, hint: passHint.visible ? (passHintT && passHintT.name) : null, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },

@@ -213,7 +213,7 @@ float hairMaskV(vec3 P) {                    // para el volumen: borde más suav
   if (uHair2.w > 0.5) m *= smoothstep(0.04, 0.02, abs(P.x));
   return m;
 }\n`;
-const FRAG = `flat varying float vReg;\nvarying vec3 vBind;\nvarying vec3 vBN;\nuniform vec3 uC1,uC2,uC3,uShorts,uSocks,uBoot,uBoot2,uSkin,uGlove,uHairC;\nuniform vec2 uDirt;\nuniform float uCap,uPat,uSleeve,uNumOn,uBeard,uTat,uCollar,uTone,uDecal;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform sampler2D uNum;\nuniform sampler2D uTeam;\n
+const FRAG = `flat varying float vReg;\nvarying vec3 vBind;\nvarying vec3 vBN;\nuniform vec3 uC1,uC2,uC3,uShorts,uSocks,uBoot,uBoot2,uSkin,uGlove,uHairC;\nuniform vec2 uDirt;\nuniform float uCap,uPat,uSleeve,uNumOn,uBeard,uTat,uCollar,uTone,uDecal,uMouth,uSweat;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform sampler2D uNum;\nuniform sampler2D uTeam;\n
 float hash3(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float vnoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
   return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
@@ -267,6 +267,14 @@ const FRAG_COLOR = `
       bm *= (1.0 - lips) * smoothstep(0.072, 0.05, abs(P.x) - (P.y - 1.58) * 0.15) * (0.55 + 0.6 * hash3(floor(P * 700.0)));
       col = mix(col, uHairC * 0.75 + col * 0.1, clamp(bm, 0.0, 1.0));
     }
+    // v102: boca abierta (gritar, celebrar, protestar, respirar fuerte): hueco oscuro con un filo de dientes arriba
+    if (uMouth > 0.02 && P.z > 0.06) {
+      float cy = 1.627 - 0.005 * uMouth, ry = 0.0025 + 0.011 * uMouth, rx = 0.016 + 0.004 * uMouth;
+      float d = (P.x * P.x) / (rx * rx) + (P.y - cy) * (P.y - cy) / (ry * ry);
+      if (d < 1.0) { float teeth = smoothstep(cy + ry * 0.35, cy + ry * 0.75, P.y) * step(0.35, uMouth);
+        col = mix(vec3(0.16, 0.04, 0.05), vec3(0.72, 0.66, 0.56), teeth * 0.8); }
+      else if (d < 1.6) col *= 0.82;                                      // labios
+    }
     col = mix(col, hc, hm);
   }
   else if (rg < 2.5) {                                                   // cuello y torso: escote redondo independiente de la malla
@@ -281,13 +289,31 @@ const FRAG_COLOR = `
       col = (ax < 0.257 || ax > 0.287) ? vec3(0.08) : vec3(1.0, 0.8, 0.12); }
     else if (ax < uSleeve) { col = ax > uSleeve - 0.024 ? (ax > uSleeve - 0.016 && ax < uSleeve - 0.010 ? uC1 : uC3) : sleeve; cloth = 1.0; }
     // v48: tatuajes (1 manga en el brazo derecho, 2 los dos brazos, 3 sólo antebrazo izquierdo): tinta con motivo propio
+    // v103: más estilos, todos genéricos (4 brazalete tribal en el bíceps, 5 letras en el antebrazo, 6 manga entera de
+    // motivos geométricos con estrella en el hombro). No copian tatuajes de nadie.
     else if (uTat > 0.5) {
-      bool arm = uTat < 1.5 ? P.x < 0.0 : uTat < 2.5 ? true : (P.x > 0.0 && ax > 0.46);
+      bool arm = uTat < 1.5 ? P.x < 0.0 : uTat < 2.5 ? true : uTat < 3.5 ? (P.x > 0.0 && ax > 0.46) : uTat < 4.5 ? true : uTat < 5.5 ? (P.x < 0.0 && ax > 0.47) : true;
       if (arm && ax < 0.655) {
-        float a = atan(P.z, P.y - 1.42);
-        float w = sin(ax * 95.0 + sin(a * 3.0) * 2.2) * sin(a * 5.0 + ax * 40.0);
-        float ring = smoothstep(0.012, 0.0, abs(fract(ax * 11.0) - 0.5) - 0.44);
-        float ink = max(smoothstep(0.35, 0.6, abs(w)), ring * 0.8) * smoothstep(uSleeve, uSleeve + 0.03, ax) * smoothstep(0.655, 0.62, ax);
+        float a = atan(P.z, P.y - 1.42), ink = 0.0;
+        float edge = smoothstep(uSleeve, uSleeve + 0.03, ax) * smoothstep(0.655, 0.62, ax);
+        if (uTat < 3.5) {
+          float w = sin(ax * 95.0 + sin(a * 3.0) * 2.2) * sin(a * 5.0 + ax * 40.0);
+          float ring = smoothstep(0.012, 0.0, abs(fract(ax * 11.0) - 0.5) - 0.44);
+          ink = max(smoothstep(0.35, 0.6, abs(w)), ring * 0.8) * edge;
+        } else if (uTat < 4.5) {                                          // brazalete tribal con puntas
+          float c = 0.385, spike = 0.012 + 0.014 * pow(abs(sin(a * 4.0)), 3.0);
+          ink = smoothstep(0.004, 0.0, abs(ax - c) - spike) * step(uSleeve + 0.01, ax);
+        } else if (uTat < 5.5) {                                          // dos líneas de «letras» por dentro del antebrazo
+          float lineA = smoothstep(0.004, 0.0, abs(ax - 0.535) - 0.006), lineB = smoothstep(0.004, 0.0, abs(ax - 0.565) - 0.006);
+          float glyph = step(0.38, fract(sin(floor(a * 14.0) * 12.9898 + floor(ax * 90.0) * 7.3) * 43758.5)) * step(0.15, fract(a * 14.0 / 6.2832 * 6.2832));
+          ink = (lineA + lineB) * glyph * smoothstep(-0.2, 0.4, cos(a - 1.6));
+        } else {                                                          // manga geométrica + estrella
+          vec2 q = vec2(ax * 26.0, a * 1.6); vec2 f = abs(fract(q) - 0.5);
+          float tri = smoothstep(0.09, 0.0, abs(f.x + f.y - 0.38)) + step(f.x + f.y, 0.12) * 0.9;
+          vec2 sq = vec2((ax - 0.40) * 40.0, sin(a - 0.4) * 1.2); float r = length(sq), th = atan(sq.y, sq.x);
+          float star = smoothstep(0.05, -0.05, r - 0.32 - 0.16 * cos(th * 5.0));
+          ink = max(tri * edge, star * step(uSleeve + 0.005, ax));
+        }
         col = mix(col, vec3(0.05, 0.06, 0.09) + col * 0.15, ink * 0.78);
       } } }
   else if (rg < 5.5) { if (uGlove.r >= 0.0) { col = uGlove; cloth = 0.6; } }
@@ -350,7 +376,7 @@ export function kitMaterial(base, o) {
     uGlove: { value: o.glove != null ? new THREE.Color(o.glove) : new THREE.Color(-1, -1, -1) }, uHairC: { value: new THREE.Color(o.hairColor ?? 0x15100a) },
     uPat: { value: PAT[o.pattern] ?? 0 }, uSleeve: { value: o.sleeve ?? 0.34 }, uBeard: { value: o.beard ?? 0 },
     uHair: { value: new THREE.Vector4(hs.f, hs.b, hs.t, hs.top) }, uHair2: { value: new THREE.Vector4(hs.side, 0, hs.curl, hs.mohawk ? 1 : 0) },
-    uNumOn: { value: o.num !== '' && o.num != null ? 1 : 0 }, uTat: { value: o.tattoo || 0 },
+    uNumOn: { value: o.num !== '' && o.num != null ? 1 : 0 }, uTat: { value: o.tattoo || 0 }, uMouth: { value: 0 }, uSweat: { value: 0 },
     uNum: { value: backTexture(o.num ?? '', o.name || '', lum(o.c1) > 0.6 ? '#111111' : '#ffffff', lum(o.c1) > 0.6 ? '#ffffff' : '#000000') },
     uFace: { value: new THREE.Vector4(...(o.face || [0, 0, 0, 0])) },
     uC3: { value: new THREE.Color(D.c3) }, uCollar: { value: D.collar }, uTone: { value: D.tone },
@@ -382,11 +408,26 @@ export function kitMaterial(base, o) {
         transformed += objectNormal * inflate; }`);
     sh.fragmentShader = FRAG + sh.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + FRAG_COLOR)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.88 - 0.38 * uDirt.y, vCloth);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.88 - 0.38 * uDirt.y, vCloth);\n roughnessFactor = mix(roughnessFactor, roughnessFactor * (1.0 - 0.45 * uSweat), 1.0 - vCloth);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, vCloth * 0.95));');
   };
   m.addEventListener('dispose', () => { releaseDecal(U.uNum.value); releaseDecal(U.uTeam.value); });
-  m.customProgramCacheKey = () => 'kitskin6';
+  m.customProgramCacheKey = () => 'kitskin7';
+  return m;
+}
+
+// v102: ojos de cada jugador: la textura del ojo (iris centrado) se desplaza para mirar a un lado u otro, y el
+// parpadeo tiñe el ojo del tono de la piel (párpado cerrado). Un programa para todos; cada jugador, sus valores.
+function eyeMaterial(base, look) {
+  const m = base.clone(), lid = new THREE.Color(0.78, 0.56, 0.46).multiply(skinTint(look.skin));
+  const E = { uGaze: { value: new THREE.Vector2() }, uBlink: { value: 0 }, uLid: { value: lid } };
+  m.userData.E = E;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, E);
+    sh.fragmentShader = 'uniform vec2 uGaze;\nuniform float uBlink;\nuniform vec3 uLid;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+      '#ifdef USE_MAP\n diffuseColor *= texture2D(map, clamp(vMapUv + uGaze, 0.02, 0.98));\n#endif\n diffuseColor.rgb = mix(diffuseColor.rgb, uLid, uBlink);');
+  };
+  m.customProgramCacheKey = () => 'eyes102';
   return m;
 }
 
@@ -396,11 +437,12 @@ export function attachSkin(p, look) {
   const model = cloneSkinned(BASE.tpl);
   const wrap = new THREE.Group(); wrap.quaternion.copy(MI); wrap.add(model);
   const lean = new THREE.Group(); lean.add(wrap); p.g.add(lean);
-  const owned = [], small = []; let mesh = null;
+  const owned = [], small = []; let mesh = null, eyeU = null;
   model.traverse(o => {
     if (!o.isSkinnedMesh) return;
     if (o.geometry.attributes.aRegion) { o.material = kitMaterial(o.material, look); mesh = o; owned.push(o.material); }
     else small.push(o);                               // cejas y ojos: de lejos no se ven (menos llamadas de dibujo)
+    if (!o.geometry.attributes.aRegion && /Eye/.test(o.material.name) && o.material.map) { o.material = eyeMaterial(o.material, look); eyeU = o.material.userData.E; owned.push(o.material); }   // v102: ojos que miran y parpadean
     if (!o.geometry.attributes.aRegion && /Hair/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(look.hairColor ?? 0x15100a); owned.push(o.material); }   // cejas
   });
   const bones = {}; model.traverse(o => { if (o.isBone) bones[o.name] = o; });
@@ -420,7 +462,7 @@ export function attachSkin(p, look) {
   { const hip = bones.pelvis.getWorldPosition(new THREE.Vector3());
     model.traverse(o => { if (!o.isSkinnedMesh) return; const sc = o.getWorldScale(new THREE.Vector3()).x || 1;
       o.boundingSphere = new THREE.Sphere(o.worldToLocal(hip.clone()), 2.4 / sc); o.frustumCulled = true; }); }
-  return { geoHi: mesh && mesh.geometry, model, mesh, owned, small, mixer, loco, act, cur: null, bones, lean, head: att, w: 1, list: MAP.map(([bn, j]) => [bones[bn], BASE.K[bn], j]) };
+  return { geoHi: mesh && mesh.geometry, model, mesh, owned, small, mixer, loco, act, cur: null, bones, lean, head: att, w: 1, list: MAP.map(([bn, j]) => [bones[bn], BASE.K[bn], j]), eyeU, U: mesh && mesh.material.userData.U };
 }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _l = new THREE.Quaternion(), _v = new THREE.Vector3();
@@ -642,7 +684,43 @@ export function driveSkin(p, t, dt) {
   S.lean.rotation.x = (1 - w) * (1 - wa) * clamp((p._turn || 0) * sp * 0.02, -0.25, 0.25);
   const yaw = clamp(p.lookYaw || 0, -1.2, 1.2) * (1 - w) * (1 - wa);
   if (yaw) { const nb = S.bones.neck_01; nb.getWorldQuaternion(_q); _v.set(0, 1, 0).applyQuaternion(_q.invert()); nb.quaternion.multiply(_q2.setFromAxisAngle(_v, yaw * 0.6)); }
+  faceLife(p, S, t, dt, sp);
 }
+// v102: vida en la cara y el pecho (sólo cerca de la cámara): parpadeo cada 2-5 s, ojos que siguen al balón con
+// pequeños saltos, boca que se abre al gritar, protestar o respirar fuerte, respiración que se ve en el pecho (más
+// rápida y marcada tras esprintar o con poca resistencia) y piel con brillo de sudor según el cansancio.
+function faceLife(p, S, t, dt, sp) {
+  S.ex = clamp((S.ex || 0) + (sp > 6 ? dt * 0.25 : -dt * 0.06), 0, 1);           // esfuerzo reciente
+  const tired = 1 - (p.sta ?? 1), puff = clamp(S.ex * 0.8 + tired * 0.6, 0, 1);
+  S.br = (S.br || 0) + dt * (1.6 + puff * 2.8);                                    // fase de la respiración (rad)
+  const breath = Math.sin(S.br);
+  if ((p._camD || 0) < 30) {
+    const sc = 1 + (0.006 + 0.016 * puff) * breath;                              // el pecho se hincha (y el cuello lo compensa)
+    S.bones.spine_03.scale.setScalar(sc); S.bones.neck_01.scale.setScalar(1 / sc);
+  }
+  if (S.U) {
+    const g = p.gesture, talk = g === 'argue' || g === 'appeal' || g === 'talk' || g === 'push';
+    let m = Math.max(0, breath) * (0.12 + 0.4 * puff) * (sp > 3 || g === 'tired' ? 1 : 0.4);
+    if (talk) m = Math.max(m, 0.25 + 0.45 * Math.abs(Math.sin(t * 9 + (p.num || 0))));
+    if (p.celebrating || p.celeMate || p.lifting > 0) m = Math.max(m, 0.75 + 0.25 * Math.sin(t * 6));
+    if (p.stun > 0.25) m = Math.max(m, 0.45);
+    S.mth = (S.mth || 0) + (m - (S.mth || 0)) * Math.min(1, dt * 14); S.U.uMouth.value = S.mth;
+    S.U.uSweat.value = clamp(tired * 1.3 + S.ex * 0.4, 0, 1);
+  }
+  const E = S.eyeU; if (!E || !S.smallOn) return;
+  S.blT = (S.blT ?? 1 + Math.random() * 3) - dt;
+  if (S.blT <= 0) { S.blT = 2 + Math.random() * 3.2; S.blk = 0.15; }
+  S.blk = Math.max(0, (S.blk || 0) - dt);
+  const bk = S.blk > 0 ? Math.sin(S.blk / 0.15 * Math.PI) : 0;
+  E.uBlink.value = Math.max(bk, p.stun > 0.25 ? 0.9 : p.gesture === 'tired' ? 0.4 : 0);
+  // mirada: al balón (o a la cámara si celebra), relativa a hacia dónde mira la cabeza; saltos cortos cada ~0,6 s
+  let gx = 0, gy = 0;
+  if (TAP_BALL && !p.celebrating) { const rel = wrapA(Math.atan2(TAP_BALL.z - p.z, TAP_BALL.x - p.x) - (p.face || 0)) - clamp(p.lookYaw || 0, -1.2, 1.2) * 0.6; gx = clamp(rel / 1.1, -1, 1); gy = clamp((TAP_BALL.y - 1.5) / 5, -0.5, 1); }
+  S.sacT = (S.sacT || 0) - dt; if (S.sacT <= 0) { S.sacT = 0.4 + Math.random() * 0.8; S.sx = (Math.random() - 0.5) * 0.3; S.sy = (Math.random() - 0.5) * 0.2; }
+  const k = Math.min(1, dt * 18); S.gx = (S.gx || 0) + (gx + (S.sx || 0) - (S.gx || 0)) * k; S.gy = (S.gy || 0) + (gy + (S.sy || 0) - (S.gy || 0)) * k;
+  E.uGaze.value.set(GAZE_X * S.gx, GAZE_Y * S.gy);
+}
+const GAZE_X = -0.07, GAZE_Y = 0.045;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // v97: el balón del partido (lo pasa main.js) para que el pie apunte a donde está de verdad
 let TAP_BALL = null;
