@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ER27">
 <title>Eleven Reign 27</title>
-<link rel="stylesheet" href="css/style.css?v=110">
+<link rel="stylesheet" href="css/style.css?v=111">
 <link rel="stylesheet" href="css/premium.css?v=4">
-<link rel="stylesheet" href="css/menu.css?v=110">
+<link rel="stylesheet" href="css/menu.css?v=111">
 </head>
 <body>
 <!-- v48: pantalla de carga (estilos en línea para que salga al instante, antes que el CSS y los módulos) -->
@@ -56,6 +56,7 @@ setTimeout(function(){window.__boot.done();},20000);})();
 
   </div>
   <div id="restart-panel" class="hide"><div><b id="restart-label"></b><small id="restart-help"></small></div><span id="restart-receiver"></span><button id="restart-next" aria-label="Cambiar receptor">↻ Receptor</button><button id="restart-wall" class="hide" aria-label="Cambiar barrera">🧱 Barrera <b id="restart-wall-n"></b></button></div>
+  <div id="blitzend" class="panel hide" role="dialog" aria-label="Reto Relámpago"><div class="bz-card"><small class="overline">⚡ RETO RELÁMPAGO · HOY</small><div id="bz-stars"></div><b id="bz-total">0</b><span class="bz-pts">puntos</span><p id="bz-goals"></p><p id="bz-rec"></p><ul id="bz-log"></ul><p id="bz-coins"></p><p id="bz-streak"></p><div class="bz-btns"><button id="bz-exit">Menú</button><button id="bz-again" class="primary">↻ Otra vez</button></div></div></div>
   <div id="trainbar" class="hide"><div><b id="tr-name"></b><small id="tr-hint"></small></div><span id="tr-score"></span><button id="tr-again" aria-label="Repetir ejercicio (R)">↻ Repetir</button><button id="tr-list">Ejercicios</button></div>
   <div id="pens" class="hide"></div>
   <div id="banner"></div>
@@ -81,6 +82,7 @@ setTimeout(function(){window.__boot.done();},20000);})();
     <button class="tile t-sq" id="t-squads"><img class="tile-art" src="assets/menu/tunnel.webp" alt="" decoding="async"><h3>PLANTILLAS</h3><img class="tface" id="home-star" alt=""><div class="tstar"><b id="home-star-name"></b><small id="home-star-pos"></small></div><p>Los 96 clubes, con su once</p></button>
     <button class="tile t-online" id="t-online"><img class="tile-art" src="assets/menu/match.webp" alt="" decoding="async"><h3>ONLINE</h3><div class="tbig"><b>⚡</b><small>contra un amigo</small></div><p>Juega con un código</p></button>
     <button class="tile t-tr" id="t-train"><img class="tile-art" src="assets/menu/training.webp" alt="" decoding="async"><h3>ENTRENAMIENTO</h3><div class="tbig"><b>◎</b><small>6 ejercicios</small></div><p>Tutorial y ejercicios</p></button>
+    <button class="tile t-blitz" id="t-blitz"><img class="tile-art" src="assets/menu/training.webp" alt="" decoding="async"><h3>RETO RELÁMPAGO</h3><div class="tbig"><b>⚡</b><small id="home-blitz-sub">5 jugadas · 1 minuto</small></div><p id="home-blitz-best">Nuevo reto cada día</p></button>
     <div class="tile t-shop"><img class="tile-art" src="assets/menu/trophy.webp" alt="" decoding="async"><h3>TIENDA</h3><button id="t-packs">▱ Sobres<small>Tu próxima estrella</small></button><button id="t-market">⇄ Mercado<small>Ficha a quien quieras</small></button></div>
   </main>
   <div id="home-news" aria-label="Noticias"><b>EN DIRECTO</b><div class="nw"><div id="home-news-t"></div></div></div>
@@ -335,6 +337,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=110"></script>
+<script type="module" src="js/main.js?v=111"></script>
 </body>
 </html>

@@ -37,6 +37,7 @@ import { Career, money } from './career.js';
 import { Ach } from './achievements.js';
 import { applyLayout, setupLayout, openLayoutEditor, layoutState } from './layout.js';
 import { judge as trainJudge } from './training.js';
+import * as Blitz from './blitz.js';
 import { Admin, adminTest } from './admin.js';
 import { connect as netConnect, newCode, cleanCode } from './online.js';
 import { createOnlineSync, roundOnline as r2 } from './online-sync.js';
@@ -2902,7 +2903,11 @@ $('intro').addEventListener('pointerdown', endIntro);
 const quickMatch = () => { mode = 'quick'; startMatch(); };
 // ---------- Entrenamiento: ejercicios cortos con el motor del partido (situations.js → DRILLS, training.js juzga) ----------
 let train = null;   // { i, ok, ko, S, t, out, wait, sc }
-function startTraining(i) {
+function startTraining(i) { trainBegin({ i, ok: 0, ko: 0 }); }
+// v111: Reto Relámpago: 5 jugadas de ataque del día con puntos, racha y récord (blitz.js)
+function startBlitz() { trainBegin({ blitz: true, list: Blitz.dayRounds(), round: 0, total: 0, streak: 0, goals: 0, ok: 0, ko: 0, log: [] }); }
+const drillOf = () => train.blitz ? train.list[train.round] : DRILLS[train.i];
+function trainBegin(tr) {
   applyWeather('noche');
   Sound.init(); restart = null; clearInput(); autoplay = false; accumulator = 0; mode = 'train';
   score = [0, 0]; clock = 30; half = 1; flip = 1; replay.resetGoal(); replay.frameCount = 0; shootHeld = false; passHeld = false; firstTime = null;
@@ -2913,27 +2918,70 @@ function startTraining(i) {
   for (const s of SCREENS) $(s).classList.add('hide');
   document.body.classList.add('playing', 'training'); Music.setMatch(false);
   $('intro').classList.add('hide'); $('hud').classList.remove('hide'); $('trainbar').classList.remove('hide');
-  train = { i, ok: 0, ko: 0 }; trainReset();
+  document.body.classList.toggle('blitz', !!tr.blitz); $('blitzend').classList.add('hide'); $('tr-list').textContent = tr.blitz ? 'Salir' : 'Ejercicios';
+  train = tr; trainReset();
 }
 function trainReset() {
-  const dr = DRILLS[train.i];
+  const dr = drillOf();
   clearInput(); firstTime = null; score = [0, 0]; updateScore(); celebrant = null; $('goalinfo').classList.remove('on'); $('banner').classList.remove('on');
   train.S = setupSituation(dr); train.t = 0; train.out = null; train.wait = 0; train.sc = 0; train.memo = {};
-  $('tr-name').textContent = dr.name; $('tr-hint').textContent = dr.hint; delete $('tr-hint').dataset.r; trainScore('');
+  $('tr-name').textContent = train.blitz ? `⚡ ${train.round + 1}/${Blitz.ROUNDS} · ${dr.name}` : dr.name; $('tr-hint').textContent = dr.hint; delete $('tr-hint').dataset.r; train.left = -1; trainScore('');
 }
-function trainScore(extra) { $('tr-score').textContent = '✓ ' + train.ok + '  ✗ ' + train.ko + (extra ? '  · ' + extra : ''); }
+function trainScore(extra) {
+  if (train.blitz) { $('tr-score').textContent = train.total.toLocaleString('es-ES') + ' pts' + (train.streak > 0 ? `  · racha ×${Math.min(2, 1 + 0.25 * train.streak).toFixed(2).replace(/0$/, '')}` : '') + (extra ? '  · ' + extra : ''); return; }
+  $('tr-score').textContent = '✓ ' + train.ok + '  ✗ ' + train.ko + (extra ? '  · ' + extra : '');
+}
+// puntos del gol del reto: lo que pasó en la jugada (pases buenos, regate, tiro, cabezazo) según los eventos
+function blitzGoal() {
+  const att = new Set(train.S.att.map(p => p.name)), ev = events;
+  const passes = ev.filter(e => e.type === 'pass' && att.has(e.by) && e.to && att.has(e.to)).length;
+  const shot = [...ev].reverse().find(e => e.type === 'shot' && att.has(e.by));
+  const header = ev.some(e => e.type === 'header' && att.has(e.who)), skill = ev.some(e => e.type === 'skill' && e.ok && att.has(e.by));
+  const perfect = !!shot && shot.kind !== 'chip' && shot.power >= PERFECT[0] && shot.power <= PERFECT[1];
+  return Blitz.goalPoints({ t: train.t, passes, dist: shot ? shot.dist : 0, kind: shot && shot.kind, header, skill, perfect, streak: train.streak });
+}
+function blitzNext() {
+  train.round++;
+  if (train.round < Blitz.ROUNDS) { trainReset(); return; }
+  // fin del reto: récords, estrellas y monedas de Mi Equipo (la primera partida de cada día)
+  const total = train.total, st = Blitz.stars(total), rec = Blitz.record(total), coins = Blitz.coinsFor(st, rec.firstToday);
+  if (coins) My.addCoins(coins);
+  train.done = true; clearInput();
+  $('bz-total').textContent = total.toLocaleString('es-ES');
+  $('bz-stars').innerHTML = [0, 1, 2].map(i => `<i class="${i < st ? 'on' : ''}">★</i>`).join('');
+  $('bz-goals').textContent = train.goals + ' de ' + Blitz.ROUNDS + ' goles';
+  $('bz-rec').textContent = rec.newBest ? '¡Nuevo récord!' : rec.newDay ? '¡Récord de hoy!' : 'Récord de hoy: ' + rec.dayBest.toLocaleString('es-ES') + ' · total: ' + rec.best.toLocaleString('es-ES');
+  $('bz-rec').classList.toggle('new', rec.newBest || rec.newDay);
+  $('bz-coins').textContent = coins ? '+' + coins + ' monedas para Mi Equipo' : rec.firstToday ? '' : 'Las monedas se ganan con la primera partida del día';
+  $('bz-log').innerHTML = train.log.map((l, i) => `<li class="${l.pts ? 'ok' : 'ko'}"><span><i>${i + 1}</i><em>${esc(l.name)}</em></span><b>${l.pts ? '+' + l.pts.toLocaleString('es-ES') : esc(l.why)}</b></li>`).join('');
+  $('bz-streak').textContent = rec.streakDays > 1 ? '🔥 ' + rec.streakDays + ' días seguidos' : '';
+  $('blitzend').classList.remove('hide');
+  if (st >= 2) Sound.roar && Sound.roar(0.8);
+}
 function trainTick(dt) {
   if (state === 'pause' || state === 'menu') return false;
+  if (train.done) return true;                   // reto terminado: el campo se queda quieto bajo el resumen
   if (train.out) {                              // resultado mostrado: el juego sigue un momento y se repite solo
-    train.wait -= dt; if (train.wait <= 0) { trainReset(); return true; }
+    train.wait -= dt; if (train.wait <= 0) { if (train.blitz && train.out.res !== 'rep') blitzNext(); else trainReset(); return true; }
     return false;
   }
   train.t += dt;
-  const dr = DRILLS[train.i], goal = score[0] + score[1] > train.sc ? (score[0] > 0 ? 0 : 1) : null;
+  if (train.blitz) { const left = Math.max(0, Math.ceil(Blitz.ROUND_T - train.t)); if (left !== train.left) { train.left = left; trainScore('⏱ ' + left + ' s'); } }
+  const dr = drillOf(), goal = score[0] + score[1] > train.sc ? (score[0] > 0 ? 0 : 1) : null;
   const r = trainJudge(dr, { ball, att: train.S.att, def: train.S.def, events, d: dirOf(0), t: train.t, restart, goal, memo: train.memo });
   if (r && r.res) {
     train.out = r; train.wait = r.res === 'ok' ? 1.6 : r.res === 'rep' ? 0.9 : 1.3; if (r.res !== 'rep') train[r.res]++;
     logEvent('drill', { id: dr.id, res: r.res, why: r.why, tip: r.tip || '' });
+    if (train.blitz) {
+      if (r.res === 'ok') { const g = blitzGoal(); train.total += g.pts; train.streak++; train.goals++; train.log.push({ name: dr.name, pts: g.pts });
+        flash('+' + g.pts.toLocaleString('es-ES') + (g.mult > 1 ? ' ×' + g.mult : '') + (g.tags.length ? ' · ' + g.tags.map(t => t[0]).join(' · ') : ''), 1500); crowdJump = 1.2; buzz(40);
+        logEvent('blitz', { id: dr.id, pts: g.pts, tags: g.tags.map(t => t[0]), mult: g.mult }); }
+      else if (r.res === 'ko') { train.streak = 0; train.log.push({ name: dr.name, pts: 0, why: r.why }); flash(r.why.toUpperCase(), 1200); }
+      else flash(r.why.toUpperCase(), 1000);
+      train.wait = r.res === 'ok' ? 1.9 : r.res === 'rep' ? 0.9 : 1.4; trainScore('');
+      if (r.res === 'ok') Sound.whistle(1);
+      return false;
+    }
     flash(r.res === 'ok' ? '✓ ' + r.why.toUpperCase() : r.why.toUpperCase(), 1200); trainScore('');
     if (r.tip) { $('tr-hint').textContent = (r.res === 'ok' ? '✓ ' : '✗ ') + r.tip; $('tr-hint').dataset.r = r.res; train.wait += 1.2; }   // por qué salió así (hasta el siguiente intento)
     if (r.res === 'ok') Sound.whistle(1);
@@ -3145,6 +3193,7 @@ const toMenu = () => {
   if (state === 'trophy') endTrophy(); Sound.stopAnthem(); show.clear(); show.finalDress(false); europaFinal = false;
   clearInput(); restart=null; autoplay=false; state = 'menu'; ['hud', 'htm', 'intro', 'trainbar'].forEach(id => $(id).classList.add('hide'));
   if (mode === 'train') { mode = 'quick'; train = null; }
+  document.body.classList.remove('blitz'); $('blitzend').classList.add('hide');
   shootout = null; drawShootout();
   applyWeather('noche'); document.body.classList.remove('playing', 'training'); Music.setMatch(false); placeAll(0); state = 'menu'; go('home');
 };
@@ -3215,9 +3264,12 @@ $('h-set').onclick = () => go('setm');
 $('t-music').onclick=()=>Music.toggle();
 $('t-train').onclick = () => { renderTrain(); go('trainm'); };
 $('trlist').addEventListener('click', e => { const b = e.target.closest('[data-dr]'); if (b) startTraining(+b.dataset.dr); });
-$('tr-again').onclick = () => { if (train) trainReset(); };
-$('tr-list').onclick = () => { toMenu(); renderTrain(); go('trainm'); };
-addEventListener('keydown', e => { if (train && (e.key === 'r' || e.key === 'R') && (state === 'play' || state === 'freeze' || state === 'goal')) trainReset(); });
+$('tr-again').onclick = () => { if (train && !train.blitz) trainReset(); };
+$('t-blitz').onclick = () => startBlitz();
+$('bz-again').onclick = () => startBlitz();
+$('bz-exit').onclick = () => toMenu();
+$('tr-list').onclick = () => { const bz = train && train.blitz; toMenu(); if (!bz) { renderTrain(); go('trainm'); } };
+addEventListener('keydown', e => { if (train && !train.blitz && (e.key === 'r' || e.key === 'R') && (state === 'play' || state === 'freeze' || state === 'goal')) trainReset(); });
 // Jugar de Mi Equipo = partido de liga contra un rival de tu división (directo a la previa)
 const openMyTab = tab => { go(null); openMy(() => { mode = 'my'; selAway = My.rival(); openPrem('home'); }, () => { renderPick(); if ($('mym').classList.contains('hide')) go('home'); }, tab); };
 $('mybtn').onclick = () => openMyTab('club');
