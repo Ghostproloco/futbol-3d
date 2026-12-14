@@ -620,8 +620,54 @@ export function driveSkin(p, t, dt) {
     const tx = BASE.pelvisRest.x + _v.x, ty = BASE.pelvisRest.y + _v.y, tz = BASE.pelvisRest.z + _v.z;
     if (w >= 1) hp.set(tx, ty, tz); else hp.lerp(_v.set(tx, ty, tz), w);
   }
+  // v97: capa 4: toque de conducción. La captura de carrera no toca el balón: en cada toque la pierna del pie que lo lleva
+  // va DE VERDAD al balón (cinemática inversa de dos huesos: muslo y gemelo), con el pico justo en el contacto
+  if (p.tapT > 0 && TAP_BALL && !globalThis.__noTapIK && w < 0.5 && wa < 0.5 && (p._camD || 0) < 40) tapIK(p, S, (1 - w * 2) * (1 - wa * 2));
   S.lean.rotation.x = (1 - w) * (1 - wa) * clamp((p._turn || 0) * sp * 0.02, -0.25, 0.25);
   const yaw = clamp(p.lookYaw || 0, -1.2, 1.2) * (1 - w) * (1 - wa);
   if (yaw) { const nb = S.bones.neck_01; nb.getWorldQuaternion(_q); _v.set(0, 1, 0).applyQuaternion(_q.invert()); nb.quaternion.multiply(_q2.setFromAxisAngle(_v, yaw * 0.6)); }
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// v97: el balón del partido (lo pasa main.js) para que el pie apunte a donde está de verdad
+let TAP_BALL = null;
+export function setSkinBall(b) { TAP_BALL = b; }
+const _H = new THREE.Vector3(), _K = new THREE.Vector3(), _A = new THREE.Vector3(), _T = new THREE.Vector3(), _u = new THREE.Vector3(), _b = new THREE.Vector3(), _d1 = new THREE.Vector3(), _d2 = new THREE.Vector3();
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _qp = new THREE.Quaternion();
+const _q0 = new THREE.Quaternion();
+function rotBoneWorld(bone, from, to, wgt = 1) {   // gira el hueso en el mundo para llevar la dirección from a to (wgt: cuánto)
+  _qa.setFromUnitVectors(from, to); if (wgt < 1) _qa.slerpQuaternions(_q0, _qa, wgt);
+  bone.parent.getWorldQuaternion(_qp); bone.getWorldQuaternion(_qb);
+  bone.quaternion.copy(_qp.invert().multiply(_qa.multiply(_qb)));
+  bone.updateMatrixWorld(true);
+}
+function tapIK(p, S, gain) {
+  const L = p.kickingFoot === 0 ? 'l' : 'r', th = S.bones['thigh_' + L], ca = S.bones['calf_' + L], ft = S.bones['foot_' + L];
+  if (!th || !ca || !ft) return;
+  const dur = 0.22, k = Math.sin(clamp(1 - p.tapT / dur, 0, 1) * Math.PI), wgt = k * gain * (p.tapLong ? 1 : 0.9);
+  if (wgt < 0.02) return;
+  th.parent.updateWorldMatrix(true, false); th.updateMatrixWorld(true);
+  th.getWorldPosition(_H); ca.getWorldPosition(_K); ft.getWorldPosition(_A);
+  const l1 = _K.distanceTo(_H), l2 = _A.distanceTo(_K); if (l1 < 1e-3 || l2 < 1e-3) return;
+  // tobillo detrás del balón (se empuja con el empeine/interior), un poco hacia su lado y a la altura del tobillo
+  const B = TAP_BALL, fx = Math.cos(p.face || 0), fz = Math.sin(p.face || 0), sd = L === 'l' ? -1 : 1;
+  let bx = B.x - p.x, bz = B.z - p.z; const bd = Math.hypot(bx, bz);
+  if (bd > 1.1) { bx *= 1.1 / bd; bz *= 1.1 / bd; }                // balón ya lejos: la pierna se estira hacia él, sin pasarse
+  const back = 0.18, lat = 0.05 * sd;
+  _T.set(p.x + bx - fx * back - fz * lat, 0.1, p.z + bz - fz * back + fx * lat);
+  _T.lerpVectors(_A, _T, wgt);
+  // dos huesos: la rodilla apunta hacia delante (como al tocar el balón), no hacia donde iba en la zancada
+  const d = clamp(_T.distanceTo(_H), Math.abs(l1 - l2) + 1e-3, (l1 + l2) * 0.995);
+  _u.subVectors(_T, _H).normalize();
+  _b.set(fx, 0.25, fz); _b.addScaledVector(_u, -_b.dot(_u)); if (_b.lengthSq() < 1e-6) _b.set(fx, 0, fz);
+  _b.normalize();
+  const ca1 = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), sa = Math.sqrt(1 - ca1 * ca1);
+  const Kn = _d2.copy(_H).addScaledVector(_u, l1 * ca1).addScaledVector(_b, l1 * sa);
+  _d1.subVectors(_K, _H).normalize(); _u.subVectors(Kn, _H).normalize(); rotBoneWorld(th, _d1, _u);
+  ca.getWorldPosition(_K); ft.getWorldPosition(_A);
+  _d1.subVectors(_A, _K).normalize(); _u.subVectors(_T, _K).normalize(); rotBoneWorld(ca, _d1, _u);
+  // el pie, plano y con la punta hacia delante (un poco hacia fuera: empuja con el interior/empeine)
+  const toe = S.bones['ball_' + L]; if (!toe) return;
+  ft.getWorldPosition(_A); toe.getWorldPosition(_K); _d1.subVectors(_K, _A).normalize();
+  const ya = sd * 0.3; _u.set(fx * Math.cos(ya) - fz * Math.sin(ya), -0.12, fz * Math.cos(ya) + fx * Math.sin(ya)).normalize();
+  rotBoneWorld(ft, _d1, _u, wgt);
+}
