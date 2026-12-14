@@ -134,7 +134,7 @@ export function league(s) {
   for (let i = near.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [near[i], near[j]] = [near[j], near[i]]; }
   const lg = se.lg = { div: s.div, t: [-1, ...near.slice(0, 7)], seed: (Math.random() * 2 ** 31) | 0, tab: Array.from({ length: LG_N }, blankRow) };
   // temporada empezada antes de la v108: se rellenan las jornadas ya jugadas con tus resultados guardados
-  const log = se.log || [], res = se.res || [];
+  const log = se.log || [], res = (se.res || []).length >= (se.p || 0) ? se.res : [...Array(se.w || 0).fill('w'), ...Array(se.d || 0).fill('d'), ...Array(se.l || 0).fill('l')];
   for (let r = 0; r < (se.p || 0); r++) { const m = log[r] || (res[r] === 'w' ? { gf: 1, ga: 0 } : res[r] === 'd' ? { gf: 1, ga: 1 } : { gf: 0, ga: 1 }); playRound(s, lg, r, m.gf, m.ga); }
   return lg;
 }
