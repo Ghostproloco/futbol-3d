@@ -245,3 +245,13 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 .slr span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slr em{font-style:normal;font-weight:900;border-radius:5px;padding:1px 7px;color:#08111e}
 .slr.w em{background:#3ddc84}.slr.d em{background:#ffd23c}.slr.l em{background:#ff6a5a}
+/* v108: clasificación de la división en Mi Equipo › Club */
+.lgpos{font-weight:800;opacity:1!important;color:var(--accent)}
+.lgtab{text-align:left;background:#ffffff0d;border-radius:12px;padding:8px 12px;margin:10px 0}
+.lgtab>b{display:block}.lgtab .lgrule{display:block;font-size:11px;opacity:.7;margin-bottom:4px}
+.lgtab table{width:100%;border-collapse:collapse;font-size:13px}
+.lgtab th{font-size:10px;opacity:.6;font-weight:800;text-align:center;padding:2px 4px}.lgtab th:nth-child(3){text-align:left}
+.lgtab td{padding:3px 4px;text-align:center;border-top:1px solid #ffffff10}.lgtab td:first-child{width:20px;font-weight:900;opacity:.8}
+.lgtab td img{width:20px;height:20px;object-fit:contain;vertical-align:middle}.lgtab td.tn{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0;width:60%}
+.lgtab tr.up td:first-child{box-shadow:inset 3px 0 #3ddc84}.lgtab tr.down td:first-child{box-shadow:inset 3px 0 #ff5a4a}
+.lgtab tr.me td{background:#d5ff5f1f;font-weight:800}.lgtab tr.me td.tn{color:var(--accent)}

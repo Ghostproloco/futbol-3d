@@ -2083,6 +2083,15 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v108 · Mi Equipo: liga de 8 con clasificación, ascensos y descensos por puesto
+- **Liga de la división** (`js/myteam.js`: `league`, `roundPairs`, `playRound`, `standings`, `myPos`): cada temporada tu club y 7 clubes de media parecida a la de la división (los 18 más cercanos, barajados) juegan todos contra todos en 7 jornadas (método del círculo). Tu partido es el que juegas; los otros tres de la jornada se simulan con goles tipo Poisson según la media de cada club y una semilla de la temporada.
+- **Rival**: el de «Próximo partido» es el que toca en el calendario (antes era uno al azar). El botón «Aleatorio» de la pantalla de elegir rival sigue funcionando, pero el resultado cuenta para la jornada igualmente.
+- **Ascenso y descenso por puesto**: suben los 2 primeros (en División 1 el primero es campeón) y bajan los 2 últimos (en División 10 no baja nadie). Antes contaban los puntos (13 sube, menos de 7 baja). Al final sale «Terminas Nº de 8 con N pts».
+- **Club**: «Vas 3º de 8 · zona de ascenso/tranquila/de descenso» (al empezar la temporada explica la regla) y la **clasificación** (puesto, escudo, equipo, PJ, DG, Pts) con franja verde en los que suben, roja en los que bajan y tu fila resaltada. Inicio: «3º · 7 pts». Fin de partido: «Temporada: 7 pts en 3 partidos · 3º de 8 · División 10».
+- Partidas guardadas a mitad de temporada: al abrir se crea la liga y se rellenan las jornadas ya jugadas con tus resultados guardados.
+- Probado: script con una temporada entera (2-1, 3-0, 1-1, 2-0, 0-1, 4-2, 2-2): el rival no cambia hasta jugar; tras 3 jornadas la tabla suma 24 partidos; terminas 1º y subes a División 9; capturas de la tabla y de la temporada nueva; perdiendo todo en División 9 bajas a la 10 y en la 10 no baja nadie; suites (abajo).
+- No probado: en un móvil real; una temporada jugada de verdad partido a partido.
+
 ## v107 · Mi Equipo: próxima jornada y resultados de la temporada
 - **Próximo partido** (`js/myteam.js`, `nextMatchHTML`): en «Club», antes del botón de jugar, se ve la jornada (p. ej. «Jornada 4 de 7»), tu escudo y media contra el escudo y media del rival, y un aviso: «Eres favorito», «Partido igualado» o «Rival más fuerte» (±4 de media).
 - El rival de la jornada **queda guardado** (`nextRival`) para que el que ves sea el que juegas; se elige otro al acabar el partido o si cambias de división. El botón de rival aleatorio de la previa sigue eligiendo otro (`My.rival(true)`).
