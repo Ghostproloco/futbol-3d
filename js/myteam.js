@@ -101,9 +101,49 @@ function totwAllCheck(s, notes) {
   return false;
 }
 
-// ---------- Divisiones: 10 (la más baja) a 1. Temporada de 7 partidos: 13+ puntos asciende, menos de 7 desciende ----------
+// ---------- Divisiones: 10 (la más baja) a 1. Temporada de 7 partidos en una liga de 8 (v108: suben 2, bajan 2) ----------
 export const SEASON_N = 7, PROMOTE = 13, STAY = 7;
 const divTarget = div => Math.round(86 - (div - 1) * 2.7);          // media de los rivales en cada división
+// v108: liga de 8 equipos por división (tú + 7 clubes de media parecida), todos contra todos en 7 jornadas. Suben los 2
+// primeros (en División 1 el primero es campeón) y bajan los 2 últimos. Los demás partidos de cada jornada se simulan
+// con una semilla de la temporada, así que la tabla sale igual cada vez que se mira.
+export const LG_N = 8, LG_UP = 2, LG_DOWN = 2;
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+// emparejamientos de la jornada r (método del círculo): pares de posiciones 0..7 en lg.t; la 0 eres tú
+export function roundPairs(r) {
+  const rest = [1, 2, 3, 4, 5, 6, 7], k = r % 7, rot = [0, ...rest.slice(k), ...rest.slice(0, k)];
+  return [0, 1, 2, 3].map(i => [rot[i], rot[7 - i]]);
+}
+const goals = (R, lam) => { let n = 0, p = Math.exp(-lam), acc = p, u = R(); while (u > acc && n < 6) { n++; p *= lam / n; acc += p; } return n; };
+function simMatch(R, ra, rb) { const d = (ra - rb) / 10; return [goals(R, Math.max(0.3, 1.35 + d)), goals(R, Math.max(0.3, 1.15 - d))]; }
+const blankRow = () => ({ p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 });
+function addRes(row, gf, ga) { row.p++; row.gf += gf; row.ga += ga; if (gf > ga) { row.w++; row.pts += 3; } else if (gf === ga) { row.d++; row.pts++; } else row.l++; }
+const lgRating = (s, i, lg) => i === 0 ? My.ovr() : (CLUBS[lg.t[i]] ? CLUBS[lg.t[i]].rating : divTarget(s.div));
+// juega la jornada r: tu resultado (gf-ga) y los otros tres partidos simulados
+function playRound(s, lg, r, gf, ga) {
+  const R = rng(lg.seed + r * 7919);
+  for (const [a, b] of roundPairs(r)) {
+    if (a === 0 || b === 0) { const o = a === 0 ? b : a; addRes(lg.tab[0], gf, ga); addRes(lg.tab[o], ga, gf); continue; }
+    const [x, y] = simMatch(R, lgRating(s, a, lg), lgRating(s, b, lg)); addRes(lg.tab[a], x, y); addRes(lg.tab[b], y, x);
+  }
+}
+export function league(s) {
+  const se = s.season;
+  if (se.lg && se.lg.div === s.div && se.lg.t.length === LG_N) return se.lg;
+  const o = divTarget(s.div), near = CLUBS.map((x, i) => [i, Math.abs(x.rating - o)]).sort((a, b) => a[1] - b[1]).slice(0, 18).map(a => a[0]);
+  for (let i = near.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [near[i], near[j]] = [near[j], near[i]]; }
+  const lg = se.lg = { div: s.div, t: [-1, ...near.slice(0, 7)], seed: (Math.random() * 2 ** 31) | 0, tab: Array.from({ length: LG_N }, blankRow) };
+  // temporada empezada antes de la v108: se rellenan las jornadas ya jugadas con tus resultados guardados
+  const log = se.log || [], res = (se.res || []).length >= (se.p || 0) ? se.res : [...Array(se.w || 0).fill('w'), ...Array(se.d || 0).fill('d'), ...Array(se.l || 0).fill('l')];
+  for (let r = 0; r < (se.p || 0); r++) { const m = log[r] || (res[r] === 'w' ? { gf: 1, ga: 0 } : res[r] === 'd' ? { gf: 1, ga: 1 } : { gf: 0, ga: 1 }); playRound(s, lg, r, m.gf, m.ga); }
+  return lg;
+}
+// clasificación: [{ i (posición en lg.t), club (índice en CLUBS o -1 = tú), ...fila }], ordenada por puntos, diferencia y goles
+export function standings(s) {
+  const lg = league(s);
+  return lg.tab.map((row, i) => ({ i, club: lg.t[i], ...row })).sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.i - b.i);
+}
+export const myPos = s => standings(s).findIndex(r => r.i === 0) + 1;
 // ---------- Química: por jugador 0-3 (puesto, compañeros del mismo club, de la misma liga) → 0-100 el equipo ----------
 // Efecto en el partido: cada titular suma (química del jugador − 1) a todas sus estadísticas (de −1 a +2).
 export function chemistry(s) {
@@ -210,11 +250,14 @@ export const My = {
   get chem() { return chemistry(load()).team; },
   get div() { return load().div; },
   get season() { return load().season; },
+  get pos() { return myPos(load()); },
   get daily() { const s = load(), d = dailyOf(s); save(); return d; },
   // rival de la división (media objetivo de la división, ± 3)
   // v107: el rival de la próxima jornada queda guardado (se ve en «Club» antes de jugar); reroll = true elige otro
   rival(reroll = false) {
     const st = load();
+    if (!reroll && st.season.p < SEASON_N) { const lg = league(st), pr = roundPairs(st.season.p).find(p => p[0] === 0 || p[1] === 0), c = lg.t[pr[0] === 0 ? pr[1] : pr[0]];
+      if (CLUBS[c]) { if (st.nextRival !== c) { st.nextRival = c; st.nextRivalDiv = st.div; save(); } return c; } }   // v108: el rival es el de la jornada de liga
     if (!reroll && st.nextRival != null && CLUBS[st.nextRival] && st.nextRivalDiv === st.div) return st.nextRival;
     const o = divTarget(st.div), c = CLUBS.map((x, i) => [i, Math.abs(x.rating - o)]).filter(a => a[1] <= 3 && a[0] !== st.nextRival);
     const r = c.length ? pick(c)[0] : CLUBS.map((x, i) => [i, Math.abs(x.rating - o)]).sort((a, b) => a[1] - b[1])[0][0];
@@ -226,16 +269,18 @@ export const My = {
     const gate=stadiumIncome(s.stadium,gf,ga);this.lastGate=gate;
     let total=Math.round((r+25*gf)*mult)+gate.total,gems=matchGems(gf,ga);
     if (gf > ga) s.w++; else if (gf === ga) s.d++; else s.l++;
-    const se = s.season; se.p++; se.pts += gf > ga ? 3 : gf === ga ? 1 : 0; se[gf > ga ? 'w' : gf === ga ? 'd' : 'l']++; (se.res || (se.res = [])).push(gf > ga ? 'w' : gf === ga ? 'd' : 'l');
+    const se = s.season; { const lg = league(s); if (se.p < SEASON_N) playRound(s, lg, se.p, gf, ga); } se.p++; se.pts += gf > ga ? 3 : gf === ga ? 1 : 0; se[gf > ga ? 'w' : gf === ga ? 'd' : 'l']++; (se.res || (se.res = [])).push(gf > ga ? 'w' : gf === ga ? 'd' : 'l');
     (se.log || (se.log = [])).push({ gf, ga, o: st.opp ?? s.nextRival ?? null }); s.nextRival = null;   // v107: marcador y rival de cada jornada
     const notes = ['Estadio: '+gate.fans.toLocaleString('es-ES')+' espectadores · taquilla y tienda +'+gate.total];
     if (se.p >= SEASON_N) {
       const before = s.div;
-      if (se.pts >= PROMOTE && s.div > 1) { s.div--;gems+=15; total += 1000; notes.push('¡ASCENSO a División ' + s.div + '! +1000'); }
-      else if (se.pts >= PROMOTE) { total += 1500;gems+=20; notes.push('¡Campeón de la División 1! +1500'); }
-      else if (se.pts < STAY && s.div < 10) { s.div++; notes.push('Descenso a División ' + s.div); }
+      const pos = myPos(s);                                                // v108: cuenta el puesto en la liga, no los puntos
+      notes.push('Terminas ' + pos + 'º de ' + LG_N + ' con ' + se.pts + ' pts');
+      if (pos <= LG_UP && s.div > 1) { s.div--;gems+=15; total += 1000; notes.push('¡ASCENSO a División ' + s.div + '! +1000'); }
+      else if (pos === 1) { total += 1500;gems+=20; notes.push('¡Campeón de la División 1! +1500'); }
+      else if (pos > LG_N - LG_DOWN && s.div < 10) { s.div++; notes.push('Descenso a División ' + s.div); }
       else notes.push('Te mantienes en División ' + s.div);
-      s.best = Math.min(s.best || 10, s.div); s.lastSeason = { div: before, pts: se.pts, w: se.w, d: se.d, l: se.l, log: se.log || [] };
+      s.best = Math.min(s.best || 10, s.div); s.lastSeason = { div: before, pts: se.pts, w: se.w, d: se.d, l: se.l, pos, log: se.log || [] };
       s.season = { p: 0, pts: 0, w: 0, d: 0, l: 0 };
     }
     const d = dailyOf(s), add = { win: gf > ga ? 1 : 0, goals: gf, clean: ga === 0 ? 1 : 0, tackles: st.tackles || 0, passes: st.passes || 0, shots: st.shots || 0, played: 1 };
@@ -413,6 +458,20 @@ function nextMatchHTML(s) {
     <i>VS</i><span class="nm-t"><img src="${crestURL(rc, 48)}" alt=""><b>${esc(rc.name)}</b><em>${rc.rating}</em></span></div>
     <small class="nm-hint ${diff >= 4 ? 'hard' : diff <= -4 ? 'easy' : ''}">${hint}</small></div>`;
 }
+// v108: tu puesto y la clasificación de la división (verde: suben; rojo: bajan; tu fila resaltada)
+function lgLine(s) {
+  const pos = myPos(s), left = SEASON_N - s.season.p;
+  if (!s.season.p) return s.div > 1 ? `Empieza la temporada · suben los ${LG_UP} primeros de ${LG_N}` : `Empieza la temporada · el primero de ${LG_N} es campeón`;
+  const zone = pos <= LG_UP ? (s.div > 1 ? 'zona de ascenso' : pos === 1 ? 'líder: vas camino del título' : 'zona alta') : pos > LG_N - LG_DOWN && s.div < 10 ? 'zona de descenso' : 'zona tranquila';
+  return `Vas ${pos}º de ${LG_N} · ${zone}${left ? '' : ' · temporada terminada'}`;
+}
+function tableHTML(s) {
+  const rows = standings(s), up = s.div > 1 ? LG_UP : 1, down = s.div < 10 ? LG_DOWN : 0;
+  return `<div class="lgtab"><b>Clasificación · División ${s.div}</b><small class="lgrule">${s.div > 1 ? 'Suben los ' + LG_UP + ' primeros' : 'El primero es campeón'}${down ? ' · bajan los ' + LG_DOWN + ' últimos' : ''}</small>
+    <table><thead><tr><th></th><th></th><th>Equipo</th><th>PJ</th><th>DG</th><th>Pts</th></tr></thead><tbody>${rows.map((r, k) => {
+      const me = r.club === -1, c = me ? My.club() : CLUBS[r.club], cls = [me ? 'me' : '', k < up ? 'up' : '', k >= LG_N - down ? 'down' : ''].join(' ').trim(), dg = r.gf - r.ga;
+      return `<tr class="${cls}"><td>${k + 1}</td><td>${c ? `<img src="${crestURL(c, 24)}" alt="">` : ''}</td><td class="tn">${esc(me ? s.name : c ? c.name : '?')}</td><td>${r.p}</td><td>${dg > 0 ? '+' + dg : dg}</td><td><b>${r.pts}</b></td></tr>`; }).join('')}</tbody></table></div>`;
+}
 function seasonLogHTML(s) {
   const log = s.season.log || [], last = s.lastSeason;
   if (!log.length) return last && last.w != null ? `<p class="help">Temporada pasada: División ${last.div} · ${last.pts} pts (${last.w} G · ${last.d} E · ${last.l} P)</p>` : '';
@@ -423,16 +482,16 @@ function render() {
   head();$('mym').classList.toggle('xiview',view==='xi');$('mym').classList.toggle('academyview',view==='training');$('mym').classList.toggle('walletview',view==='wallet');$('mym').classList.toggle('stadiumview',view==='stadium');
   const v = $('myview'), s = load();
   if (view === 'club') {
-    const se = s.season, d = My.daily, need = Math.max(0, PROMOTE - se.pts), left = SEASON_N - se.p;
+    const se = s.season, d = My.daily, left = SEASON_N - se.p;
     // v105: cada partido de la temporada con su resultado (verde ganado, amarillo empate, rojo perdido) y barra hacia el ascenso
     const res = se.res || [], dots = Array.from({ length: SEASON_N }, (_, i) => `<i class="${i < se.p ? 'on ' + (res[i] || '') : ''}" title="${i < se.p ? 'Jornada ' + (i + 1) : 'Por jugar'}"></i>`).join('');
     const goal = PROMOTE, pct = Math.min(100, Math.round(se.pts / goal * 100));
     v.innerHTML = `<div class="divbox"><div class="divn"><small>División</small><b>${s.div}</b></div>
         <div class="divs"><b>Temporada · ${se.pts} pts</b> <small>${se.w} ${se.w === 1 ? 'ganado' : 'ganados'} · ${se.d} ${se.d === 1 ? 'empatado' : 'empatados'} · ${se.l} ${se.l === 1 ? 'perdido' : 'perdidos'} · ${left === 1 ? 'queda 1 partido' : 'quedan ' + left + ' partidos'}</small><div class="sdots">${dots}</div>
-        <div class="sbar" role="progressbar" aria-valuenow="${se.pts}" aria-valuemax="${goal}"><i style="width:${pct}%"></i><em style="left:${Math.min(100, Math.round(STAY / goal * 100))}%"></em></div>
-        <small>${s.div > 1 ? (need === 0 ? '¡Ascenso asegurado!' : need > left * 3 ? 'Ya no llegas al ascenso: evita bajar (' + STAY + ' pts)' : 'Ascenso con ' + PROMOTE + ' pts · te faltan ' + need) : 'División 1: ' + PROMOTE + ' pts = campeón'}</small></div></div>
+        <small class="lgpos">${lgLine(s)}</small></div></div>
       ${nextMatchHTML(s)}
       <button class="cta" id="myplay">Jugar partido de liga</button>
+      ${tableHTML(s)}
       ${seasonLogHTML(s)}
       ${coachHTML(s)}
       <button class="stadium-teaser" data-view="stadium"><span>🏟️</span><b>Tu estadio · ${capacity(s.stadium).toLocaleString('es-ES')} plazas</b><small>Taquilla ~${stadiumIncome(s.stadium,1,0).total} monedas por partido · Mejorar →</small></button>
