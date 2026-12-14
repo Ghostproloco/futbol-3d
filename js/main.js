@@ -61,6 +61,18 @@ function minuteStr() {
   if (clock <= base) return String(Math.max(half === 1 ? 0 : 45, Math.min(cap, Math.floor(clock / MATCH_SECONDS * 90))));
   return cap + '+' + Math.max(1, Math.ceil((clock - base) / MATCH_SECONDS * 90));
 }
+// v94: táctica rápida durante el partido (como las tácticas dinámicas de FIFA): de muy defensiva a muy ofensiva
+const MENTAL = ['park', 'counter', 'balanced', 'press', 'allout'];
+const MENTAL_NAME = { park: 'MUY DEFENSIVA', counter: 'DEFENSIVA', balanced: 'EQUILIBRADA', press: 'OFENSIVA', allout: 'MUY OFENSIVA', possession: 'POSESIÓN', direct: 'DIRECTO' };
+let mentalBase = null, momentum = 0; const momW = [-1, -1];
+function showMental() { const b = $('mental'); if (!b) return; const show = !online && mode !== 'train' && !shootout;
+  b.classList.toggle('hide', !show); b.dataset.m = tactic; b.textContent = MENTAL_NAME[tactic] || MENTAL_NAME.balanced; }
+function cycleMental() {
+  if (online || mode === 'train' || state === 'menu') return;
+  if (!mentalBase) mentalBase = tactic;
+  const i = MENTAL.indexOf(tactic); tactic = MENTAL[(i < 0 ? 2 : i + 1) % MENTAL.length];
+  showMental(); flash('TÁCTICA: ' + MENTAL_NAME[tactic], 1200); logEvent('mentality', { team: 0, to: tactic });
+}
 let tacticBefore = null, tactic = 'balanced', cameraMode = navigator.webdriver ? 'broadcast' : 'pro', vibOn = true;   // cámara Pro por defecto (las pruebas siguen con la de retransmisión)
 try { vibOn = localStorage.getItem('gl_vib') !== '0'; } catch (_) {}
 // vibración (sólo donde el navegador la permite: Android; Safari en iPhone no tiene navigator.vibrate)
@@ -410,7 +422,8 @@ function tally(e) {
   else if (e.type === 'sendoff') s.red[t]++;
   else if (e.type === 'restart' && e.kind === 'corner') s.corners[t]++;
 }
-function logEvent(type, data = {}) { const e = { type, t: +clock.toFixed(2), ...data }; events.push(e); tally(e); if (events.length > 600) events.shift(); if (tut) tutEvent(e); eventSound(e); }
+function momEvent(e) { const s = e.team === 0 ? 1 : e.team === 1 ? -1 : 0; if (!s) return; if (e.type === 'shot') momentum += s * 0.14; else if (e.type === 'goal') momentum += s * 0.25; else if (e.type === 'corner') momentum += s * 0.06; momentum = clamp(momentum, -1, 1); }
+function logEvent(type, data = {}) { const e = { type, t: +clock.toFixed(2), ...data }; events.push(e); momEvent(e); tally(e); if (events.length > 600) events.shift(); if (tut) tutEvent(e); eventSound(e); }
 // v51: sonidos de cada acción, conectados en un único sitio (todas las acciones pasan por logEvent)
 function eventSound(e) {
   try { if (state === 'menu') return; } catch (_) { return; }   // puede llamarse al cargar, antes de declarar state
@@ -1628,6 +1641,10 @@ function update(dt) {
   if (state === 'freeze' && restart) { withSlot(slotOf({ team: restart.team }), () => updateRestart(dt)); return; }
   if (state === 'freeze') { freeze -= dt; if (freeze <= 0) state = 'play'; }
   else if (mode !== 'train' && !shootout && !tut) clock += dt;   // en el tutorial el reloj no corre
+  if (state === 'play') {   // v94: dominio: quién tiene el balón y lo cerca que está de la portería rival (media de ~15 s)
+    const o = ball.owner, s = o ? (o.team === 0 ? 1 : -1) : 0, w = o ? 0.25 + 0.75 * clamp((ball.x * dirOf(o.team) + 12) / 52, 0, 1) : 0;
+    momentum += (s * w - momentum) * Math.min(1, dt / 15);
+  }
   simT += dt;
   if (state === 'play') {
     const nominal = half === 1 ? MATCH_SECONDS / 2 : MATCH_SECONDS;
@@ -2258,7 +2275,7 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
   if (isLegalGoal(exit)) {
       const scorer = dirOf(0) === s ? 0 : 1;
       FX.netHit(s, exit.z, exit.y, Math.hypot(ball.vx, ball.vy, ball.vz)); FX.sparkle(exit.x ?? s * HL, 1, exit.z, 14);
-      score[scorer]++; updateScore(); if (score[0] < score[1]) wasBehind = true;
+      score[scorer]++; updateScore(); momentum = clamp(momentum + (scorer === 0 ? 0.25 : -0.25), -1, 1); if (score[0] < score[1]) wasBehind = true;
       state = 'goal'; celebrate = 3.0; restartAct = 1 - scorer; replay.resetGoal();
       { const ro = ball.restartOrigin, direct = ro && ball.lastTouch === ro.taker;   // v56: título de la repetición
         replayTitle = direct && ro.kind === 'fk' ? (ball.fkWall?.how === 'under' ? 'REPETICIÓN · ¡POR DEBAJO DE LA BARRERA!' : ball.fkWall?.how === 'over' ? 'REPETICIÓN · FALTA POR ENCIMA DE LA BARRERA' : 'REPETICIÓN · GOL DE FALTA DIRECTA') : direct && ro.kind === 'pen' ? 'REPETICIÓN · PENALTI' : direct && ro.kind === 'corner' ? 'REPETICIÓN · ¡GOL OLÍMPICO!' : 'REPETICIÓN'; }
@@ -2505,6 +2522,8 @@ function render(dt) {
   renderer.render(scene, camera);
   clipFrame();
   drawHUD();
+  { const w0 = Math.round(Math.max(0, momentum) * 50), w1 = Math.round(Math.max(0, -momentum) * 50);   // v94: barra de dominio
+    if (w0 !== momW[0]) { momW[0] = w0; $('mom0').style.width = w0 + '%'; } if (w1 !== momW[1]) { momW[1] = w1; $('mom1').style.width = w1 + '%'; } }
   drawRestart();
 }
 
@@ -2517,9 +2536,15 @@ let introT = 0, introCut = '';
 // sitio de calentamiento de cada jugador: el mismo que le da placeAll() para el saque inicial
 const introSpot = p => ({ x: Math.abs(p.home.x) < 10 ? -dirOf(p.team) * 10 : p.home.x, z: p.home.z, face: dirOf(p.team) > 0 ? 0 : Math.PI });
 function startMatch() {
+  if (mentalBase) { tactic = mentalBase; mentalBase = null; }   // v94: la táctica rápida vale sólo para ese partido
+  momentum = 0;
   if (tactic === 'allout' || tactic === 'park') tactic = TACTICS[$('tactic').value] ? $('tactic').value : 'balanced';
   if (tacticBefore) { tactic = tacticBefore; tacticBefore = null; }
   if (mode === 'career') { const tt = Career.takeTactic(); if (tt && TACTICS[tt]) { tacticBefore = tactic; tactic = tt; } }   // v54: plan elegido en las noticias del mánager
+  showMental();
+  { const m = $('momentum'), c0 = kits[0] && kits[0].c1, k1 = kits[1] || {}; let c1 = k1.c1;
+    if (c0 && c1) { const a = new THREE.Color(c0), b = new THREE.Color(c1); if (Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) < 0.4) c1 = k1.c2; }   // colores parecidos: el segundo del visitante
+    if (m) { m.style.setProperty('--m0', c0 || '#3ddc84'); m.style.setProperty('--m1', c1 || '#ff5a3c'); } }
   clipReset(); if ($('end-share')) $('end-share').hidden = true;
   if (tut) tutEnd(false);
   Sound.init(); restart=null; clearInput(); autoplay=false; accumulator=0;
@@ -2881,6 +2906,7 @@ $('pm-back').onclick = () => go(premBack);
 $('play').onclick = () => { mode = 'quick'; openPrem('menu'); };
 $('kickoff').onclick = () => startMatch();
 $('tactic').value=tactic; $('camera-mode').value=cameraMode; $('clima').value=weatherPref;
+$('mental').onclick=cycleMental;
 $('clima').onchange=e=>{ weatherPref=e.target.value; try{localStorage.setItem('gl_clima',weatherPref);}catch(_){} };
 $('form-sel').innerHTML = '<option value="auto">Del entrenador</option>' + FORM_NAMES.map(n => `<option>${n}</option>`).join(''); $('form-sel').value = FORMS[userForm] ? userForm : 'auto';
 $('form-sel').onchange = e => { userForm = e.target.value; try { localStorage.setItem('gl_form', userForm); } catch (_) {} if (!$('prem').classList.contains('hide') && mode !== 'my') openPrem(premBack); };

@@ -1219,4 +1219,13 @@ export default {
   "FIS": "PHY",
   "Jornada {n} de {m}": "Matchday {n} of {m}",
   "Liga: {a}": "League: {a}",
+  "MUY DEFENSIVA": "ULTRA DEFENSIVE",
+  "DEFENSIVA": "DEFENSIVE",
+  "EQUILIBRADA": "BALANCED",
+  "OFENSIVA": "ATTACKING",
+  "MUY OFENSIVA": "ULTRA ATTACKING",
+  "POSESIÓN": "POSSESSION",
+  "DIRECTO": "DIRECT",
+  "Dominio del partido": "Match momentum",
+  "TÁCTICA: {a}": "TACTIC: {a}",
 };

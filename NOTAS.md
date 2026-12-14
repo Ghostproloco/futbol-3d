@@ -2083,6 +2083,13 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v95 · Táctica rápida durante el partido y barra de dominio
+- **Táctica rápida** (como la mentalidad de FIFA): botón pequeño bajo el marcador (EQUILIBRADA). Cada toque pasa a OFENSIVA → MUY OFENSIVA → MUY DEFENSIVA → DEFENSIVA → EQUILIBRADA, con aviso «TÁCTICA: …». Usa las tácticas que ya movía la IA (`allout`, `press`, `balanced`, `counter`, `park`). Lo que elijas dura ese partido; al empezar el siguiente vuelve la táctica de antes. Oculto en online, entrenamiento y tanda de penaltis. `cycleMental()` / `showMental()` en `js/main.js`.
+- **Barra de dominio** (momentum): línea fina bajo el marcador con los colores de cada equipo. Crece hacia quien ataca más: suma por tener el balón en campo rival, por cada tiro (+0,14) y por gol (+0,25), y vuelve a 0 poco a poco (unos 15 s). Si los dos equipos visten parecido, usa el segundo color del visitante.
+- Traducciones al inglés (BALANCED, ATTACKING, ULTRA DEFENSIVE…).
+- Probado: 95 pruebas unitarias; suites browser, touch (1 fallo en la tanda y OK sola, el intermitente conocido), controls, modes, tutorial y scenarios; captura 844×390 en partido (no tapa nada: marcador 10-47 px, barra 52-56, botón 62-81); el botón recorre las 5 tácticas en español e inglés sin errores de JS.
+- No probado: en móvil real; efecto medido de cada táctica en los resultados (usa las mismas tácticas de la IA que ya estaban).
+
 ## v94 · Controles más de FIFA: golpeo perfecto, proteger el balón e indicador del siguiente jugador
 - **Golpeo perfecto** (como el disparo con tiempo de FIFA): la barra de potencia del tiro tiene una franja verde (0,55-0,72). Si sueltas TIRO dentro, el tiro sale con la mitad de error, altura más fiable y la velocidad de uno fuerte; la barra se ilumina en verde y el móvil vibra. Sólo para la persona (la IA no lo usa). Constante `PERFECT` en `js/main.js`; evento `perfect_shot`.
   - Medido (30 tiros desde 18 m con portero, apuntando a un lado): perfecto 30/30 a puerta y 4 goles; fuera de la franja (0,83) 29/30 y 3 goles. La primera versión (sin la velocidad extra) daba 0 goles: tiros flojos que paraba todos el portero; corregido.
