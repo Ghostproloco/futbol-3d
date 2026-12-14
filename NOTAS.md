@@ -2083,6 +2083,20 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v97 · Conducción con el balón pegado y toques con el pie de verdad; marcador de retransmisión
+- **Fallo encontrado**: al correr, el balón iba ~0,25 m por detrás de su sitio (se acercaba al objetivo con un suavizado de 22/s sin contar que el jugador también se mueve). Resultado: el balón se veía entre los pies (distancia real 0,18-0,51 m cuando la conducción decía 0,36-0,74). Ahora el balón avanza con el jugador y además se corrige hacia su sitio (`carryBall`, `js/main.js`).
+- **Toques animados con el pie** (`tapIK` en `js/skinned.js`): la captura de carrera no toca el balón, así que en cada toque la pierna del pie que lo lleva va al balón con cinemática inversa de dos huesos (muslo y gemelo): tobillo detrás del balón, rodilla hacia delante, pie plano con la punta un poco hacia fuera. El toque empieza 0,11 s antes del contacto (se calcula cuándo llegará) para que el pico de la pierna coincida con el contacto; la zancada se ajusta al pie del toque (`footToBall`). Sólo en jugadores cerca de la cámara y cuando no hay otra acción.
+  - Fallos encontrados al probarlo: la rodilla se doblaba hacia donde iba en la zancada (pierna por detrás → la levantaba hasta la cintura): ahora siempre hacia delante. El pie que venía levantado se quedaba alto: el tobillo baja a 0,1 m.
+- **Más pegado** (petición: «que el balón no se vaya adelante»): alcance de cada toque andando 0,55→0,5, trotando 0,66→0,6, corriendo 0,82→0,7, esprintando 1,05→0,92 y con espacio 1,65→1,3; frenada del balón tras el toque 7→9 (toques más seguidos).
+  - Medido (`drib97.cjs`, sin rivales): corriendo distancia media 0,53 m (máx. 0,63) y 2 toques/s; esprint 0,85 m (máx. 1,2) y 1,3 toques/s; zigzag, giro, círculo y parar-arrancar sin perder el balón. Contra un defensor delante lo sigue perdiendo (a 1,25 s), como antes.
+- **Marcador de retransmisión** (`index.html`, `css/style.css`, `js/ui.js`): escudo y nombre corto de cada equipo con una franja de su color, resultado en dos casillas, minuto en verde con el tiempo añadido aparte (45'+2), barra de dominio pegada debajo.
+- **Franja de avisos** bajo el marcador (`#ticker`): cambios, lesiones, fuera de juego, VAR, tiempo añadido, pausa de hidratación y táctica ya no tapan el centro de la pantalla; el centro queda para gol, parada, palo, descanso…
+- **Rótulo grande** (`#banner`): franja oscura que se abre desde el centro con línea verde. **Rótulo de gol**: escudo sobre el color del equipo, «GOL · BET», goleador y minuto.
+- **Radar** con las líneas del campo (áreas, círculo), puntos con el color de la camiseta de cada equipo y tu jugador con aro verde.
+- **Jugador controlado**: etiqueta con flecha, media en verde y barra de resistencia debajo (verde, amarilla, roja).
+- Probado: 95 pruebas unitarias; suites (ver abajo); medidas de conducción; primeros planos del pie en el pico del toque (correr, esprint, zigzag: 4 de 4 tocan el balón); capturas 844×390 del marcador, aviso de lesión, gol y radar sin errores de JS.
+- No probado: en un móvil real; cómo se ve el toque desde la cámara de juego a 60 fps (las capturas son fotogramas sueltos).
+
 ## v96 · Gráficos más realistas: césped hecho con Blender, sombras reales, público nuevo y luz de estadio
 - **Blender en el flujo de trabajo**: se instala como módulo de Python (`pip install bpy`, Blender 5.3) y los scripts están en `tools/blender/`.
   - `grass.py`: renderiza con Cycles 24.000 briznas de hierba vistas desde arriba (con suelo, sol y cielo) en una baldosa de 1 m que se repite sin cortes (se copia el parche 3×3 con la misma semilla) → `assets/grass.jpg` (1024², 212 KB).

@@ -1886,28 +1886,31 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
   const fx = Math.cos(o.ballDir), fz = Math.sin(o.ballDir);
   let near = 99; for (const q of teams[1 - o.team]) { const dq = Math.hypot(q.x - o.x, q.z - o.z); if (dq < near) near = dq; }
   const wants = o._wantTick >= ballTick - 2, sprinting = speed > 7;
-  if (o._crTick !== ballTick - 1) { o.cr = Math.max(CARRY_MIN, dx * fx + dz * fz); o.cw = 0; }   // empieza a conducir: desde donde esté el balón
+  // v97: con un rival encima lo lleva más pegado (6 cm): el balón ya no se queda atrás como antes, y de lado se lo tienen que poder robar
+  const CM = CARRY_MIN - (near < 1.8 ? 0.06 : 0);
+  if (o._crTick !== ballTick - 1) { o.cr = Math.max(CM, dx * fx + dz * fz); o.cw = 0; }   // empieza a conducir: desde donde esté el balón
   o._crTick = ballTick;
   // hasta dónde se lo adelanta en cada toque: andando casi pegado, corriendo algo más, esprintando con espacio largo
   // v53: cada jugador se nota: el buen regateador lo lleva mucho más pegado; el rápido se lo pega más largo al esprintar
   // v97: más pegado (antes el balón se veía más cerca de lo que estaba en realidad; ahora se ve donde está)
   let reachMax = (sprinting ? (near > 9 ? 1.3 * (0.82 + st(o, 'pac') / 450) : 0.92) : speed > 4.5 ? 0.7 : speed > 1.5 ? 0.6 : 0.5) * (1.3 - control * 0.5);
-  if (near < 9 && !sprinting) reachMax = CARRY_MIN + (reachMax - CARRY_MIN) * clamp((near - 1.2) / 6, 0.25, 1);   // rival cerca: más corto
+  if (near < 9 && !sprinting) reachMax = CM + (reachMax - CM) * clamp((near - 1.2) / 6, 0.25, 1);   // rival cerca: más corto
   if (o.knockT > 0) o.knockT -= dt; if (o.orientT > 0) o.orientT -= dt;
   if (!wants && !(o.knockT > 0)) {                               // suelta el stick: pisa el balón y se queda con él
-    if (o.cw > 0 || o.cr > CARRY_MIN + 0.12) { if (!(o.soleT > 0)) { o.soleT = 0.3; o.tapT = 0.22; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = 0; o.turnK = 1.2; o.carryT = 0.3; } }
-    o.cw = 0; o.cr += (CARRY_MIN + 0.06 - o.cr) * (1 - Math.exp(-dt * 7));
+    if (o.cw > 0 || o.cr > CM + 0.12) { if (!(o.soleT > 0)) { o.soleT = 0.3; o.tapT = 0.22; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = 0; o.turnK = 1.2; o.carryT = 0.3; } }
+    o.cw = 0; o.cr += (CM + 0.06 - o.cr) * (1 - Math.exp(-dt * 7));
   } else {
     o.cr += o.cw * dt; o.cw -= CARRY_DEC * dt;
+    if (near < 1.8 && o.cw < 0 && o.cw > -1.2) o.cw = -1.2;      // v97: presionado, lo recoge rápido hacia el pie (toques cortos y seguidos)
     // v97: el pie sale hacia el balón un poco ANTES del toque, para que el contacto se vea en el momento justo
-    if (o.cw < 0 && o.cr > CARRY_MIN && !(o.tapT > 0) && (o.touchT || 0) <= 0 && state === 'play') {
-      const tc = (o.cw + Math.sqrt(o.cw * o.cw + 2 * CARRY_DEC * (o.cr - CARRY_MIN))) / CARRY_DEC;
+    if (o.cw < 0 && o.cr > CM && !(o.tapT > 0) && (o.touchT || 0) <= 0 && state === 'play') {
+      const tc = (o.cw + Math.sqrt(o.cw * o.cw + 2 * CARRY_DEC * (o.cr - CM))) / CARRY_DEC;
       if (tc < TAP_LEAD) { o.tapT = TAP_DUR - (TAP_LEAD - tc); o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = sprinting && near > 9 ? 1 : 0; o.tapN = (o.tapN || 0) + 1; footToBall(o); }
     }
-    if (o.cr <= CARRY_MIN && o.cw < 0) {                          // el pie llega al balón: toque
-      o.cr = CARRY_MIN;
+    if (o.cr <= CM && o.cw < 0) {                          // el pie llega al balón: toque
+      o.cr = CM;
       if ((o.touchT || 0) <= 0 && state === 'play') {
-        o.cw = Math.sqrt(2 * CARRY_DEC * Math.max(0.04, reachMax - CARRY_MIN));
+        o.cw = Math.sqrt(2 * CARRY_DEC * Math.max(0.04, reachMax - CM));
         ball.vy = sprinting && near > 9 ? 0.55 : 0.18 + Math.random() * 0.12;
         o.touchT = near < 4 ? 0.12 : 0.2; if (!(o.tapT > 0)) { o.tapT = TAP_DUR - TAP_LEAD; o.tapN = (o.tapN || 0) + 1; footToBall(o); } o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = sprinting && near > 9 ? 1 : 0;
         o.dribTouches = (o.dribTouches || 0) + 1;
@@ -1931,7 +1934,7 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
     if (!(o.immune > 0) && bd < 0.42 && qs < 3.5 && along > 0.3 && Math.abs(latS) < 0.55 && speed > 1.2) {   // de frente contra su cuerpo, no al pasarle al lado
       const win = (st(o, 'dri') - st(q, 'def')) / 30 + (strengthOf(o) - strengthOf(q)) / 60 - speed * 0.03 - 0.12;
       if (win <= 0) { loseTo(o, q, speed, 'block'); return; }
-      o.vx *= 0.55; o.vz *= 0.55; o.cr = CARRY_MIN; o.cw = 0; q.balanceT = Math.max(q.balanceT || 0, 0.3);
+      o.vx *= 0.55; o.vz *= 0.55; o.cr = CM; o.cw = 0; q.balanceT = Math.max(q.balanceT || 0, 0.3);
       logEvent('duel', { by: o.name, team: o.team, vs: q.name, kind: 'block', win: true }); break;
     }
     if (Math.abs(latS) > 0.4 && Math.abs(latS) < 1.15 && along > -0.7 && along < 0.9 && speed > 2.5 && qs > 2.5 && (o.vx * q.vx + o.vz * q.vz) / (speed * qs) > 0.6) {   // corriendo a la par (misma dirección)
