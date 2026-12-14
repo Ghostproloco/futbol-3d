@@ -2083,6 +2083,17 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v100 · Marcador de retransmisión v2 y público hecho con Blender (brazos, piernas, celebraciones, afición visitante)
+- **Marcador** (`index.html`, `css/style.css`, `js/ui.js`): pestaña con la competición (AMISTOSO, LIGA, COPA, COPA DE EUROPA, CARRERA, MI EQUIPO, EVENTO, ONLINE); paneles inclinados con brillo que los cruza; entra con animación al empezar el partido; reloj con la parte (1T/2T), barra de progreso de la parte y el tiempo añadido en rojo; DESC. y FINAL.
+- **Gol en el marcador**: el número que cambia gira (como un marcador de paletas), destello del color del equipo y rótulo «GOL» encima; luego salen los **goleadores** de cada equipo bajo el marcador (7 s).
+- **Tarjetas de estadísticas** en los minutos 15, 30, 60 y 75 (posesión y tiros con barras del color de cada equipo); esperan si hay otro aviso o goleadores en pantalla.
+- **Público nuevo** (`tools/blender/fan2.py` → `js/crowd-fan2.js`, `js/stadium3d.js`): aficionado sentado hecho con Blender con torso, cadera, muslos, piernas, cabeza y **dos brazos que se mueven** (78 triángulos; antes 48 sin brazos). En el gol **se levantan** y la mayoría **levanta los dos brazos** (otros uno o el puño); con tensión algunos aplauden o agitan el puño. Manga, mano, pantalón y camiseta de colores distintos.
+- **Afición visitante**: medio fondo con casi todos vestidos con el color del rival; el resto del estadio, un 40 % con el color del local.
+- Prueba `modes` adaptada (no el juego): leía el minuto en `#clock`, que ahora lleva dentro la parte («2T60'»); ahora lo lee en `#clockt`.
+- Medido: con el público nuevo un fotograma cuesta ~15 % más en el navegador de pruebas (sin GPU). Si el móvil va lento, el juego ya quita media grada solo (`setLowDetail`).
+- Probado: 95 unitarias; suites browser, modes, tutorial, controls, touch, camera, training, weather y premium pasan; capturas 844×390 del marcador (gol, goleadores, posesión), del público en juego y tras un gol de cerca y de lejos, y del fondo visitante; sin errores de JS.
+- No probado: en un móvil real (fluidez del público nuevo en un móvil flojo).
+
 ## v99 · Tiro como en FIFA: el golpeo se arma mientras cargas, sin saltos
 - **Petición**: «que cuando vaya a hacer un tiro se vaya poniendo la animación… no que salte la animación nada más darle al botón».
 - **Fallo encontrado**: mientras mantenías TIRO el jugador seguía corriendo a toda velocidad con una pose fija, y al soltar metía 0,62 s de la captura del golpeo en ~0,2 s (salto). Además las capturas de golpeo llevan hasta 1,5 m de carrera dentro de la cadera, que hacía que el cuerpo «saltara» hacia delante al empezar.

@@ -41,7 +41,7 @@ const PORT = 8777;
     // Eventos: la remontada empieza 0-2 en el 60'; diez contra once, con 10
     await page.click('#again'); await page.click('#compm .back'); await page.click('#t-events');
     await page.click('[data-ev="remontada"]'); await page.click('#kickoff'); await page.click('#intro');
-    const ev = await page.evaluate(() => { const G = __game, L = G.lab; L.hold(true); L.play(); const r = { sc: G.score.join('-'), min: document.getElementById('clock').textContent }; G.score[0] = 3; L.endMatch(); r.rew = document.getElementById('reward').innerText; return r; });
+    const ev = await page.evaluate(() => { const G = __game, L = G.lab; L.hold(true); L.play(); const r = { sc: G.score.join('-'), min: (document.getElementById('clockt') || document.getElementById('clock')).textContent };   /* v100: el reloj lleva dentro la parte (1T/2T); el minuto va en #clockt */ G.score[0] = 3; L.endMatch(); r.rew = document.getElementById('reward').innerText; return r; });
     await page.click('#again'); await page.click('[data-ev="diez"]'); await page.click('#kickoff'); await page.click('#intro');
     const ten = await page.evaluate(() => __game.lab.teams[0].length);
     check('eventos', ev.sc === '0-2' && ev.min === "60'" && /superado/.test(ev.rew) && ten === 10, { ev, ten });
