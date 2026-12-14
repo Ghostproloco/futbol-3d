@@ -534,7 +534,7 @@ export default {
   "Mantén I / CONTENER para ponerte delante del rival; K / ENTRADA cuando se aleje el balón.": "Hold I / CONTAIN to get in front of the opponent; K / TACKLE when the ball gets away from him.",
   "Mantén PASE hacia la banda contraria: balón largo al extremo libre.": "Hold PASS towards the far wing: long ball to the free winger.",
   "Mantén PASE hasta que la flecha se vuelva azul y en arco, y suelta.": "Hold PASS until the arrow turns blue and curved, then release.",
-  "Mantén TIRO para cargar (flecha amarilla) y suelta. Al soltar, desliza: ↑ vaselina · ↓ raso · ↔ rosca.": "Hold SHOOT to charge (yellow arrow) and release. As you release, swipe: ↑ chip · ↓ low · ↔ curler.",
+  "Mantén TIRO para cargar y suelta. Si sueltas con la barra en la franja verde, golpeo perfecto (más preciso y fuerte). Al soltar, desliza: ↑ vaselina · ↓ raso · ↔ rosca.": "Hold SHOOT to charge and release. Release with the bar in the green band for a perfect strike (more accurate and powerful). As you release, swipe: ↑ chip · ↓ low · ↔ curler.",
   "Mantén para acercarte al balón e intentar el robo.": "Hold to close in on the ball and try to win it.",
   "Mantén para correr.": "Hold to sprint.",
   "Mantén para defender de frente.": "Hold to defend face-on.",

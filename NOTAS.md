@@ -2082,3 +2082,13 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 - Sólo es dibujo: no cambia el juego.
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
+
+## v94 · Controles más de FIFA: golpeo perfecto, proteger el balón e indicador del siguiente jugador
+- **Golpeo perfecto** (como el disparo con tiempo de FIFA): la barra de potencia del tiro tiene una franja verde (0,55-0,72). Si sueltas TIRO dentro, el tiro sale con la mitad de error, altura más fiable y la velocidad de uno fuerte; la barra se ilumina en verde y el móvil vibra. Sólo para la persona (la IA no lo usa). Constante `PERFECT` en `js/main.js`; evento `perfect_shot`.
+  - Medido (30 tiros desde 18 m con portero, apuntando a un lado): perfecto 30/30 a puerta y 4 goles; fuera de la franja (0,83) 29/30 y 3 goles. La primera versión (sin la velocidad extra) daba 0 goles: tiros flojos que paraba todos el portero; corregido.
+- **Proteger el balón** (como L2 en FIFA): con el balón, el stick suelto y un rival a menos de 2 m, tu jugador se pone de espaldas y tapa el balón con el cuerpo. Moviendo el stick sale. Medido en la prueba de 12 s con un defensor encima: robos 2 → 0; si el defensor llega de frente rápido sigue robando (6 de 6), así que no es invencible.
+- **Indicador del siguiente jugador**: al defender, un aro blanco pequeño marca a quién pasará CAMBIO (mismo criterio que el botón, con el stick si lo mueves).
+- Tutorial: el paso del tiro explica la franja verde (también en inglés).
+- **Probado y descartado**: menos «proteger» y más «conducir» para la IA cerca del área (el diagnóstico decía que proteger en 22-30 m casi nunca acababa en nada). En 12 partidos: goles 1,9 → 1,8, tiros 10,9 → 10,7 y más balones perdidos (robos 17,7 → 21,8). No se publica. Diagnóstico de la IA cerca del área en el scratchpad (`zona94.cjs`): dentro del área tira casi siempre; el atasco está en 22-30 m.
+
+**Probado:** `npm test`; suites `touch`, `controls`, `scenarios`, `gamepad`, `tutorial`, `browser` y `training`; medida del golpeo perfecto y de la protección; capturas de la barra verde y del aro del siguiente jugador. **No probado:** jugando yo a mano en un móvil real (si la franja verde es fácil o difícil de pillar con el dedo).

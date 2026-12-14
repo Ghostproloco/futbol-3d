@@ -6,7 +6,7 @@ export const TUT_STEPS = [
   { el: 'b-pass', t: 'Pase raso', d: 'Apunta con el joystick a un compañero y toca PASE. La flecha blanca enseña adónde va.', ok: e => e.type === 'pass' && e.team === 0 && e.kind === 'raso' },
   { el: 'b-pass', t: 'Pase bombeado', d: 'Mantén PASE hasta que la flecha se vuelva azul y en arco, y suelta.', ok: e => e.type === 'pass' && e.team === 0 && (e.kind === 'alto' || e.lofted) },
   { el: 'b-long', t: 'Pase al hueco', d: 'Toca AL HUECO: el balón va por delante del delantero, a la espalda de la defensa (flecha verde).', ok: e => e.type === 'pass' && e.team === 0 && e.kind === 'hueco' },
-  { el: 'b-shoot', t: 'Tiro', d: 'Mantén TIRO para cargar (flecha amarilla) y suelta. Al soltar, desliza: ↑ vaselina · ↓ raso · ↔ rosca.', ok: e => e.type === 'shot' && e.team === 0 },
+  { el: 'b-shoot', t: 'Tiro', d: 'Mantén TIRO para cargar y suelta. Si sueltas con la barra en la franja verde, golpeo perfecto (más preciso y fuerte). Al soltar, desliza: ↑ vaselina · ↓ raso · ↔ rosca.', ok: e => e.type === 'shot' && e.team === 0 },
   { el: 'b-sprint', t: 'Regate', d: 'Con el balón, desliza el dedo desde SPRINT: ↔ ruleta · ↑ sombrero · ↓ amago · en diagonal, elástica o caño.', ok: e => e.type === 'skill' && e.team === 0 },
   { el: 'b-shoot', t: 'Defender', d: 'Cuando el rival tenga el balón, ENTRADA (el mismo botón que TIRO) le roba. PASE cambia al jugador más cercano.', ok: e => (e.type === 'tackle_start' || e.type === 'steal') && e.team === 0 },
 ];

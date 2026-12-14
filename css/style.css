@@ -326,7 +326,8 @@ body.training #score,body.training #clock{display:none}
 #powbar{position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);width:max(100%,84px);height:8px;background:#0c162be6;border:1px solid #ffffff60;border-radius:3px;overflow:visible}
 #powfill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:#3ddc84}
 #powbar[data-z=y] #powfill{background:#ffd23c}#powbar[data-z=r] #powfill{background:#ff4b4b}#powbar[data-z=b] #powfill{background:#6fb4ff}
-#powbar[data-k=tiro]{background:linear-gradient(90deg,transparent 70%,#ffd23c33 70%,#ffd23c33 95%,#ff4b4b55 95%),#0c162be6}
+#powbar[data-k=tiro]{background:linear-gradient(90deg,transparent 55%,#3dffa066 55%,#3dffa066 72%,#ffd23c33 72%,#ffd23c33 95%,#ff4b4b55 95%),#0c162be6}
+#powbar[data-z=p] #powfill{background:#3dffa0;box-shadow:0 0 8px #3dffa0}
 #powbar[data-k=pase]{background:linear-gradient(90deg,transparent 19.5%,#fff 19.5%,#fff 20.5%,transparent 20.5%),#0c162be6}
 #qlbl{position:absolute;left:50%;top:calc(100% + 3px);transform:translateX(-50%);padding:1px 6px;border-radius:3px;background:#1e7a3ce6;font-size:9px;font-style:normal;font-weight:800;letter-spacing:.5px;color:#fff;white-space:nowrap}#qlbl[data-k=tackle]{background:#b8322ee6}
 #powlbl{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:2px;font-size:9px;font-style:normal;font-weight:800;letter-spacing:.5px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}

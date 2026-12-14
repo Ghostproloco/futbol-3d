@@ -80,7 +80,7 @@ export function createMatchUI(view) {
     if (held) {
       const kind = shootHeld ? (setPiece === 'throw' ? 'pase' : 'tiro') : 'pase';
       pb.dataset.k = kind; $('powfill').style.width = Math.round(v * 100) + '%';
-      pb.dataset.z = kind === 'tiro' ? (v > 0.95 ? 'r' : v > 0.7 ? 'y' : 'g') : (v < 0.2 ? 'g' : 'b');
+      pb.dataset.z = kind === 'tiro' ? (v > 0.95 ? 'r' : v >= 0.55 && v <= 0.72 && setPiece !== 'throw' ? 'p' : v > 0.72 ? 'y' : 'g') : (v < 0.2 ? 'g' : 'b');   // v94: «p» = franja del golpeo perfecto
       $('powlbl').textContent = '';   // sin texto: el tipo de pase o tiro lo dice la flecha en el campo (antes ponía «POR ALTO» desde 0,2 aunque el pase salía raso hasta 0,42)
     }
     // acción preparada (se ejecuta una vez al llegar el balón o al recuperarse; se borra con pérdida, falta o saque)
