@@ -1891,8 +1891,9 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
   const fx = Math.cos(o.ballDir), fz = Math.sin(o.ballDir);
   let near = 99; for (const q of teams[1 - o.team]) { const dq = Math.hypot(q.x - o.x, q.z - o.z); if (dq < near) near = dq; }
   const wants = o._wantTick >= ballTick - 2, sprinting = speed > 7;
-  // v97: con un rival encima lo lleva más pegado (6 cm): el balón ya no se queda atrás como antes, y de lado se lo tienen que poder robar
-  const CM = CARRY_MIN - (near < 1.8 ? 0.06 : 0);
+  // v97: con un rival encima lo lleva más pegado: el balón ya no se queda atrás como antes, y de lado se lo tienen que poder robar
+  // v99: 4 cm (antes 6): con 6 el defensor que llega de lado lo robaba siempre (ejercicio Conducción: 0 de 10; con 4, 5 de 10 como en v96)
+  const CM = CARRY_MIN - (near < 1.8 ? 0.04 : 0);
   if (o._crTick !== ballTick - 1) { o.cr = Math.max(CM, dx * fx + dz * fz); o.cw = 0; }   // empieza a conducir: desde donde esté el balón
   o._crTick = ballTick;
   // hasta dónde se lo adelanta en cada toque: andando casi pegado, corriendo algo más, esprintando con espacio largo

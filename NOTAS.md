@@ -2083,6 +2083,15 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v99 · Tiro como en FIFA: el golpeo se arma mientras cargas, sin saltos
+- **Petición**: «que cuando vaya a hacer un tiro se vaya poniendo la animación… no que salte la animación nada más darle al botón».
+- **Fallo encontrado**: mientras mantenías TIRO el jugador seguía corriendo a toda velocidad con una pose fija, y al soltar metía 0,62 s de la captura del golpeo en ~0,2 s (salto). Además las capturas de golpeo llevan hasta 1,5 m de carrera dentro de la cadera, que hacía que el cuerpo «saltara» hacia delante al empezar.
+- **Ahora** (`js/skinned.js`, `js/main.js`): al mantener TIRO (o PASE) con el balón, la captura del golpeo avanza según la barra de fuerza: echa la pierna atrás poco a poco (más atrás cuanto más cargas) y el jugador frena hasta ~3,4 m/s (pase: 4,6) para armar el disparo. Al soltar, el golpeo sigue desde ese punto hasta el contacto, sin saltar. Se quita el desplazamiento de la cadera de las capturas de golpeo. Toque rápido: el golpeo completo, como antes.
+- **Arreglo de v97** (encontrado con la prueba `training`): el ejercicio «Conducción» daba 0 de 10 desde v97 (v96: 6 de 10). Con un rival a menos de 1,8 m el balón iba 6 cm más pegado y la entrada de pie del defensor que llega de lado lo alcanzaba siempre. Ahora 4 cm: Conducción 5 de 10; la entrada de pie de lado sigue robando (4 robos, 2 faltas de 12; prueba `scenarios`).
+- Probado: 95 pruebas unitarias; suites controls, scenarios, touch, reception, training, tutorial, goalkeeper, realism y browser pasan; tiras de fotogramas del tiro cargado, del tiro de toque, del pase y de la IA (la pierna va atrás mientras cargas y golpea al soltar).
+- Fallos de pruebas que no son de este cambio: `attack` «salida_portero» falla también en main (v98) y en v97 pasa justo (la defensa interviene 1 de 10, el mínimo); «hueco» falla según el orden de las pruebas, como en v97. `scenarios` falló una vez en el portero (13 paradas de 16 a media altura; pide 14) y pasó al repetir.
+- No probado: en un móvil real; online el invitado ve el golpeo de antes (la carga no se envía por la red).
+
 ## v98 · Menú de noche de partido, noticias en directo y pantallas de final y descanso
 - **Fondo del menú** (`css/menu.css`, nuevo; `.home-fx` en `index.html`): tres haces de focos que barren despacio, neblina y trama de puntos, como un estadio de noche. Brillo que cruza el logo.
 - **Tarjetas**: entran una tras otra al abrir el menú, cada una con su color de acento (franja a la izquierda y brillo al pasar el dedo o el ratón), la imagen hace un zoom lento y un reflejo cruza cada pocos segundos. Fallo encontrado: todas salían azules porque la regla general ganaba a la de cada tarjeta; arreglado con selectores más concretos.
