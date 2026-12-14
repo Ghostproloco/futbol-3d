@@ -1,6 +1,16 @@
 // Diccionario inglés (v89): clave = texto original en español tal como sale en pantalla (ver js/i18n.js).
 // {a}, {b}…: partes que cambian (números, nombres). Lo que falte se ve con: node tools/i18n-missing.cjs
 export default {
+  "{n} ganados": "{n} won",
+  "{n} empatados": "{n} drawn",
+  "{n} perdidos": "{n} lost",
+  "quedan {n} partidos": "{n} matches left",
+  "queda 1 partido": "1 match left",
+  "{n} G": "{n} W",
+  "{n} E": "{n} D",
+  "{n} P": "{n} L",
+  "Jornada {n}": "Matchday {n}",
+  "Por jugar": "To play",
   "\"Confío en mis jugadores\"": "\"I trust my players\"",
   "\"Gol para ti\" y \"Ganar ya\" se usan desde la pausa del partido. Los poderes del partido se apagan al cerrar sesión.": "\"Goal for You\" and \"Win Now\" are used from the match pause menu. Match powers switch off when you log out.",
   "\"Tienen que dar más\"": "\"They need to give more\"",

@@ -222,7 +222,7 @@ export const My = {
     const gate=stadiumIncome(s.stadium,gf,ga);this.lastGate=gate;
     let total=Math.round((r+25*gf)*mult)+gate.total,gems=matchGems(gf,ga);
     if (gf > ga) s.w++; else if (gf === ga) s.d++; else s.l++;
-    const se = s.season; se.p++; se.pts += gf > ga ? 3 : gf === ga ? 1 : 0; se[gf > ga ? 'w' : gf === ga ? 'd' : 'l']++;
+    const se = s.season; se.p++; se.pts += gf > ga ? 3 : gf === ga ? 1 : 0; se[gf > ga ? 'w' : gf === ga ? 'd' : 'l']++; (se.res || (se.res = [])).push(gf > ga ? 'w' : gf === ga ? 'd' : 'l');
     const notes = ['Estadio: '+gate.fans.toLocaleString('es-ES')+' espectadores · taquilla y tienda +'+gate.total];
     if (se.p >= SEASON_N) {
       const before = s.div;
@@ -342,7 +342,7 @@ function head() {
   $('mycrest').src = crestURL(My.club(), 64);
   $('myname').textContent = s.name; $('myshort').textContent = s.short;
   $('mycoins').textContent=s.coins.toLocaleString('es-ES');$('mygems').textContent=s.gems.toLocaleString('es-ES');
-  $('myovr').textContent = 'Media ' + My.ovr() + ' · Química ' + My.chem + ' · División ' + s.div + ` · ${s.w}V ${s.d}E ${s.l}D`;
+  $('myovr').textContent = 'Media ' + My.ovr() + ' · Química ' + My.chem + ' · División ' + s.div + ` · ${s.w} G · ${s.d} E · ${s.l} P`;
   $('mytabs').querySelector('.tab-totw')?.classList.toggle('hide',!TOTW_ON);
   for(const b of $('mytabs').children){const selected=b.dataset.v===view;b.classList.toggle('on',selected);b.setAttribute('aria-pressed',String(selected));}
 }
@@ -401,9 +401,12 @@ function render() {
   const v = $('myview'), s = load();
   if (view === 'club') {
     const se = s.season, d = My.daily, need = Math.max(0, PROMOTE - se.pts), left = SEASON_N - se.p;
-    const dots = Array.from({ length: SEASON_N }, (_, i) => `<i class="${i < se.p ? 'on' : ''}"></i>`).join('');
+    // v105: cada partido de la temporada con su resultado (verde ganado, amarillo empate, rojo perdido) y barra hacia el ascenso
+    const res = se.res || [], dots = Array.from({ length: SEASON_N }, (_, i) => `<i class="${i < se.p ? 'on ' + (res[i] || '') : ''}" title="${i < se.p ? 'Jornada ' + (i + 1) : 'Por jugar'}"></i>`).join('');
+    const goal = PROMOTE, pct = Math.min(100, Math.round(se.pts / goal * 100));
     v.innerHTML = `<div class="divbox"><div class="divn"><small>División</small><b>${s.div}</b></div>
-        <div class="divs"><b>Temporada · ${se.pts} pts</b> <small>${se.w}V ${se.d}E ${se.l}D · quedan ${left}</small><div class="sdots">${dots}</div>
+        <div class="divs"><b>Temporada · ${se.pts} pts</b> <small>${se.w} ganados · ${se.d} empatados · ${se.l} perdidos · ${left === 1 ? 'queda 1 partido' : 'quedan ' + left + ' partidos'}</small><div class="sdots">${dots}</div>
+        <div class="sbar" role="progressbar" aria-valuenow="${se.pts}" aria-valuemax="${goal}"><i style="width:${pct}%"></i><em style="left:${Math.min(100, Math.round(STAY / goal * 100))}%"></em></div>
         <small>${s.div > 1 ? (need === 0 ? '¡Ascenso asegurado!' : need > left * 3 ? 'Ya no llegas al ascenso: evita bajar (' + STAY + ' pts)' : 'Ascenso con ' + PROMOTE + ' pts · te faltan ' + need) : 'División 1: ' + PROMOTE + ' pts = campeón'}</small></div></div>
       <button class="cta" id="myplay">Jugar partido de liga</button>
       ${coachHTML(s)}

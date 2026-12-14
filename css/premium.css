@@ -206,3 +206,22 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 #btns .b.down{transform:translateY(2px) scale(.9);filter:brightness(1.35) saturate(1.15)}
 @media (prefers-reduced-motion:reduce){#btns .b{transition:none}}
 #btns #b-shoot,#btns #b-pass,#btns #b-long,#btns #b-cross,#btns #b-sprint{background:radial-gradient(120% 120% at 32% 8%,var(--bf1) 0%,var(--bf2) 58%,var(--bf3) 100%)!important;border-color:var(--brim)!important}
+/* v105: temporada de Mi Equipo: cada partido con su color y barra de puntos hacia el ascenso (marca de permanencia) */
+.sdots i.on.w{background:#3ddc84;box-shadow:0 0 6px #3ddc8488}.sdots i.on.d{background:#ffd23c}.sdots i.on.l{background:#ff5a4a}
+.sbar{position:relative;height:7px;border-radius:4px;background:#ffffff1c;overflow:visible;margin:3px 0 2px;max-width:260px}
+.sbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:linear-gradient(90deg,#7bd88f,var(--accent));transition:width .6s ease}
+.sbar>em{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffffffaa;border-radius:1px}
+/* v105: acabado de las cartas: luz arriba y fino grabado diagonal (como el relieve de una carta impresa); las de 85+ brillan */
+.pc.bronze{background:radial-gradient(120% 60% at 50% -5%,#ffffff40,transparent 62%),repeating-linear-gradient(135deg,#ffffff10 0 2px,transparent 2px 8px),linear-gradient(165deg,#f0b985,#a8642f 55%,#6e3c17)}
+.pc.silver{background:radial-gradient(120% 60% at 50% -5%,#ffffff66,transparent 62%),repeating-linear-gradient(135deg,#ffffff22 0 2px,transparent 2px 8px),linear-gradient(165deg,#ffffff,#c2cbd2 55%,#7f8b95)}
+.pc.gold{background:radial-gradient(120% 60% at 50% -5%,#ffffff70,transparent 62%),repeating-linear-gradient(135deg,#ffffff1c 0 2px,transparent 2px 8px),linear-gradient(165deg,#fff3a8,#e5b318 50%,#9a6a00)}
+.pc .pt b{background:linear-gradient(180deg,currentColor 55%,color-mix(in srgb,currentColor 70%,#000));-webkit-background-clip:text;background-clip:text;text-shadow:0 1px 0 #ffffff55}
+.pc .pn{letter-spacing:.3px}
+.pc.gold:not(.elite):has(.pt b){box-shadow:0 6px 16px #0007,inset 0 0 0 2px #fff6d0aa,inset 0 0 0 4px #9a6a0055}
+/* v105: bloque de temporada alineado a la izquierda y barra a todo el ancho */
+.divs{align-items:flex-start;text-align:left;flex:1;min-width:0}
+.divs>b{font-size:16px;letter-spacing:.2px}
+.divs .sbar{width:100%;max-width:420px}
+.divs .sdots i{width:14px;height:14px}
+/* v105: la etiqueta del nombre de las cartas pequeñas sobresale un poco de la carta para que quepan los apellidos largos */
+.mc .mn{margin-left:-5px;margin-right:-5px;position:relative;z-index:1;box-shadow:0 1px 3px #0008}
