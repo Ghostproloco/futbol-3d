@@ -1575,6 +1575,8 @@ function humanTick(dt) {
   // armado visible de la pierna mientras la persona carga el tiro o el pase
   if (ctrl && ctrl.anticipate) { ctrl.windup = ctrl.anticipate; ctrl.anticipate = 0; }   // armando la pierna para el golpeo de primeras
   if (ctrl && ball.owner === ctrl) ctrl.windup = shootHeld ? Math.min(1, 0.35 + shootPow) : passHeld ? Math.min(0.8, 0.3 + passPow * 0.6) : 0;
+  // v99: con qué se está armando (el modelo con captura va avanzando el golpeo real mientras se carga, en vez de una pose fija)
+  if (ctrl) { const own = ball.owner === ctrl && !ctrl.holdBall && !ctrl.holdThrow; ctrl.windKind = own && shootHeld ? 'shot' : own && passHeld ? 'pass' : null; ctrl.windC = shootHeld ? shootPow : passHeld ? passPow : 0; }
 }
 function update(dt) {
   tutTick(dt);
@@ -1812,7 +1814,10 @@ function controlUser(p, dt) {
   }
   if (has && p.holdBall) { p.face = Math.atan2(input.z, input.x); accel(p, input.x * 4.2, input.z * 4.2, dt); return; }
   const sp = ((has ? 5.9 : 6.5) + (input.sprint && p.sta > 0.18 ? (has ? 1.9 : 2.0) * (0.6 + 0.4 * p.sta) : 0)) * spd(p);
-  const pace = !has && input.jockey ? Math.min(3.8,sp) : sp;
+  let pace = !has && input.jockey ? Math.min(3.8,sp) : sp;
+  // v99: al cargar el tiro frena para apoyar el pie (como en FIFA): sin esto la carrera seguía a 6 m/s y el gesto patinaba
+  if (has && p.windKind === 'shot') pace = Math.min(pace, sp + (3.4 - sp) * Math.min(1, (p.windC || 0) * 1.6));
+  else if (has && p.windKind === 'pass') pace = Math.min(pace, sp + (4.6 - sp) * Math.min(1, (p.windC || 0) * 1.6));
   userAccel(p, input.x * pace, input.z * pace, dt);
 }
 
