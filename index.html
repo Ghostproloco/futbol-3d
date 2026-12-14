@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ER27">
 <title>Eleven Reign 27</title>
-<link rel="stylesheet" href="css/style.css?v=96">
+<link rel="stylesheet" href="css/style.css?v=97">
 <link rel="stylesheet" href="css/premium.css?v=4">
 </head>
 <body>
@@ -34,13 +34,14 @@ setTimeout(function(){window.__boot.done();},20000);})();
 
 <div id="hud" class="hide">
   <div id="adminlive" class="admin-live" aria-hidden="true"></div>
-  <div id="score"><span class="tm" id="sb0">HAL</span><b id="sc">0 - 0</b><span class="tm" id="sb1">TOR</span><i id="clock">0'</i></div>
-  <div id="momentum" title="Dominio del partido"><i id="mom0"></i><i id="mom1"></i></div>
+  <div id="score"><span class="sbt" id="sbt0"><img id="sbc0" alt=""><span class="tm" id="sb0">HAL</span></span><b id="sc">0 - 0</b><span class="sbt" id="sbt1"><span class="tm" id="sb1">TOR</span><img id="sbc1" alt=""></span><i id="clock">0'</i>
+    <div id="momentum" title="Dominio del partido"><i id="mom0"></i><i id="mom1"></i></div></div>
+  <div id="ticker" aria-live="polite"><span></span></div>
   <button id="mental" class="hide">EQUILIBRADA</button>
   <button id="pause" aria-label="Pausa">II</button>
   <div id="autobadge" class="hide"><b>AUTO</b> Juega la IA · toca para volver</div>
   <canvas id="radar" width="210" height="136"></canvas>
-  <div id="tag" class="hide"><b></b><i></i><div id="powbar" class="hide"><span id="powfill"></span><em id="powlbl"></em></div><em id="qlbl" class="hide"></em></div>
+  <div id="tag" class="hide"><b></b><i></i><u id="tagsta"><s></s></u><div id="powbar" class="hide"><span id="powfill"></span><em id="powlbl"></em></div><em id="qlbl" class="hide"></em></div>
   <div id="joy"><div id="jbase"><div id="knob"></div></div></div>
   <div id="btns">
     <button id="b-cross" class="b cross"><span>CENTRO</span></button>
@@ -327,6 +328,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=96"></script>
+<script type="module" src="js/main.js?v=97"></script>
 </body>
 </html>

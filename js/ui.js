@@ -27,8 +27,20 @@ export function createMatchUI(view) {
   let bannerT = null;
   function flash(text, ms) {
     hostEv({ k: 'f', t: String(text), ms });
-    const b = $('banner'); b.textContent = text; b.classList.add('on');
+    // v98: avisos de gestión (cambios, lesiones, táctica, fuera de juego, tiempo añadido) van a la franja bajo el
+    // marcador, como en la tele; el centro de la pantalla queda para lo gordo (gol, parada, palo, descanso…)
+    if (TICKER_RE.test(text)) { ticker(text, ms); return; }
+    const b = $('banner'); b.textContent = text; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
     clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('on'), ms);
+  }
+  const TICKER_RE = /^(CAMBIO ·|🚑|⇄|TÁCTICA|PLAN:|💧|🚩|\+\d+ MIN|SIN CAMBIOS|📺)/;
+  let tickT = null;
+  function ticker(text, ms = 2600) {
+    const el = $('ticker'); if (!el) return;
+    const k = /^🚑/.test(text) ? 'inj' : /^(🚩|📺)/.test(text) ? 'ref' : /^\+\d+ MIN/.test(text) ? 'time' : /^(TÁCTICA|PLAN)/.test(text) ? 'tac' : 'sub';
+    el.dataset.k = k; el.dataset.e = /^[🚑⇄🚩💧📺]/u.test(text) ? '1' : ''; el.firstElementChild.textContent = text;   // (el texto entero: así lo traduce el diccionario)
+    el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+    clearTimeout(tickT); tickT = setTimeout(() => el.classList.remove('on'), Math.max(2200, ms));
   }
 
   // botón "Compartir golazo": aparece unos segundos al acabar la repetición y en el final del partido
@@ -39,17 +51,24 @@ export function createMatchUI(view) {
   function drawHUD() {
     const { state, ctrl, shootHeld, shootPow, passHeld, passPow, setPiece, restart } = view;
     if (state === 'menu') return;
+    // v98: radar de retransmisión: campo con sus líneas, puntos con el color de cada equipo y el tuyo resaltado
     const W = radar.width, H = radar.height, sx = W / 110, sz = H / 72;
-    rg.fillStyle = '#145c26cc'; rg.fillRect(0, 0, W, H);
-    rg.strokeStyle = '#ffffff88'; rg.lineWidth = 1.5; rg.strokeRect(2.5 * sx, 2 * sz, 105 * sx, 68 * sz);
+    rg.clearRect(0, 0, W, H);
+    rg.fillStyle = '#0a1a12d0'; rg.fillRect(0, 0, W, H);
+    rg.strokeStyle = '#ffffff55'; rg.lineWidth = 1.2; rg.strokeRect(2.5 * sx, 2 * sz, 105 * sx, 68 * sz);
     rg.beginPath(); rg.moveTo(W / 2, 2 * sz); rg.lineTo(W / 2, H - 2 * sz); rg.stroke();
+    rg.beginPath(); rg.arc(W / 2, H / 2, 9.15 * sx, 0, 7); rg.stroke();
+    for (const s of [-1, 1]) { const gx = W / 2 + s * 52.5 * sx; rg.strokeRect(s < 0 ? gx : gx - 16.5 * sx, H / 2 - 20.15 * sz, 16.5 * sx, 40.3 * sz); rg.strokeRect(s < 0 ? gx : gx - 5.5 * sx, H / 2 - 9.15 * sz, 5.5 * sx, 18.3 * sz); }
     const mr = onlineGuest() ? -1 : 1, P = (x, z) => [(x * mr + 55) * sx, (z * mr + 36) * sz];   // invitado: radar girado como su cámara
+    const kc = view.kits || [], col = t => (kc[t] && kc[t].c1) || (t ? '#ff4b4b' : '#4d8dff');
     for (const p of players) {
-      const [x, y] = P(p.x, p.z); rg.fillStyle = p === ctrl ? '#ffd23c' : p.team === (onlineGuest() ? 1 : 0) ? '#4d8dff' : '#ff4b4b';
-      rg.beginPath(); rg.arc(x, y, p === ctrl ? 4.5 : 3.2, 0, 7); rg.fill();
+      if (p === ctrl) continue;
+      const [x, y] = P(p.x, p.z); rg.fillStyle = col(p.team); rg.strokeStyle = '#000a'; rg.lineWidth = 1;
+      rg.beginPath(); rg.arc(x, y, 3.4, 0, 7); rg.fill(); rg.stroke();
     }
-    const [bx, by] = P(ball.x, ball.z); rg.fillStyle = '#fff'; rg.beginPath(); rg.arc(bx, by, 2.6, 0, 7); rg.fill();
-    $('clock').textContent = minuteStr() + "'";
+    if (ctrl) { const [x, y] = P(ctrl.x, ctrl.z); rg.fillStyle = col(ctrl.team); rg.strokeStyle = '#d5ff5f'; rg.lineWidth = 2.2; rg.beginPath(); rg.arc(x, y, 4.6, 0, 7); rg.fill(); rg.stroke(); }
+    const [bx, by] = P(ball.x, ball.z); rg.fillStyle = '#fff'; rg.strokeStyle = '#000'; rg.lineWidth = 1; rg.beginPath(); rg.arc(bx, by, 2.8, 0, 7); rg.fill(); rg.stroke();
+    const ms = minuteStr(); if (ms !== clockTxt) { clockTxt = ms; const [m, add] = ms.split('+'); $('clock').innerHTML = m + "'" + (add ? '<em>+' + add + '</em>' : ''); }
     $('pw').style.height = (shootHeld ? shootPow * 100 : 0) + '%';
     $('sw').style.height = Math.round((ctrl ? ctrl.sta : 1) * 100) + '%';
     $('ppw').style.height = (passHeld ? passPow * 100 : 0) + '%';
@@ -62,6 +81,7 @@ export function createMatchUI(view) {
     setTxt('b-cross',att ? 'CENTRO' : 'CONTENER');
     setTxt('b-sprint', att ? 'SPRINT\nregate' : 'SPRINT');
   }
+  let clockTxt = '';
   const txtCache = {};
   function setTxt(id, t) { if (txtCache[id] !== t) { txtCache[id] = t; $(id).querySelector('span').textContent=t; $(id).classList.toggle('long', Math.max(...t.split(/\s+/).map(l=>l.length)) > 7); } }   // v69: etiquetas largas (CONTENER) más pequeñas: antes se cortaban
   const tagV = new THREE.Vector3();
@@ -73,6 +93,7 @@ export function createMatchUI(view) {
     if (el.dataset.p !== ctrl.name) { el.dataset.p = ctrl.name; el.querySelector('b').textContent = ctrl.name; el.querySelector('i').textContent = ctrl.ovr; }
     const lv = ctrl.sta > 0.6 ? 'hi' : ctrl.sta > 0.35 ? 'mid' : 'lo';
     if (el.dataset.s !== lv) { el.dataset.s = lv; el.className = 'st-' + lv; }
+    const sw = Math.round((ctrl.sta ?? 1) * 50) * 2; if (el.dataset.w !== String(sw)) { el.dataset.w = sw; $('tagsta').firstElementChild.style.width = sw + '%'; }   // v98: resistencia bajo el nombre
     // barra de potencia encima del jugador mientras se mantiene TIRO o PASE (la del botón queda bajo el pulgar).
     // Tiro: verde → amarillo → rojo (al máximo puede irse por encima). Pase: corto = raso, pasada la marca = por alto.
     const held = ball.owner === ctrl && (shootHeld || passHeld), v = shootHeld ? shootPow : passPow, pb = $('powbar');
@@ -93,14 +114,15 @@ export function createMatchUI(view) {
   function showGoalInfo(team, p, min) {
     const { clubs } = view;
     const el = $('goalinfo');
-    el.innerHTML = `<img src="${crestURL(clubs[team], 48)}" alt=""><span></span>`;
-    el.querySelector('span').textContent = (p ? p.name + ' · ' : '') + min + "'";
+    el.innerHTML = `<img src="${crestURL(clubs[team], 48)}" alt=""><div><small>GOL · <span></span></small><b></b></div><i></i>`;   // v98: rótulo de gol como en la tele
+    el.querySelector('span').textContent = clubs[team].short; el.querySelector('b').textContent = p ? p.name : clubs[team].name; el.querySelector('i').textContent = min + "'";
+    el.style.setProperty('--tc', (view.kits && view.kits[team] && view.kits[team].c1) || '#d5ff5f');
     el.classList.add('on'); clearTimeout(giT); giT = setTimeout(() => el.classList.remove('on'), 3200);
   }
   function updateScore() {
     const { score } = view;
-    const el = $('sc'), txt = score[0] + ' - ' + score[1], changed = el.textContent !== txt && el.textContent !== '';
-    el.textContent = txt;
+    const el = $('sc'), txt = score[0] + ' - ' + score[1], changed = el.dataset.s !== undefined && el.dataset.s !== txt;
+    el.dataset.s = txt; el.innerHTML = `<span>${score[0]}</span><s>-</s><span>${score[1]}</span>`;   // v98: dos casillas
     if (changed) { const sb = $('score'); sb.classList.remove('pop'); void sb.offsetWidth; sb.classList.add('pop'); }   // marcador: destello al cambiar
   }
 
@@ -393,8 +415,9 @@ export function createMatchUI(view) {
     const { kits } = view;
     for (const t of [0, 1]) {
       const el = $('sb' + t), k = kits[t];
-      el.textContent = shortOf(t); el.style.background = k.c1;
-      const n = parseInt(k.c1.slice(1), 16); el.style.color = (0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255)) > 150 ? '#111' : '#fff';
+      el.textContent = shortOf(t); el.style.background = ''; el.style.color = '';
+      $('sbt' + t).style.setProperty('--tc', k.c1);   // v98: franja con el color de la camiseta y el escudo al lado
+      const cr = $('sbc' + t); if (cr && view.clubs && view.clubs[t]) cr.src = crestURL(view.clubs[t], 48);
     }
   }
 

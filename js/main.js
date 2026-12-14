@@ -41,7 +41,7 @@ import { Admin, adminTest } from './admin.js';
 import { connect as netConnect, newCode, cleanCode } from './online.js';
 import { createOnlineSync, roundOnline as r2 } from './online-sync.js';
 import { moveVelocity, driveUser, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
-import { skinReady } from './skinned.js';
+import { skinReady, setSkinBall } from './skinned.js';
 import { INTRO_T, presentStep, presentCam, introPhase, WATER_T, waterStep, waterCam } from './presentation.js';
 import { buildTrophy, createShow, trophyStep, TROPHY_T, showDraw } from './europa.js';
 import { mountBackup } from './backup.js';
@@ -405,6 +405,7 @@ const ballShadow = blob(0.7);
 // target = receptor previsto; shooter = autor del tiro; offsideSet = compañeros en fuera de juego al golpearlo;
 // restartOrigin = reinicio del que viene (para doble toque y gol directo no válido).
 const ball = { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: 0, lastP: null, lastTouch: null, shooter: null, offside: null, offsideSet: null, target: null, noPick: null, noPickT: 0 };
+setSkinBall(ball);   // v97: el pie del maniquí apunta al balón en cada toque
 
 // ---------- Estado de partido ----------
 let diff = DIFFS[1], state = 'menu', score = [0, 0], clock = 0, freeze = 0, ctrl = null, celebrate = 0;
@@ -1878,30 +1879,41 @@ function loseTo(o, q, speed, kind) {
   if (o === ctrl) buzz(35); Sound.fx('thud', 0.4);
 }
 // v53: conducción pegada al pie (ver carryBall). CARRY_DEC: lo que frena el balón respecto al pie tras cada toque.
-const CARRY_DEC = 7, CARRY_MIN = 0.36;
+const CARRY_DEC = 9, CARRY_MIN = 0.36;   // v97: 9 (antes 7): toques más seguidos
+// v97: toque animado con el pie de verdad (IK en js/skinned.js): dura TAP_DUR y el contacto cae TAP_LEAD después de empezar
+const TAP_DUR = 0.22, TAP_LEAD = 0.11;   // el pico de la pierna (sin(π·t)) cae justo a la mitad: en el contacto
 function carryBall(o, dt, speed, control, dx, dz, distance) {
   const fx = Math.cos(o.ballDir), fz = Math.sin(o.ballDir);
   let near = 99; for (const q of teams[1 - o.team]) { const dq = Math.hypot(q.x - o.x, q.z - o.z); if (dq < near) near = dq; }
   const wants = o._wantTick >= ballTick - 2, sprinting = speed > 7;
-  if (o._crTick !== ballTick - 1) { o.cr = Math.max(CARRY_MIN, dx * fx + dz * fz); o.cw = 0; }   // empieza a conducir: desde donde esté el balón
+  // v97: con un rival encima lo lleva más pegado (6 cm): el balón ya no se queda atrás como antes, y de lado se lo tienen que poder robar
+  const CM = CARRY_MIN - (near < 1.8 ? 0.06 : 0);
+  if (o._crTick !== ballTick - 1) { o.cr = Math.max(CM, dx * fx + dz * fz); o.cw = 0; }   // empieza a conducir: desde donde esté el balón
   o._crTick = ballTick;
   // hasta dónde se lo adelanta en cada toque: andando casi pegado, corriendo algo más, esprintando con espacio largo
   // v53: cada jugador se nota: el buen regateador lo lleva mucho más pegado; el rápido se lo pega más largo al esprintar
-  let reachMax = (sprinting ? (near > 9 ? 1.65 * (0.82 + st(o, 'pac') / 450) : 1.05) : speed > 4.5 ? 0.82 : speed > 1.5 ? 0.66 : 0.55) * (1.3 - control * 0.5);
-  if (near < 9 && !sprinting) reachMax = CARRY_MIN + (reachMax - CARRY_MIN) * clamp((near - 1.2) / 6, 0.25, 1);   // rival cerca: más corto
+  // v97: más pegado (antes el balón se veía más cerca de lo que estaba en realidad; ahora se ve donde está)
+  let reachMax = (sprinting ? (near > 9 ? 1.3 * (0.82 + st(o, 'pac') / 450) : 0.92) : speed > 4.5 ? 0.7 : speed > 1.5 ? 0.6 : 0.5) * (1.3 - control * 0.5);
+  if (near < 9 && !sprinting) reachMax = CM + (reachMax - CM) * clamp((near - 1.2) / 6, 0.25, 1);   // rival cerca: más corto
   if (o.knockT > 0) o.knockT -= dt; if (o.orientT > 0) o.orientT -= dt;
   if (!wants && !(o.knockT > 0)) {                               // suelta el stick: pisa el balón y se queda con él
-    if (o.cw > 0 || o.cr > CARRY_MIN + 0.12) { if (!(o.soleT > 0)) { o.soleT = 0.3; o.tapT = 0.22; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = 0; o.turnK = 1.2; o.carryT = 0.3; } }
-    o.cw = 0; o.cr += (CARRY_MIN + 0.06 - o.cr) * (1 - Math.exp(-dt * 7));
+    if (o.cw > 0 || o.cr > CM + 0.12) { if (!(o.soleT > 0)) { o.soleT = 0.3; o.tapT = 0.22; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = 0; o.turnK = 1.2; o.carryT = 0.3; } }
+    o.cw = 0; o.cr += (CM + 0.06 - o.cr) * (1 - Math.exp(-dt * 7));
   } else {
     o.cr += o.cw * dt; o.cw -= CARRY_DEC * dt;
-    if (o.cr <= CARRY_MIN && o.cw < 0) {                          // el pie llega al balón: toque
-      o.cr = CARRY_MIN;
+    if (near < 1.8 && o.cw < 0 && o.cw > -1.2) o.cw = -1.2;      // v97: presionado, lo recoge rápido hacia el pie (toques cortos y seguidos)
+    // v97: el pie sale hacia el balón un poco ANTES del toque, para que el contacto se vea en el momento justo
+    if (o.cw < 0 && o.cr > CM && !(o.tapT > 0) && (o.touchT || 0) <= 0 && state === 'play') {
+      const tc = (o.cw + Math.sqrt(o.cw * o.cw + 2 * CARRY_DEC * (o.cr - CM))) / CARRY_DEC;
+      if (tc < TAP_LEAD) { o.tapT = TAP_DUR - (TAP_LEAD - tc); o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = sprinting && near > 9 ? 1 : 0; o.tapN = (o.tapN || 0) + 1; footToBall(o); }
+    }
+    if (o.cr <= CM && o.cw < 0) {                          // el pie llega al balón: toque
+      o.cr = CM;
       if ((o.touchT || 0) <= 0 && state === 'play') {
-        o.cw = Math.sqrt(2 * CARRY_DEC * Math.max(0.04, reachMax - CARRY_MIN));
+        o.cw = Math.sqrt(2 * CARRY_DEC * Math.max(0.04, reachMax - CM));
         ball.vy = sprinting && near > 9 ? 0.55 : 0.18 + Math.random() * 0.12;
-        o.touchT = near < 4 ? 0.12 : 0.2; o.tapT = 0.22; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = sprinting && near > 9 ? 1 : 0;
-        o.dribTouches = (o.dribTouches || 0) + 1; footToBall(o);
+        o.touchT = near < 4 ? 0.12 : 0.2; if (!(o.tapT > 0)) { o.tapT = TAP_DUR - TAP_LEAD; o.tapN = (o.tapN || 0) + 1; footToBall(o); } o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = sprinting && near > 9 ? 1 : 0;
+        o.dribTouches = (o.dribTouches || 0) + 1;
         if (o === ctrl) Sound.kick(sprinting ? 0.06 : 0.03);
       } else o.cw = 0;
     }
@@ -1922,7 +1934,7 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
     if (!(o.immune > 0) && bd < 0.42 && qs < 3.5 && along > 0.3 && Math.abs(latS) < 0.55 && speed > 1.2) {   // de frente contra su cuerpo, no al pasarle al lado
       const win = (st(o, 'dri') - st(q, 'def')) / 30 + (strengthOf(o) - strengthOf(q)) / 60 - speed * 0.03 - 0.12;
       if (win <= 0) { loseTo(o, q, speed, 'block'); return; }
-      o.vx *= 0.55; o.vz *= 0.55; o.cr = CARRY_MIN; o.cw = 0; q.balanceT = Math.max(q.balanceT || 0, 0.3);
+      o.vx *= 0.55; o.vz *= 0.55; o.cr = CM; o.cw = 0; q.balanceT = Math.max(q.balanceT || 0, 0.3);
       logEvent('duel', { by: o.name, team: o.team, vs: q.name, kind: 'block', win: true }); break;
     }
     if (Math.abs(latS) > 0.4 && Math.abs(latS) < 1.15 && along > -0.7 && along < 0.9 && speed > 2.5 && qs > 2.5 && (o.vx * q.vx + o.vz * q.vz) / (speed * qs) > 0.6) {   // corriendo a la par (misma dirección)
@@ -1941,8 +1953,10 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
   }
   if (!duel) o.duelT = 0;
   // el balón va hacia su sitio respecto al pie (rápido, sin teletransporte; también corrige lo que iba de lado)
+  // v97: el balón se mueve CON el jugador (antes iba ~0,25 m por detrás de su sitio al correr y acababa entre los pies)
   const tx = o.x + fx * o.cr, tz = o.z + fz * o.cr, k = 1 - Math.exp(-dt * (distance > 1.6 ? 9 : 22));
-  const nx = ball.x + (tx - ball.x) * k, nz = ball.z + (tz - ball.z) * k;
+  const fx0 = ball.x + o.vx * dt, fz0 = ball.z + o.vz * dt;
+  const nx = fx0 + (tx - fx0) * k, nz = fz0 + (tz - fz0) * k;
   ball.vx = (nx - ball.x) / dt; ball.vz = (nz - ball.z) / dt; ball.x = nx; ball.z = nz;
   ball.vy -= G * dt; ball.y += ball.vy * dt;
   if (ball.y < R) { ball.y = R; ball.vy = ball.vy < -1.2 ? -ball.vy * 0.3 : 0; }
