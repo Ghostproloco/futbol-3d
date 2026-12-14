@@ -2083,6 +2083,15 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v106 · Caras más distintas y cartas con puesto en color
+- **Cejas** (`js/skinned.js`, `browMaterial`): cada jugador tiene su forma de cejas: grosor (0,75-1,35), arco, altura e inclinación de la cola, en el sombreador de vértices de la malla de las cejas (x ±0,062, y 1,695-1,725). El color sale del pelo, más oscuro si el pelo es rubio o canoso.
+- **Piel** (`faceDetail` + uniforme `uSkinF`): mejillas y punta de la nariz algo sonrosadas (más en piel clara), ojeras, la piel un poco más oscura hacia la mandíbula, sombra de barba de un par de días en ~45 % de los que no llevan barba, y un lunar en ~30 %.
+- **Nacimiento del pelo**: ya no es una línea recta de lado a lado; tiene entradas en las sienes (distintas en cada uno) y un borde algo irregular.
+- Todo sale de un número calculado con el nombre, el dorsal y la piel: es **genérico**. No se copian caras, tatuajes ni rasgos de personas reales (derechos de imagen); los jugadores reales sólo tienen rasgos aproximados (piel, pelo, barba, altura, complexión).
+- **Cartas** (`js/myteam.js`, `css/premium.css`): la etiqueta del puesto va con el color de su línea (portero naranja, defensa azul, medio verde, delantero rojo); las medias de 85 o más salen en verde y las de menos de 60 en rojo.
+- Probado: primeros planos de 7 jugadores antes y después (cejas y entradas se distinguen; barba de dos días y rubor son sutiles); captura del Mercado; suites (abajo).
+- No probado: en un móvil real.
+
 ## v105 · Menú y textos: nombres que caben, temporada más clara, cartas con acabado
 - **Nombres que caben** (`js/fit-text.js`, nuevo): los apellidos largos de las cartas grandes (`.pc .pn`) y de las pequeñas del campo (`.mc .mn`) se encogen hasta caber en vez de salir cortados con «…» (p. ej. «MAXENCE LACROIX», «HENRIKH MKHITARYAN», «Maitland-Niles»). Las grandes bajan hasta el 58 % y las pequeñas hasta el 70 %; la etiqueta de las pequeñas sobresale 5 px por cada lado. Si aun así no cabe, quedan los «…» de siempre. Vigila el DOM con un MutationObserver y vuelve a medir al girar la pantalla.
 - **Temporada en Mi Equipo** (`js/myteam.js`): ganados, empatados y perdidos, partidos que quedan, un punto por jornada con el color del resultado (verde, amarillo, rojo) y una barra hacia el ascenso (13 pts) con la marca de permanencia (7 pts). El bloque va alineado a la izquierda. La cabecera muestra «0 G · 0 E · 0 P».

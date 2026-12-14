@@ -201,26 +201,32 @@ const HAIR = [
 const VERT = `attribute float aRegion;\nattribute vec3 aCloth;\nattribute vec3 aClothN;\nflat varying float vReg;\nvarying vec3 vBind;\nvarying vec3 vBN;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform vec4 uFace;\n
 float hairMask(vec3 P) {
   float line = mix(uHair.x, uHair.y, smoothstep(0.03, -0.09, P.z));
-  float m = smoothstep(line - 0.004, line + 0.004, P.y);
+  { float ax = abs(P.x), fr = smoothstep(0.0, 0.05, P.z);                 // v106: entradas en las sienes y borde menos recto
+    line += fr * (0.0035 + 0.009 * uHair2.y) * exp(-(ax - 0.045) * (ax - 0.045) / 0.0004) - fr * 0.004 * smoothstep(0.05, 0.075, ax) + fr * 0.002 * (1.0 - smoothstep(0.0, 0.03, ax)); }
+  float m = smoothstep(line - 0.005, line + 0.005, P.y);
   if (abs(P.x) > 0.062 && P.z > -0.05 && P.y < 1.70) m *= 0.0;           // orejas y patillas
   if (uHair2.w > 0.5) m *= smoothstep(0.034, 0.026, abs(P.x));             // cresta
   return m;
 }
 float hairMaskV(vec3 P) {                    // para el volumen: borde más suave (la cabeza tiene pocos vértices)
   float line = mix(uHair.x, uHair.y, smoothstep(0.03, -0.09, P.z));
+  { float ax = abs(P.x), fr = smoothstep(0.0, 0.05, P.z);                 // v106: entradas en las sienes y borde menos recto
+    line += fr * (0.0035 + 0.009 * uHair2.y) * exp(-(ax - 0.045) * (ax - 0.045) / 0.0004) - fr * 0.004 * smoothstep(0.05, 0.075, ax) + fr * 0.002 * (1.0 - smoothstep(0.0, 0.03, ax)); }
   float m = smoothstep(line - 0.01, line + 0.03, P.y);
   m *= 1.0 - smoothstep(0.055, 0.075, abs(P.x)) * step(-0.05, P.z) * (1.0 - smoothstep(1.68, 1.72, P.y));
   if (uHair2.w > 0.5) m *= smoothstep(0.04, 0.02, abs(P.x));
   return m;
 }\n`;
-const FRAG = `flat varying float vReg;\nvarying vec3 vBind;\nvarying vec3 vBN;\nuniform vec3 uC1,uC2,uC3,uShorts,uSocks,uBoot,uBoot2,uSkin,uGlove,uHairC;\nuniform vec2 uDirt;\nuniform float uCap,uPat,uSleeve,uNumOn,uBeard,uTat,uCollar,uTone,uDecal,uMouth,uSweat;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform sampler2D uNum;\nuniform sampler2D uTeam;\n
+const FRAG = `flat varying float vReg;\nvarying vec3 vBind;\nvarying vec3 vBN;\nuniform vec3 uC1,uC2,uC3,uShorts,uSocks,uBoot,uBoot2,uSkin,uGlove,uHairC;\nuniform vec2 uDirt;\nuniform float uCap,uPat,uSleeve,uNumOn,uBeard,uTat,uCollar,uTone,uDecal,uMouth,uSweat;\nuniform vec4 uSkinF;\nuniform vec4 uHair;\nuniform vec4 uHair2;\nuniform sampler2D uNum;\nuniform sampler2D uTeam;\n
 float hash3(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float vnoise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
   return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float hairMask(vec3 P) {
   float line = mix(uHair.x, uHair.y, smoothstep(0.03, -0.09, P.z));
-  float m = smoothstep(line - 0.004, line + 0.004, P.y);
+  { float ax = abs(P.x), fr = smoothstep(0.0, 0.05, P.z);                 // v106: entradas en las sienes y borde menos recto
+    line += fr * (0.0035 + 0.009 * uHair2.y) * exp(-(ax - 0.045) * (ax - 0.045) / 0.0004) - fr * 0.004 * smoothstep(0.05, 0.075, ax) + fr * 0.002 * (1.0 - smoothstep(0.0, 0.03, ax)); }
+  float m = smoothstep(line - 0.005, line + 0.005, P.y + (hash3(floor(P * 260.0)) - 0.5) * 0.004);
   if (abs(P.x) > 0.062 && P.z > -0.05 && P.y < 1.70) m *= 0.0;
   if (uHair2.w > 0.5) m *= smoothstep(0.034, 0.026, abs(P.x));
   return m;
@@ -259,6 +265,23 @@ const FRAG_COLOR = `
     float hm = hairMask(P);
     float n = hash3(floor(P * (uHair2.z > 1.5 ? vec3(60.0, 18.0, 60.0) : uHair2.z > 0.5 ? vec3(130.0) : vec3(420.0, 90.0, 420.0))));
     vec3 hc = uHairC * (0.72 + 0.4 * n);
+    // v106: detalles de piel propios de cada jugador (genéricos, sacados de su número y nombre): mejillas sonrosadas,
+    // ojeras, sombra de barba de un par de días y algún lunar. La piel también se oscurece un poco hacia la mandíbula.
+    if (P.z > 0.0) { float ax = abs(P.x);
+      float ck = exp(-((ax - 0.046) * (ax - 0.046)) / 0.00022 - ((P.y - 1.664) * (P.y - 1.664)) / 0.00016);
+      col = mix(col, col * vec3(1.10, 0.86, 0.84), uSkinF.x * ck * 0.55);
+      float nt = exp(-(P.x * P.x) / 0.00006 - ((P.y - 1.652) * (P.y - 1.652)) / 0.00008) * smoothstep(0.1, 0.12, P.z);
+      col = mix(col, col * vec3(1.06, 0.9, 0.88), uSkinF.x * nt * 0.4);
+      float ue = exp(-((ax - 0.032) * (ax - 0.032)) / 0.00012 - ((P.y - 1.687) * (P.y - 1.687)) / 0.00002);
+      col *= 1.0 - uSkinF.w * ue * 0.16;
+      col *= 0.94 + 0.06 * smoothstep(1.585, 1.64, P.y);
+      if (uSkinF.y > 0.01 && uBeard < 0.5 && P.y < 1.662 && P.y > 1.578) {
+        float area = smoothstep(0.074, 0.05, ax - (P.y - 1.58) * 0.15) * (1.0 - step(ax, 0.026) * step(1.617, P.y) * step(P.y, 1.637))
+                   * (1.0 - smoothstep(0.03, 0.0, ax) * smoothstep(1.645, 1.655, P.y));
+        float dots = step(0.5, hash3(floor(P * 900.0)));
+        col = mix(col, uHairC * 0.6 + col * 0.25, uSkinF.y * area * (0.25 + 0.3 * dots)); }
+      if (uSkinF.z > 0.5) { vec2 mp = vec2((fract(uSkinF.z * 7.31) > 0.5 ? 1.0 : -1.0) * (0.024 + fract(uSkinF.z * 5.13) * 0.028), 1.612 + fract(uSkinF.z * 3.17) * 0.06);
+        vec2 d = vec2(P.x, P.y) - mp; col = mix(col, col * vec3(0.45, 0.36, 0.32), smoothstep(0.0000065, 0.000003, dot(d, d))); } }
     if (uBeard > 0.5 && P.z > 0.02 && P.y < 1.668 && P.y > 1.575) {
       float lips = step(abs(P.x), 0.026) * step(1.618, P.y) * step(P.y, 1.636);
       float bm = uBeard < 1.5 ? 0.35 : uBeard < 2.5 ? step(abs(P.x), 0.032) * step(P.y, 1.62) * 0.9
@@ -362,6 +385,38 @@ const FRAG_COLOR = `
 // La textura del cuerpo ya es piel clara-media: se tiñe con la razón (suavizada) entre el tono pedido y el de la textura,
 // sin dejar que los tonos oscuros se queden negros con la iluminación del estadio.
 const SKIN_REF = new THREE.Color(0xe0ac82);
+// v106: cejas con forma propia. La malla de las cejas va de x ±0,062, y 1,695-1,725, z 0,057-0,094 (posición de reposo).
+// Grosor (se estira en vertical alrededor de su línea), arco (sube el centro de cada ceja), altura e inclinación de la cola.
+// El color sale del pelo, algo más oscuro si es rubio o canoso (las cejas suelen serlo).
+function browMaterial(src, look) {
+  const m = src.clone(), hc = new THREE.Color(look.hairColor ?? 0x15100a);
+  if (lum(hc) > 0.25) hc.multiplyScalar(0.62);
+  m.color.copy(hc);
+  const B = { uBrow: { value: new THREE.Vector4(...faceDetail(look).brow) } };
+  m.userData.B = B;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, B);
+    sh.vertexShader = 'uniform vec4 uBrow;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float ax = abs(position.x), mid = 1.7085 + (0.03 - ax) * 0.06;
+        transformed.y = mid + (transformed.y - mid) * uBrow.x;
+        transformed.y += uBrow.y * 0.0028 * exp(-(ax - 0.033) * (ax - 0.033) / 0.00018);
+        transformed.y += uBrow.z * 0.0022 + uBrow.w * (ax - 0.03) * 0.07; }`);
+  };
+  m.customProgramCacheKey = () => 'brow106';
+  return m;
+}
+// v106: rasgos pequeños de cada cara, deterministas por nombre y dorsal (nadie se parece a una persona real a propósito).
+// sk = [mejillas 0-1, sombra de barba 0-1, lunar (0 = no; >0.5 = semilla de posición), ojeras 0-1]
+// brow = [grosor 0.75-1.35, arco -1..1, altura -1..1, inclinación -1..1]
+export function faceDetail(o) {
+  let h = 2166136261; for (const ch of String(o.name || '') + '|' + (o.num ?? '') + '|' + (o.skin ?? '')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const r = k => { let x = Math.imul(h ^ (k * 0x9e3779b9), 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+  const light = lum(o.skin ?? 0xc98f62) > 0.29;                     // en piel clara se nota más el rubor
+  return {
+    sk: [(light ? 0.35 : 0.12) + r(1) * (light ? 0.65 : 0.3), r(2) < 0.45 ? 0.45 + r(3) * 0.55 : 0, r(4) < 0.3 ? 0.6 + r(5) * 9 : 0, r(6) * 0.9],
+    brow: [0.75 + r(7) * 0.6, r(8) * 2 - 1, r(9) * 2 - 1, r(10) * 2 - 1, r(11)],   // [4] = entradas (0-1)
+  };
+}
 function skinTint(hex) {
   const c = new THREE.Color(hex);
   return new THREE.Color(Math.pow(c.r / SKIN_REF.r, 0.55), Math.pow(c.g / SKIN_REF.g, 0.55), Math.pow(c.b / SKIN_REF.b, 0.55));
@@ -375,8 +430,8 @@ export function kitMaterial(base, o) {
     uSkin: { value: skinTint(o.skin) },
     uGlove: { value: o.glove != null ? new THREE.Color(o.glove) : new THREE.Color(-1, -1, -1) }, uHairC: { value: new THREE.Color(o.hairColor ?? 0x15100a) },
     uPat: { value: PAT[o.pattern] ?? 0 }, uSleeve: { value: o.sleeve ?? 0.34 }, uBeard: { value: o.beard ?? 0 },
-    uHair: { value: new THREE.Vector4(hs.f, hs.b, hs.t, hs.top) }, uHair2: { value: new THREE.Vector4(hs.side, 0, hs.curl, hs.mohawk ? 1 : 0) },
-    uNumOn: { value: o.num !== '' && o.num != null ? 1 : 0 }, uTat: { value: o.tattoo || 0 }, uMouth: { value: 0 }, uSweat: { value: 0 },
+    uHair: { value: new THREE.Vector4(hs.f, hs.b, hs.t, hs.top) }, uHair2: { value: new THREE.Vector4(hs.side, faceDetail(o).brow[4], hs.curl, hs.mohawk ? 1 : 0) },
+    uNumOn: { value: o.num !== '' && o.num != null ? 1 : 0 }, uTat: { value: o.tattoo || 0 }, uMouth: { value: 0 }, uSweat: { value: 0 }, uSkinF: { value: new THREE.Vector4(...faceDetail(o).sk) },
     uNum: { value: backTexture(o.num ?? '', o.name || '', lum(o.c1) > 0.6 ? '#111111' : '#ffffff', lum(o.c1) > 0.6 ? '#ffffff' : '#000000') },
     uFace: { value: new THREE.Vector4(...(o.face || [0, 0, 0, 0])) },
     uC3: { value: new THREE.Color(D.c3) }, uCollar: { value: D.collar }, uTone: { value: D.tone },
@@ -443,7 +498,7 @@ export function attachSkin(p, look) {
     if (o.geometry.attributes.aRegion) { o.material = kitMaterial(o.material, look); mesh = o; owned.push(o.material); }
     else small.push(o);                               // cejas y ojos: de lejos no se ven (menos llamadas de dibujo)
     if (!o.geometry.attributes.aRegion && /Eye/.test(o.material.name) && o.material.map) { o.material = eyeMaterial(o.material, look); eyeU = o.material.userData.E; owned.push(o.material); }   // v102: ojos que miran y parpadean
-    if (!o.geometry.attributes.aRegion && /Hair/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.set(look.hairColor ?? 0x15100a); owned.push(o.material); }   // cejas
+    if (!o.geometry.attributes.aRegion && /Hair/.test(o.material.name)) { o.material = browMaterial(o.material, look); owned.push(o.material); }   // cejas (v106: cada uno con su forma)
   });
   const bones = {}; model.traverse(o => { if (o.isBone) bones[o.name] = o; });
   const mixer = new THREE.AnimationMixer(model);
