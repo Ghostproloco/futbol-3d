@@ -1592,7 +1592,8 @@ function update(dt) {
   if (state === 'intro') {
     introT -= dt; const e = INTRO_T - introT;
     if (!onlineGuest()) presentStep(teams, e, dt, introSpot, stepRate);
-    const ph = $('inphase'); if (ph) { const n = introPhase(e); if (ph.dataset.src !== n) { ph.dataset.src = n; ph.textContent = n; } }   // v89: compara con el original (el inglés lo cambia en pantalla)
+    const ph = $('inphase'); if (ph) { const n = introPhase(e); if (ph.dataset.src !== n) { ph.dataset.src = n; ph.textContent = n; } }
+    { const on = e > 6.4 && e < 10.4; for (const t of [0, 1]) { const el = $('inlu' + t); if (el && el.classList.contains('on') !== on) el.classList.toggle('on', on); } }   // v101: alineaciones   // v89: compara con el original (el inglés lo cambia en pantalla)
     if (introT <= 0) endIntro(); return;
   }
   if (state === 'trophy') {   // v54: el capitán levanta la Copa de Europa
@@ -2621,6 +2622,13 @@ function startMatch() {
   $('inleague').textContent = mode === 'champ' ? (europaFinal ? '★ FINAL · COPA DE EUROPA ★' : 'COPA DE EUROPA') : clubs[0].mine ? 'MI EQUIPO' : (LEAGUES[clubs[1].league] || LEAGUES[0]).name.toUpperCase();
   document.body.classList.toggle('eu-final', europaFinal);
   $('invs').textContent = clubs[0].name + ' vs ' + clubs[1].name;
+  // v101: alineaciones (como en la tele): portero primero y luego por dorsal, con el escudo y el color de cada club
+  for (const t of [0, 1]) {
+    const el = $('inlu' + t); if (!el) continue;
+    const xi = teams[t].filter(q => q.g.visible).sort((a, b) => (b.role === 'GK') - (a.role === 'GK') || ((a.info && a.info.num) || 0) - ((b.info && b.info.num) || 0));
+    el.style.setProperty('--tc', clubs[t].c1); el.classList.remove('on');
+    el.innerHTML = `<header><img src="${crestURL(clubs[t], 40)}" alt=""><b>${esc(clubs[t].short)}</b></header>` + xi.map(q => `<p><em>${(q.info && q.info.num) || ''}</em>${esc(q.name)}</p>`).join('');
+  }
   $('intro').classList.remove('hide'); state = 'intro'; introT = INTRO_T; introCut = ''; Sound.roar();
   if ($('inphase')) { $('inphase').textContent = $('inphase').dataset.src = introPhase(0); }
 }
