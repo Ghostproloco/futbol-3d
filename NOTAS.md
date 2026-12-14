@@ -2083,6 +2083,14 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v107 · Mi Equipo: próxima jornada y resultados de la temporada
+- **Próximo partido** (`js/myteam.js`, `nextMatchHTML`): en «Club», antes del botón de jugar, se ve la jornada (p. ej. «Jornada 4 de 7»), tu escudo y media contra el escudo y media del rival, y un aviso: «Eres favorito», «Partido igualado» o «Rival más fuerte» (±4 de media).
+- El rival de la jornada **queda guardado** (`nextRival`) para que el que ves sea el que juegas; se elige otro al acabar el partido o si cambias de división. El botón de rival aleatorio de la previa sigue eligiendo otro (`My.rival(true)`).
+- **Resultados de la temporada** (`seasonLogHTML`): lista de jornadas con escudo, rival y marcador en verde, amarillo o rojo (la última arriba). `main.js` pasa el rival a `My.reward` (`opp`). Al acabar la temporada se guarda el resumen y, hasta el primer partido de la siguiente, se ve «Temporada pasada: División X · N pts (G · E · P)».
+- Texto: «1 ganado / 1 empatado / 1 perdido» en singular.
+- Probado: script que juega 3 resultados con `My.reward` (2-1, 0-0, 1-3); el rival guardado se repite hasta jugar y cambia después; capturas del bloque nuevo; el rival que se ve en «Club» es el que sale en la previa al pulsar «Jugar»; 95 unitarias y las suites modes, premium, browser y back (todas bien); sin errores de JS.
+- No probado: en un móvil real; una temporada entera de 7 partidos jugados de verdad.
+
 ## v106 · Caras más distintas y cartas con puesto en color
 - **Cejas** (`js/skinned.js`, `browMaterial`): cada jugador tiene su forma de cejas: grosor (0,75-1,35), arco, altura e inclinación de la cola, en el sombreador de vértices de la malla de las cejas (x ±0,062, y 1,695-1,725). El color sale del pelo, más oscuro si el pelo es rubio o canoso.
 - **Piel** (`faceDetail` + uniforme `uSkinF`): mejillas y punta de la nariz algo sonrosadas (más en piel clara), ojeras, la piel un poco más oscura hacia la mandíbula, sombra de barba de un par de días en ~45 % de los que no llevan barba, y un lunar en ~30 %.
