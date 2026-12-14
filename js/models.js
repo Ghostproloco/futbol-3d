@@ -655,6 +655,42 @@ export function animate(p, t, dt = 1 / 60) {
     al.rotation.z = ar.rotation.z = 0.55; al.rotation.x = -0.5; ar.rotation.x = 0.5; el.rotation.z = er.rotation.z = 1.9;
     p.head.rotation.z = -0.38; sn.rotation.z = -0.08; curl = 1;
   }
+  // v102: gestos (protestar, pedir falta / VAR / fuera de juego, encararse, separar, el árbitro hablando, cabizbajo).
+  // p.gesture lo pone main.js; p.gestureLeft (s) lo quita solo.
+  if (p.gesture) {
+    p.gestureT = (p.gestureT || 0) + dt;
+    if (p.gestureLeft != null && (p.gestureLeft -= dt) <= 0) { p.gesture = null; p.gestureLeft = null; }
+  }
+  if (p.gesture && !p.celebrating && !(p.stun > 0.25)) {
+    const g = p.gesture, gt = p.gestureT || 0, w = Math.sin(t * 5 + (p.phase || 0)), hd = p.head;
+    if (g === 'appeal') {                  // brazos abiertos, palmas arriba: «¿pero qué pita?»
+      al.rotation.z = ar.rotation.z = 0.95 + w * 0.12; al.rotation.x = -1.0; ar.rotation.x = 1.0; el.rotation.z = er.rotation.z = 0.85;
+      wl.rotation.z = wr.rotation.z = -0.45; u.rotation.z = 0.08; hd.rotation.z = 0.18; curl = 0;
+    } else if (g === 'var') {              // dibuja la pantalla con los dedos: juntas, se separan, bajan y se juntan
+      const k = (gt * 0.85) % 1, s = k < 0.3 ? k / 0.3 : k < 0.5 ? 1 : k < 0.8 ? 1 - (k - 0.5) / 0.3 : 0, dn = k < 0.3 ? 0 : k < 0.5 ? (k - 0.3) / 0.2 : 1;
+      al.rotation.z = ar.rotation.z = 1.8 - dn * 0.45; al.rotation.x = -(0.12 + s * 0.6); ar.rotation.x = 0.12 + s * 0.6; el.rotation.z = er.rotation.z = 0.3 + (1 - s) * 0.55; curl = 0.85;
+    } else if (g === 'offside') {          // brazo arriba pidiendo fuera de juego
+      ar.rotation.z = 2.95; ar.rotation.x = 0.1; er.rotation.z = 0.05; al.rotation.z = 0.3 + w * 0.1; hd.rotation.z = 0.2; curl = 0.6;
+    } else if (g === 'point') {            // señala (saque de banda, córner, «es nuestra»)
+      ar.rotation.z = 1.55; ar.rotation.x = 0.25; er.rotation.z = 0.05; al.rotation.z = 0.2; curl = 0.7;
+    } else if (g === 'argue') {            // se encara: pecho fuera, cabeza adelante, gesticula
+      sn.rotation.z = -0.12; u.rotation.z = -0.1; hd.rotation.z = -0.12;
+      al.rotation.z = -0.3 + Math.max(0, w) * 1.1; ar.rotation.z = -0.3 + Math.max(0, -w) * 1.1; al.rotation.x = -0.35; ar.rotation.x = 0.35; el.rotation.z = er.rotation.z = 0.7; curl = 0.9;
+    } else if (g === 'push') {             // empujón con las dos manos
+      const k = Math.sin(Math.min(1, gt / 0.35) * Math.PI);
+      al.rotation.z = ar.rotation.z = 1.4; al.rotation.x = -0.18; ar.rotation.x = 0.18; el.rotation.z = er.rotation.z = 0.95 - 0.85 * k; sn.rotation.z = -0.18 * k; curl = 0;
+    } else if (g === 'calm') {             // separa: palmas hacia abajo, «tranquilos»
+      al.rotation.z = ar.rotation.z = 1.25 + w * 0.1; al.rotation.x = -0.3; ar.rotation.x = 0.3; el.rotation.z = er.rotation.z = 0.25; wl.rotation.z = wr.rotation.z = 0.6; curl = 0;
+    } else if (g === 'talk') {             // árbitro: señala con el dedo mientras habla, la otra mano abierta
+      ar.rotation.z = 1.45 + w * 0.14; er.rotation.z = 0.2; al.rotation.z = 0.6 + Math.max(0, -w) * 0.25; al.rotation.x = -0.35; el.rotation.z = 1.0; hd.rotation.z = -0.05; curl = 0.7;
+    } else if (g === 'sad') {              // expulsado o abatido: manos a la cintura, cabeza baja
+      al.rotation.z = ar.rotation.z = 0.55; al.rotation.x = -0.5; ar.rotation.x = 0.5; el.rotation.z = er.rotation.z = 1.9; hd.rotation.z = -0.42; sn.rotation.z = -0.1; curl = 1;
+    } else if (g === 'tired') {            // v102: manos en las rodillas, respirando fuerte
+      const br = Math.sin(t * 4.2 + (p.phase || 0));
+      sn.rotation.z = -0.62 - br * 0.04; u.rotation.z = -0.1; hd.rotation.z = 0.5; hl.rotation.z = hr.rotation.z = 0.35; kl.rotation.z = kr.rotation.z = -0.55;
+      b.position.y -= 0.1; al.rotation.z = ar.rotation.z = 0.75; al.rotation.x = -0.12; ar.rotation.x = 0.12; el.rotation.z = er.rotation.z = 0.15; curl = 0.3;
+    }
+  }
   if (p.stun > 0.25 && !(p.slideT > 0) && !(p.diveT > 0)) {   // derribado
     b.rotation.set(0, 0, 1.35); b.position.y = -0.62;
     hl.rotation.z = hr.rotation.z = 0.2; kl.rotation.z = kr.rotation.z = -0.2; curl = 0.2;

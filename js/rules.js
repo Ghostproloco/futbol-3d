@@ -20,6 +20,14 @@ export function createMatchRules(match) {
     if (ball.offsideSet && !ball.offsideSet.length) ball.offsideSet = null;
     // v47 (VAR): cuánto está adelantado cada uno al golpeo y dónde estaba el penúltimo defensor
     if (ball.offsideSet) { const d = dirOf(p.team), line = Math.max(ball.x * d, offLine(p.team)); ball.offsideInfo = new Map(ball.offsideSet.map(t => [t, { margin: t.x * d - line, ax: t.x, az: t.z, dx: line * d }])); }
+    // v102: foto de la línea en cada golpeo (para el VAR que pide el jugador) y defensas que levantan el brazo si hay
+    // un atacante justo en la línea
+    if (!offsideExempt(sourceKind)) {
+      const d = dirOf(p.team), line = Math.max(ball.x * d, offLine(p.team)); let near = -9;
+      const pos = new Map(); for (const t of match.teams[p.team]) if (t !== p) { pos.set(t, [t.x, t.z]); if (t.x * d > 0) near = Math.max(near, t.x * d - line); }
+      ball.kickSnap = { team: p.team, dx: line * d, pos };
+      if (match.appealOff && near > -1.2 && near < 1) match.appealOff(1 - p.team);
+    } else ball.kickSnap = null;
   }
 
   // Todo toque pasa por aquí: doble toque del sacador, fuera de juego y registro del último toque.
@@ -37,7 +45,7 @@ export function createMatchRules(match) {
     }
     if (match.state === 'play' && ball.offsideSet && ball.offsideSet.includes(p)) {
       ball.offsideSet = null; ball.offside = null; logEvent('offside', { who: p.name, team: p.team });
-      Sound.whistle(1); officials.flag(p.x); freeKick(1 - p.team, p.x, p.z, '🚩 FUERA DE JUEGO'); Sound.say('offside', 2); return false;
+      Sound.whistle(1); officials.flag(p.x); freeKick(1 - p.team, p.x, p.z, '🚩 FUERA DE JUEGO'); Sound.say('offside', 2, Math.random() < 0.4 ? ['c_offside', null] : null); return false;
     }
     ball.offsideSet = null; ball.offside = null; ball.last = p.team; ball.lastTouch = p;
     return true;
@@ -327,7 +335,7 @@ export function createMatchRules(match) {
   function penalty(att, msg, who = null) {
     const d = dirOf(att), taker = who || match.teams[att].find(q => q.role === 'FW') || nearestOf(att, d * HL, 0);
     restartWith(taker, d * (HL - 11), 0, (msg ? msg + ' · ' : '') + 'PENALTI', { kind: 'pen', freeze: 1e9, think: 1.6, dist: 0 });
-    Sound.say('penalty', 3);
+    Sound.say('penalty', 3, ['c_pen', null]);
     let k = 0;
     for (const q of players) {
       if (q === taker) continue;
@@ -378,7 +386,7 @@ export function createMatchRules(match) {
     let txt = 'FALTA';
     if (card === 'yellow' && ++offender.yellow >= 2) card = 'red';
     if (card) txt = (card === 'red' ? '🟥 ROJA' : '🟨 AMARILLA') + ' · ' + offender.name + ' (' + shortOf(offender.team) + ')';
-    if (card) { officials.card(card); buzz(card === 'red' ? [60, 40, 60] : 40); }
+    if (card) buzz(card === 'red' ? [60, 40, 60] : 40);
     const ox = victim.x, oz = victim.z, att = victim.team, d = dirOf(att);
     // Ley de la ventaja: si el equipo que recibe la falta sigue con el balón y la jugada es buena (en campo rival, con un
     // compañero cerca por delante o el balón ya en otro compañero), el árbitro deja seguir. La tarjeta se enseña igual.
@@ -386,18 +394,27 @@ export function createMatchRules(match) {
     const support = match.teams[att].some(q => q !== victim && q.role !== 'GK' && q.x * d > ox * d - 2 && Math.hypot(q.x - ox, q.z - oz) < 14);
     const adv = match.state === 'play' && card !== 'red' && !inArea && holder && holder.team === att && ox * d > 0 && (holder !== victim || support);
     if (adv) {
+      if (card) officials.card(card);
       logEvent('advantage', { by: offender.name, team: offender.team, card });
       flash('VENTAJA' + (card ? ' · ' + txt : ''), 1800); Sound.say(card ? 'yellow' : 'foul', 1);
       if (holder === victim) victim.stun = Math.max(victim.stun, 0.15);   // trastabilla pero sigue
       return;
     }
     Sound.whistle(1);
-    Sound.say(card === 'red' ? 'red' : card ? 'yellow' : 'foul', 2);
-    victim.stun = Math.max(victim.stun, 0.8);
-    if (match.injure) match.injure(victim, info, card);   // v55: entrada fuerte → puede lesionar
-    if (card === 'red') sendOff(offender);
-    if (ox * d > HL - 16.5 && Math.abs(oz) < 20.16) penalty(att, txt);
-    else freeKick(att, ox, oz, txt);
+    const pen = ox * d > HL - 16.5 && Math.abs(oz) < 20.16;
+    // v102: a veces, cinemática (se encaran, llega el árbitro, habla y enseña la tarjeta); el saque va al acabar
+    const finish = cine => {
+      if (!cine) Sound.say(card === 'red' ? 'red' : card ? 'yellow' : 'foul', 2, card === 'red' ? ['c_red', null] : card ? (Math.random() < 0.6 ? ['c_card', null] : null) : Math.random() < 0.3 ? ['c_foul', null] : null);
+      victim.stun = Math.max(victim.stun, 0.8);
+      if (match.injure) match.injure(victim, info, card);   // v55: entrada fuerte → puede lesionar
+      if (card === 'red') sendOff(offender);
+      const t2 = cine && card ? (pen ? null : 'FALTA') : txt;
+      if (pen) penalty(att, t2);
+      else freeKick(att, ox, oz, t2);
+    };
+    if (match.foulCine && match.foulCine(offender, victim, card, info, finish, txt, pen)) return;
+    if (card) officials.card(card);
+    finish(false);
   }
 
   function awardRestart(exit) {
@@ -405,6 +422,7 @@ export function createMatchRules(match) {
     if(exit.axis==='z') {
       const team=1-ball.last, x=clamp(exit.x,-HL+0.5,HL-0.5), z=s*HW;
       restartWith(nearestOf(team,x,z),x,z,'SAQUE DE BANDA',{kind:'throw'});
+      if (match.protest) match.protest(1-team,x,z);
       Sound.say('throwin',1);return;
     }
     const defender=dirOf(0)===s ? 1 : 0;
@@ -414,6 +432,7 @@ export function createMatchRules(match) {
     } else {
       const att=1-defender,z=Math.sign(exit.z||1)*(HW-0.35);
       restartWith(nearestOf(att,s*(HL-0.35),z),s*(HL-0.35),z,'CÓRNER',{kind:'corner'});
+      if (match.protest) match.protest(defender,s*(HL-6),z*0.5);
       Sound.say('corner',1);
     }
   }

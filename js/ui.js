@@ -457,7 +457,7 @@ export function createMatchUI(view) {
     faces($('subview'));
   }
 
-  const VOICES = { a: 'Clásico', b: 'Épico', off: 'No' };
+  const VOICES = { duo: 'Toni y Rafa', off: 'No' };   // v102: los dos comentaristas
 
   // Celebraciones: la favorita (ajustes) o, justo tras marcar, la que elijas con los botones
   const CELES = ['Brazos arriba', 'De rodillas', 'Brazos en cruz', 'Saludo', 'Rodillazo', 'Avión', 'Al cielo', 'Puño y salto'];

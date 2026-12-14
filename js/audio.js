@@ -3,10 +3,11 @@
 import { isEN } from './i18n.js';
 let ac = null, master = null, crowdGain = null, crowdSrc = null, lines = null, allLines = null;
 const buf = {};
-let soundOn = true, voice = 'a';          // 'a' Clásico, 'b' Épico, 'off'
-let vdir = 'a';   // carpeta de la voz: 'a', 'b' o, en inglés y si está grabada, 'a_en', 'b_en'
-let speaking = null, speakPrio = 0, lastKey = {}, lastIdx = {};
-try { soundOn = localStorage.getItem('gl_snd') !== '0'; voice = localStorage.getItem('gl_voz') || 'a'; } catch (e) {}
+// v102: dos comentaristas que hablan entre ellos: el narrador (carpeta n) canta la jugada y el analista (carpeta c,
+// frases que empiezan por c_) opina después. Sustituyen a las voces de antes ('a' Clásico y 'b' Épico).
+let soundOn = true, voice = 'duo';        // 'duo' o 'off'
+let speaking = null, speakPrio = 0, lastKey = {}, lastIdx = {}, keyDir = {};
+try { soundOn = localStorage.getItem('gl_snd') !== '0'; voice = localStorage.getItem('gl_voz') === 'off' ? 'off' : 'duo'; } catch (e) {}
 
 async function load(name, url) {
   if (buf[name]) return buf[name];
@@ -20,11 +21,13 @@ async function load(name, url) {
 async function loadVoice() {
   if (voice === 'off' || !ac) return;
   if (!allLines) { try { allLines = await (await fetch('assets/voz/lines.json')).json(); } catch (e) { allLines = {}; } }
-  vdir = isEN && allLines[voice + '_en'] ? voice + '_en' : voice;   // sin grabación inglesa: la española
-  lines = allLines[vdir] || {};
+  // narrador + analista (en inglés, si algún día se graban, irían en n_en y c_en; si no, se usan las españolas)
+  const dn = isEN && allLines.n_en ? 'n_en' : 'n', dc = isEN && allLines.c_en ? 'c_en' : 'c';
+  lines = {}; keyDir = {};
+  for (const [d, src] of [[dn, allLines[dn] || {}], [dc, allLines[dc] || {}]]) for (const k in src) { lines[k] = src[k]; keyDir[k] = d; }
   // primero lo importante (goles, árbitro), luego el resto, de 6 en 6 para no saturar el móvil
   const keys = Object.keys(lines).sort((a, b) => (/goal|team|save|kickoff|^k_/.test(b) ? 1 : 0) - (/goal|team|save|kickoff|^k_/.test(a) ? 1 : 0));
-  const list = []; for (const k of keys) for (let i = 0; i < lines[k]; i++) list.push([`${vdir}/${k}${i}`, `assets/voz/${vdir}/${k}${i}.mp3`]);
+  const list = []; for (const k of keys) for (let i = 0; i < lines[k]; i++) list.push([`${keyDir[k]}/${k}${i}`, `assets/voz/${keyDir[k]}/${k}${i}.mp3`]);
   for (let i = 0; i < list.length; i += 6) await Promise.all(list.slice(i, i + 6).map(([n, u]) => load(n, u)));
 }
 function play(b, gain = 1, rate = 1, dest = master) {
@@ -160,7 +163,8 @@ export const Sound = {
     loadVoice();
   },
   setSound(on) { soundOn = on; try { localStorage.setItem('gl_snd', on ? '1' : '0'); } catch (e) {} if (master) master.gain.value = on ? 1 : 0; },
-  setVoice(v) { voice = v; try { localStorage.setItem('gl_voz', v); } catch (e) {} loadVoice(); },
+  setVoice(v) { voice = v === 'off' ? 'off' : 'duo'; try { localStorage.setItem('gl_voz', voice); } catch (e) {} loadVoice(); },
+  has(key) { return !!(lines && lines[key]); },
   kick(power) {
     if (!ac) return;
     if (buf.kick) { play(buf.kick, 0.25 + power * 0.75, 0.85 + power * 0.35); return; }
@@ -175,7 +179,8 @@ export const Sound = {
     if (!crowdGain) return; const t = ac.currentTime; crowdGain.gain.cancelScheduledValues(t);
     crowdGain.gain.setValueAtTime(crowdGain.gain.value, t); crowdGain.gain.linearRampToValueAtTime(level, t + 0.3); crowdGain.gain.linearRampToValueAtTime(baseCrowd, t + dur); crowdGain._busyTo = t + dur;
   },
-  // Comentarista. prio: 1 jugadas, 2 árbitro, 3 goles. "then" encadena otra frase.
+  // Comentaristas. prio: 1 jugadas, 2 árbitro, 3 goles. "then" encadena otra frase: [clave, índice] o una lista de
+  // ellas ([[clave, índice], [clave, índice]...]); las claves c_ las dice el analista. Si la siguiente no existe, se para.
   say(key, prio = 1, then = null, idx = null) {
     if (!ac || voice === 'off' || !lines || !lines[key]) return false;
     const now = performance.now();
@@ -184,12 +189,16 @@ export const Sound = {
     let i = idx;
     if (i === null) { const n = lines[key]; i = (Math.random() * n) | 0; if (n > 1 && i === lastIdx[key]) i = (i + 1) % n; }
     if (i >= lines[key]) i = lines[key] - 1;
-    const b = buf[`${vdir}/${key}${i}`]; if (!b) return false;
+    const b = buf[`${keyDir[key]}/${key}${i}`]; if (!b) return false;
     if (speaking) { try { speaking.stop(); } catch (e) {} }
     lastKey[key] = now; lastIdx[key] = i;
     const s = play(b, 1.15); speaking = s; speakPrio = prio;
     if (crowdGain) this.crowd(0.26, 0.1);
-    s.onended = () => { if (speaking === s) { speaking = null; speakPrio = 0; if (then) this.say(then[0], 4, null, then[1]); } };
+    const gap = keyDir[key] && then && keyDir[Array.isArray(then[0]) ? then[0][0] : then[0]] !== keyDir[key] ? 180 : 0;   // al cambiar de voz, una pausa corta
+    s.onended = () => { if (speaking === s) { speaking = null; speakPrio = 0; if (then) {
+      const seq = Array.isArray(then[0]) ? then : [then], [k, i2] = seq[0], rest = seq.length > 1 ? seq.slice(1) : null;
+      const go = () => { if (!speaking) this.say(k, 4, rest, i2 ?? null); };
+      if (gap) setTimeout(go, gap); else go(); } } };
     return true;
   },
 };

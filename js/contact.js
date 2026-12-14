@@ -84,7 +84,7 @@ export function tackleContact({ kind, foot, tackler, ball, victim, strict = fals
   // v80: la entrada de pie de frente o de lado que llega al balón lo gana aunque el cuerpo del rival esté a la par
   // (antes, de lado, el pie tenía que llegar 15 cm antes al balón que al cuerpo: 7 faltas de 20); por detrás, igual que antes.
   const lead = easy ? 0.3 : -0.15;   // strict: la lectura de la IA usa la regla de antes (si no, entra mucho más y hace más faltas)
-  if (ballHit && (!bodyHit || b.s < v.s + lead)) return { hit: 'ball', dBall: Math.min(dBall, b.perp), dBody, behind };
+  if (ballHit && (!bodyHit || b.s < v.s + lead)) return { hit: 'ball', dBall: Math.min(dBall, b.perp), dBody, behind, body: bodyHit };   // v102 body: también tocó al rival (jugada para pedir falta)
   if (bodyHit) return { hit: 'player', dBall, dBody, behind };
   return { hit: 'miss', dBall, dBody, behind };
 }
