@@ -260,6 +260,11 @@ function resetRoster() {
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.9, 24).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.95, depthWrite: false }));
 ring.position.y = 0.03; scene.add(ring);
+// v94: indicador del siguiente jugador (a quién pasará CAMBIO), pequeño y blanco, sólo al defender
+const nextRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 20).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }));
+nextRing.position.y = 0.032; nextRing.visible = false; scene.add(nextRing);
+let nextT = 0, nextP = null;
 // v47: líneas del VAR (atacante en rojo, penúltimo defensor en azul) sobre el césped durante la revisión
 const varLines = [0xff3b3b, 0x3ba0ff].map(c => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 68), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.visible = false; scene.add(m); return m; });
 let varCase = null, varT = 0;
@@ -1058,6 +1063,7 @@ function shotAim(p, aimZ, kind = 'normal') {
   return { z: clamp(z, -6, 6), spread, gx };
 }
 // kind: 'normal' | 'finesse' (con rosca: más colocado, menos fuerte, curva hacia dentro) | 'low' (raso) | 'chip' (vaselina)
+const PERFECT = [0.55, 0.72];
 function doShot(p, power, aimZ, kind = 'normal') {
   const d = dirOf(p.team), gx = d * (HL + 0.5);
   const dist = Math.hypot(gx - p.x, p.z);
@@ -1065,14 +1071,19 @@ function doShot(p, power, aimZ, kind = 'normal') {
   power = clamp(power,0.12,1);
   const toGoal = Math.atan2(-p.z,gx-p.x), balance = Math.abs(Math.atan2(Math.sin(toGoal-p.face),Math.cos(toGoal-p.face)));
   const aim = shotAim(p, aimZ, kind);
-  const spread = aim.spread * (kind === 'finesse' ? 0.75 + (90 - clamp(st(p, 'sho'), 60, 90)) / 60 : kind === 'trivela' ? 0.9 + (90 - clamp(st(p, 'sho'), 60, 90)) / 50 : kind === 'chip' ? 0.8 : kind === 'low' ? 0.9 : kind === 'power' ? 1.35 : 1);
+  let spread = aim.spread * (kind === 'finesse' ? 0.75 + (90 - clamp(st(p, 'sho'), 60, 90)) / 60 : kind === 'trivela' ? 0.9 + (90 - clamp(st(p, 'sho'), 60, 90)) / 50 : kind === 'chip' ? 0.8 : kind === 'low' ? 0.9 : kind === 'power' ? 1.35 : 1);
+  // v94: golpeo perfecto (como el disparo con tiempo de FIFA): soltar TIRO dentro de la franja verde de la barra
+  // (potencia 0,55-0,72) afina la dirección y la altura. Sólo para la persona; la IA no lo usa.
+  const perfect = p === ctrl && !autoplay && humanTeam(p.team) && kind !== 'chip' && power >= PERFECT[0] && power <= PERFECT[1];
+  if (perfect) { spread *= 0.5; p.perfectShot = (p.perfectShot || 0) + 1; logEvent('perfect_shot', { by: p.name, team: p.team }); buzz([20, 30, 20]); }
   const laser = Admin.on && Admin.flags.laser && p.team === 0;   // admin: tiro láser, sin error, dentro de los palos y más fuerte
   const tz = laser ? clamp(aim.z, -2.9, 2.9) : clamp(aim.z + rnd(-spread, spread), -7, 7);
   let dx = gx - ball.x, dz = tz - ball.z; const m = Math.hypot(dx, dz) || 1;
   let v = (17 + power * 17 + (st(p, 'sho') - 70) * 0.08) * (laser ? 1.3 : 1);
+  if (perfect) v = Math.max(v, 17 + 0.88 * 17 + (st(p, 'sho') - 70) * 0.08);   // v94: golpeo perfecto = bien conectado: sale como uno fuerte
   if (kind === 'finesse') v *= 0.8; else if (kind === 'trivela') v *= 0.9; else if (kind === 'power') v *= 1.14; else if (kind === 'low') v *= 0.94; else if (kind === 'chip') v = 9 + power * 5 + dist * 0.12;
   const T = m / (v * 0.96);
-  let h = 0.4 + power * 1.3 + (power > 0.97 ? rnd(0, 0.6) : 0) + rnd(-0.2, 0.25) * (p.team === 0 || humanTeam(p.team) ? 1 : 2 - acc);
+  let h = 0.4 + power * 1.3 + (power > 0.97 ? rnd(0, 0.6) : 0) + rnd(-0.2, 0.25) * (p.team === 0 || humanTeam(p.team) ? (perfect ? 0.4 : 1) : 2 - acc);
   if (kind === 'low') h = 0.15 + rnd(0, 0.15); else if (kind === 'chip') h = 1.6 + rnd(-0.3, 0.4); else if (kind === 'finesse' || kind === 'trivela') h = 0.7 + power * 0.9; else if (kind === 'power') h = 0.9 + power * 1.2 + rnd(0, 0.5);
   if ((!humanTeam(p.team) || autoplay) && kind !== 'low' && kind !== 'chip' && dist > 11 && Math.random() < 0.06 + dist / 160) h += rnd(0.9, 1.8);   // IA: se le va por encima del larguero
   if (laser) h = Math.min(h, 1.7);
@@ -1216,7 +1227,12 @@ function switchScore(p) {
   return -db + (ahead < -0.5 && db < 25 ? 5 : 0) - (ahead > 2.5 ? 4 + Math.min(4, (ahead - 2.5) * 0.5) : 0);
 }
 function switchPlayer() {
-  const stick = Math.hypot(input.x, input.z) > 0.35 ? { x: input.x, z: input.z } : null;
+  const b = switchCandidate(true);
+  if (b) { ctrl = b; switchLock = 1.2; logEvent('switch', { to: b.name, stick: Math.hypot(input.x, input.z) > 0.35 ? 1 : 0 }); }
+}
+// a quién iría CAMBIO ahora mismo (también para el indicador del siguiente jugador, como en FIFA)
+function switchCandidate(useStick = true) {
+  const stick = useStick && Math.hypot(input.x, input.z) > 0.35 ? { x: input.x, z: input.z } : null;
   const from = ctrl || { x: ball.x, z: ball.z };
   let b = null, bs = -1e9;
   for (const p of teams[curSlot]) {
@@ -1231,8 +1247,8 @@ function switchPlayer() {
     }
     if (s > bs) { bs = s; b = p; }
   }
-  if (!b && stick) { input.x = input.z = 0; return switchPlayer(); }
-  if (b) { ctrl = b; switchLock = 1.2; logEvent('switch', { to: b.name, stick: stick ? 1 : 0 }); }
+  if (!b && stick) return switchCandidate(false);
+  return b;
 }
 
 // ---------- IA ----------
@@ -1767,6 +1783,13 @@ function controlUser(p, dt) {
     return;
   }
   const has = o === p;
+  // v94: proteger el balón (como L2 en FIFA): con el balón, el stick suelto y un rival encima, tu jugador se pone de
+  // espaldas a él y tapa el balón con el cuerpo (el balón queda en el pie de fuera). Moviendo el stick sale.
+  if (has && !p.holdBall && !p.holdThrow && Math.hypot(input.x, input.z) < 0.15 && !(p.strikeT > 0) && !(p.skillT > 0) && state === 'play') {
+    const [no, nd] = nearestOpp(p);
+    if (no && nd < 2.0) { p.shield = 0.12; const want = Math.atan2(p.z - no.z, p.x - no.x), dl = Math.atan2(Math.sin(want - p.face), Math.cos(want - p.face));
+      p.face += dl * (1 - Math.exp(-dt * 9)); userAccel(p, 0, 0, dt); return; }
+  }
   if (has && p.holdBall) { p.face = Math.atan2(input.z, input.x); accel(p, input.x * 4.2, input.z * 4.2, dt); return; }
   const sp = ((has ? 5.9 : 6.5) + (input.sprint && p.sta > 0.18 ? (has ? 1.9 : 2.0) * (0.6 + 0.4 * p.sta) : 0)) * spd(p);
   const pace = !has && input.jockey ? Math.min(3.8,sp) : sp;
@@ -2397,9 +2420,14 @@ function render(dt) {
   const sc = 0.7 + ball.y * 0.12; ballShadow.scale.set(sc, 1, sc);
 
   $('tag').classList.toggle('hide', !ctrl || !(state === 'play' || state === 'freeze'));
+  if (!ctrl) nextRing.visible = false;
   if (ctrl) {
     ring.visible = arrow.visible = state !== 'menu' && state !== 'replay' && state !== 'intro' && state !== 'trophy' && state !== 'mvp';
     ring.position.x = ctrl.x; ring.position.z = ctrl.z;
+    { const defending = state === 'play' && !autoplay && !onlineGuest() && ctrl && ball.owner !== ctrl && !(ball.owner && ball.owner.team === ctrl.team) && ring.visible;
+      nextT -= 1 / 60; if (defending && nextT <= 0) { nextT = 0.2; nextP = switchCandidate(true); }
+      nextRing.visible = !!(defending && nextP && nextP !== ctrl);
+      if (nextRing.visible) { nextRing.position.x = nextP.x; nextRing.position.z = nextP.z; } }
     placeTag();
     arrow.position.set(ctrl.x, 2.35 + Math.sin(performance.now() / 160) * 0.08, ctrl.z);
   }
