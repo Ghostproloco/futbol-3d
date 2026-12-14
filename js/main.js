@@ -1575,6 +1575,8 @@ function humanTick(dt) {
   // armado visible de la pierna mientras la persona carga el tiro o el pase
   if (ctrl && ctrl.anticipate) { ctrl.windup = ctrl.anticipate; ctrl.anticipate = 0; }   // armando la pierna para el golpeo de primeras
   if (ctrl && ball.owner === ctrl) ctrl.windup = shootHeld ? Math.min(1, 0.35 + shootPow) : passHeld ? Math.min(0.8, 0.3 + passPow * 0.6) : 0;
+  // v99: con qué se está armando (el modelo con captura va avanzando el golpeo real mientras se carga, en vez de una pose fija)
+  if (ctrl) { const own = ball.owner === ctrl && !ctrl.holdBall && !ctrl.holdThrow; ctrl.windKind = own && shootHeld ? 'shot' : own && passHeld ? 'pass' : null; ctrl.windC = shootHeld ? shootPow : passHeld ? passPow : 0; }
 }
 function update(dt) {
   tutTick(dt);
@@ -1812,7 +1814,10 @@ function controlUser(p, dt) {
   }
   if (has && p.holdBall) { p.face = Math.atan2(input.z, input.x); accel(p, input.x * 4.2, input.z * 4.2, dt); return; }
   const sp = ((has ? 5.9 : 6.5) + (input.sprint && p.sta > 0.18 ? (has ? 1.9 : 2.0) * (0.6 + 0.4 * p.sta) : 0)) * spd(p);
-  const pace = !has && input.jockey ? Math.min(3.8,sp) : sp;
+  let pace = !has && input.jockey ? Math.min(3.8,sp) : sp;
+  // v99: al cargar el tiro frena para apoyar el pie (como en FIFA): sin esto la carrera seguía a 6 m/s y el gesto patinaba
+  if (has && p.windKind === 'shot') pace = Math.min(pace, sp + (3.4 - sp) * Math.min(1, (p.windC || 0) * 1.6));
+  else if (has && p.windKind === 'pass') pace = Math.min(pace, sp + (4.6 - sp) * Math.min(1, (p.windC || 0) * 1.6));
   userAccel(p, input.x * pace, input.z * pace, dt);
 }
 
@@ -1886,8 +1891,9 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
   const fx = Math.cos(o.ballDir), fz = Math.sin(o.ballDir);
   let near = 99; for (const q of teams[1 - o.team]) { const dq = Math.hypot(q.x - o.x, q.z - o.z); if (dq < near) near = dq; }
   const wants = o._wantTick >= ballTick - 2, sprinting = speed > 7;
-  // v97: con un rival encima lo lleva más pegado (6 cm): el balón ya no se queda atrás como antes, y de lado se lo tienen que poder robar
-  const CM = CARRY_MIN - (near < 1.8 ? 0.06 : 0);
+  // v97: con un rival encima lo lleva más pegado: el balón ya no se queda atrás como antes, y de lado se lo tienen que poder robar
+  // v99: 4 cm (antes 6): con 6 el defensor que llega de lado lo robaba siempre (ejercicio Conducción: 0 de 10; con 4, 5 de 10 como en v96)
+  const CM = CARRY_MIN - (near < 1.8 ? 0.04 : 0);
   if (o._crTick !== ballTick - 1) { o.cr = Math.max(CM, dx * fx + dz * fz); o.cw = 0; }   // empieza a conducir: desde donde esté el balón
   o._crTick = ballTick;
   // hasta dónde se lo adelanta en cada toque: andando casi pegado, corriendo algo más, esprintando con espacio largo

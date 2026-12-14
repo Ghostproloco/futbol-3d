@@ -444,19 +444,29 @@ function actionFor(p, S, dt) {
     if (p.holdThrow) return { name: 'AR_Throw', time: 1.3 + Math.sin(S.nowT * 2.2) * 0.04, weight: 1 };
     return { name: 'AR_Throw', time: 1.45 + 0.75 * Math.min(1, 1 - p.throwT / 0.45), weight: 1 };
   }
-  const kick = p.swingK > 0 || p.kickT > 0 || p.passT > 0;
-  if (kick && !(p.headT > 0) && !p.holdBall) {
-    const shot = p.strikeKind === 'shot' || p.kickT > 0;
+  const kick = p.swingK > 0 || p.strikeT > 0 || p.kickT > 0 || p.passT > 0;   // (strikeT: el fotograma de soltar, aún sin swingK)
+  // v99: cargando el tiro o el pase (botón mantenido): el golpeo capturado va avanzando con la carga (carrera, apoyo,
+  // pierna atrás) y se queda arriba; al soltar sigue desde ahí hasta el contacto. Antes: pose fija del muñeco mientras se
+  // cargaba y, al soltar, 0,6 s de clip metidos en 0,2 s (parecía que la animación saltaba)
+  const charge = !kick && p.windup > 0 && p.windKind && !p.holdBall && !p.holdThrow;
+  if ((kick || charge) && !(p.headT > 0) && !p.holdBall) {
+    const shot = kick ? p.strikeKind === 'shot' || p.kickT > 0 : p.windKind === 'shot';
     if (!S.kick || S.kick.over) {                         // elige un golpeo nuevo para cada tiro o pase
       const list = (shot ? SHOT_KICKS : PASS_KICKS).filter(id => BASE.clips['Kick_' + id + '_R']);
-      S.kick = { id: list[hashN(p, S.kickN = (S.kickN || 0) + 1) % list.length], foot: p.kickingFoot === 0 ? 'L' : 'R', shot };
+      S.kick = { id: list[hashN(p, S.kickN = (S.kickN || 0) + 1) % list.length], foot: p.kickingFoot === 0 ? 'L' : 'R', shot, t0: null };
     }
     const clip = BASE.clips['Kick_' + S.kick.id + '_' + S.kick.foot], tc = clip.userData.contact;
     const W = S.kick.shot ? 0.62 : 0.45, F = S.kick.shot ? 0.7 : 0.5;     // armado y seguimiento usados del clip
+    const B = S.kick.shot ? 0.2 : 0.14;                                   // lo que queda del armado al tope de la carga (bajada de la pierna)
     let time;
-    if (p.swingK > 0 && !(p.kickT > 0) && !(p.passT > 0)) time = tc - W * (1 - p.swingK);
+    if (charge) {
+      const c = Math.min(1, p.windC || 0), e = c * c * (3 - 2 * c);
+      time = S.kick.t0 = Math.max(S.kick.t0 ?? 0, tc - W + (W - B) * e);   // nunca hacia atrás
+      return { name: clip.name, time, weight: 1, ramp: 9 };
+    }
+    if ((p.swingK > 0 || p.strikeT > 0) && !(p.kickT > 0) && !(p.passT > 0)) { const t0 = S.kick.t0 ?? tc - (S.kick.shot ? 0.4 : 0.3); time = t0 + (tc - t0) * (p.swingK || 0); }   // sin carga (IA): sólo el final del armado, para no ir acelerado
     else { const left = p.kickT > 0 ? p.kickT : p.passT, total = p.kickT > 0 ? 0.42 : 0.3; time = tc + F * Math.min(1, 1 - left / total); }
-    return { name: clip.name, time, weight: 1 };
+    return { name: clip.name, time, weight: 1, kick: true };
   }
   if (S.kick) S.kick.over = true;
   if (p.slideT > 0 && p.role !== 'GK') {                  // entrada en plancha (0,6 s)
@@ -563,7 +573,7 @@ export function driveSkin(p, t, dt) {
     S.aT += dt;
   } else if (S.cur) { S.prevAct = S.cur; S.cur = null; }
   const wantA = A ? 1 : 0;
-  S.wa = (S.wa || 0) + (wantA - (S.wa || 0)) * (1 - Math.exp(-dt * (wantA ? 22 : 8)));
+  S.wa = (S.wa || 0) + (wantA - (S.wa || 0)) * (1 - Math.exp(-dt * (wantA ? (A.ramp || 22) : 8)));
   if (S.wa < 0.003) S.wa = 0; if (S.wa > 0.997) S.wa = 1;
   const want = A ? 0 : procWanted(p, sp);
   const fast = want && (p.diveT > 0 || p.headT > 0 || p.pokeT > 0 || p.skillT > 0);
@@ -602,6 +612,9 @@ export function driveSkin(p, t, dt) {
     }
     S.mixer.update(0);
     if (wa < 1) { const hp = S.bones.pelvis.position; hp.x = BASE.pelvisRest.x * (1 - wa) + hp.x * wa; hp.y = BASE.pelvisRest.y * (1 - wa) + hp.y * wa; }
+    // v99: los golpeos de Anderson Rohr traen la carrera de aproximación metida en la cadera (hasta 1,5 m): el cuerpo
+    // aparecía detrás y se deslizaba hasta el balón. El desplazamiento lo pone el juego: el golpeo va en el sitio
+    if (S.cur && S.cur.startsWith('Kick_')) { const hp = S.bones.pelvis.position; hp.x = BASE.pelvisRest.x; hp.y = BASE.pelvisRest.y; }
   }
   // capa 3: pose procedural
   if (w > 0) {
