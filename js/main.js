@@ -3369,6 +3369,7 @@ if (NATIVE) {
 // Botón «atrás» de Android (app de tienda). Devuelve false sólo en el inicio (entonces se cierra la app).
 function nativeBack() {
       if (state === 'intro') { endIntro(); return true; }
+      if (state === 'final') { endFinal(); return true; }   // v101: el atrás salta el pitido final
       if (state === 'play' || state === 'freeze') { pauseGame(); return true; }
       if (state === 'pause') { $('resume').click(); return true; }
       if (!$('endm').classList.contains('hide')) { $('tomenu').click(); return true; }
