@@ -2083,6 +2083,18 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v98 · Menú de noche de partido, noticias en directo y pantallas de final y descanso
+- **Fondo del menú** (`css/menu.css`, nuevo; `.home-fx` en `index.html`): tres haces de focos que barren despacio, neblina y trama de puntos, como un estadio de noche. Brillo que cruza el logo.
+- **Tarjetas**: entran una tras otra al abrir el menú, cada una con su color de acento (franja a la izquierda y brillo al pasar el dedo o el ratón), la imagen hace un zoom lento y un reflejo cruza cada pocos segundos. Fallo encontrado: todas salían azules porque la regla general ganaba a la de cada tarjeta; arreglado con selectores más concretos.
+- **Partido rápido**: botón «▶ JUGAR» que late dentro de la tarjeta.
+- **EN DIRECTO** (`#home-news`, `renderNews` en `js/ui.js`): franja de noticias que corre sola bajo las tarjetas con el partido destacado, la estrella del día, tu equipo de Mi Equipo, los objetivos de hoy, los eventos (monedas), las competiciones en marcha y la temporada. Se duplica para que el bucle no se corte y sólo se rehace si cambia algo. Oculta en la versión de tienda (lleva nombres reales) y en pantallas muy bajas.
+- **Final del partido y descanso**: tarjeta oscura con línea de color arriba, escudos que entran con un pequeño giro, resultado grande en una casilla y «VICTORIA / DERROTA / EMPATE» en cursiva.
+- Sin animaciones con «reducir movimiento» del sistema ni en el modo de ahorro (`lowfx`).
+- Traducciones al inglés de los textos nuevos (EN DIRECTO → LIVE, etc.). `tools/version.cjs` también sube `menu.css?v=`.
+- Prueba `browser` arreglada (no el juego): comprobaba que las texturas de la GPU no crecen de un partido a otro, pero tomaba la referencia a los 0,3 s, cuando aún se están subiendo (121 a 0,3 s, 124 a 1 s, 127 después; exactamente igual en v97, que a veces pasaba y a veces no según la carga de la máquina). Ahora la toma a los 1,8 s; sigue fallando si cada partido añade texturas.
+- Probado: 95 pruebas unitarias; suites browser, modes, tutorial, controls, premium, touch, camera, career y back; capturas 844×390 del menú (español) y vertical (inglés), del descanso y del final de un partido entero sin errores de JS.
+- No probado: en un móvil real (fluidez de los focos y la franja de noticias en un móvil flojo).
+
 ## v97 · Conducción con el balón pegado y toques con el pie de verdad; marcador de retransmisión
 - **Fallo encontrado**: al correr, el balón iba ~0,25 m por detrás de su sitio (se acercaba al objetivo con un suavizado de 22/s sin contar que el jugador también se mueve). Resultado: el balón se veía entre los pies (distancia real 0,18-0,51 m cuando la conducción decía 0,36-0,74). Ahora el balón avanza con el jugador y además se corrige hacia su sitio (`carryBall`, `js/main.js`).
 - **Toques animados con el pie** (`tapIK` en `js/skinned.js`): la captura de carrera no toca el balón, así que en cada toque la pierna del pie que lo lleva va al balón con cinemática inversa de dos huesos (muslo y gemelo): tobillo detrás del balón, rodilla hacia delante, pie plano con la punta un poco hacia fuera. El toque empieza 0,11 s antes del contacto (se calcula cuándo llegará) para que el pico de la pierna coincida con el contacto; la zancada se ajusta al pie del toque (`footToBall`). Sólo en jugadores cerca de la cámara y cuando no hay otra acción.

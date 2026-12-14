@@ -182,8 +182,26 @@ export function createMatchUI(view) {
     const st = starOfDay(), img = $('home-star');
     img.dataset.face = faceKey(st); $('home-star-name').textContent = st.name; $('home-star-pos').textContent = st.pos + ' · ' + CLUBS[st.club].short + ' · ' + st.ovr;
     faces($('t-squads'));
+    renderNews(mc, o, se, dl, act, left, st);
     $('t-music').title=Music.error||('Rise to Glory · '+(Music.enabled?'Silenciar':'Activar música'));
     $('t-music').setAttribute('aria-label',$('t-music').title);$('t-music').setAttribute('aria-pressed',String(Music.enabled));$('t-music').dataset.muted=String(!Music.enabled);
+  }
+  // v99: noticias en directo en el inicio (lo que tienes a medias, el partido destacado, la estrella del día…)
+  function renderNews(mc, o, se, dl, act, left, st) {
+    const el = $('home-news-t'); if (!el) return;
+    const { selHome, selAway } = view, items = [
+      ['PARTIDO DESTACADO', CLUBS[selHome].name + ' vs ' + CLUBS[selAway].name],
+      ['ESTRELLA DEL DÍA', st.name + ' · ' + st.ovr],
+      ['MI EQUIPO', mc.name + ' · ' + o],
+      ['OBJETIVOS DE HOY', dl.list.filter(x => x.done).length + '/' + dl.list.length],
+      ['EVENTOS', left.reduce((a, e) => a + e.reward, 0).toLocaleString('es-ES') + ' 🪙'],
+      ...act.map(([k]) => [COMP_NAME[k], (Comp.use(k).next() || {}).label || '']).filter(x => x[1]),
+      ['TEMPORADA', se.pts + ' pts · ' + Math.min(7, se.p + 1) + '/7'],
+    ];
+    const one = items.map(([k, v]) => `<span><em>${esc(k)}</em>${esc(v)}</span>`).join('');
+    const key = one; if (el.dataset.k === key) return; el.dataset.k = key;
+    el.innerHTML = one + one;   // dos veces: la cinta da la vuelta sin salto
+    el.style.setProperty('--dur', Math.max(28, items.length * 6) + 's');
   }
   let starPool = null;
   function starOfDay() {
