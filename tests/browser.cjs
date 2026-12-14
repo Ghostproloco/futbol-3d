@@ -100,7 +100,10 @@ const path = require('node:path');
       simulations.push({tactic,difficulty,score:result.score,passes:result.passes,saves:result.saves,shots:result.stats.shots});
     }
     // Rebuilding teams must release their unique GPU textures/materials.
-    await match(); await page.waitForTimeout(300); const initial=await page.evaluate(()=>__game.diagnostics.models); const tex0=await page.evaluate(()=>__game.diagnostics.textures);
+    await match(); await page.waitForTimeout(300); const initial=await page.evaluate(()=>__game.diagnostics.models);
+    // v98: la línea base se toma cuando las texturas que se suben al primer dibujado (escudos, sombras) ya están: a 0,3 s
+    // daba 121 y a 1 s 124 (igual en v97); lo que se comprueba es que NO crezcan de un partido a otro
+    await page.waitForTimeout(1500); const tex0=await page.evaluate(()=>__game.diagnostics.textures);
     for(let i=0;i<3;i++) {
       await page.click('#pause');await page.click('#quit');
       await page.click('#t-quick');await page.click('#play');await page.click('#kickoff');await page.click('#intro');
