@@ -274,3 +274,27 @@ button.tile h3::after{border-radius:8px;background:#ffffff0b;border:1px solid #f
 .sx-bar>i{display:block;height:100%;background:var(--c0);border-right:2px solid #0b1528}
 #htstats.statsx{display:block;width:auto;margin:6px 4px 8px;font-size:13px}
 #htstats .sx-goals{padding:6px 10px}
+/* v111: Reto Relámpago: ficha del inicio (bajo la tienda, que pasa a una fila) y resumen final */
+.homebody.tiles .t-shop{grid-row:1}
+.homebody.tiles .t-blitz{grid-column:5;grid-row:2}
+@media(max-width:700px) and (orientation:portrait){.homebody.tiles .t-blitz{grid-column:span 2;grid-row:auto}.homebody.tiles .t-shop{grid-row:auto}}
+.tile.t-blitz{background:radial-gradient(ellipse at 85% 0%,#ffd23c40,transparent 70%),linear-gradient(130deg,#3a2a12,#1b1a2e)}
+.homebody.tiles>.tile.t-blitz{--c:#ffd23c}
+.tile.t-blitz .tbig b{font-size:40px;color:#ffe27a;text-shadow:0 0 18px #ffd23c88}.tile.t-blitz .tbig small{color:#f1e2b8}
+.tile.t-blitz .tile-art{object-position:30% center;opacity:.35}
+.t-shop button{padding-top:4px;padding-bottom:4px}
+body.blitz #tr-again{display:none}
+#blitzend{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#050a14b8;backdrop-filter:blur(3px)}
+#blitzend.hide{display:none}
+.bz-card{background:linear-gradient(160deg,#1d2a44,#0e1626);border:1px solid #ffd23c55;border-radius:18px;padding:14px 22px 16px;min-width:300px;max-width:92vw;max-height:94vh;overflow:auto;text-align:center;box-shadow:0 18px 50px #0009}
+.bz-card .overline{display:block;color:#ffe27a;letter-spacing:1.5px;font-weight:800;font-size:11px}
+#bz-stars{font-size:30px;letter-spacing:6px;margin:2px 0}#bz-stars i{font-style:normal;color:#ffffff26}#bz-stars i.on{color:#ffd23c;text-shadow:0 0 14px #ffd23caa}
+#bz-total{display:inline-block;font-size:44px;line-height:1;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}.bz-pts{margin-left:6px;opacity:.7;font-size:13px}
+#bz-goals,#bz-rec,#bz-coins,#bz-streak{margin:3px 0;font-size:13px}#bz-goals{opacity:.8}#bz-rec.new{color:#d5ff5f;font-weight:800}#bz-coins{color:#ffe27a}
+#bz-log{list-style:none;margin:8px 0;padding:0;font-size:12px;text-align:left}
+#bz-log li{display:flex;justify-content:space-between;gap:14px;padding:3px 8px;border-radius:6px}#bz-log li:nth-child(odd){background:#ffffff08}
+#bz-log li.ok b{color:#d5ff5f}#bz-log li.ko b{color:#ff8a7a;font-weight:600;font-size:11px}
+.bz-btns{display:flex;gap:10px;justify-content:center;margin-top:10px}.bz-btns button{min-width:110px;padding:10px 16px;border-radius:12px;font-weight:800}
+@media(max-height:430px){.bz-card{padding:8px 18px 10px}#bz-total{font-size:34px}#bz-stars{font-size:22px}#bz-log{margin:4px 0;columns:2;column-gap:14px}#bz-log li{break-inside:avoid}}
+.bz-btns button{background:#ffffff14;color:#fff;border:1px solid #ffffff2a;font-size:14px}.bz-btns button.primary{background:linear-gradient(#e4ff8a,#b8e83a);color:#10200a;border:0}
+#bz-log li span i{font-style:normal;opacity:.55;margin-right:6px;font-variant-numeric:tabular-nums}#bz-log li span em{font-style:normal}

@@ -3,6 +3,7 @@ import { setControlGuideContext } from './gesture-guide.js';
 import './fit-text.js';   // v105: nombres de carta que caben
 import { CLUBS, LEAGUES, squad, teamOvr, lineRatings, crestURL, flagHTML } from './data.js';
 import { My, faces, TOTW_ON } from './myteam.js';
+import * as Blitz from './blitz.js';
 import { pitchHTML, miniCard } from './lineup.js';
 import { faceKey } from './portrait.js';
 import { Music } from './music.js';
@@ -233,6 +234,9 @@ export function createMatchUI(view) {
     const ev = Events.list(), left = ev.filter(e => !e.done);
     $('home-ev-coins').textContent = left.reduce((a, e) => a + e.reward, 0).toLocaleString('es-ES');
     $('home-ev-sub').textContent = (ev.length - left.length) + ' de ' + ev.length + ' retos de la semana';
+    // v111: Reto Relámpago: récord de hoy (o aviso de que hay reto nuevo) y racha de días
+    { const b = Blitz.load(), hoy = b.day === Blitz.today() && b.dayBest > 0;
+      $('home-blitz-best').textContent = hoy ? 'Hoy: ' + b.dayBest.toLocaleString('es-ES') + ' pts' + (b.streakDays > 1 ? ' · 🔥' + b.streakDays : '') : 'Nuevo reto cada día'; }
     // plantillas: una estrella distinta cada día
     const st = starOfDay(), img = $('home-star');
     img.dataset.face = faceKey(st); $('home-star-name').textContent = st.name; $('home-star-pos').textContent = st.pos + ' · ' + CLUBS[st.club].short + ' · ' + st.ovr;
