@@ -2089,7 +2089,7 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 - **Nacimiento del pelo**: ya no es una línea recta de lado a lado; tiene entradas en las sienes (distintas en cada uno) y un borde algo irregular.
 - Todo sale de un número calculado con el nombre, el dorsal y la piel: es **genérico**. No se copian caras, tatuajes ni rasgos de personas reales (derechos de imagen); los jugadores reales sólo tienen rasgos aproximados (piel, pelo, barba, altura, complexión).
 - **Cartas** (`js/myteam.js`, `css/premium.css`): la etiqueta del puesto va con el color de su línea (portero naranja, defensa azul, medio verde, delantero rojo); las medias de 85 o más salen en verde y las de menos de 60 en rojo.
-- Probado: primeros planos de 7 jugadores antes y después (cejas y entradas se distinguen; barba de dos días y rubor son sutiles); captura del Mercado; suites (abajo).
+- Probado: primeros planos de 7 jugadores antes y después (cejas y entradas se distinguen; barba de dos días y rubor son sutiles); captura del Mercado; 95 unitarias y las suites appearance, premium, realism, browser y modes (todas bien); sin errores de JS.
 - No probado: en un móvil real.
 
 ## v105 · Menú y textos: nombres que caben, temporada más clara, cartas con acabado
