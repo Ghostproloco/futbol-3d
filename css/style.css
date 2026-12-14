@@ -1099,3 +1099,13 @@ body.lowfx #score::after{display:none}
 #mental{transition:opacity .25s}
 #ticker.on~#mental,#sbgoals.on~#mental,#statcard.on~#mental{opacity:0;pointer-events:none}
 #score.pop b{animation:none}#score.pop b span.flip{animation:flip100 .7s cubic-bezier(.2,.8,.2,1.2)}
+
+/* v101: rótulo del pitido final (reutiliza #mvpshow) */
+#mvpshow.ft{min-width:300px;padding:10px 26px 12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);border:1px solid rgba(61,220,132,.35);background:linear-gradient(180deg,rgba(9,16,30,.94),rgba(4,8,18,.96));border-top:3px solid #3ddc84;animation:ftin101 .55s cubic-bezier(.2,.9,.2,1.15) both}
+#mvpshow.ft small{color:#3ddc84;letter-spacing:.32em}
+#mvpshow.ft .ftsc{font-size:28px;letter-spacing:.02em;white-space:nowrap}
+#mvpshow.ft .ftsc img{width:26px;height:26px;vertical-align:-5px}
+#mvpshow.ft .ftg{display:flex;justify-content:space-between;gap:22px;margin-top:4px;font-size:12px;opacity:.85}
+#mvpshow.ft .ftg i{font-style:normal;flex:1}#mvpshow.ft .ftg i+i{text-align:right}
+@keyframes ftin101{from{opacity:0;transform:translateX(-50%) translateY(26px) scale(.94)}to{opacity:1;transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){#mvpshow.ft{animation:none}}

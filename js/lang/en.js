@@ -455,6 +455,8 @@ export default {
   "J / PASE apuntando al compañero; recibe y vuelve a pasar.": "J / PASS aimed at a teammate; receive and pass again.",
   "J pase/cambio": "J pass/switch",
   "JUGADOR DEL PARTIDO": "PLAYER OF THE MATCH",
+  "FINAL DEL PARTIDO": "FULL TIME",
+  "Penaltis": "Penalties",
   "Japón": "Japan",
   "Jornada 1 de 7": "Matchday 1 of 7",
   "Juega 10 partidos.": "Play 10 matches.",
