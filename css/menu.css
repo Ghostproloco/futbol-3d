@@ -67,3 +67,16 @@ body.store #home-news{display:none}
 @media(max-height:340px) and (orientation:landscape){#home-news{display:none}}
 @media(prefers-reduced-motion:reduce){.home-fx .beam,.home-fx .haze,.tile .tile-art,.homebody.tiles>.tile::after,.playpill,#home-news-t,.brandmark::after{animation:none!important}}
 body.lowfx .home-fx .beam,body.lowfx .tile .tile-art{animation:none}
+
+/* v98: final del partido y descanso con aire de retransmisión */
+#endm .card,#htm .htcard{position:relative;overflow:hidden;border:1px solid #ffffff1f;border-radius:14px;background:linear-gradient(160deg,#13223a,#0a1222 70%);box-shadow:0 20px 60px #000a;animation:tilein99 .45s cubic-bezier(.2,.8,.2,1) both}
+#endm .card::before,#htm .htcard::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+#endm h2{letter-spacing:3px;text-transform:uppercase;font-size:13px;color:var(--accent);margin-bottom:4px}
+#final{display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 2px}
+#final img{width:64px;height:64px;filter:drop-shadow(0 6px 12px #000a);animation:crest99 .6s .15s cubic-bezier(.2,.8,.2,1.3) both}
+#final img:last-child{animation-delay:.25s}
+#final span{font:900 52px/1 system-ui,sans-serif;letter-spacing:2px;font-variant-numeric:tabular-nums;text-shadow:0 4px 20px #0008;padding:6px 18px;border-radius:10px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff1a}
+@keyframes crest99{from{opacity:0;transform:scale(.4) rotate(-12deg)}to{opacity:1;transform:none}}
+#result{font:900 italic 22px/1.1 system-ui,sans-serif;letter-spacing:1px;text-transform:uppercase}
+#htscore{font:900 30px/1.1 system-ui,sans-serif;letter-spacing:1px}
+@media(max-height:500px){#final img{width:44px;height:44px}#final span{font-size:36px;padding:4px 12px}#result{font-size:16px}}
