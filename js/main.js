@@ -114,6 +114,9 @@ let quality = 'auto'; try { quality = localStorage.getItem('gl_q') || 'auto'; } 
 if (!QUALS.includes(quality)) quality = 'auto';
 let lowDetail = false;
 let fpsOn = false; try { fpsOn = localStorage.getItem('gl_fps') === '1'; } catch (_) {}
+// v110: límite de fotogramas (Ajustes). «Máxima» = lo que dé la pantalla (90/120 Hz incluidos); 60 o 30 ahorran batería y calor.
+const CAPS = ['max', '60', '30'], CAPNAME = { max: 'Máxima', 60: '60 FPS', 30: '30 · ahorro' };
+let fpsCap = 'max'; try { const c = localStorage.getItem('gl_cap'); if (CAPS.includes(c)) fpsCap = c; } catch (_) {}
 // móvil modesto (pocos núcleos o poca memoria): en automática, el menú y las cartas se animan menos desde el principio
 const weakDevice = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
 const prFor = q => q === 'baja' ? Math.min(devicePixelRatio, 0.85) : q === 'media' ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, 2);
@@ -1157,7 +1160,7 @@ const matchUI = createMatchUI({
   get formName0() { return formName0; }, get formName1() { return formName1; }, formFor, arrangeXI,
   get benches() { return benches; },
   get vibOn() { return vibOn; },
-  get quality() { return quality; }, get fpsOn() { return fpsOn; },
+  get quality() { return quality; }, get fpsOn() { return fpsOn; }, get fpsCapName() { return CAPNAME[fpsCap]; }, get fpsCapOn() { return fpsCap !== 'max'; },
   get kits() { return kits; },
   set carMsg(value) { carMsg = value; },
   set premBack(value) { premBack = value; },
@@ -2636,8 +2639,33 @@ function tickTimers(p, dt) {
 // ---------- Dibujo ----------
 const camPos = new THREE.Vector3(0, 30, 40), camLook = new THREE.Vector3();
 const camFrustum = new THREE.Frustum(), _vpm = new THREE.Matrix4(), _vsph = new THREE.Sphere(new THREE.Vector3(), 2.6);
+// v110: dibujo interpolado. La física avanza en pasos fijos de 1/60 s y la pantalla puede ir a 30, 45, 90 o 120 FPS:
+// sin esto los jugadores y el balón avanzan a saltitos (un fotograma 2 pasos, el siguiente 0). Se guarda la posición de
+// antes de cada paso y se dibuja el punto intermedio según lo que sobra del acumulador (como mucho 1/60 s de retraso).
+// Si algo movió a un jugador fuera del bucle (saque, pruebas, online) o saltó más de 1,5 m, se dibuja donde está.
+function snapPrev() {
+  for (const p of players) { p._ox = p.x; p._oz = p.z; p._of = p.face; p._oj = p.jumpY || 0; }
+  ball._ox = ball.x; ball._oy = ball.y; ball._oz = ball.z;
+}
+function markCur() {
+  for (const p of players) { p._cx = p.x; p._cz = p.z; p._cf = p.face; }
+  ball._cx = ball.x; ball._cy = ball.y; ball._cz = ball.z;
+}
+let interpOn = true;
+function interpPlace(a) {
+  for (const p of players) {
+    const ok = interpOn && p._cx === p.x && p._cz === p.z && p._cf === p.face && p._ox !== undefined && Math.abs(p.x - p._ox) + Math.abs(p.z - p._oz) < 1.5;
+    if (!ok) { p._rx = p.x; p._rz = p.z; p._rf = p.face; p._rj = p.jumpY || 0; continue; }
+    let df = p.face - p._of; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
+    p._rx = p._ox + (p.x - p._ox) * a; p._rz = p._oz + (p.z - p._oz) * a; p._rf = p._of + df * a;
+    p._rj = p.jumpY > 0 ? p._oj + (p.jumpY - p._oj) * a : 0;
+  }
+  const okB = interpOn && ball._cx === ball.x && ball._cy === ball.y && ball._cz === ball.z && ball._ox !== undefined && Math.abs(ball.x - ball._ox) + Math.abs(ball.z - ball._oz) + Math.abs(ball.y - ball._oy) < 3;
+  ball._rx = okB ? ball._ox + (ball.x - ball._ox) * a : ball.x; ball._ry = okB ? ball._oy + (ball.y - ball._oy) * a : ball.y; ball._rz = okB ? ball._oz + (ball.z - ball._oz) * a : ball.z;
+}
 function render(dt) {
   const tNow = performance.now() / 1000;
+  interpPlace(labHold ? 1 : clamp(accumulator / FIXED_DT, 0, 1));
   const showroom=state==='menu' && !$('home').classList.contains('hide');
   exhibit.visible=showroom;
   for(const p of exhibitPlayers) { setDetail(p,true); animate(p,tNow,dt); }
@@ -2660,16 +2688,16 @@ function render(dt) {
     setDetail(p, (p._camD = camera.position.distanceTo(p.g.position)) < 16);
     _vsph.center.set(p.x, 1, p.z); p._vis = camFrustum.intersectsSphere(_vsph);   // v81: ¿sale en pantalla? (anima menos si no)
     animate(p, tNow, dt);
-    p.g.position.set(p.x, 0, p.z); p.g.rotation.y = -p.face;
-    if (p.jumpY > 0) p.g.position.y = p.jumpY;
+    p.g.position.set(p._rx, 0, p._rz); p.g.rotation.y = -p._rf;
+    if (p._rj > 0) p.g.position.y = p._rj;
     if (p.hurt) { const mv = Math.hypot(p.vx, p.vz) > 0.3 && p.stun <= 0, c = Math.sin(tNow * 7.5); p.g.position.y = mv ? -0.06 * Math.max(0, c) : 0; p.g.rotation.z = mv ? 0.1 * c : 0; }   // v55: cojea
-    p.shadow.position.set(p.x + 0.25, 0.02, p.z + 0.2);
+    p.shadow.position.set(p._rx + 0.25, 0.02, p._rz + 0.2);
   }
   // El balón físico mide R=0.18 (legible desde la cámara de transmisión). De cerca se dibuja a tamaño real
   // (~0.11 m de radio) apoyado en el mismo punto del suelo, para que no parezca un balón medicinal junto al pie.
   const bd = camera.position.distanceTo(ballMesh.position), bSc = clamp(0.62 + (bd - 12) / 24 * 0.38, 0.62, 1);
   ballMesh.scale.setScalar(bSc);
-  ballMesh.position.set(ball.x, ball.y - R * (1 - bSc), ball.z);
+  ballMesh.position.set(ball._rx, ball._ry - R * (1 - bSc), ball._rz);
   if (state === 'water') players.forEach((p, i) => {   // botellas en la mano derecha
     const b = bottleFor(i), H = p.skin && p.skin.bones && p.skin.bones.hand_r; b.visible = !!(p.drink && H);
     if (b.visible) { H.updateWorldMatrix(true, false); const e = H.matrixWorld.elements; b.position.set(e[12], e[13], e[14]);
@@ -2691,25 +2719,25 @@ function render(dt) {
     } }
   const bs = Math.hypot(ball.vx, ball.vz);
   if (bs > 0.05) ballMesh.rotateOnWorldAxis(new THREE.Vector3(ball.vz / bs, 0, -ball.vx / bs), bs * dt / R);
-  ballShadow.position.set(ball.x + ball.y * 0.25, 0.025, ball.z + ball.y * 0.2);
-  const sc = 0.7 + ball.y * 0.12; ballShadow.scale.set(sc, 1, sc);
+  ballShadow.position.set(ball._rx + ball._ry * 0.25, 0.025, ball._rz + ball._ry * 0.2);
+  const sc = 0.7 + ball._ry * 0.12; ballShadow.scale.set(sc, 1, sc);
 
   $('tag').classList.toggle('hide', !ctrl || !(state === 'play' || state === 'freeze'));
   if (!ctrl) nextRing.visible = false;
   if (ctrl) {
     ring.visible = arrow.visible = state !== 'menu' && state !== 'replay' && state !== 'intro' && state !== 'trophy' && state !== 'mvp' && state !== 'final' && state !== 'cine' && state !== 'varfoul' && !(state === 'half' && htWalk);
-    ring.position.x = ctrl.x; ring.position.z = ctrl.z;
+    ring.position.x = ctrl._rx ?? ctrl.x; ring.position.z = ctrl._rz ?? ctrl.z;
     { const defending = state === 'play' && !autoplay && !onlineGuest() && ctrl && ball.owner !== ctrl && !(ball.owner && ball.owner.team === ctrl.team) && ring.visible;
       nextT -= 1 / 60; if (defending && nextT <= 0) { nextT = 0.2; nextP = switchCandidate(true); }
       nextRing.visible = !!(defending && nextP && nextP !== ctrl);
-      if (nextRing.visible) { nextRing.position.x = nextP.x; nextRing.position.z = nextP.z; } }
+      if (nextRing.visible) { nextRing.position.x = nextP._rx ?? nextP.x; nextRing.position.z = nextP._rz ?? nextP.z; } }
     placeTag();
-    arrow.position.set(ctrl.x, 2.35 + Math.sin(performance.now() / 160) * 0.08, ctrl.z);
+    arrow.position.set(ctrl._rx ?? ctrl.x, 2.35 + Math.sin(performance.now() / 160) * 0.08, ctrl._rz ?? ctrl.z);
   }
   { const o = ball.owner, live = !!o && (state === 'play' || state === 'freeze');
-    ctrlFill.visible = live && o === ctrl; if (ctrlFill.visible) ctrlFill.position.set(o.x, 0.028, o.z);
+    ctrlFill.visible = live && o === ctrl; if (ctrlFill.visible) ctrlFill.position.set(o._rx ?? o.x, 0.028, o._rz ?? o.z);
     ownerRing.visible = live && o !== ctrl;
-    if (ownerRing.visible) { ownerRing.position.set(o.x, 0.035, o.z); ownerRing.material.color.setHex(o.team === 0 ? 0x4fb4ff : 0xff4b3e); } }
+    if (ownerRing.visible) { ownerRing.position.set(o._rx ?? o.x, 0.035, o._rz ?? o.z); ownerRing.material.color.setHex(o.team === 0 ? 0x4fb4ff : 0xff4b3e); } }
   { const on = ctrl && ball.owner === ctrl && state === 'play' && humanTeam(ctrl.team) && !shootHeld && Math.hypot(input.x, input.z) > 0.35;
     if (!on) passHintT = null; else if (passHintN++ % 6 === 0) passHintT = bestReceiver(ctrl, { x: input.x, z: input.z }, false);
     passHint.visible = !!(on && passHintT);
@@ -3284,6 +3312,7 @@ function fpsTick(dt) {
 function setFps(on) { fpsOn = on; try { localStorage.setItem('gl_fps', on ? '1' : '0'); } catch (_) {} fpsEl.classList.toggle('hide', !on); }
 setFps(fpsOn);
 $('o-fps').onclick = () => { setFps(!fpsOn); syncOpts(); };
+$('o-cap').onclick = () => { fpsCap = CAPS[(CAPS.indexOf(fpsCap) + 1) % CAPS.length]; try { localStorage.setItem('gl_cap', fpsCap); } catch (_) {} syncOpts(); };
 function setQuality(q) {
   quality = q; try { localStorage.setItem('gl_q', q); } catch (_) {}
   pr = prFor(q); renderer.setPixelRatio(pr); resize(); setLowDetail(q === 'baja');
@@ -3328,22 +3357,28 @@ addEventListener('contextmenu', e => e.preventDefault());
 
 // Escena de fondo en el menú
 placeAll(0); state = 'menu';
-let last = performance.now(), fpsAcc = 0, fpsN = 0, accumulator = 0; const menuFps = { t: 0, n: 0 };
+let last = performance.now(), fpsAcc = 0, fpsN = 0, accumulator = 0; loop.good = 0; loop.warm = 0; const menuFps = { t: 0, n: 0 };
 const FIXED_DT=1/60;
 let labHold = false, labCam = null;   // labCam: { pos:[x,y,z], look:[x,y,z] } para fotos de modelos
 function loop(now) {
+  // v110: con límite de FPS, se salta el fotograma si no ha pasado su tiempo (la física recupera el tiempo después)
+  if (fpsCap !== 'max' && now - (loop.lastDraw || 0) < 1000 / +fpsCap - 1.5) { requestAnimationFrame(loop); return; }
+  loop.lastDraw = now;
   const dt = Math.min(0.15, (now - last) / 1000); last = now;
   idleTick(now);
   if (hitStop > 0) hitStop -= dt;
   accumulator=labHold ? 0 : Math.min(accumulator+dt*(hitStop > 0 ? 0.1 : 1)*(Admin.on&&Admin.flags.slow&&(state==='play'||state==='freeze')?0.45:1),0.15);   // admin: cámara lenta    // labHold: pruebas visuales, dibuja sin simular
   const netHold = onlineGuest() || (onlineHost() && (online.wait || online.selfWait));   // invitado: no simula; anfitrión: espera si el amigo se cae
   if (onlineGuest()) { accumulator = 0; guestTick(dt); }
+  let stepped = false;
   while(!netHold && accumulator>=FIXED_DT) {
+    snapPrev(); stepped = true;
     update(FIXED_DT);
     if (state === 'play' || (state === 'goal' && celebrate > 2.2)) record(FIXED_DT);
     accumulator-=FIXED_DT;
   }
   if (netHold && !onlineGuest()) accumulator = 0;
+  if (stepped) markCur();
   if (onlineHost() && now - online.lastSt > 50) { online.lastSt = now; online.net.send('st', hostSnap()); }
   render(dt); fpsTick((now - (loop.lastFrame || now)) / 1000);
   // en el menú también: si las animaciones CSS lo atascan (<28 FPS sostenidos), se quitan
@@ -3351,16 +3386,26 @@ function loop(now) {
     menuFps.t += (now - (loop.lastFrame || now)) / 1000; menuFps.n++;
     if (menuFps.t > 4) { if (menuFps.n / menuFps.t < 28 && menuFps.t < 6) document.body.classList.add('lowfx'); menuFps.t = menuFps.n = 0; }
   }
+  // Calidad automática. v110: no cuenta los 2 s tras volver al juego (se compilan sombreadores y cargan texturas) ni los
+  // tirones sueltos de más de 0,1 s (no son falta de potencia): antes un solo tirón al empezar bajaba la resolución
+  // para todo el partido. Y si va sobrado 15 s seguidos, recupera un escalón (nunca el que ya fue lento).
   if (state === 'play') {
-    fpsAcc += (now - (loop.lastFrame || now)) / 1000; fpsN++;
+    if (loop.prevPlay !== true) { fpsAcc = 0; fpsN = 0; loop.warm = now + 2000; }
+    const fd = (now - (loop.lastFrame || now)) / 1000;
+    if (now > loop.warm && fd < 0.1) { fpsAcc += fd; fpsN++; }
     if (fpsAcc > 2.5) {
-      if (quality === 'auto' && fpsAcc / fpsN > 1 / 38) {
-        if (pr > 1) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); resize(); }
+      const avg = fpsAcc / fpsN, slow = fpsCap === '30' ? 1 / 26 : 1 / 38;
+      if (quality === 'auto' && avg > slow) {
+        loop.good = 0;
+        if (pr > 1) { loop.badPr = Math.min(loop.badPr ?? Infinity, pr); pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); resize(); }
         else if (!lowDetail) setLowDetail(true);     // ya a 1×: quitar gradas y jueces de línea
-      }
+      } else if (quality === 'auto' && fpsCap !== '30' && avg < 1 / 56) {
+        if (++loop.good >= 6 && pr + 0.25 < Math.min(prFor(quality) + 0.01, loop.badPr ?? Infinity)) { pr += 0.25; renderer.setPixelRatio(pr); resize(); loop.good = 0; }
+      } else loop.good = 0;
       fpsAcc = 0; fpsN = 0;
     }
   }
+  loop.prevPlay = state === 'play';
   loop.lastFrame=now;
   requestAnimationFrame(loop);
 }
@@ -3542,7 +3587,7 @@ $('on-code').addEventListener('keydown', e => { if (e.key === 'Enter') onlineSta
 $('on-share').onclick = () => { const c = online && online.code; if (!c) return; const txt = 'Juega conmigo a Eleven Reign 27: entra en ONLINE y pon el código ' + c + ' · ' + location.origin + location.pathname;
   if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else navigator.clipboard?.writeText(txt).then(() => onStatus('Copiado'), () => {}); };
 
-window.__game = { get net() { return { online, slots, curSlot, gSnaps: onlineSync.frameCount }; }, weather: () => matchScene.weather, applyWeather, step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*60));i++){update(1/60);if(state==='play'||state==='goal')record(1/60);} }, get diagnostics(){ return { models:modelResources(), drawCalls:renderer.info.render.calls, triangles:renderer.info.render.triangles, textures:renderer.info.memory.textures, cameraMode, tactic }; }, sim(sec, di) { if (di != null) diff = DIFFS[di]; passCount = 0; saveCount = 0; autoplay = true; ctrl = null; let turn = 0, lastOT = -1, lastSP = null; const tm = {}, sp = {}; const zone = [0, 0, 0]; const n = sec * 60, ev = []; let lastB = { x: 0, z: 0 }, still = 0, lastState = state, stT = 0;
+window.__game = { get simClock() { return clock; }, get net() { return { online, slots, curSlot, gSnaps: onlineSync.frameCount }; }, weather: () => matchScene.weather, applyWeather, step(seconds) { for(let i=0;i<Math.min(600,Math.ceil(seconds*60));i++){update(1/60);if(state==='play'||state==='goal')record(1/60);} }, get diagnostics(){ return { models:modelResources(), drawCalls:renderer.info.render.calls, triangles:renderer.info.render.triangles, textures:renderer.info.memory.textures, cameraMode, tactic }; }, sim(sec, di) { if (di != null) diff = DIFFS[di]; passCount = 0; saveCount = 0; autoplay = true; ctrl = null; let turn = 0, lastOT = -1, lastSP = null; const tm = {}, sp = {}; const zone = [0, 0, 0]; const n = sec * 60, ev = []; let lastB = { x: 0, z: 0 }, still = 0, lastState = state, stT = 0;
     for (let i = 0; i < n; i++) { update(1 / 60); if (state === 'goal' || state === 'replay') { if (state === 'replay') endReplay(); }
       const mv = Math.hypot(ball.x - lastB.x, ball.z - lastB.z); lastB = { x: ball.x, z: ball.z }; still = mv < 0.002 ? still + 1 / 60 : 0;
       if (still > 8) { ev.push({ t: clock.toFixed(1), stuck: state, owner: ball.owner && (ball.owner.team + ball.owner.role), set: setPiece, x: ball.x.toFixed(1), z: ball.z.toFixed(1), y: ball.y.toFixed(2) }); still = 0; }
