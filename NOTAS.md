@@ -2083,8 +2083,51 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v113 · Contacto y aceleración: arrancar según el físico, choques de cuerpo y balones divididos
+Segunda entrega del plan «Realistic Gameplay» (estado en [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)). **No publicada**: queda en la rama `claude/v113-contacto` hasta que la persona dueña lo autorice.
+- **Aceleración realista** (`js/athletics.js`, nuevo; usado en `moveVelocity` y `driveUser` de `js/engine.js`). Antes la aceleración era la misma a cualquier velocidad: todos llegaban a su punta en ~0,5 s y lo único que distinguía a un jugador de otro era la velocidad máxima. Ahora:
+  - se acelera mucho en los primeros pasos y cada vez menos al acercarse a la punta;
+  - arrancan mejor los rápidos, los ágiles y los ligeros; un jugador grande (complexión y altura) arranca peor aunque tenga la misma punta;
+  - cansado arranca bastante peor (antes el cansancio sólo bajaba la punta).
+  - Sólo al acelerar en línea: la frenada y los giros siguen igual. El jugador medio tarda lo mismo que antes en 10 m (1,73 s; antes 1,75), así que el ritmo del partido no cambia.
+- **Choques de cuerpo** (`bodyBump` en `js/main.js`). Antes dos jugadores que se pisaban sólo se separaban a partes iguales y se atravesaban sin perder velocidad. Ahora el más pesado se desplaza menos, los dos pierden la velocidad con que se acercaban (casi sin rebote) y, entre rivales, un golpe de más de 3,2 m/s desequilibra (reacciona peor ~0,3 s) y uno de más de 4,5 m/s hace tambalearse (animación capturada `Hit_Chest`, ~0,4 s, sin caerse; el que lleva el balón sólo se desequilibra). Evento `bump`.
+- **Balón dividido a ras de suelo** (`looseDuel` en `js/main.js`, `looseScore` en `athletics.js`). Antes un balón suelto era del primero que lo rozaba. Ahora, si un rival llega casi a la vez (a menos de 1 m y no más de 0,55 m más lejos), cuentan el cuerpo, lo lanzado que llega cada uno hacia el balón, defensa/regate, la distancia y si el balón iba para él; si están muy igualados, a veces chocan y el balón sale rebotado 2,5-5 m/s. El perdedor queda desequilibrado. Evento `loose_duel`. Encaja con los malos controles y toques largos de la v112, que dejan más balones sueltos.
+- **Errores encontrados al medir y corregidos antes de entregar**:
+  1. Con los primeros umbrales del choque (desequilibrio desde 1,6 m/s y tambaleo desde 3,0) salían ~90 por partido (24 tambaleos): los rivales se rozan constantemente al marcar y presionar. Con 3,2 y 4,5 m/s: ~20 desequilibrios y ~6 tambaleos por partido.
+  2. El primer peso del cuerpo en el balón dividido hacía que el fuerte y lanzado ganase el 98 % de las veces. Ahora ~80 % (prueba unitaria).
+  3. En una carrera igualada a un balón suelto, el grande ganaba tanto como el ligero aunque el ligero llegase antes: la distancia contaba poco. Subida de 14 a 20 por metro.
+  4. Al medir, dos servidores de prueba de una tanda anterior siguieron vivos y dos tandas «v112» se midieron en realidad con la v113 (se veían choques). Se repitieron con puertos nuevos; las cifras de abajo son las buenas.
+  5. La primera aceleración se aplicaba a todo cambio de velocidad de menos de 45º, también a las correcciones de rumbo: lanzado, el receptor apenas podía desviarse para ir al pase, y en la prueba de ataque la pared salía bien 5 de cada 10 veces (10 de 10 en la v112). Ahora sólo cuenta la parte que gana velocidad hacia delante; los giros son exactamente como antes. La pared vuelve a 8-10 de 10 (la v112 también falla alguna vez).
+  6. La copia de la prueba de ataque que usé para comparar versiones tenía la carpeta de la v112 escrita a mano: las primeras comparaciones «v112 contra v113» eran v112 contra v112. Corregida y repetida.
+  7. Arreglado de paso (venía de la v109): con muchos goles en la primera parte, la lista de goleadores del descanso empujaba los botones «Cambios» y «Continuar» fuera de la pantalla en horizontal (844×390) y no se podían pulsar (lo cazó `tests/scenarios.cjs`; se reproduce igual en la v112). Ahora los goles de un mismo jugador van en una línea («Cucho Hernández 11', 23'») y el descanso y el final se desplazan si no caben.
+  8. Volvieron a quedar servidores de prueba huérfanos (puertos 8871 y 8873 servían la v112) y una prueba de «curva de arranque más suave» pareció arreglar el fallo del delantero de abajo; con servidores limpios no tenía nada que ver. Se probó, se midió y se descartó: la curva queda como estaba (el script de diagnóstico ahora comprueba qué carpeta sirve el servidor).
+- **Medición** (script `bench113.cjs` de la sesión, partidos automáticos completos, IA contra IA, mismas 4 semillas en las dos versiones, código final; dos tandas de 40 partidos por versión, 80 en total):
+
+  | Por partido | v112 (80 partidos) | v113 (80 partidos) |
+  | --- | --- | --- |
+  | Goles | 1,58 (tandas de 40: 1,68 · 1,48) | 1,94 (1,95 · 1,93) |
+  | Tiros / paradas | 10,0 / 3,7 | 11,0 / 3,7 |
+  | Robos | 13,6 | 12,8 |
+  | Pases | 80,5 | 77,5 |
+  | Faltas | 2,7 | 2,6 |
+  | Fueras de juego (sólo la 2.ª tanda) | 0,03 | 0 |
+  | Choques con desequilibrio / con tambaleo | 0 / 0 | 20,2 / 8,0 |
+  | Balones divididos (gana el que llega primero / el otro / rebote) | 0 | 2,6 / 1,2 / 0,5 |
+
+  Más goles (+0,36 por partido, en las dos tandas) y algo menos de pases: hay más balones sueltos que se disputan y los rápidos y ligeros arrancan mejor. Con la curva de arranque más suave que se probó (1,3 / 0,5 / 0,4) los goles volvían a lo de la v112 (1,50 y 1,67 en dos tandas de 40), por si hay que bajarlos: es el primer ajuste a probar.
+  Carrera a un balón suelto desde parados, ligero contra grande con la misma punta (pac 85), 96 carreras: v112 gana el ligero 84 (87 %, sólo por el regate, que ya influía en la aceleración); v113 gana el ligero 61 (64 %), y 68 de las 96 acaban en balón dividido. (Con 32 carreras salían de 17 a 24: hay mucha variación, por eso se repitió con 96.)
+  Esprint (cálculo con `moveVelocity`): 5 m ligero/ágil 0,88 s (antes 0,95), grande y lento 1,15 s (antes 1,08); cansado (30 %) +0,10 s en 5 m (antes +0,05).
+- **Pruebas**: `tests/athletics.test.js` (7 nuevas: 10 m del jugador medio igual que antes, arranque según el físico, cansancio, curva, el tuyo sigue respondiendo rápido, choque con impulso conservado, balón dividido no determinista); `npm test` 110/110. Suites en navegador con el código final: pasan browser, training, controls, touch, premium, modes, back, appearance, realism, reception, aerial y goalkeeper. `attack`: todo bien salvo `hueco` (falla igual en la v112: la defensa nunca llega) y la pared sale 9 de 10. `scenarios` falla en 2-3 comprobaciones:
+  - `delantero_al_hombro_del_ultimo_defensa` (nuevo fallo de la v113): el delantero acaba 0,6-0,7 m por delante de la línea a los 3 s. Causa medida: el centrocampista rival que presiona ya no arrastra al que tiene el balón 4 m hacia atrás (en la v112 el empujón era a partes iguales); el balón no retrocede, la defensa sube y el delantero, que desde la v78 ve la línea con ~0,4 s de retraso, se queda adelantado. Con los choques apagados vuelve a pasar; con la aceleración apagada sigue fallando. En partidos completos no hay más fueras de juego (0 en 40 partidos).
+  - `entrada_de_pie_de_lado_roba_sin_falta`: esa prueba repite siempre las mismas 12 posiciones y está al límite. Moviendo un poco las posiciones (120 entradas de lado), la v112 roba 21-23 y hace 37-38 faltas; la v113, 19-23 robos y 39-43 faltas: lo mismo dentro de la variación.
+  - `portero_para_tiro_a_media_altura_cerca`: intermitente, ya fallaba antes (logs de versiones anteriores con 6/16 y 13/16); en la repetición de la v113 sale 16/16.
+  `menu-guide` falla desde antes (espera 8 baldosas y hay 9); no se volvió a pasar.
+- **Comprobado en pantalla**: dos rivales chocando de frente a 7 m/s se separan y se echan hacia atrás de pie (captura ampliada), sin caerse ni errores de JS.
+- **No probado**: en un móvil real ni con una persona jugando (si los tambaleos o los balones divididos se notan demasiado o demasiado poco; los umbrales están en `bumpEffect` y `looseScore`). Los choques no pitan falta: un empujón por detrás sin balón no se castiga todavía.
+- **Herramienta de medición**: `window.__ath = { acc: 1, bump: 1, duel: 1 }` apaga cada parte para comparar (sólo pruebas).
+
 ## v112 · Jugabilidad realista 1: pie bueno y pie malo, primer toque imperfecto y toques largos
-Primera entrega del plan «Realistic Gameplay» (estado general y auditoría en [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)). **No publicada**: queda en la rama `claude/v112-jugabilidad` hasta que la persona dueña lo autorice.
+Primera entrega del plan «Realistic Gameplay» (estado general y auditoría en [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)). Publicada el 16-12-2026 con autorización de la persona dueña (PR #119).
 - **Pie bueno y pie malo** (`js/technique.js`, nuevo): cada jugador tiene pie bueno (≈23 % zurdos) y de 1 a 5 estrellas de pie malo (4 % 1★, 23 % 2★, 39 % 3★, 29 % 4★, 5 % 5★; más estrellas cuanto mejores regate y tiro; porteros como mucho 3★). Se calcula del nombre (siempre el mismo, en el partido y en las cartas) y no se guarda nada nuevo en la partida: no hay migración. Las cartas que traigan `foot`/`wf` propios los respetan.
 - **Qué pie golpea** (`setFoot` en `js/main.js`): con tiempo, el jugador se acomoda el balón a su pie bueno; con un rival a menos de 2,2 m, lanzado a más de 6,5 m/s o de primeras, golpea con el pie del lado en que va el balón. Antes el pie era el del lado del balón por 4 cm (prácticamente al azar) y zurdos y diestros daban igual. La animación de golpeo ya usa ese pie: los zurdos chutan con la izquierda (comprobado en partido: Valentín Gómez, zurdo, `kickingFoot` 0; Bellerín, diestro, 1).
 - **Penalización del pie malo**: en el tiro, error ×(1 + 0,13 por estrella que falte) y potencia −3,5 % por estrella; en el pase, error ×(1 + 0,16 por estrella). Con 5★ no hay penalización. El evento `shot` lleva `weak` y hay un evento `pass_weak`.

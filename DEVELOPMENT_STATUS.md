@@ -3,7 +3,7 @@
 Documento vivo para continuar el trabajo sin volver a investigar el proyecto entero. Historial detallado por versión en
 [NOTAS.md](NOTAS.md); mapa de módulos en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Actualizado: 16 de diciembre de 2026 · versión en curso **v112** (rama `claude/v112-jugabilidad`, sin publicar).
+Actualizado: 16 de diciembre de 2026 · publicada **v112** · en curso **v113** (rama `claude/v113-contacto`, sin publicar).
 
 ## Cómo se trabaja
 
@@ -23,7 +23,7 @@ Revisión del código hecha el 16-12-2026. «Existe» significa que está en el 
 | Pie bueno | No existía. El pie de golpeo era el del lado del balón por 4 cm (casi al azar). | → v112. |
 | Tiro | `shotAim`/`doShot`: precisión por distancia, tiro, orientación, presión y cansancio; tipos normal, colocado, exterior, potente, raso, vaselina, de primeras, volea; golpeo perfecto. | Sin volea/semivolea con su propia física de golpeo; sin chilena/tijera/tacón. |
 | Pase | Raso, bombeado, al hueco (raso y alto), pared, centros; error por pase y (v112) pie malo; el balón puede ser interceptado (`ballContacts`). | Sin pase de tacón ni exterior propios; sin centro al segundo palo elegible. |
-| Contacto | Entradas de pie y en plancha por geometría del pie (`tackleContact`), faltas y tarjetas sin azar, desequilibrio y tropiezo (`balanceT`, `stun`), protección del balón (v94), duelos aéreos. | Choques sin balón (bloqueos de carrera) y disputas de balón suelto cuerpo a cuerpo. |
+| Contacto | Entradas de pie y en plancha por geometría del pie (`tackleContact`), faltas y tarjetas sin azar, desequilibrio y tropiezo (`balanceT`, `stun`), protección del balón (v94), duelos aéreos. | Choques sin balón (bloqueos de carrera) y disputas de balón suelto cuerpo a cuerpo. → v113. Faltan las faltas por empujón sin balón. |
 | Porteros | `keeper.js`: colocación geométrica, estiradas, blocaje, desvío a córner, salidas en mano a mano y a pases al hueco, saque largo bajo presión. | Paradas con el pie, despeje de puños elegido, portero líbero. |
 | IA | `ai.js`/`support.js`: forma por formación, presión, desmarques, paredes, pases al hueco, línea defensiva y fuera de juego, estilo por club y entrenador, mentalidad según el marcador (`allout`, `park`). | Marcaje individual, presión tras pérdida explícita, coberturas medibles. |
 | Animación | Esqueleto único con mocap CMU (locomoción, frenadas, giros) y Anderson Rohr (golpeos, portero, celebraciones); IK de pierna en el golpeo y en el toque. Licencias en [LICENCIAS.md](LICENCIAS.md). | IK de pies contra el suelo en toda la locomoción, aditivas de torso/cabeza más allá de la mirada. |
@@ -31,7 +31,7 @@ Revisión del código hecha el 16-12-2026. «Existe» significa que está en el 
 | Economía y guardado | Todo en el cliente (`localStorage`); la nube (Firestore) guarda un `payload` opaco por usuario con revisión creciente (`firestore.rules`). | **La economía no es segura**: el cliente puede asignarse monedas, gemas y cartas. Válido para juego offline; no para ranking ni compras. Necesita un servidor de confianza (fase «Secure Football»). |
 | Online | Colyseus en `api.legendcourt.com`, el anfitrión simula y el invitado interpola; reconexión y revancha. | Sin autoridad de servidor ni validación de resultados: no sirve para clasificatorias. |
 
-## v112 · Jugabilidad realista 1 (hecho, pendiente de autorización para publicar)
+## v112 · Jugabilidad realista 1 (publicada el 16-12-2026, PR #119)
 
 Ver la sección v112 de [NOTAS.md](NOTAS.md) para el detalle, las pruebas y las mediciones.
 
@@ -42,14 +42,26 @@ Ver la sección v112 de [NOTAS.md](NOTAS.md) para el detalle, las pruebas y las 
 - Medido en 30 partidos automáticos frente a 40 de la v111: goles 1,4 → 1,7 (dentro del ruido), tiros 11 → 10,5, robos 16,2 → 14 (parte de las pérdidas son ahora balones sueltos). Tabla completa en NOTAS.
 - Cartas: muestran el pie bueno y las estrellas de pie malo.
 
+## v113 · Contacto y aceleración (hecho, pendiente de autorización para publicar)
+
+Ver la sección v113 de [NOTAS.md](NOTAS.md).
+
+- `js/athletics.js` (nuevo): masa (complexión y altura), capacidad de arranque, curva de aceleración, efecto del cansancio, choque entre cuerpos y puntuación del balón dividido.
+- Aceleración (`moveVelocity` y `driveUser` en `engine.js`): se acelera más en los primeros pasos y menos cerca de la punta; arrancan mejor los rápidos, ágiles y ligeros; cansado se arranca peor. El jugador medio tarda lo mismo que antes en 10 m.
+- Choques sin balón (`bodyBump` en `main.js`): el más pesado se mueve menos, los dos pierden la velocidad con que se acercaban; entre rivales, un golpe fuerte desequilibra o hace tambalearse (animación `Hit_Chest`).
+- Balón dividido a ras de suelo (`looseDuel`): si un rival llega a la vez, decide el cuerpo, lo lanzado que llega, defensa/regate y la distancia; a veces chocan y sale rebotado.
+- Descanso: los goles de un jugador van en una línea y el panel se desplaza si no cabe (antes, con muchos goles, los botones quedaban fuera de la pantalla).
+- Medido en 80 partidos por versión: goles 1,58 → 1,94; ~20 desequilibrios y ~8 tambaleos por partido; ~4 balones divididos por partido; sin más faltas ni fueras de juego. `scenarios` falla `delantero_al_hombro_del_ultimo_defensa` (explicado en NOTAS: efecto del choque nuevo sobre una situación ya al límite).
+
 ## Pendiente (siguiente tarea viable)
 
-1. **v113 · Contacto y aceleración**: aceleración según velocidad, complexión y cansancio (que el rápido arranque antes, no sólo corra más); choques de carrera sin balón; disputa de balón suelto cuerpo a cuerpo.
-2. **Ajustar con personas**: frecuencia de toques largos y malos controles del jugador que manejas (sensación con el dedo).
-3. **v114 · Atributos que importan**: medir con escenarios que 95 de velocidad/regate/tiro se nota frente a 60 sin ser invencible (pruebas automáticas por atributo).
-4. **v115 · Tiro y pase**: semivolea y volea con física propia, pase de tacón/exterior, centro al segundo palo.
-5. **Pruebas con fallos que ya venían de la v111**: `tests/menu-guide.cjs` espera 8 mosaicos en el inicio y hay 9 (desde el Reto Relámpago); `attack` «hueco» y `salida_portero` son intermitentes (la defensa no interviene en los intentos malos). Revisar si las pruebas están anticuadas o hay algo que corregir.
-6. Diagnóstico de rendimiento exportable (FPS medios, percentiles, draw calls) para probar en móviles reales.
+1. **Ajustar con personas** el contacto de la v113: si los tambaleos o los balones divididos se notan demasiado o demasiado poco (umbrales en `bumpEffect` y `looseScore`), y si sobran goles (la curva de arranque 1,3 / 0,5 / 0,4 los devuelve al nivel de la v112).
+2. **Delantero al hombro**: que siga la subida de la defensa sin perder el retraso de la v78, y revisar las comprobaciones de `scenarios` que dependen de una sola posición fija (entrada de lado).
+3. **Ajustar con personas**: frecuencia de toques largos y malos controles del jugador que manejas (sensación con el dedo).
+4. **v114 · Atributos que importan**: medir con escenarios que 95 de velocidad/regate/tiro se nota frente a 60 sin ser invencible (pruebas automáticas por atributo).
+5. **v115 · Tiro y pase**: semivolea y volea con física propia, pase de tacón/exterior, centro al segundo palo.
+6. **Pruebas con fallos que ya venían de la v111**: `tests/menu-guide.cjs` espera 8 mosaicos en el inicio y hay 9 (desde el Reto Relámpago); `attack` «hueco» y `salida_portero` son intermitentes (la defensa no interviene en los intentos malos). Revisar si las pruebas están anticuadas o hay algo que corregir.
+7. Diagnóstico de rendimiento exportable (FPS medios, percentiles, draw calls) para probar en móviles reales.
 
 ## Bloqueado o con dependencia externa
 
