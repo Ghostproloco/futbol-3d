@@ -42,6 +42,16 @@ export function controlCapacity({ dri = 70, zone = 'foot', facing = 1, pressure 
   cap -= Math.max(0, run - 5) * 0.3;               // recibir esprintando
   return Math.max(3, cap * clamp(balance, 0.5, 1));
 }
+// v114: el que conduce con el balón pegado al pie puede apartarlo (pisarlo, recortar) cuando le meten el pie: sólo si
+// regatea mejor de lo que defiende el rival (con 75 contra 75, igual que antes: la entrada se resuelve por contacto).
+// 95 contra 75 ≈ 24 %; esprintando o con el balón adelantado cuesta más; en plancha, la mitad.
+export function evadeChance({ dri = 70, def = 70, speed = 0, gap = 0, kind = 'poke' }) {
+  let c = (dri - def) * 0.012;
+  c -= Math.max(0, speed - 6) * 0.05;              // esprintando apenas puede reaccionar
+  c -= Math.max(0, gap) * 0.8;                     // balón separado del pie (m más allá de lo normal)
+  if (kind === 'slide') c *= 0.5;
+  return clamp(c, 0, 0.4);
+}
 // Resultado del toque: control, control largo (se le escapa) o desvío.
 export function touchOutcome(speed, capacity) {
   if (speed <= capacity) return { kind: 'control' };

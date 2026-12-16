@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, cardFor } from '../js/contact.js';
+import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, cardFor, evadeChance } from '../js/contact.js';
 import { crossing, keeperAbility, planSave, keeperContact, saveResult } from '../js/keeper.js';
 
 test('a fast ball that crosses a player between two steps is detected', () => {
@@ -65,4 +65,15 @@ test('keeper: hard shots are parried, soft central shots are held', () => {
   const ab = keeperAbility(80);
   assert.equal(saveResult(12, { part: 'body', quality: 1 }, ab, false), 'catch');
   assert.equal(saveResult(30, { part: 'hands', quality: 0.5 }, ab, true), 'parry');
+});
+
+test('v114: a better dribbler can pull the ball away from a poke, never automatically', () => {
+  assert.equal(evadeChance({ dri: 75, def: 75 }), 0);                       // igualados: decide el contacto, como antes
+  assert.equal(evadeChance({ dri: 60, def: 75 }), 0);
+  const top = evadeChance({ dri: 95, def: 75 });
+  assert.ok(top > 0.15 && top <= 0.4, String(top));                          // se nota, pero no es invencible
+  assert.ok(evadeChance({ dri: 99, def: 40 }) <= 0.4);
+  assert.ok(evadeChance({ dri: 95, def: 75, speed: 8.5 }) < top);           // esprintando cuesta más
+  assert.ok(evadeChance({ dri: 95, def: 75, gap: 0.3 }) < top);             // con el balón adelantado, también
+  assert.ok(evadeChance({ dri: 95, def: 75, kind: 'slide' }) < top);
 });

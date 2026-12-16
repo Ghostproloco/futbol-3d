@@ -33,7 +33,8 @@
     "test:aerial": "node tests/aerial.cjs",
     "test:store-offline": "node tests/store-offline.cjs",
     "test:back": "node tests/native-back.cjs",
-    "test:backup": "node tests/backup-browser.cjs"
+    "test:backup": "node tests/backup-browser.cjs",
+    "test:attributes": "node tests/attributes.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",

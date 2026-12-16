@@ -398,6 +398,28 @@ const PORT = 8771;
       return out;
     });
     check('entrada_de_pie_de_lado_roba_sin_falta', sidePoke.lado.steal > sidePoke.lado.foul && sidePoke.lado.foul <= 3 && sidePoke.detras.foul >= 8, sidePoke);
+    // v114: la misma entrada con VARIACIONES (los dos lados, ángulo ±0,2 rad, distancia 0,9-1,5 m y momento distintos; la
+    // de arriba son 12 posiciones fijas). Con variaciones, de lado se falla mucho más de lo que se roba (pendiente, ver
+    // NOTAS v114), pero por detrás sigue siendo falta casi siempre y de lado bastante menos.
+    const sidePokeVar = await page.evaluate(() => {
+      const G = __game, L = G.lab; L.setAutoplay(false); const out = {}; let s = 4242; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      for (const [ang, name] of [[Math.PI / 2, 'lado'], [Math.PI, 'detras']]) {
+        const o = { steal: 0, foul: 0, miss: 0 };
+        for (let i = 0; i < 30; i++) {
+          L.clear(); const { att, def } = L.situation({ a: [['MF', -10, 0]], d: [['FW', 0, 0]], gk: false });
+          const me = att[0], c = def[0], d = G.t.flip; L.takeBall(c); c.face = d > 0 ? Math.PI : 0;
+          const dist = 0.9 + R() * 0.6, dir = c.face + ang * (i % 2 ? 1 : -1) + (R() - 0.5) * 0.4;
+          L.place(me, c.x + Math.cos(dir) * dist, c.z + Math.sin(dir) * dist, dir + Math.PI); L.setCtrl(me); L.stick(0, 0); G.step(0.05 + R() * 0.12);
+          L.action('shootDown', true); G.step(0.02); L.action('shootDown', false); for (let k = 0; k < 45; k++) G.step(1 / 60);
+          const ev = L.events; if (ev.some(e => e.type === 'steal')) o.steal++; else if (G.state !== 'play' || ev.some(e => e.type === 'foul')) o.foul++; else o.miss++;
+          if (G.state !== 'play') L.play();
+          if (i % 10 === 9) { L.resetRoster(); L.play(); }
+        }
+        out[name] = o;
+      }
+      L.resetRoster(); L.play(); return out;
+    });
+    check('entrada_de_lado_con_variaciones_menos_falta_que_por_detras', sidePokeVar.detras.foul >= 18 && sidePokeVar.lado.foul * 2 <= sidePokeVar.detras.foul && sidePokeVar.detras.steal <= 2, sidePokeVar);
 
     // v79: barrera según distancia y ángulo, tapando el palo cercano, y el humano que defiende la cambia con 🧱
     const wallT = await page.evaluate(() => {

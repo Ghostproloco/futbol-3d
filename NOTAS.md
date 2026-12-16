@@ -2083,8 +2083,47 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v114 · Atributos que importan: tiro, regate, pase y duelos que se notan
+Tercera entrega del plan «Realistic Gameplay» (estado en [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)). **No publicada**: queda en la rama `claude/v114-atributos` hasta que la persona dueña lo autorice.
+- **Cómo se midió**: el mismo jugador con 60, 75 y 95 en UN atributo (el resto en 75, contra rivales de 75) en situaciones aisladas con el motor del partido y semilla fija. Sonda de la sesión (`attr.cjs`) y, al final, prueba nueva en el repositorio `tests/attributes.cjs` (`npm run test:attributes`, ~70 s).
+- **Lo que ya funcionaba** (sin tocar): velocidad (carrera a un balón suelto: 60 gana 7 %, 95 gana 95 %), portero (contra tiros de 80 encaja 24 % con 60 y 5 % con 95), defensa en el duelo contra la IA y pase alto.
+- **Tiro** (no se notaba: la IA con 60, 75 y 95 marcaba igual, 10 · 18 · 16 de 80 tiros):
+  - `aiAim` (`js/ai.js`): el buen tirador apunta más cerca del palo (con 75, igual que antes).
+  - `shotAcc` (`js/main.js`, nuevo): la precisión depende del tiro con la misma pendiente para tu equipo y la IA (antes, para la IA, sólo un 5 % de diferencia entre 60 y 95). Con 75, igual que antes.
+  - Potencia: +0,14 m/s por punto de tiro sobre 70 (antes 0,08).
+  - Después (200 tiros de 12-24 m contra portero de 75): goles 10,5 % · 14 % · 25 % (tu equipo) y 6 % · 8 % · 17,5 % (IA en Normal).
+- **Regate** (con el stick, ir recto contra el defensa se perdía igual con 60 que con 95; la entrada de pie es pura geometría y no miraba el regate):
+  - `evadeChance` (`js/contact.js`, nuevo) usado en `tackles` (`js/main.js`): cuando el pie del rival llega al balón, el que conduce con el balón pegado puede apartarlo (pisarlo) si regatea mejor de lo que defiende el rival: 0 % igualados (como antes), ~24 % con 95 contra 75, máximo 40 %; esprintando, con el balón adelantado o contra una plancha, menos. Evento `tackle_evade`.
+  - Duelo hombro con hombro (`carryBall`): era un umbral fijo (con regate 60 contra defensa 75 lo perdía SIEMPRE a los 0,7 s; con 75, NUNCA). Ahora es una probabilidad cada 0,7 s: con poca desventaja no pasa nada (como antes); con desventaja clara lo pierde a veces (regate 60 contra defensa 75: 13 % cada 0,7 s; 75 contra 95: 26 %; máximo 45 %); con ventaja desequilibra al rival a veces.
+    - Primer intento: 8 % de perderlo cada 0,7 s ya igualados. El ejercicio Conducción del entrenamiento (extremo de 84 contra lateral de 85 algo más fuerte) bajó de 4-6 aciertos de 10 a 0-2: demasiado. Con el ajuste final, 1 · 4 · 4 de 10 en tres repeticiones (con el umbral antiguo, 4 · 4 · 4 · 6).
+  - Después (recortando con el stick al llegar el defensa, 150 intentos): conserva el balón 47 % · 83 % · 91 % (regate 60 · 75 · 95); el defensa roba 15 % · 21 % · 81 % (defensa 60 · 75 · 95). Antes: con 60 lo perdía casi siempre por el umbral fijo.
+  - Correr recto contra el defensa sin hacer nada sigue perdiéndose casi siempre, también con 95 (de 150, 6 se salvan): es lo realista.
+- **Pase raso** (apenas se notaba: llegaba a 13,4 m/s con 60 y 13,9 con 95; error igual a 8 m que a 30 m y libre que presionado):
+  - Llegada `13,5 + (pase − 70) × 0,05` m/s (con 70, igual que antes; 60 → 13; 95 → 14,75). El raso fuerte siempre 2,5 m/s más que el normal (lo pedía `pases_especiales_y_regate_con_gesto`, que falló con el primer cambio).
+  - `passErrK`: el error crece con la distancia y con un rival a menos de 3 m (a 16 m y libre, igual que antes). También en el pase al hueco raso.
+  - Después (25 m con un rival cerca de la línea, 150 pases): llegan 26 % · 32 % · 40 %; error de salida 0,59 · 0,34 · 0,07 m (con presión, 1,36 · 0,79 · 0,17 m). Antes (60 pases): 17 % · 23 % · 30 %.
+  - Sin rival, un pase de 25 m llega casi siempre con cualquier nota (también antes): el receptor corrige.
+- **`phy`** (`js/ai.js`, centros): leía un atributo que ningún jugador tiene (siempre 70). Ahora el centro prefiere al rematador alto y buen finalizador.
+- **`passLab`** (nuevo, sólo pruebas): pases aislados con opciones de distancia, rival en la línea, rival encima y pase alto. `shotLab` acepta `ai` (apunta como la IA) y `cpu` (tira el equipo de la IA).
+- **Prueba de la entrada de lado con variaciones** (`entrada_de_lado_con_variaciones_menos_falta_que_por_detras` en `tests/scenarios.cjs`): los dos lados, ángulo ±0,2 rad, distancia y momento distintos. Resultado (v114 y v113 igual): de lado 1-3 robos, 10-11 faltas y 16-19 fallos de 30; por detrás 0 robos y 22-24 faltas. La comprobación nueva pide lo que se cumple de verdad (de lado, menos de la mitad de faltas que por detrás). **Hallazgo pendiente**: con variaciones, de lado se hace más falta que robo; la comprobación antigua de 12 posiciones fijas (`entrada_de_pie_de_lado_roba_sin_falta`) falla en la v113 y en la v114 igual. No se ha cambiado para que pase.
+- **Medición en partidos** (script `bench114.cjs` de la sesión, partidos automáticos completos IA contra IA, mismas 4 semillas, código final; 40 partidos por columna):
+
+  | Por partido | v113 (main) | v114 sólo tiro y pase (duelo antiguo, sin apartar el balón) | v114 |
+  | --- | --- | --- | --- |
+  | Goles | 1,78 (tandas de 10: 1,6 · 1,6 · 1,8 · 2,1) | 2,05 (1,9 · 2,3 · 1,9 · 2,1) | 2,15 (2,5 · 2,0 · 2,3 · 1,8) |
+  | Tiros / a puerta / paradas | 10,6 / 5,7 / 3,9 | 10,7 / 5,9 / 3,9 | 10,9 / 5,9 / 3,8 |
+  | Robos | 13,2 | 13,2 | 11,8 |
+  | Pases | 77,1 | 78,3 | 76,2 |
+  | Faltas | 2,5 | 2,8 | 2,7 |
+  | Balón apartado ante una entrada (`tackle_evade`, tanda de 10) | 0 | 0 | 0,5 |
+
+  Más goles (+0,37 por partido): unos +0,27 por el tiro (los delanteros suelen tener más de 75 y ahora se les nota) y el resto porque hay ~1,5 robos menos (el duelo hombro con hombro ya no quita el balón siempre con desventaja). Sigue por debajo de un partido real (~2,7). Las primeras tandas de la v114 se jugaron con el primer ajuste del duelo y se repitieron; la columna «v114» es la buena.
+- **Pruebas**: `npm test` 111/111 (1 nueva: `evadeChance`). `test:attributes` (nueva) OK. Navegador: browser, controls, premium, modes, back, appearance, realism, reception, aerial, goalkeeper OK; `training` OK al repetir con el ajuste final (Conducción 4 de 10); `scenarios` falla sólo `entrada_de_pie_de_lado_roba_sin_falta` (igual que en main, ver arriba); `attack` falla sólo «hueco» (igual que en main, ya anotado); `touch` falló 2 veces con la máquina muy cargada (`boton_tiro_dispara_con_potencia`: potencia 0,19, depende del tiempo real que se mantiene el botón) y pasó 2 de 2 con la máquina libre; main pasó 1 de 1 con carga. No toqué cómo se carga el tiro.
+  - Encontrado al probar y corregido: `pases_especiales_y_regate_con_gesto` (el raso fuerte ya casi no era más fuerte que el normal con un buen pasador) y el ejercicio Conducción (ver Regate).
+- **No probado**: en un móvil real ni con una persona jugando (si el pisar el balón ante una entrada se ve natural: usa la animación de pisar la de la conducción; si el pase de los buenos pasadores se siente demasiado tenso).
+
 ## v113 · Contacto y aceleración: arrancar según el físico, choques de cuerpo y balones divididos
-Segunda entrega del plan «Realistic Gameplay» (estado en [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)). **No publicada**: queda en la rama `claude/v113-contacto` hasta que la persona dueña lo autorice.
+Segunda entrega del plan «Realistic Gameplay» (estado en [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)). **Publicada el 16-12-2026 con autorización (PR #120).**
 - **Aceleración realista** (`js/athletics.js`, nuevo; usado en `moveVelocity` y `driveUser` de `js/engine.js`). Antes la aceleración era la misma a cualquier velocidad: todos llegaban a su punta en ~0,5 s y lo único que distinguía a un jugador de otro era la velocidad máxima. Ahora:
   - se acelera mucho en los primeros pasos y cada vez menos al acercarse a la punta;
   - arrancan mejor los rápidos, los ágiles y los ligeros; un jugador grande (complexión y altura) arranca peor aunque tenga la misma punta;
