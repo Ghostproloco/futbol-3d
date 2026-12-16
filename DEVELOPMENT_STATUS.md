@@ -51,12 +51,13 @@ Ver la sección v113 de [NOTAS.md](NOTAS.md).
 - Choques sin balón (`bodyBump` en `main.js`): el más pesado se mueve menos, los dos pierden la velocidad con que se acercaban; entre rivales, un golpe fuerte desequilibra o hace tambalearse (animación `Hit_Chest`).
 - Balón dividido a ras de suelo (`looseDuel`): si un rival llega a la vez, decide el cuerpo, lo lanzado que llega, defensa/regate y la distancia; a veces chocan y sale rebotado.
 - Descanso: los goles de un jugador van en una línea y el panel se desplaza si no cabe (antes, con muchos goles, los botones quedaban fuera de la pantalla).
-- Medido en 80 partidos por versión: goles 1,58 → 1,94; ~20 desequilibrios y ~8 tambaleos por partido; ~4 balones divididos por partido; sin más faltas ni fueras de juego. `scenarios` falla `delantero_al_hombro_del_ultimo_defensa` (explicado en NOTAS: efecto del choque nuevo sobre una situación ya al límite).
+- Medido en 80 partidos por versión: goles 1,58 → 1,94; ~20 desequilibrios y ~8 tambaleos por partido; ~4 balones divididos por partido; sin más faltas ni fueras de juego.
+- Delantero que acompaña a la línea (`ai.js`): si ve subir la defensa de forma continua se queda algo más atrás; una subida brusca le sigue pillando en fuera de juego. Arregla `delantero_al_hombro_del_ultimo_defensa`, que había destapado el choque nuevo.
 
 ## Pendiente (siguiente tarea viable)
 
 1. **Ajustar con personas** el contacto de la v113: si los tambaleos o los balones divididos se notan demasiado o demasiado poco (umbrales en `bumpEffect` y `looseScore`), y si sobran goles (la curva de arranque 1,3 / 0,5 / 0,4 los devuelve al nivel de la v112).
-2. **Delantero al hombro**: que siga la subida de la defensa sin perder el retraso de la v78, y revisar las comprobaciones de `scenarios` que dependen de una sola posición fija (entrada de lado).
+2. **Pruebas al límite**: revisar las comprobaciones de `scenarios` que dependen de una sola posición fija (entrada de lado) para que midan con variaciones.
 3. **Ajustar con personas**: frecuencia de toques largos y malos controles del jugador que manejas (sensación con el dedo).
 4. **v114 · Atributos que importan**: medir con escenarios que 95 de velocidad/regate/tiro se nota frente a 60 sin ser invencible (pruebas automáticas por atributo).
 5. **v115 · Tiro y pase**: semivolea y volea con física propia, pase de tacón/exterior, centro al segundo palo.
