@@ -3126,7 +3126,10 @@ function endStatsHTML(nRows = 99, goals = true) {
   const num = v => typeof v === 'number' ? v : (parseFloat(String(v).replace(/[^0-9.]/g, '')) || 0);
   const col = t => { const c = clubs[t].c1 || (t ? '#ffffff' : '#d5ff5f'); return c; };
   let c0 = col(0), c1 = col(1); if (String(c0).toLowerCase() === String(c1).toLowerCase()) c1 = clubs[1].c2 || '#ffffff';
-  const sc = t => stats.goals.filter(g => g.team === t).map(g => `<li><span>${esc(g.name)}</span><em>${g.min}'</em></li>`).join('') || '<li class="none">Sin goles</li>';
+  // v113: los goles de un mismo jugador van en una línea («Cucho 11', 23'»): con muchos goles la lista empujaba fuera de la
+  // pantalla los botones del descanso (lo cazó tests/scenarios.cjs)
+  const sc = t => { const by = new Map(); for (const g of stats.goals) if (g.team === t) { const k = g.name || '—'; by.set(k, [...(by.get(k) || []), g.min + "'"]); }
+    return [...by].map(([n, m]) => `<li><span>${esc(n)}</span><em>${m.join(', ')}</em></li>`).join('') || '<li class="none">Sin goles</li>'; };
   const team = t => `<div class="sx-t${t ? ' r' : ''}"><div class="sx-th"><img src="${crestURL(clubs[t], 40)}" alt=""><b>${esc(clubs[t].short)}</b></div><ul>${sc(t)}</ul></div>`;
   const rows = statRows().slice(0, nRows).map(([k, a, b]) => {
     const x = num(a), y = num(b), tot = x + y, bar = k !== 'Tarjetas' && tot > 0;
