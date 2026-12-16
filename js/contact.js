@@ -28,13 +28,18 @@ export function bodyContact(p, a, b, extra = 0) {
 
 // Velocidad máxima (m/s) que un jugador puede dominar con un primer toque limpio.
 // facing: coseno entre su orientación y la dirección hacia el balón (1 = de cara, -1 = de espaldas).
-export function controlCapacity({ dri = 70, zone = 'foot', facing = 1, pressure = 0, prepared = false, balance = 1 }) {
+// v112: weak = penalización del pie malo (m/s), bounce = balón que llega botando a media altura (semivolea), run = velocidad
+// del propio receptor (controlar esprintando cuesta más).
+export function controlCapacity({ dri = 70, zone = 'foot', facing = 1, pressure = 0, prepared = false, balance = 1, weak = 0, bounce = false, run = 0 }) {
   let cap = 11 + dri * 0.12;                       // 70 → 19.4 m/s ; 90 → 21.8 m/s
   if (prepared) cap += 2.5;                        // receptor que espera el pase
   if (zone === 'body') cap -= 5;                   // pecho o muslo amortiguan peor
   if (zone === 'head') cap -= 9;
   cap -= (1 - clamp(facing, -1, 1)) * 2.8;         // de espaldas cuesta más
   cap -= clamp(pressure, 0, 1) * 2.5;              // rival encima
+  cap -= weak;                                     // con el pie malo
+  if (bounce) cap -= 2;                            // botando a media altura
+  cap -= Math.max(0, run - 5) * 0.3;               // recibir esprintando
   return Math.max(3, cap * clamp(balance, 0.5, 1));
 }
 // Resultado del toque: control, control largo (se le escapa) o desvío.

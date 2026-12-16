@@ -348,6 +348,7 @@ body.training #score,body.training #clock{display:none}
 .pc.star .pn{background:#ffffff22}
 .pc .ps{display:grid;grid-template-columns:1fr 1fr;font-size:10px;gap:1px 8px;text-align:left;padding:0 4px;font-weight:700}
 .pc .ps b{font-size:13px;font-weight:900;display:inline-block;min-width:20px}
+.pc .pf{display:flex;justify-content:center;align-items:center;gap:3px;margin-top:3px;font-size:8px;font-weight:800;letter-spacing:.4px;line-height:1}.pc .pf span{opacity:.65}.pc .pf i{font-style:normal;color:#ffd54a;letter-spacing:-1px;text-shadow:0 1px 0 #0006}.pc .pf i.off{color:inherit;opacity:.22}
 @keyframes sheen{0%{background-position:150% 0}100%{background-position:-100% 0}}
 #packo .card{background:none;box-shadow:none;border:0}
 #packo h2{min-height:28px;font-size:22px;text-shadow:0 0 18px #fff8;opacity:0}

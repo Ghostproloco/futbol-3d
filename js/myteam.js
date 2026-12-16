@@ -1,3 +1,4 @@
+import { footProfile } from './technique.js';
 import {SPECIAL_CARDS} from './special-cards.js';
 import {TOTW_LIST,TOTW_WEEK,TOTW_PACK,TOTW_ALL,TOTW_IDS} from './totw-data.js';
 import {REAL_ON} from './real.js';
@@ -378,7 +379,7 @@ export function cardHTML(p, extra = '') {
   return `<div class="pc ${tier(p.ovr)}${p.ovr >= 90 && !p.super ? ' elite' : ''}${p.special&&!p.totw?' historic':''}${p.totw?' totw':''}${p.super?' super':''}">${p.super?'<i class="sfx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></i>':''}<div class="pt"><b>${p.ovr}</b><small class="ln-${posLine(p.pos)}">${p.pos}</small><img src="${crestURL(cardClub(p), 32)}" alt="">${(c => c ? `<i class="flag" title="${c.name}">${c.flag}</i>` : '')(country(p))}</div>
     <img class="face" data-face="${faceKey(p)}" alt="">
     <div class="pn">${esc(p.name)}</div>${p.edition?`<div class="edition">${esc(p.edition)}</div>`:''}
-    <div class="ps">${stats.map(([k, v]) => `<span class="${v > 99 ? 'xs ' : ''}${v >= 85 ? 'shi' : v < 60 ? 'slo' : ''}"><b>${v}</b> ${k}</span>`).join('')}</div>${p.super && p.skills ? `<div class="skl">${p.skills.slice(0, 2).map(k => `<span class="sk">★ ${esc(k)}</span>`).join('')}</div>` : ''}${extra}</div>`;
+    <div class="ps">${stats.map(([k, v]) => `<span class="${v > 99 ? 'xs ' : ''}${v >= 85 ? 'shi' : v < 60 ? 'slo' : ''}"><b>${v}</b> ${k}</span>`).join('')}</div>${(f => `<div class="pf" title="Pie bueno y estrellas de pie malo"><span>PIE</span><b>${f.foot === 'L' ? 'IZQ' : 'DER'}</b><i>${'★'.repeat(f.wf)}</i><i class="off">${'★'.repeat(5 - f.wf)}</i></div>`)(footProfile(p))}${p.super && p.skills ? `<div class="skl">${p.skills.slice(0, 2).map(k => `<span class="sk">★ ${esc(k)}</span>`).join('')}</div>` : ''}${extra}</div>`;
 }
 const byKey = k => card(+k.split(':')[0]);
 export const faces = root => fillFaces(root, byKey);
