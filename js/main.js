@@ -24,6 +24,7 @@ import { createMatchRules } from './rules.js';
 import { createPlayerAI, DIFFS } from './ai.js';
 import { coachFor, coachBoost, hireable, STYLES } from './coaches.js';
 import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, TACKLE } from './contact.js';
+import { footProfile, weakFootPenalty, chooseFoot, touchSeverity, longTouchChance } from './technique.js';
 import { clipFrame, lastClip, clipReset, clipVertical, setClipVertical, clipSupported } from './clip.js';
 import { createReplay } from './replay.js';
 import { keeperAbility, keeperContact, saveResult } from './keeper.js';
@@ -767,15 +768,25 @@ function kick(p, vx, vy, vz, power) {
 // Golpeo con armado: la pierna va atrás y viene al balón ANTES de que salga (antes el balón salía al instante y sólo se
 // veía el final del gesto, 0,2 s: con un toque rápido parecía que nadie chutaba). Sólo con el balón en los pies y en juego;
 // a balón parado, de primeras, de cabeza o con las manos sigue siendo inmediato. Si le quitan el balón mientras arma, no sale.
+// v112: qué pie golpea y si es el malo (doShot, passTo y doThrough leen p.weakKick y lo consumen)
+const techOff = k => typeof window !== 'undefined' && window.__tech && window.__tech[k];   // pruebas A/B: apaga una parte de v112
+function setFoot(p, lateral, rushed, strong = false) {
+  if (techOff('foot')) { p.kickingFoot = lateral < -0.04 ? 0 : 1; p.weakKick = 0; return; }
+  const fp = footProfile(p.info), f = strong ? (fp.foot === 'L' ? 0 : 1) : chooseFoot({ foot: fp.foot, wf: fp.wf, lateral, rushed });
+  p.kickingFoot = f; p.weakKick = p.role !== 'GK' && f !== (fp.foot === 'L' ? 0 : 1) && fp.wf < 5 ? fp.wf : 0;
+}
+const weakPen = p => p.weakKick ? weakFootPenalty(p.weakKick) : null;
 function strike(p, kind, fn, hands = false, aim = null) {
-  if (ball.owner !== p || (p.holdBall && !hands) || p.holdThrow || setPiece || state !== 'play' || window.__noStrike) { fn(); return; }
+  if (ball.owner !== p || (p.holdBall && !hands) || p.holdThrow || setPiece || state !== 'play' || window.__noStrike) { setFoot(p, 0, false, true); fn(); return; }
   if (p.strikeT > 0) return;
   const dir=aim||(kind==='shot'?{x:dirOf(p.team)*HL-p.x,z:-p.z}:p===ctrl?inputDir(p):{x:Math.cos(p.face),z:Math.sin(p.face)});
   p.strikeAim={x:dir.x,z:dir.z};p.strikeFacing=Math.atan2(dir.z,dir.x);
   p.strikeT=p.strikeDur=strikeDuration(kind,Math.hypot(p.vx,p.vz),angleDelta(p.face,p.strikeFacing),p.windup||0);
   // con un rival encima se juega rápido: pase de un toque, armado corto (si no, le roban en mitad del gesto)
   { const od = nearestOpp(p)[1]; if (od < 1.7 && !hands) p.strikeT = p.strikeDur = p.strikeDur * (kind === 'shot' ? 0.85 : 0.7); }
-  p.kickingFoot=(-Math.sin(p.face)*(ball.x-p.x)+Math.cos(p.face)*(ball.z-p.z))<-.04?0:1;
+  // v112: pie bueno. Con tiempo se acomoda el balón a su pie bueno; con un rival encima o lanzado, golpea con el pie del
+  // lado en que lleva el balón (antes: siempre el del lado, aunque fuera por 4 cm; zurdos y diestros daban igual)
+  setFoot(p, -Math.sin(p.face)*(ball.x-p.x)+Math.cos(p.face)*(ball.z-p.z), nearestOpp(p)[1] < 2.2 || Math.hypot(p.vx, p.vz) > 6.5);
   p.strikeKind=kind;p.strikeFn=fn;p.strikeW0=p.windup||0;if(p===ctrl&&!idleAI&&!autoplay&&!hands){const v=Math.hypot(p.vx,p.vz);p.strikeKeep=v*(kind==='shot'?0.45:0.72);p.strikeT=p.strikeDur=p.strikeDur*(kind==='shot'?0.9:0.78);}else p.strikeKeep=0;   // v57: pase y tiro sin pararse en seco
   p.strikeRecover=0;p.touchT=0;p.kickT=p.passT=0;
   logEvent('strike_prepare',{by:p.name,team:p.team,kind,duration:+p.strikeDur.toFixed(3)});
@@ -878,7 +889,8 @@ function passTo(p, t, lofted) {
     m: lofted ? null : +passMargin(ball.x, ball.z, tx, tz, teams[1 - p.team]).toFixed(2), feet: lofted ? null : +passMargin(ball.x, ball.z, t.x, t.z, teams[1 - p.team]).toFixed(2), pressed: +nearestOpp(p)[1].toFixed(1), ox: ball.x, oz: ball.z,
     tx: +tx.toFixed(1), tz: +tz.toFixed(1), rx: +t.x.toFixed(1), rz: +t.z.toFixed(1), rvx: +t.vx.toFixed(1), rvz: +t.vz.toFixed(1), face: +p.face.toFixed(2), thr: lofted ? null : passThreat(ball.x, ball.z, tx, tz, teams[1 - p.team]) });   // diagnóstico (tools/perdidas.cjs)
   let dx = tx - ball.x, dz = tz - ball.z; const d = Math.hypot(dx, dz) || 1;
-  { const err = (Math.random() * 2 - 1) * Math.max(0, 100 - st(p, 'pas')) / 100 * (lofted ? 0.16 : 0.1), c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c];
+  { const wk = weakPen(p); if (wk) logEvent('pass_weak', { by: p.name, wf: p.weakKick }); p.weakKick = 0;   // v112: pase con el pie malo
+    const err = (Math.random() * 2 - 1) * Math.max(0, 100 - st(p, 'pas')) / 100 * (lofted ? 0.16 : 0.1) * (wk ? wk.pass : 1), c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c];
     if (window.__passLog && window.__passLog.length) window.__passLog[window.__passLog.length - 1].err = +err.toFixed(3); }
   if (lofted) {
     let T = airT(d);
@@ -946,6 +958,7 @@ function oneTouch(f) {
   const fd = Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : f.dir || null;
   ball.target = null; ball.noPick = null; ball.noPickT = 0; p.touchT = 0;
   const volley = ball.y > 0.45;
+  setFoot(p, -Math.sin(p.face) * (ball.x - p.x) + Math.cos(p.face) * (ball.z - p.z), true);   // v112: de primeras, con el pie al que llega
   if (f.kind === 'shot') { const gx = dirOf(p.team) * HL; p.face = Math.atan2(-p.z, gx - p.x); const inSp = Math.hypot(ball.vx, ball.vy, ball.vz);   // de primeras aprovecha la velocidad con la que llega el balón
     doShot(p, f.pow ?? Math.min(0.92, Math.max(0.35 + f.held * 1.25, 0.6 + inSp * 0.012)), Math.abs(input.z) > 0.2 ? input.z : f.aimZ || 0, volley ? 'power' : 'normal'); }
   else if (f.kind === 'through') { if (fd) p.face = Math.atan2(fd.z, fd.x); doThrough(p, fd); }
@@ -1053,7 +1066,7 @@ function doThrough(p, dir, forced = null, lob = false) {
   // Antes: un solo punto 20 m por delante del delantero con el balón lento → lo cortaba el central o lo cogía el portero.
   const { tx, tz, ARR } = throughPoint(p, best, dir && humanTeam(p.team) ? dir : null);
   let dx = tx - ball.x, dz = tz - ball.z; const dist = Math.hypot(dx, dz) || 1;
-  { const err = (Math.random() * 2 - 1) * Math.max(0, 100 - st(p, 'pas')) / 100 * 0.12, c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c]; }
+  { const wk = weakPen(p); p.weakKick = 0; const err = (Math.random() * 2 - 1) * Math.max(0, 100 - st(p, 'pas')) / 100 * 0.12 * (wk ? wk.pass : 1), c = Math.cos(err), sn = Math.sin(err); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c]; }
   let flight;
   if (lob) {                                // por encima de la defensa: cae en el hueco (más lento, pero no lo corta nadie a ras)
     const T = 0.75 + dist / 40, h = dist * 0.08 / (1 - Math.exp(-0.08 * T));
@@ -1097,11 +1110,13 @@ function doShot(p, power, aimZ, kind = 'normal') {
   // (potencia 0,55-0,72) afina la dirección y la altura. Sólo para la persona; la IA no lo usa.
   const perfect = p === ctrl && !autoplay && humanTeam(p.team) && kind !== 'chip' && power >= PERFECT[0] && power <= PERFECT[1];
   if (perfect) { spread *= 0.5; p.perfectShot = (p.perfectShot || 0) + 1; logEvent('perfect_shot', { by: p.name, team: p.team }); buzz([20, 30, 20]); }
+  const wk = weakPen(p), weak = p.weakKick || 0; p.weakKick = 0; if (wk) spread *= wk.spread;   // v112: con el pie malo, menos preciso y flojo
   const laser = Admin.on && Admin.flags.laser && p.team === 0;   // admin: tiro láser, sin error, dentro de los palos y más fuerte
   const tz = laser ? clamp(aim.z, -2.9, 2.9) : clamp(aim.z + rnd(-spread, spread), -7, 7);
   let dx = gx - ball.x, dz = tz - ball.z; const m = Math.hypot(dx, dz) || 1;
   let v = (17 + power * 17 + (st(p, 'sho') - 70) * 0.08) * (laser ? 1.3 : 1);
   if (perfect) v = Math.max(v, 17 + 0.88 * 17 + (st(p, 'sho') - 70) * 0.08);   // v94: golpeo perfecto = bien conectado: sale como uno fuerte
+  if (wk) v *= wk.power;
   if (kind === 'finesse') v *= 0.8; else if (kind === 'trivela') v *= 0.9; else if (kind === 'power') v *= 1.14; else if (kind === 'low') v *= 0.94; else if (kind === 'chip') v = 9 + power * 5 + dist * 0.12;
   const T = m / (v * 0.96);
   let h = 0.4 + power * 1.3 + (power > 0.97 ? rnd(0, 0.6) : 0) + rnd(-0.2, 0.25) * (p.team === 0 || humanTeam(p.team) ? (perfect ? 0.4 : 1) : 2 - acc);
@@ -1116,7 +1131,7 @@ function doShot(p, power, aimZ, kind = 'normal') {
     dz += side * off; const mm = Math.hypot(dx, dz); dx *= m / mm; dz *= m / mm; curl = -side * a * d; }
   kick(p, dx / m * v, vy, dz / m * v, 0.6 + power * 0.4);
   ball.curl = curl; p.kickStyle = kind; if (p === ctrl) buzz(25);
-  ball.shot = true; ball.shooter = p; logEvent('shot', { by: p.name, team: p.team, dist: +dist.toFixed(1), power: +power.toFixed(2), tz: +tz.toFixed(1), kind }); stats.shots[p.team]++; msOf(p).s++; Sound.say(dist > 25 ? 'shot' : Math.random() < 0.5 ? 'shot' : 'danger', 1);
+  ball.shot = true; ball.shooter = p; logEvent('shot', { by: p.name, team: p.team, dist: +dist.toFixed(1), power: +power.toFixed(2), tz: +tz.toFixed(1), kind, weak }); stats.shots[p.team]++; msOf(p).s++; Sound.say(dist > 25 ? 'shot' : Math.random() < 0.5 ? 'shot' : 'danger', 1);
   followShot(p);
   shake = 0.15 * power;
   // impacto: parón de ~0,1 s al golpear (cámara lenta casi total) y la cámara se queda con el que chuta un instante
@@ -1410,13 +1425,16 @@ function takeBall(p, how = 'foot') {
   if (p.role !== 'GK') { const cushion=clamp(0.28-st(p,'dri')/500,0.08,0.2); ball.vx=ivx*cushion; ball.vz=ivz*cushion; }
   // v53: CONTROL ORIENTADO. Si al recibir empujas el stick, el primer toque ya lleva el balón hacia ahí (y sales
   // conduciendo); con buen regate el toque es más preciso y corto. Sin stick, control normal (se para el balón).
+  // v112: sev = lo justo que ha ido el control (0 limpio .. 1 casi se le escapa; ver ballContacts y technique.js)
+  const sev = p.role === 'GK' || techOff('touch') ? 0 : p._touchSev || 0; let oriented = false; p.weakKick = 0;
   if (p.role !== 'GK' && !aerial && state === 'play' && prevLast === p.team && p.team === (ctrl ? ctrl.team : 0) && !autoplay && !p.holdBall) {   // sólo pases de un compañero (no rechaces del rival)
     readIn(); const m = Math.hypot(input.x, input.z);
-    if (m > 0.5) { const a = Math.atan2(input.z, input.x), dri = st(p, 'dri');
-      p.ballDir = a; p._bdTick = ballTick; p._crTick = ballTick; p.cr = 0.5; p.cw = 1.6 + Math.min(1.6, incoming * 0.08) * (1.2 - dri / 100); p.knockT = 0.25; p.orientT = 0.3;
+    if (m > 0.5) { const a = Math.atan2(input.z, input.x) + (sev > 0.2 ? rnd(-1, 1) * sev * 0.45 : 0), dri = st(p, 'dri'); oriented = true;   // v112: un control muy justo sale algo desviado y largo
+      p.ballDir = a; p._bdTick = ballTick; p._crTick = ballTick; p.cr = 0.5; p.cw = (1.6 + Math.min(1.6, incoming * 0.08) * (1.2 - dri / 100)) * (1 + (sev > 0.2 ? sev * 0.6 : 0)); p.knockT = 0.25; p.orientT = 0.3;
       p.controlT = Math.min(p.controlT, 0.08); p.touchT = 0.12; p.tapT = 0.22; p.tapSide = Math.sin(a - p.face) > 0 ? -1 : 1; p.tapLong = 0; footToBall(p);
       ball.vx = ball.vz = 0; logEvent('first_touch', { who: p.name, team: p.team, turn: +Math.abs(angleDelta(p.face, a)).toFixed(2) }); }
   }
+  if (sev > 0.2 && !oriented) p.controlT = Math.min(0.42, p.controlT + sev * 0.25);   // v112: control justo: tarda algo más en arrancar
   p.recvAssist=0;p.recvCancel=0;p.recvManual=false;p.recvStick=null;
   if(p===ctrl)input.press=false;
   p.think = rnd(0.4, 0.65); p.runTo = null;
@@ -2150,7 +2168,20 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
     if (o.cr <= CM && o.cw < 0) {                          // el pie llega al balón: toque
       o.cr = CM;
       if ((o.touchT || 0) <= 0 && state === 'play') {
-        o.cw = Math.sqrt(2 * CARRY_DEC * Math.max(0.04, reachMax - CM));
+        // v112: TOQUE LARGO. Esprintando, girando fuerte a velocidad, cansado o con un rival encima, a veces el toque sale
+        // largo (mucho menos con buen regate): el balón queda SUELTO 2-3,5 m/s más rápido que él y lo gana quien llegue
+        // antes (lo normal, él mismo). Primera versión: lo alargaba pero seguía «pegado» (conducción) y era un autopase
+        // que dejaba atrás a los defensas: +1 gol por partido en las simulaciones.
+        if (!(o.immune > 0) && !(o.skillT > 0) && !techOff('long') && Math.random() < longTouchChance({ dri: st(o, 'dri'), speed, pressure: clamp((3.5 - near) / 2.5, 0, 1), sta: o.sta ?? 1, turn: o.turnK || 0 })) {
+          const a = o.ballDir + rnd(-0.18, 0.18), rel = 2 + Math.random() * 1.5;
+          ball.owner = null; ball.vx = o.vx + Math.cos(a) * rel; ball.vz = o.vz + Math.sin(a) * rel; ball.vy = 0.45;
+          ball.noPick = o; ball.noPickT = 0.2; ball.target = null; ball.last = o.team; ball.lastTouch = o; ball.lastP = o;
+          o.cw = 0; o.touchT = 0.2; o.tapT = TAP_DUR - TAP_LEAD; o.tapLong = 1; footToBall(o);
+          logEvent('long_touch', { who: o.name, team: o.team, speed: +speed.toFixed(1), near: +near.toFixed(1) }); Sound.kick(0.12);
+          return;
+        }
+        const reach = reachMax;
+        o.cw = Math.sqrt(2 * CARRY_DEC * Math.max(0.04, reach - CM));
         ball.vy = sprinting && near > 9 ? 0.55 : 0.18 + Math.random() * 0.12;
         o.touchT = near < 4 ? 0.12 : 0.2; if (!(o.tapT > 0)) { o.tapT = TAP_DUR - TAP_LEAD; o.tapN = (o.tapN || 0) + 1; footToBall(o); } o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = sprinting && near > 9 ? 1 : 0;
         o.dribTouches = (o.dribTouches || 0) + 1;
@@ -2435,14 +2466,37 @@ function ballContacts(a,maxT=1) {
   const facing = hs > 0.5 ? -(Math.cos(p.face) * ball.vx + Math.sin(p.face) * ball.vz) / hs : 1;
   const pressure = clamp((3 - nearestOpp(p)[1]) / 2.5, 0, 1);
   const prepared = (p === ball.target || speed < 9) && !o;
-  const cap = controlCapacity({ dri: st(p, 'dri'), zone: c.zone, facing, pressure, prepared, balance: 0.75 + 0.25 * p.sta });
+  // v112: el toque depende también del pie con el que llega (pie malo), de si llega botando a media altura y de lo
+  // rápido que corre el receptor
+  const cx0 = a.x + (b.x - a.x) * c.t, cz0 = a.z + (b.z - a.z) * c.t, lat = -Math.sin(p.face) * (cx0 - p.x) + Math.cos(p.face) * (cz0 - p.z), fp = footProfile(p.info);
+  const weakSide = c.zone === 'foot' && Math.abs(lat) > 0.15 && (lat < 0 ? 0 : 1) !== (fp.foot === 'L' ? 0 : 1) ? fp.wf : 5;
+  const cap = controlCapacity({ dri: st(p, 'dri'), zone: c.zone, facing, pressure, prepared, balance: 0.75 + 0.25 * p.sta,
+    ...(techOff('touch') ? {} : { weak: weakFootPenalty(weakSide).control, bounce: !prepared && c.zone === 'foot' && c.y > 0.3 && Math.abs(ball.vy) > 1, run: Math.hypot(p.vx, p.vz) }) });   // botando: sólo si no iba para él (rechace, balón cortado); la caída de un pase largo ya la amortigua el receptor preparado
   // un tiro sólo se controla si llega flojo; un rival que corta un pase lo hace con el mismo criterio que un receptor
   // la caída de un balón largo la amortigua un receptor preparado (pecho, muslo, empeine): la componente vertical
   // cuenta la mitad. Antes un cambio de orientación bien dado llegaba a ~21 m/s "sentidos" y siempre era mal control.
   const rel = Math.hypot(ball.vx - p.vx, ball.vz - p.vz, ball.vy * (prepared ? 0.5 : 1)), felt = Math.min(speed, rel);
   const out = touchOutcome(o ? felt + 4 : felt, cap);
   ball.x = cx; ball.z = cz; ball.y = cy;
-  if (out.kind === 'control') { if (o) { o.touchT = 0; logEvent('intercept', { by: p.name, team: p.team }); } takeBall(p, c.zone === 'foot' ? 'foot' : 'chest'); return; }
+  if (out.kind === 'control') {
+    if (o) { o.touchT = 0; logEvent('intercept', { by: p.name, team: p.team }); takeBall(p, c.zone === 'foot' ? 'foot' : 'chest'); return; }
+    // v112: PRIMER TOQUE IMPERFECTO. Un control muy justo (pase fuerte, pie malo, botando, de espaldas, esprintando, con
+    // un rival encima, poca técnica) no deja el balón muerto: se le va suelto 1-3 m y tiene que ir a por él; un rival
+    // cerca puede llegar antes. (Primera versión: el balón salía hacia delante con el receptor en carrera y era un
+    // regate gratis que dejaba atrás al que presionaba: los robos bajaron de 16 a 10 por partido.)
+    const sev = p.role === 'GK' || techOff('touch') ? 0 : touchSeverity(1 - felt / cap);
+    if (sev > 0.5) {   // (0,35 en la primera prueba: el cambio de orientación largo y bien dado salía mal 9 de cada 10 veces)
+      if (!touchBall(p)) return;
+      let ux = Math.cos(p.face) * 0.5, uz = Math.sin(p.face) * 0.5; if (hs > 0.5) { ux += ball.vx / hs * 0.5; uz += ball.vz / hs * 0.5; }
+      const ang = Math.atan2(uz, ux) + rnd(-1, 1) * (0.35 + sev * 0.5), v = 1.2 + sev * 2.2;
+      ball.vx = Math.cos(ang) * v; ball.vz = Math.sin(ang) * v; ball.vy = c.zone === 'foot' ? 0.3 : 1.2;
+      ball.noPick = p; ball.noPickT = 0.12 + sev * 0.15; ball.target = null; ball.shot = false; ball.curl = 0;
+      p.vx *= 0.7; p.vz *= 0.7; p.weakKick = 0;
+      logEvent('rough_touch', { who: p.name, team: p.team, sev: +sev.toFixed(2), speed: +felt.toFixed(1), zone: c.zone }); Sound.kick(0.2);
+      return;
+    }
+    p._touchSev = sev; takeBall(p, c.zone === 'foot' ? 'foot' : 'chest'); p._touchSev = 0; return;
+  }
   if (!touchBall(p)) return;
   const wasShot = ball.shot;
   if (o) ball.owner = null;
@@ -2557,6 +2611,7 @@ function checkBounds(previous={x:ball.x,y:ball.y,z:ball.z}) {
       if (celebrant && humanTeam(celebrant.team) && !autoplay) setTimeout(() => { if (state === 'goal') flash('CELEBRA · PASE ✈ · TIRO rodillazo · CENTRO al cielo · HUECO puño', 1600); }, 900);
       const min = minuteStr();
       if (ball.shooter && ball.shooter.team === scorer) stats.onT[scorer]++;   // gol de un tiro: también es tiro a puerta
+      logEvent('goal_scored', { team: scorer, who: celebrant ? celebrant.name : '', shot: ball.shooter ? ball.shooter.name : '' });   // v112: para medir de dónde salen los goles
       stats.goals.push({ team: scorer, name: celebrant ? celebrant.name : '', min, id: celebrant && celebrant.team === scorer ? celebrant.info.id : null, head: ball.delivery === 'head' && ball.lastP === celebrant ? 1 : 0 });
       if (ball.delivery === 'head' && ball.lastP === celebrant) logEvent('head_goal', { who: celebrant ? celebrant.name : '', team: scorer });
       showGoalInfo(scorer, celebrant, min);
