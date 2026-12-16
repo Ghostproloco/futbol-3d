@@ -2263,10 +2263,12 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
       o.vx *= 1 - 0.25 * dt; o.vz *= 1 - 0.25 * dt;
       if (o.duelT > 0.7) {
         // v114: con probabilidad (antes era un umbral fijo: con 60 de regate contra 75 de defensa lo perdía SIEMPRE y con 75
-        // NUNCA). Igualados, 8 % cada 0,7 s de perderlo y 8 % de ganarlo; cada punto de ventaja mueve la balanza.
+        // NUNCA). Con poca desventaja no pasa nada (como antes: el ejercicio Conducción, extremo de 84 contra lateral de 85
+        // algo más fuerte, k −0,08); con desventaja clara lo pierde a veces (regate 60 contra 75: 13 % cada 0,7 s; 75 contra
+        // 95: 26 %; máximo 45 %) y con ventaja desequilibra al rival a veces (k × 3).
         o.duelT = 0; const k = d + (st(o, 'dri') - st(q, 'def')) / 120, rr = Math.random();
-        if (rr < clamp(0.08 - k * 2, 0.02, 0.45) && !(o.immune > 0)) { loseTo(o, q, speed, 'shoulder'); return; }
-        if (1 - rr < clamp(0.08 + k * 2, 0.02, 0.45)) { q.balanceT = Math.max(q.balanceT || 0, 0.5); q.vx -= ux * 2; q.vz -= uz * 2; logEvent('duel', { by: o.name, team: o.team, vs: q.name, kind: 'shoulder', win: true }); if (o === ctrl) buzz(20); }
+        if (rr < clamp(-(k + 0.08) * 3, 0, 0.45) && !(o.immune > 0)) { loseTo(o, q, speed, 'shoulder'); return; }
+        if (1 - rr < clamp(k * 3, 0, 0.45)) { q.balanceT = Math.max(q.balanceT || 0, 0.5); q.vx -= ux * 2; q.vz -= uz * 2; logEvent('duel', { by: o.name, team: o.team, vs: q.name, kind: 'shoulder', win: true }); if (o === ctrl) buzz(20); }
       }
       break;
     }

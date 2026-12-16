@@ -3,7 +3,7 @@
 Documento vivo para continuar el trabajo sin volver a investigar el proyecto entero. Historial detallado por versión en
 [NOTAS.md](NOTAS.md); mapa de módulos en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Actualizado: 16 de diciembre de 2026 · publicada **v112** · en curso **v113** (rama `claude/v113-contacto`, sin publicar).
+Actualizado: 16 de diciembre de 2026 · publicada **v113** · en curso **v114** (rama `claude/v114-atributos`, sin publicar).
 
 ## Cómo se trabaja
 
@@ -42,7 +42,7 @@ Ver la sección v112 de [NOTAS.md](NOTAS.md) para el detalle, las pruebas y las 
 - Medido en 30 partidos automáticos frente a 40 de la v111: goles 1,4 → 1,7 (dentro del ruido), tiros 11 → 10,5, robos 16,2 → 14 (parte de las pérdidas son ahora balones sueltos). Tabla completa en NOTAS.
 - Cartas: muestran el pie bueno y las estrellas de pie malo.
 
-## v113 · Contacto y aceleración (hecho, pendiente de autorización para publicar)
+## v113 · Contacto y aceleración (publicada el 16-12-2026, PR #120)
 
 Ver la sección v113 de [NOTAS.md](NOTAS.md).
 
@@ -54,14 +54,25 @@ Ver la sección v113 de [NOTAS.md](NOTAS.md).
 - Medido en 80 partidos por versión: goles 1,58 → 1,94; ~20 desequilibrios y ~8 tambaleos por partido; ~4 balones divididos por partido; sin más faltas ni fueras de juego.
 - Delantero que acompaña a la línea (`ai.js`): si ve subir la defensa de forma continua se queda algo más atrás; una subida brusca le sigue pillando en fuera de juego. Arregla `delantero_al_hombro_del_ultimo_defensa`, que había destapado el choque nuevo.
 
+## v114 · Atributos que importan (hecho, pendiente de autorización para publicar)
+
+Ver la sección v114 de [NOTAS.md](NOTAS.md). Medido con el mismo jugador con 60 / 75 / 95 en un atributo (prueba nueva `npm run test:attributes`).
+
+- Tiro: la IA apunta más cerca del palo y la precisión y potencia dependen más del tiro (`aiAim`, `shotAcc`). Goles de 12-24 m: 10,5 % · 14 % · 25 % (antes 60 y 95 marcaban igual).
+- Regate: con el balón pegado, el buen regateador puede apartarlo cuando le meten el pie (`evadeChance`, 0 % igualados, ~24 % con 95 contra 75); el duelo hombro con hombro pasa de umbral fijo a probabilidad (sólo con desventaja clara). Recortando al defensa conserva el balón 47 % · 83 % · 91 %.
+- Pase raso: llega más tenso con buen pase y el error crece con la distancia y la presión. Con un rival cerca de la línea, llegan 26 % · 32 % · 40 % (antes 17 % · 23 % · 30 %).
+- Centros: el atributo `phy`, que ningún jugador tenía, se sustituye por altura y tiro del rematador.
+- Escenario de entrada de lado con variaciones (nuevo). Hallazgo: con variaciones, de lado se hace más falta que robo (igual en v113); queda pendiente.
+- Medido en 40 partidos por versión: goles 1,78 → 2,15 (+0,27 por el tiro, el resto por ~1,5 robos menos); faltas y pases iguales. Sigue por debajo de un partido real (~2,7).
+
 ## Pendiente (siguiente tarea viable)
 
 1. **Ajustar con personas** el contacto de la v113: si los tambaleos o los balones divididos se notan demasiado o demasiado poco (umbrales en `bumpEffect` y `looseScore`), y si sobran goles (la curva de arranque 1,3 / 0,5 / 0,4 los devuelve al nivel de la v112).
-2. **Pruebas al límite**: revisar las comprobaciones de `scenarios` que dependen de una sola posición fija (entrada de lado) para que midan con variaciones.
-3. **Ajustar con personas**: frecuencia de toques largos y malos controles del jugador que manejas (sensación con el dedo).
-4. **v114 · Atributos que importan**: medir con escenarios que 95 de velocidad/regate/tiro se nota frente a 60 sin ser invencible (pruebas automáticas por atributo).
+2. **Entrada de pie de lado**: con posiciones variadas hace más falta que robo (v113 y v114: de 30, 1-3 robos y 10-11 faltas). Revisar la geometría de `tackleContact` / el giro hacia el balón de `startTackle` para que la de lado bien hecha robe, y entonces endurecer la comprobación con variaciones.
+3. **Ajustar con personas**: frecuencia de toques largos y malos controles del jugador que manejas (sensación con el dedo); si pisar el balón ante una entrada (v114) se ve natural.
+4. **Atributos que aún dicen poco**: en el duelo de la IA, regate 60 y 75 rinden parecido (decisiones de la IA); el pase raso sin rival llega igual con cualquier nota.
 5. **v115 · Tiro y pase**: semivolea y volea con física propia, pase de tacón/exterior, centro al segundo palo.
-6. **Pruebas con fallos que ya venían de la v111**: `tests/menu-guide.cjs` espera 8 mosaicos en el inicio y hay 9 (desde el Reto Relámpago); `attack` «hueco» y `salida_portero` son intermitentes (la defensa no interviene en los intentos malos). Revisar si las pruebas están anticuadas o hay algo que corregir.
+6. **Pruebas con fallos que ya venían de la v111**: `tests/menu-guide.cjs` espera 8 mosaicos en el inicio y hay 9 (desde el Reto Relámpago); `attack` «hueco» y `salida_portero` son intermitentes (la defensa no interviene en los intentos malos). `touch` `boton_tiro_dispara_con_potencia` falla con la máquina muy cargada (mide la potencia por tiempo real). Revisar si las pruebas están anticuadas o hay algo que corregir.
 7. Diagnóstico de rendimiento exportable (FPS medios, percentiles, draw calls) para probar en móviles reales.
 
 ## Bloqueado o con dependencia externa
