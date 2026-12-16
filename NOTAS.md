@@ -2083,6 +2083,34 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v112 · Jugabilidad realista 1: pie bueno y pie malo, primer toque imperfecto y toques largos
+Primera entrega del plan «Realistic Gameplay» (estado general y auditoría en [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)). **No publicada**: queda en la rama `claude/v112-jugabilidad` hasta que la persona dueña lo autorice.
+- **Pie bueno y pie malo** (`js/technique.js`, nuevo): cada jugador tiene pie bueno (≈23 % zurdos) y de 1 a 5 estrellas de pie malo (4 % 1★, 23 % 2★, 39 % 3★, 29 % 4★, 5 % 5★; más estrellas cuanto mejores regate y tiro; porteros como mucho 3★). Se calcula del nombre (siempre el mismo, en el partido y en las cartas) y no se guarda nada nuevo en la partida: no hay migración. Las cartas que traigan `foot`/`wf` propios los respetan.
+- **Qué pie golpea** (`setFoot` en `js/main.js`): con tiempo, el jugador se acomoda el balón a su pie bueno; con un rival a menos de 2,2 m, lanzado a más de 6,5 m/s o de primeras, golpea con el pie del lado en que va el balón. Antes el pie era el del lado del balón por 4 cm (prácticamente al azar) y zurdos y diestros daban igual. La animación de golpeo ya usa ese pie: los zurdos chutan con la izquierda (comprobado en partido: Valentín Gómez, zurdo, `kickingFoot` 0; Bellerín, diestro, 1).
+- **Penalización del pie malo**: en el tiro, error ×(1 + 0,13 por estrella que falte) y potencia −3,5 % por estrella; en el pase, error ×(1 + 0,16 por estrella). Con 5★ no hay penalización. El evento `shot` lleva `weak` y hay un evento `pass_weak`.
+- **Primer toque** (`controlCapacity` en `js/contact.js` y `ballContacts`): también cuestan el pie malo (−0,7 m/s por estrella que falte), recibir esprintando (−0,3 m/s por cada m/s por encima de 5) y el balón que llega botando a media altura cuando no iba para él (rechaces, balones cortados). Si el control va **muy justo** (gravedad > 0,5, es decir, menos de un 12,5 % de margen), el balón no queda muerto: se le escapa suelto 1-3 m (`rough_touch`) y un rival cerca puede llegar antes. Si va justo (margen < 25 %), lo controla pero tarda algo más en arrancar; y el control orientado con el stick sale algo desviado y más largo.
+- **Toques largos** (`carryBall`): esprintando, girando fuerte a velocidad, cansado o con un rival encima, a veces el toque sale largo (`long_touch`): el balón queda suelto 2-3,5 m/s más rápido que el jugador y lo gana quien llegue antes. Probabilidad por toque (`longTouchChance`): esprintando a 8,5 m/s, un regateador de 88 ≈ 2 % y uno de 58 ≈ 6 %; nunca andando.
+- **Cartas**: debajo de las estadísticas, «PIE DER/IZQ» y las estrellas de pie malo (en inglés «FOOT R/L»).
+- **Errores encontrados al medir y corregidos antes de entregar**:
+  1. La primera versión del primer toque imperfecto dejaba el balón por delante con el receptor en carrera: era un regate gratis que dejaba atrás al que presionaba (robos por partido 16 → 10).
+  2. La primera versión del toque largo alargaba el balón pero seguía «pegado» a la conducción: un autopase que superaba a los defensas (+1 gol por partido).
+  3. El castigo por balón botando se aplicaba también a la caída de un pase largo bien dado, y en la prueba de ataque el cambio de orientación salía bien 1 de 10 (en la v111, 10 de 10). Ahora vuelve a salir 10 de 10.
+- **Medición** (partidos automáticos completos, IA contra IA, semillas fijas; script de la sesión `bench112g.cjs`, similar a `tools/partidosbench.cjs`; las cifras son de 10 partidos por tanda y varían bastante entre tandas):
+
+  | Por partido | v111 (4 tandas, 40 partidos) | v112 (3 tandas, 30 partidos) |
+  | --- | --- | --- |
+  | Goles | 1,4 | 1,7 (dentro del ruido: entre tandas va de 0,7 a 2,2) |
+  | Tiros / paradas | 11,0 / 3,7 | 10,5 / 3,8 |
+  | Robos (entradas y duelos) | 16,2 | 14,0 |
+  | Controles largos (`heavy`) | 8,8 | 8,7 |
+  | Primeros toques imperfectos / toques largos | 0 / 0 | 3,9 / 3,6 |
+  | Tiros / pases con el pie malo | 0 / 0 | 0,8 / 6,4 |
+
+  Los robos bajan algo porque ahora una parte de las pérdidas son balones sueltos tras un mal toque (no cuentan como robo).
+- **Pruebas**: `tests/technique.test.js` (5 nuevas: pie estable, reparto de zurdos y estrellas, penalización, elección del pie, primer toque más difícil, toques largos raros para los buenos). 103 unitarias (`npm test`, 98 de antes + 5 nuevas) bien. Suites en Chromium sin pantalla: realism, reception, aerial, goalkeeper, browser, training, controls, touch, premium, modes, back, appearance y scenarios bien (scenarios falló una vez, con 2 tiros de menos en el portero y un clic fuera de pantalla, mientras corrían otras pruebas a la vez; sola pasa con 0 fallos). attack: todo bien salvo «hueco» (defensa 0 de 10); es intermitente: la defensa tampoco interviene en los intentos malos de la v111. menu-guide falla igual en la v111 (espera 8 mosaicos en el inicio y hay 9 desde el Reto Relámpago): la prueba está anticuada, no se ha tocado.
+- **No probado**: en un móvil real ni con una persona jugando partidos completos (la sensación de los malos controles y los toques largos con el dedo); si el porcentaje de toques largos del jugador que manejas resulta molesto, el ajuste está en `longTouchChance`.
+- **Herramienta de medición**: `window.__tech = { foot: 1, touch: 1, long: 1 }` apaga cada parte para comparar (sólo pruebas).
+
 ## v111 · Reto Relámpago: 5 jugadas de ataque al día, con puntos, racha y récord
 - **Qué es**: un modo corto para el móvil (≈1 minuto). Ficha nueva en el inicio («RETO RELÁMPAGO», debajo de la Tienda, que pasa a ocupar una fila; en vertical va a lo ancho). Cinco jugadas de ataque de 14 s cada una, las mismas para todo el mundo cada día (semilla = fecha).
 - **Jugadas** (`js/blitz.js`): seis del entrenamiento (dos contra uno, 3 contra 2, pared, pase al hueco, centro y remate, pase atrás) y cuatro nuevas (mano a mano, al borde del área, extremo en carrera, dos delanteros). Se juegan con el motor del entrenamiento (`trainBegin`, `trainTick`, `training.js` juzga gol/fallo).
