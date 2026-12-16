@@ -25,6 +25,7 @@ import { createPlayerAI, DIFFS } from './ai.js';
 import { coachFor, coachBoost, hireable, STYLES } from './coaches.js';
 import { bodyContact, controlCapacity, touchOutcome, deflectVelocity, footPoint, tackleContact, TACKLE } from './contact.js';
 import { footProfile, weakFootPenalty, chooseFoot, touchSeverity, longTouchChance } from './technique.js';
+import { massOf, bumpImpulse, bumpEffect, looseScore, looseOutcome, athOff } from './athletics.js';
 import { clipFrame, lastClip, clipReset, clipVertical, setClipVertical, clipSupported } from './clip.js';
 import { createReplay } from './replay.js';
 import { keeperAbility, keeperContact, saveResult } from './keeper.js';
@@ -441,6 +442,8 @@ function eventSound(e) {
     case 'sendoff': Sound.fx('boo', 3); break;
     case 'tackle_start': if (e.kind === 'slide') Sound.fx('slide'); break;
     case 'steal': case 'duel': Sound.fx('thud', 0.55); break;
+    case 'bump': if (e.ef === 'stagger') Sound.fx('thud', 0.35); break;   // v113
+    case 'loose_duel': Sound.fx('thud', 0.45); break;
     case 'header': case 'head_shot': Sound.fx('head'); break;
     case 'save': Sound.fx('glove'); Sound.fx('applause', 2.2, 0.9); break;
     case 'claim': Sound.fx('glove'); break;
@@ -1920,7 +1923,10 @@ function update(dt) {
   }
   for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
     const a = players[i], b = players[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
-    if (d > 0 && d < 0.75) { const push = (0.75 - d) / 2; a.x -= dx / d * push; a.z -= dz / d * push; b.x += dx / d * push; b.z += dz / d * push; }
+    if (d > 0 && d < 0.75) {
+      if (athOff('bump')) { const push = (0.75 - d) / 2; a.x -= dx / d * push; a.z -= dz / d * push; b.x += dx / d * push; b.z += dz / d * push; continue; }
+      bodyBump(a, b, dx / d, dz / d, d);
+    }
   }
   tackles(dt);
   const previousBall={x:ball.x,y:ball.y,z:ball.z};
@@ -2124,6 +2130,26 @@ function footToBall(p) {
   const T = Math.PI * 2, ph = ((p.phase || 0) % T + T) % T;
   let best = 0, bd = 9; for (const tgt0 of [Math.PI / 2, Math.PI * 1.5]) { const tgt = tgt0 - 0.9; let d = tgt - ph; d -= Math.round(d / T) * T; if (Math.abs(d) < Math.abs(bd)) { bd = d; best = tgt0; } }
   p.phaseNudge = bd; p.kickingFoot = best < Math.PI ? 0 : 1;
+}
+// v113: CHOQUE DE CUERPOS. Antes dos jugadores que se pisaban sólo se separaban a partes iguales (atravesándose sin
+// perder velocidad). Ahora el más pesado (complexión y altura) se mueve menos, los dos pierden la velocidad con que se
+// acercaban (casi sin rebote) y, entre rivales, el que recibe un golpe fuerte se desequilibra o se tambalea.
+function bodyBump(a, b, nx, nz, d) {
+  const ma = massOf(a.info), mb = massOf(b.info), push = 0.75 - d;
+  a.x -= nx * push * mb / (ma + mb); a.z -= nz * push * mb / (ma + mb); b.x += nx * push * ma / (ma + mb); b.z += nz * push * ma / (ma + mb);
+  const vn = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;       // > 0: se acercan
+  if (vn <= 0.3) return;
+  const { da, db } = bumpImpulse(ma, mb, vn);
+  a.vx -= nx * da; a.vz -= nz * da; b.vx += nx * db; b.vz += nz * db;
+  if (a.team === b.team || state !== 'play') return;
+  for (const [q, dv, by] of [[a, da, b], [b, db, a]]) {
+    const ef = bumpEffect(dv);
+    if (ef === 'none' || q.role === 'GK' || q.stun > 0 || q.slideT > 0 || q.diveT > 0 || q.staggerT > 0) continue;
+    if (ef === 'stagger' && ball.owner !== q) { q.staggerT = 0.4; q.balanceT = Math.max(q.balanceT || 0, 0.6); q.vx *= 0.6; q.vz *= 0.6; }   // se tambalea (Hit_Chest en skinned.js)
+    else q.balanceT = Math.max(q.balanceT || 0, ef === 'stagger' ? 0.5 : 0.3);
+    logEvent('bump', { who: q.name, team: q.team, by: by.name, dv: +dv.toFixed(1), ef, owner: ball.owner === q ? 1 : 0 });
+    if (q === ctrl) buzz(ef === 'stagger' ? 30 : 15);
+  }
 }
 // v53: fuerza en el choque: complexión y altura (aspecto) más defensa y resistencia
 const strengthOf = p => { const I = p.info || {}; return (I.build || 1) * 55 * (I.height || 1) + st(p, 'def') * 0.25 + st(p, 'sta') * 0.15; };
@@ -2348,6 +2374,35 @@ function followShot(p) {
   pickNear(p.team, ['FW', 'MF']).forEach((q, i) => { q.runTo = { x: d * (HL - 5 - i * 3), z: gz + (i ? -1 : 1) * rnd(1, 3.5), t: 1.6 }; });
   pickNear(1 - p.team, ['DF']).forEach((q, i) => { q.runTo = { x: d * (HL - 4 - i * 2.5), z: gz + (i ? 1 : -1) * rnd(0.5, 2.5), t: 1.3 }; });
 }
+// v113: balón dividido a ras de suelo (ver ballContacts). Devuelve quién se lo queda, o null si salió rebotado.
+function looseDuel(p, cx, cz) {
+  if (simT - (ball._duelAt ?? -9) < 0.45) return p;          // el mismo balón no se disputa en cada paso
+  const dp = Math.hypot(p.x - cx, p.z - cz);
+  let q = null, dq = 9;
+  for (const r of teams[1 - p.team]) {
+    if (r.role === 'GK' || r.sentOff || r.stun > 0 || r.tackleT > 0 || r.slideT > 0 || r.getUpT > 0 || (r === ball.noPick && ball.noPickT > 0)) continue;
+    const d = Math.hypot(r.x - cx, r.z - cz); if (d < dq) { dq = d; q = r; }
+  }
+  if (!q || dq > 1.0 || dq - dp > 0.55) return p;            // nadie llega a la vez
+  ball._duelAt = simT;
+  const approach = r => { const L = Math.hypot(cx - r.x, cz - r.z) || 1; return (r.vx * (cx - r.x) + r.vz * (cz - r.z)) / L; };
+  const score = (r, d) => looseScore({ mass: massOf(r.info), approach: approach(r), skill: (st(r, 'def') + st(r, 'dri')) / 2 * (r.balanceT > 0 ? 0.8 : 1),
+    dist: d, target: r === ball.target, r: Math.random() });
+  const sp = score(p, dp), sq = score(q, dq), out = looseOutcome(sp, sq, Math.random());
+  if (out === 'block') {
+    const ux = (p.vx + q.vx) * 0.5, uz = (p.vz + q.vz) * 0.5, a0 = Math.hypot(ux, uz) > 0.5 ? Math.atan2(uz, ux) + (Math.random() < 0.5 ? 1 : -1) * rnd(0.9, 1.8) : rnd(-Math.PI, Math.PI), v = rnd(2.5, 5);
+    ball.x = cx; ball.z = cz; ball.vx = Math.cos(a0) * v; ball.vz = Math.sin(a0) * v; ball.vy = rnd(0.4, 1.4);
+    ball.target = null; ball.shot = false; ball.curl = 0; ball.noPick = null; ball.lastTouch = p;
+    for (const r of [p, q]) { r.balanceT = Math.max(r.balanceT || 0, 0.25); r.vx *= 0.6; r.vz *= 0.6; }
+    logEvent('loose_duel', { a: p.name, b: q.name, win: 'none' }); Sound.kick(0.3);
+    return null;
+  }
+  const w = out === 'a' ? p : q, l = w === p ? q : p;
+  l.balanceT = Math.max(l.balanceT || 0, 0.35); l.vx *= 0.5; l.vz *= 0.5;
+  logEvent('loose_duel', { a: p.name, b: q.name, win: w.name, team: w.team, first: w === p ? 1 : 0 });
+  if (l === ctrl) buzz(20);
+  return w;
+}
 // Puntuación para ganar un balón dividido por arriba: altura, físico, salto (defensa o remate) y quién lo esperaba
 function aerialScore(q) {
   const atk = ball.last === q.team, base = (q.info && q.info.height) || 1;
@@ -2432,8 +2487,15 @@ function ballContacts(a,maxT=1) {
     if (c && c.t<=maxT && (!first || c.t < first.c.t)) first = { p, c };
   }
   if (!first) return;
-  const { p, c } = first;
+  let { p, c } = first;
   const cx = a.x + (b.x - a.x) * c.t, cz = a.z + (b.z - a.z) * c.t, cy = Math.max(R, c.y);
+  // v113: BALÓN DIVIDIDO. Un balón suelto a ras de suelo al que llega a la vez un rival ya no es del primero que lo roza:
+  // cuentan el cuerpo, lo lanzado que llega cada uno, la defensa/regate y la distancia. A veces chocan y sale rebotado.
+  if (!o && cy < 0.9 && c.zone !== 'head' && hs < 9 && !ball.shot && !athOff('duel')) {
+    const r = looseDuel(p, cx, cz);
+    if (r === null) return;
+    if (r !== p) { const c2 = bodyContact(r, a, b, 0.35); p = r; c = c2 && c2.t <= maxT ? c2 : { zone: 'foot', y: R, t: c.t }; }
+  }
   // cabezazo: sólo si lo pide el usuario, es un despeje en su área o un remate de un centro
   // (también con el pecho si el balón llega alto: salta y la cabecea en vez de bajarla, en un centro o en su área)
   const highBall = c.zone === 'head' || (c.zone !== 'foot' && cy > 1.2 && ball.vy < 1 && hs > 6);
@@ -2685,7 +2747,7 @@ addEventListener('pointerdown', () => { if (state === 'replay') endReplay(); }, 
 // temporizadores de las animaciones (también se usan en las simulaciones sin dibujo)
 function tickTimers(p, dt) {
   p.getUpT -= dt; p.kickT -= dt; p.diveT -= dt; p.passT -= dt; p.skillT -= dt; p.heelT = (p.heelT || 0) - dt; p.blockT = (p.blockT || 0) - dt; p.headT -= dt; p.throwT -= dt; p.gkThrowT -= dt; p.catchT -= dt; p.punchT = (p.punchT || 0) - dt;
-  p.slideT -= dt; p.pokeT = (p.pokeT || 0) - dt; p.balanceT = (p.balanceT || 0) - dt;
+  p.slideT -= dt; p.pokeT = (p.pokeT || 0) - dt; p.balanceT = (p.balanceT || 0) - dt; if (p.staggerT > 0) p.staggerT -= dt;
   p.pressCooldown=Math.max(0,(p.pressCooldown||0)-dt);
   p.wantHeader=Math.max(0,(p.wantHeader||0)-dt);
   p.touchT = Math.max(0,(p.touchT || 0)-dt);
