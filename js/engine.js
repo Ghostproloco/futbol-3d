@@ -1,4 +1,5 @@
 // Shared match mathematics. Metres, seconds; independent from Three.js and rendering.
+import { accelScale } from './athletics.js';
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const TACTICS = {
   // width/depth/support: forma con balón · block: altura del bloque sin balón · outlet: delanteros arriba al defender
@@ -40,6 +41,17 @@ export function moveVelocity(p, vx, vz, dt, carrying, boost = 1) {
   const brake = target < speed || dot < 0;
   // boost: el jugador que manejas responde más rápido (arranque y frenada), como en los juegos de fútbol de consola
   const limit = (brake ? (15 + agility * 0.065) * (1 + (boost - 1) * 0.5) : (7 + agility * 0.065) * boost) * (carrying ? 0.91 : 1) * dt;
+  // v113: al ganar velocidad cuenta el físico, el cansancio y lo rápido que ya va (ver athletics.js). Sólo la parte del
+  // cambio que va en la dirección de la carrera: corregir el rumbo (ir al balón, cerrar a un rival) sigue igual que antes.
+  // (En la primera versión se escalaba todo el cambio y, lanzado, el receptor no podía corregir hacia el pase.)
+  if (!brake) {
+    if (speed < 0.5) { const acc = accelScale(p.info, p.sta, speed), k = delta > 0 ? Math.min(1, limit * acc / delta) : 1; p.vx += ax * k; p.vz += az * k; return; }
+    const ux = p.vx / speed, uz = p.vz / speed, along = ax * ux + az * uz, k = delta > 0 ? Math.min(1, limit / delta) : 1;
+    // igual que antes (mismo límite para todo el cambio), pero la parte que gana velocidad hacia delante se multiplica
+    // por la capacidad de arranque
+    const kp = along > 0 ? k * Math.min(accelScale(p.info, p.sta, speed), 1 / k) : k;   // nunca más allá del objetivo
+    p.vx += ux * along * kp + (ax - ux * along) * k; p.vz += uz * along * kp + (az - uz * along) * k; return;
+  }
   const k = delta > 0 ? Math.min(1, limit / delta) : 1;
   p.vx += ax * k; p.vz += az * k;
 }
@@ -76,7 +88,7 @@ export function driveUser(p, vx, vz, dt, carrying) {
     const rate = (speed < 2 ? 26 : speed < 5 ? 15 : speed < 7 ? 10.5 : 7.5) * (0.85 + agility * 0.3) * (carrying ? 0.9 : 1);
     head += clamp(da, -rate * dt, rate * dt);
     const turnLoss = 1 - 0.22 * Math.min(1, ada / Math.PI * 1.6);   // en la curva pierde algo de velocidad
-    const goal = target * turnLoss, acc = (14 + agility * 6) * (carrying ? 0.92 : 1), brk = 28;
+    const goal = target * turnLoss, acc = (14 + agility * 6) * (carrying ? 0.92 : 1) * (goal > sp ? accelScale(p.info, p.sta, sp) : 1), brk = 28;   // v113: arranque según físico y cansancio
     sp = goal > sp ? Math.min(goal, sp + acc * dt) : Math.max(goal, sp - brk * dt);
     if (p.plantT > 0) p.plantT -= dt;
   }

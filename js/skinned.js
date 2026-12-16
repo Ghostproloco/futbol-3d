@@ -580,6 +580,7 @@ function actionFor(p, S, dt) {
     return { name: 'GetUp_Side', time: Math.min(BASE.clips.GetUp_Side.duration, 3.4 + (e - fallT) * 3), weight: 1 };
   }
   S.stunE = 0; S.stunMax = 0;
+  if (p.staggerT > 0 && BASE.clips.Hit_Chest && !(p.slideT > 0) && !(p.diveT > 0) && !(p.kickT > 0) && !(p.passT > 0)) return { name: 'Hit_Chest', time: Math.min(0.33, 0.4 - p.staggerT), weight: 1 };   // v113: tambaleo tras un choque
   if (p.jumpY > 0.02 && BASE.clips.Jump_Loop) return { name: 'Jump_Loop', time: null, weight: 1 };   // v55: barrera que salta
   if (p.gkThrowT > 0) return { name: 'OverhandThrow', time: (1 - p.gkThrowT / 0.5) * 0.9 + 0.2, weight: 1 };
   if (p.celebrating && arCele(p)) {               // v82: celebración capturada; mientras corre hacia el banderín, corre

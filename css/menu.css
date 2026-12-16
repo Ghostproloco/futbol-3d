@@ -80,3 +80,5 @@ body.lowfx .home-fx .beam,body.lowfx .tile .tile-art{animation:none}
 #result{font:900 italic 22px/1.1 system-ui,sans-serif;letter-spacing:1px;text-transform:uppercase}
 #htscore{font:900 30px/1.1 system-ui,sans-serif;letter-spacing:1px}
 @media(max-height:500px){#final img{width:44px;height:44px}#final span{font-size:36px;padding:4px 12px}#result{font-size:16px}}
+/* v113: el descanso y el final nunca se salen de la pantalla (se desplazan si no caben) */
+#htm .htcard,#endm .card{max-height:calc(100dvh - 10px);overflow-y:auto;overscroll-behavior:contain}

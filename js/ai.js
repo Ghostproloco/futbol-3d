@@ -22,9 +22,15 @@ export function createPlayerAI(match) {
   function lineSeenOf(p, lineNow, dt) {
     if (p.lineSeenT === match.simT) return Math.max(lineNow, p.lineSeen);
     p.lineSeenT = match.simT;
-    p.lineSeen = p.lineSeen == null || Math.abs(p.lineSeen - lineNow) > 12 ? lineNow : p.lineSeen + (lineNow - p.lineSeen) * Math.min(1, dt * (window.__lineK ?? 2.5));
+    const prev = p.lineSeen, reset = prev == null || Math.abs(prev - lineNow) > 12;
+    p.lineSeen = reset ? lineNow : prev + (lineNow - prev) * Math.min(1, dt * (window.__lineK ?? 2.5));
+    // v113: además de dónde ve la línea, a qué ritmo la ve moverse (con el mismo retraso). Una subida brusca le sigue
+    // pillando; una subida continua (la defensa avanza 1-2 s seguidos) la acompaña hacia atrás, como haría un delantero.
+    if (reset) p.lineSeenV = 0; else if (dt > 0) p.lineSeenV = (p.lineSeenV || 0) + ((p.lineSeen - prev) / dt - (p.lineSeenV || 0)) * Math.min(1, dt * (window.__lineVK ?? 2.5));
     return Math.max(lineNow, p.lineSeen);
   }
+  // margen extra (m) que se deja el delantero cuando ve la línea subir de forma continua
+  const lineBack = p => window.__lineTrack === 0 ? 0 : clamp(-(p.lineSeenV || 0) * (window.__lineVF ?? 0.4), 0, 1.8);
 
   const penHist = match.penHist || new Map();   // v55: lado de cada penalti por lanzador (toda la sesión)
   function openness(t) { let m = 99; for (const o of match.teams[1 - t.team]) m = Math.min(m, Math.hypot(o.x - t.x, o.z - t.z)); return m; }
@@ -533,7 +539,8 @@ export function createPlayerAI(match) {
       // la línea se mueve: si se ha quedado por delante del penúltimo defensor, frena y vuelve (no espera el pase en fuera)
       let jx = job.x; const lineNow = offLine(p.team);
       const seenL = lineSeenOf(p, lineNow, dt);
-      if (p.x * d > seenL - 0.6 && p.x * d > ball.x * d) jx = (seenL - 2) * d;
+      const bk = lineBack(p);
+      if (p.x * d > seenL - 0.6 - bk && p.x * d > ball.x * d) jx = (seenL - 2 - bk) * d;
       steer(p, jx, job.z, Math.min(job.v, 7.8) * sm * (Math.hypot(jx - p.x, job.z - p.z) < 1.2 ? 0.4 : 1), dt); p.job = job.why; return;
     }
     p.job = null;
@@ -556,8 +563,8 @@ export function createPlayerAI(match) {
     if (attacking) lx=Math.min(lx,Math.max(ol,bx,0)-1.2);
     // v78: el delantero juega al hombro del último defensa (antes se quedaba 4-7 m por detrás de la línea y nunca la
     // atacaba: casi no había pases al hueco ni fueras de juego). Ve la línea con ~0,4 s de retraso: si la defensa sube de
-    // golpe, puede quedarse adelantado.
-    if (attacking && p.role === 'FW' && ol > bx - 2 && ol < HL - 6) lx = Math.max(lx, Math.min(lineSeenOf(p, ol, dt), HL - 10) - (window.__shoulder ?? 0.8));
+    // golpe, puede quedarse adelantado. v113: si la ve subir de forma continua, se queda algo más atrás (lineSeenV).
+    if (attacking && p.role === 'FW' && ol > bx - 2 && ol < HL - 6) { const seen = lineSeenOf(p, ol, dt), back = lineBack(p); lx = Math.max(lx, Math.min(seen, HL - 10) - (window.__shoulder ?? 0.8) - back); }
     // separación entre compañeros
     let tx = lx * d, tz = lz;
     for (const q of match.teams[p.team]) {
@@ -613,7 +620,7 @@ export function createPlayerAI(match) {
       e.x = cap(e.x * d) * d;
       // v78: el delantero que se ofrece por delante lo hace al hombro del último defensa (antes, a ~10 m del balón y
       // 4-7 m por detrás de la línea: nunca la atacaba)
-      if (p.role === 'FW' && sp.k === 'delante' && ol > ax + 4 && ol < HL - 6) e.x = Math.max(e.x * d, Math.min(lineSeenOf(p, ol, 0), HL - 10) - (window.__shoulder ?? 0.8)) * d;
+      if (p.role === 'FW' && sp.k === 'delante' && ol > ax + 4 && ol < HL - 6) e.x = Math.max(e.x * d, Math.min(lineSeenOf(p, ol, 0), HL - 10) - (window.__shoulder ?? 0.8) - lineBack(p)) * d;
       P.map.set(p, { x: e.x, z: e.z, v: Math.hypot(e.x - p.x, e.z - p.z) > 6 ? 6.8 : 5.4, why: sp.k });
     }
     // 3) desmarque al espacio: el delantero libre más adelantado, si el poseedor tiene tiempo y hay espacio detrás
