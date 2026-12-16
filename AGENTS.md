@@ -1,6 +1,6 @@
 # Eleven Reign 27
 
-- Localiza el sistema en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Consulta [docs/STATUS.md](docs/STATUS.md) cuando importe el estado del juego, los fallos o el trabajo pendiente.
+- Lee primero [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) (auditoría, plan por fases, pendiente y bloqueado). Localiza el sistema en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Consulta [docs/STATUS.md](docs/STATUS.md) cuando importe el estado del juego, los fallos o el trabajo pendiente.
 - Usa [NOTAS.md](NOTAS.md) como historial. Busca el encabezado o el término pertinente y lee solo esa sección.
 - Empieza por `rg --files` y `rg -n` para encontrar funciones, referencias y pruebas. Lee fragmentos relevantes, especialmente en `js/main.js`.
 - Excluye de las búsquedas exploratorias los recursos multimedia, las librerías externas, los archivos generados y los catálogos completos de jugadores. Ábrelos solo si la tarea los necesita.
