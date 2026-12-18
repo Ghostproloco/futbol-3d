@@ -920,6 +920,8 @@ body.eu-final #intro .introbar{background:linear-gradient(90deg,#0b1a4a,#1d3c9e,
 /* v55 · ahorro en móviles lentos y medidor de FPS */
 #fpsm{position:fixed;top:calc(4px + env(safe-area-inset-top));left:calc(6px + env(safe-area-inset-left));z-index:9999;pointer-events:none;font:700 11px/1 system-ui,sans-serif;color:#9f9;background:rgba(0,0,0,.55);padding:3px 6px;border-radius:6px}
 #fpsm.bad{color:#ff7a6b}
+#fpsm.perf{white-space:pre;line-height:1.35;font-weight:600;font-size:10px}
+.perf-text{white-space:pre-wrap;text-align:left;font:12px/1.4 ui-monospace,Menlo,monospace;max-height:52vh;overflow:auto;background:rgba(0,0,0,.35);padding:10px;border-radius:10px;user-select:text;-webkit-user-select:text}
 body.lowfx #home::before,body.lowfx #home::after{animation:none;display:none}
 body.lowfx #home .tile .tile-sheen{display:none}
 body.lowfx .pc.star::after,body.lowfx .pc.elite,body.lowfx .pc.super,body.lowfx .pc.super::before,body.lowfx .pc.super::after,body.lowfx .pc .sfx i,body.lowfx .mc.super{animation:none}

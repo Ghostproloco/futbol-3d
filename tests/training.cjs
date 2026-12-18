@@ -24,7 +24,7 @@ const PORT = 8783;
     // 1) desde el menú: tarjeta → lista de ejercicios → empieza el primero
     await page.click('#t-train');
     const list = await page.evaluate(() => ({ vis: !document.getElementById('trainm').classList.contains('hide'), n: document.querySelectorAll('#trlist [data-dr]').length }));
-    check('menu_lista', list.vis && list.n === 6, list);
+    check('menu_lista', list.vis && list.n === 7, list);
     await page.click('#trlist [data-dr="0"]');
     const st = await page.evaluate(() => { const G = __game, L = G.lab, c0 = G.t.clock; G.step(3);
       return { state: G.state, bar: !document.getElementById('trainbar').classList.contains('hide'), hud: !document.getElementById('hud').classList.contains('hide'),
@@ -64,10 +64,16 @@ const PORT = 8783;
         defensa: () => { const a = att(0); // se acerca cerrando el camino a portería y mete el pie cuando el balón está a su alcance
           for (let i = 0; i < 12 * 60 && !L.events.some(e => e.type === 'drill'); i++) { const b = G.ball, dist = Math.hypot(b.x - a.x, b.z - a.z);
             if (dist < 1.3 && a.tackleT <= 0 && a.recoverT <= 0) { aim(a, b); tap('shoot'); continue; } aim(a, { x: b.x - d() * 0.6, z: b.z }); G.step(1 / 60); } },
+        regate: () => { // v115: conduce hacia el defensa; a ~2 m regatea hacia el lado libre y acelera
+          let done = -1, out = 0;   // tras el regate sale en diagonal hacia el lado libre (0,6 s) y luego recto
+          for (let i = 0; i < 10 * 60 && !L.events.some(e => e.type === 'drill'); i++) {
+            const p = G.ctrl, q = S().def.find(x => x.role !== 'GK'), dd = Math.hypot(q.x - p.x, q.z - p.z);
+            if (done < 0 && dd < 2.3 && G.ball.owner === p) { done = i; const fx = Math.cos(p.face), fz = Math.sin(p.face), sd = Math.sign((q.z - p.z) * fx - (q.x - p.x) * fz) > 0 ? -1 : 1; out = Math.sign(fx * sd) || 1; L.stick(-fz * sd + fx * 0.2, fx * sd + fz * 0.2); L.action('skill'); }
+            else { L.stick(d(), done >= 0 && i - done < 36 ? out * 0.8 : 0); G.input.sprintBtn = done >= 0 && i - done > 20; } G.step(1 / 60); } G.input.sprintBtn = false; },
       };
       const out = {}, { DRILLS } = await import('./js/situations.js');
       for (let i = 0; i < DRILLS.length; i++) {
-        const id = DRILLS[i].id, r = out[id] = { bien: 0, quieto: 0, n: id === 'centro' || id === 'conduccion' ? 10 : 6, porque: [] };   // (centro: el remate de primeras entra ~1 de cada 3; conducción: con el balón suelto el regate sale ~1 de cada 4; más intentos)
+        const id = DRILLS[i].id, r = out[id] = { bien: 0, quieto: 0, n: id === 'centro' || id === 'conduccion' || id === 'regate' ? 10 : 6, porque: [] };   // (centro: el remate de primeras entra ~1 de cada 3; conducción: con el balón suelto el regate sale ~1 de cada 4; más intentos)
         L.trainStart(i);
         for (let k = 0; k < r.n; k++) {
           L.trainReset(); L.stick(0, 0); L.clear(); PLAN[id](); const e = result(); L.stick(0, 0);

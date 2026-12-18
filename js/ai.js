@@ -107,7 +107,7 @@ export function createPlayerAI(match) {
         let inBox = 0, defBox = 0;
         for (const q of match.teams[p.team]) if (q !== p && q.x * d > HL - 18 && Math.abs(q.z) < 12) inBox++;
         for (const q of match.teams[1 - p.team]) if (q.role !== 'GK' && q.x * d > HL - 18 && Math.abs(q.z) < 12) defBox++;
-        sc += 1.3 + (inBox >= 2 ? 1.6 : inBox ? 0.4 : -1.5) + Math.min(inBox, 3) * 0.55 - Math.max(0, defBox - inBox) * 0.25 + (x > HL - 14 ? 0.5 : 0) - Math.min(0, clr) * 0.6 + ((st(t, 'phy') || 70) - 70) * 0.01;
+        sc += 1.3 + (inBox >= 2 ? 1.6 : inBox ? 0.4 : -1.5) + Math.min(inBox, 3) * 0.55 - Math.max(0, defBox - inBox) * 0.25 + (x > HL - 14 ? 0.5 : 0) - Math.min(0, clr) * 0.6 + ((t.info?.height || 1) - 1) * 4 + (st(t, 'sho') - 70) * 0.005;   // v114: mejor si el rematador es alto y buen finalizador (antes leía un «phy» que ningún jugador tiene: siempre 70)
       }
       if (p.role === 'GK' || p.role === 'DF') sc += prog > 0 ? 0.3 : 0;
       consider(sc, () => passTo(p, t, lofted), { k: sw ? 'cambio' : cross ? 'centro' : lofted ? 'alto' : prog < -4 ? 'atras' : 'pie', to: t.name, L: +L.toFixed(1), prog: +prog.toFixed(1), clr: +clr.toFixed(2), recv: +recv.toFixed(2), op: +op.toFixed(1), press: +press.toFixed(2) });
@@ -177,7 +177,8 @@ export function createPlayerAI(match) {
   // de lejos, con menos precisión buscada. aimZ es la coordenada z de la portería / 3.
   function aiAim(p, gk, dist) {
     const gz = gk ? gk.z : 0, side = Math.abs(gz) > 0.4 ? -Math.sign(gz) : -(Math.sign(p.z) || 1);
-    const q = dist < 16 ? rnd(0.72, 0.98) : rnd(0.35, 0.9);   // v62: de cerca, más al palo (a media altura del portero se la paraba casi siempre)
+    // v114: el buen tirador apunta más cerca del palo (con 75, igual que antes; 95 ≈ +0,26 m; 60 ≈ −0,19 m)
+    const k = (st(p, 'sho') - 75) * 0.004, q = dist < 16 ? rnd(0.72, 0.98) + k : rnd(0.35, 0.9) + k;   // v62: de cerca, más al palo (a media altura del portero se la paraba casi siempre)
     return Math.random() < 0.15 ? -side * rnd(0.4, 0.8) : side * q;
   }
   function ownerAI(p, dt) {
@@ -681,5 +682,5 @@ export function createPlayerAI(match) {
     return res;
   }
 
-  return { ownerAI, keeperAI, fieldAI, planSupport, pickChasers };
+  return { ownerAI, keeperAI, fieldAI, planSupport, pickChasers, aiAim };
 }

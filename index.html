@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ER27">
 <title>Eleven Reign 27</title>
-<link rel="stylesheet" href="css/style.css?v=113">
+<link rel="stylesheet" href="css/style.css?v=116">
 <link rel="stylesheet" href="css/premium.css?v=4">
-<link rel="stylesheet" href="css/menu.css?v=113">
+<link rel="stylesheet" href="css/menu.css?v=116">
 </head>
 <body>
 <!-- v48: pantalla de carga (estilos en línea para que salga al instante, antes que el CSS y los módulos) -->
@@ -195,9 +195,11 @@ setTimeout(function(){window.__boot.done();},20000);})();
     <div class="setrow"><span>Posición y tamaño de los botones</span><button id="o-lay" class="tog on">Editar</button></div>
     <div class="setrow"><span>Calidad gráfica</span><button id="o-q" class="tog on"></button></div>
     <div class="setrow"><span>Contador de FPS (fluidez)</span><button id="o-fps" class="tog"></button></div>
+    <div class="setrow"><span>Panel de rendimiento<small class="bk-sub">Para pruebas: tiempos, tirones e informe en la pausa</small></span><button id="o-perf" class="tog"></button></div>
     <div class="setrow"><span>Fotogramas por segundo (60 o 30 gastan menos batería)</span><button id="o-cap" class="tog on"></button></div>
     <div class="setrow"><span>Formato de los clips de gol<small class="bk-sub">Vertical para TikTok, Shorts y Reels</small></span><button id="o-clipfmt" class="tog"></button></div>
     <div class="setrow"><span>Mi celebración de gol</span><button id="o-cele" class="tog on"></button></div>
+    <div class="setrow"><span>Escenas de tarjeta<small class="bk-sub">Plano del árbitro enseñando la tarjeta</small></span><button id="o-cine" class="tog"></button></div>
     <div class="setrow"><span>Vibración (Android; el iPhone no la permite en la web)</span><button id="o-vib" class="tog"></button></div>
     <div class="setrow native-only"><span>Notificaciones (partidos, objetivos y eventos)</span><button id="o-notif" class="tog"></button></div>
     <div class="setrow"><span>Copia de mi partida<small class="bk-sub">Para cambiar de móvil sin perder nada</small></span><span class="bk-btns"><button id="o-bk-out" class="tog on">Guardar</button><button id="o-bk-in" class="tog">Recuperar</button></span></div>
@@ -255,7 +257,16 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
   <button id="admin-pause" class="cta admin-btn" type="button">👑 Poderes de admin</button>
   <button id="taccycle" class="cta ghost">Plan: <span id="tacname"></span></button>
   <button id="camcycle" class="cta ghost">Cámara: <span id="camname"></span></button>
+  <button id="perf-report" class="cta ghost hide">Informe de rendimiento</button>
   <button id="quit" class="cta ghost">Salir al menú</button>
+</div></div>
+
+<div id="perfm" class="screen hide" role="dialog" aria-labelledby="perf-title"><div class="card wide">
+  <h2 id="perf-title">Informe de rendimiento</h2>
+  <pre id="perf-text" class="perf-text"></pre>
+  <button id="perf-copy" class="cta">Copiar</button>
+  <button id="perf-share" class="cta ghost">Compartir</button>
+  <button id="perf-close" class="cta ghost">Cerrar</button>
 </div></div>
 
 <div id="adminm" class="screen hide" role="dialog" aria-labelledby="admin-title"><div class="admin-card">
@@ -337,6 +348,6 @@ Regate rápido: desliza por el campo o toca SPRINT.</p>
  <small class="account-privacy">Tu cuenta de Google identifica tu partida. No pedimos acceso a tus archivos de Drive.</small>
 </dialog>
 
-<script type="module" src="js/main.js?v=113"></script>
+<script type="module" src="js/main.js?v=116"></script>
 </body>
 </html>
