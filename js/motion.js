@@ -33,7 +33,7 @@ export function receivingVelocity(p,target,vmax=7.8){
 // (delante, lado; respecto al centro del cuerpo). main.js mueve el balón con SKILL_KF[t].ball y models.js las piernas.
 export const SKILL_KF={
  // bicicleta: la pierna contraria a la salida rodea el balón por dentro→encima→fuera y apoya; el otro pie la saca con el exterior
- step:{a:-1,A:[[0,0,-.84,-.12],[.15,.26,-.62,.02],[.32,.5,-.55,-.12],[.5,.36,-.8,-.42],[.62,.2,-.84,-.38],[1,0,-.84,-.14]],
+ step:{a:-1,A:[[0,0,-.84,-.12],[.15,.24,-.68,.02],[.32,.44,-.63,-.12],[.5,.36,-.8,-.42],[.62,.2,-.84,-.38],[1,0,-.84,-.14]],
        B:[[0,0,-.84,.12],[.55,-.02,-.84,.12],[.7,.3,-.74,.02],[.85,.46,-.8,.3],[1,.14,-.84,.14]],
        ball:[[0,.46,0],[.66,.46,0],[.9,.56,.42],[1,.6,.48]],lean:[[0,0],[.2,-1],[.55,-1],[.75,1],[1,.4]],prof:[[0,.15],[.6,.2],[.66,1.5],[1,1.3]]},
  // croqueta: interior de un pie lleva el balón al otro pie con un saltito de lado

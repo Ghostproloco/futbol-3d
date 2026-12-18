@@ -170,18 +170,19 @@ const PORT = 8771;
       return r;
     });
     // 4c'. Regate realista: el defensor de la IA nunca cae al suelo por un amago; un regateador normal no supera a
-    //      quien espera de cara a 2,5 m, y sí al que se lanza hacia él
+    //      quien espera de cara a 2,5 m si es claramente mejor defensor (v115: antes tampoco al de su nivel, y el regate
+    //      no servía de nada), sí al de su nivel a la distancia justa, y sí al que se lanza hacia él
     const drib = await page.evaluate(() => {
-      const one = (rushV, dri) => {
+      const one = (rushV, dri, def = 88) => {
         S.reset(false); const a = S.fw(0), o = S.df(1); S.park([a, o]);
-        S.L.place(a, 0, 0, 0); S.L.takeBall(a); a.stun = 0; a.skillCd = 0; a.sta = 1; a.info.dri = dri; o.info.def = 75;
+        S.L.place(a, 0, 0, 0); S.L.takeBall(a); a.stun = 0; a.skillCd = 0; a.sta = 1; a.info.dri = dri; o.info.def = def;
         S.L.place(o, 2.5, 0, Math.PI, [-rushV, 0]); S.L.setCtrl(a); __game.input.x = 0; __game.input.z = 1;
         __game.startSkill(a); let maxStun = 0; for (let i = 0; i < 36; i++) { __game.step(1 / 60); maxStun = Math.max(maxStun, o.stun); }
         return { ok: a.skillOk, maxStun: +maxStun.toFixed(2) };
       };
-      return { quieto: one(0, 78), lanzado: one(5, 78), crack_quieto: one(0, 95) };
+      return { quieto: one(0, 78), igual_quieto: one(0, 78, 75), lanzado: one(5, 78), crack_quieto: one(0, 95) };
     });
-    check('regate_sin_caidas_y_segun_el_defensor', !drib.quieto.ok && drib.lanzado.ok && drib.quieto.maxStun <= 0.25 && drib.lanzado.maxStun <= 0.25 && drib.crack_quieto.maxStun <= 0.25, drib);
+    check('regate_sin_caidas_y_segun_el_defensor', !drib.quieto.ok && drib.igual_quieto.ok && drib.lanzado.ok && drib.igual_quieto.maxStun <= 0.25 && drib.quieto.maxStun <= 0.25 && drib.lanzado.maxStun <= 0.25 && drib.crack_quieto.maxStun <= 0.25, drib);
 
     check('amago_no_congela_al_humano', feint.stunned === 0 && feint.tackled === feint.trials, feint);
 

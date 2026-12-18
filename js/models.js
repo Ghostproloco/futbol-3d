@@ -510,7 +510,10 @@ export function animate(p, t, dt = 1 / 60) {
       const ln = skillKey(KF.lean, k)[0] * sd;   // se inclina hacia el lado del amago (-) y luego hacia la salida (+)
       b.rotation.x = -0.22 * ln; u.rotation.y = 0.3 * ln; pv.rotation.y = -0.2 * ln; sn.rotation.z = 0.14;
       b.position.y -= 0.05 + 0.03 * Math.abs(ln);
-      al.rotation.z = 0.35 + 0.35 * Math.max(0, -ln); ar.rotation.z = 0.35 + 0.35 * Math.max(0, ln);   // brazos abiertos para equilibrarse
+      // v115: brazos abiertos a los lados y codos doblados para equilibrarse (antes iban estirados hacia delante, como un zombi);
+      // sube más el brazo del lado contrario a la inclinación
+      al.rotation.z = 0.12 + 0.18 * Math.max(0, -ln); ar.rotation.z = 0.12 + 0.18 * Math.max(0, ln);
+      al.rotation.x = -(0.5 + 0.3 * Math.max(0, ln)); ar.rotation.x = 0.5 + 0.3 * Math.max(0, -ln); el.rotation.z = er.rotation.z = 0.7;
     } else if (ty === 'roulette') {         // ruleta: pisa con un pie, gira de espaldas 360º y la arrastra con el otro
       b.rotation.y = sd * Math.PI * 2 * ease(k); leg.rotation.z = 0.55 * Math.sin(k * Math.PI * 2); ft.rotation.z = 0.5;
       other.rotation.z = 0.4 * Math.sin(Math.max(0, k - 0.5) * Math.PI * 2); knee.rotation.z = -0.5; b.position.y -= 0.05; sn.rotation.z = -0.1;
@@ -532,7 +535,8 @@ export function animate(p, t, dt = 1 / 60) {
     } else {                                // autopase: toque largo y arrancada
       leg.rotation.z = 0.9 * Math.sin(k * Math.PI); knee.rotation.z = -0.3; sn.rotation.z = -0.3; u.rotation.z = -0.15;
     }
-    al.rotation.x = -0.9; ar.rotation.x = 0.9; b.position.y -= 0.06; curl = 0.2;
+    if (!(KF && KF.A)) { al.rotation.x = -0.6; ar.rotation.x = 0.6; if (ty !== 'fake') al.rotation.z = ar.rotation.z = 0.15; el.rotation.z = er.rotation.z = 0.65; }
+    b.position.y -= 0.06; curl = 0.2;
   }
   if (p.headT > 0) {                        // cabezazo: salto, arco de espalda y golpe de cuello
     const k = 1 - p.headT / 0.6;

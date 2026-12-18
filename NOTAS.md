@@ -2083,6 +2083,71 @@ Revisión de las pantallas del partido (previa, vestuario, juego, pausa, descans
 
 **Probado:** `npm test`; suites `appearance`, `weather` y `scenarios`; capturas con 4 niveles de suciedad, de noche y con lluvia (primero quedaba como camuflaje y luego casi invisible; ajustado a manchas claras). **No probado:** un partido entero mirando cómo se ensucian con entradas reales; en un móvil real.
 
+## v116 · Plan «Eleven Reign 27 — evolución integral», versión 1 (Gameplay Revolution), primera entrega: entrada de lado, portero que bloca sin saltos, autopase y panel de rendimiento
+Va en la misma rama que la v115 (`claude/v115-regates`) y en el mismo PR; **no publicada**. Encargo: el documento «ELEVEN REIGN 27 — PROYECTO DE EVOLUCIÓN INTEGRAL» (prioridad: sensación del partido, entradas laterales, teletransportes, panel de rendimiento).
+- **Entrada de pie de lado** (pendiente desde la v113; `startTackle`/`tackleMove` en `js/main.js`, `tackleContact` en `js/contact.js`). Diagnóstico con una sonda que guardaba, fotograma a fotograma, el pie, el balón y el cuerpo:
+  1. El pie apuntaba adonde **estaba** el balón: el balón pegado al pie no tiene velocidad propia y el que conduce seguía andando, así que llegaba su pierna. Ahora se anticipa con la velocidad del conductor (0,16 s).
+  2. El defensor se clavaba al empezar (velocidad × 0,45) y, de lado, el balón se le iba. Ahora la entrada de pie lleva **un paso hacia el balón** (hasta 3,4 m/s durante 0,12 s) y, mientras estira la pierna, **el pie sigue al balón** con giro limitado (6 rad/s). Por la espalda no sigue al balón: ahí no lo ve.
+  3. El cuerpo del rival era un círculo de 37 cm y el balón va a 30-35 cm del cuerpo: cualquier pie que llegaba al balón «tocaba» también al jugador. De lado o de frente ahora se choca con las piernas (26 cm) y, si los dos coinciden en el mismo fotograma, gana el balón cuando el pie lo tiene más cerca que el cuerpo (+12 cm). Por detrás, la regla estricta de siempre.
+  4. Tu botón ENTRADA a 1,5-1,8 m ya no es plancha (con el paso llega de pie); por la espalda sigue siendo plancha desde 1,5 m.
+  5. La plancha corre lo necesario para que el pie llegue al balón: 5-9 m/s, y por la espalda se suma lo que se aleja el rival. Antes iba siempre a 7 m/s o más; de lado, el que se tiraba recorría 1,3 m en 0,2 s y se llevaba al rival.
+  - Un primer ajuste de la plancha (sin sumar lo que se aleja el rival) dejaba cortas las planchas por la espalda: de las 12 posiciones fijas, 7 faltas en vez de 8-10. Lo destapó `scenarios` y quedó corregido.
+  - Resultado final, en las mismas posiciones que las pruebas. Cambia algo entre repeticiones porque la IA del que conduce usa azar.
+    - De lado, 12 posiciones fijas: antes 2 robos, 4 faltas y 6 fallos. Ahora 4-6 robos y 3 faltas (3 repeticiones).
+    - De lado, con variaciones (30): antes 1-3 robos y 10-11 faltas. Ahora 6-8 robos y 5-9 faltas.
+    - Por detrás sigue siendo falta: 0 robos; 10 faltas de 12 y 29-30 de 30.
+  - `scenarios` pasa entero 3 de 3 veces, también `entrada_de_pie_de_lado_roba_sin_falta`, que fallaba desde la v113. **No se ha cambiado la prueba.**
+- **Portero: el balón ya no salta a las manos** (`takeBall` y `ballPhysics`): al blocar, el balón va desde donde lo tocó hasta las manos en 0,15 s (curva suave). Antes saltaba de golpe hasta 0,76 m en un fotograma (lo vio el detector de la v115).
+- **Autopase de la IA con «proteger» activo** (visto con el detector): el jugador salía a 8,5 m/s y el balón se quedaba parado a 2,4 m, porque la protección del balón ganaba a la conducción del autopase. Al empezar un regate se quita la protección y la protección ya no manda durante un regate.
+- **Panel de rendimiento** (`js/perf.js`, nuevo; Ajustes → «Panel de rendimiento»): durante el partido, el medidor de arriba a la izquierda muestra FPS, p95 del fotograma, tirones (> 50 ms), tiempo de simulación y de dibujo (JS), llamadas de dibujo, triángulos, escala de resolución, latencia de entrada estimada y, en online, cada cuánto llegan los mensajes. En la pausa, «Informe de rendimiento» abre el informe del último minuto de partido con **Copiar** y **Compartir** (este sólo si el navegador lo permite, como en el iPhone). El informe separa lo **medido**, lo **estimado** (latencia: del toque al siguiente fotograma, sin contar la pantalla) y lo que dice el navegador del dispositivo, y avisa de que no sabe la temperatura, la memoria exacta ni el uso de la GPU. Apagado no se ve nada y no mide.
+  - Primer dato (Chromium sin pantalla, GPU por software): unos 1,76 millones de triángulos y ~116 llamadas de dibujo por fotograma en el partido. Es mucho para un móvil modesto: candidato a revisar (público y estadio) con datos de un iPhone real.
+- **Medición en partidos** (`bench114.cjs` de la sesión, IA contra IA, mismas semillas):
+
+  | Por partido | v114 (80 partidos) | primera versión de la v116 (80) | v116 final (40) |
+  | --- | --- | --- | --- |
+  | Goles | 1,93 | 1,70 | 1,93 |
+  | Tiros / paradas | 10,9 / 3,8 | 10,5 / 3,4 | 10,4 / 3,5 |
+  | Robos | 11,9 | 12,6 | 12,1 |
+  | Faltas | 2,5 | 3,0 | 3,1 |
+  | Regates de la IA | 42,5 | 30,9 | 30,2 |
+  | Pases | 76,7 | 83,6 | 86,7 |
+
+  - Menos regates de la IA (la v115 ya no la deja encadenar tres en dos segundos) y más pases; algo más de faltas.
+  - Los goles quedan igual que en la v114. La bajada de la primera versión (1,70) entraba en el ruido: el error típico con 80 partidos es de unos 0,2.
+  - Siguen por debajo de un partido real (~2,7). **Pendiente**: analizar la creación de ocasiones (el plan pide no subir goles con probabilidades ocultas).
+- **Pruebas**: `npm test` 117/117 (nueva `tests/perf.test.js`, 6 casos), `test:perf` (nueva, `tests/perf-panel.cjs`), scenarios, training, browser, attributes, controls, reception, realism, aerial, goalkeeper, camera, tutorial, modes, premium, back, appearance: OK. Detector de anomalías en 4 partidos completos: sin errores JS, sin saltos del balón ni de jugadores; quedan 5-7 fotogramas por partido con el balón a 1,7-1,9 m del dueño en el autopase (es un toque largo a propósito).
+  - Fallan igual en la v114 (comprobado ahora con la v114): `touch` `boton_tiro_dispara_con_potencia` (potencia 0,19), `attack` «hueco» (la defensa no interviene) y `tests/controls-flow.cjs` «pressure attempts a real clean tackle» (desde que la v114 deja apartar el balón al buen regateador). No son de esta versión; siguen pendientes.
+  - Error mío encontrado por las pruebas y corregido: un comentario pegado en la misma línea anuló el inicio de los regates (fallaban tres escenarios de regates).
+- **No probado**: en un móvil real ni con una persona jugando (si el paso de la entrada de pie se ve natural; si el panel tapa algo del marcador en pantallas pequeñas; Compartir en Safari).
+
+## v115 · Regates de verdad, cámara que no se va al público y fallos del partido
+Encargo: «busca bugs y glitches, sobre todo en el partido; los regates no me gustan: que sean como los de verdad; el balón no me gusta; y la cámara se cambia a lo del público». Respuestas: la cámara se iba «cuando hacía un regate»; de los regates, «balón poco natural, animaciones falsas, control difícil, muy fáciles o inútiles». **No publicada** (rama `claude/v115-regates`, con la v114 debajo).
+- **Cómo se buscó**: grabaciones de primer plano de cada regate (`lab.cam`), un detector de anomalías en partidos completos (salto del balón > 0,75 m o de un jugador > 0,4 m en un fotograma, balón a > 1,7 m de su dueño, NaN, fuera del campo, jugadores pegados) y una rejilla de regates (regate/defensa 80-80, 86-74 y 74-86 × distancia 1,6-3,4 m × rival quieto o lanzado × 5 regates).
+  - Aviso para quien mida: sin `lab.hold(true)`, el bucle de dibujo avanza la simulación entre dos llamadas de la prueba y salen «teletransportes» falsos.
+- **La cámara «del público»**: era la escena de tarjeta tras la falta del regate. Plano bajo y horizontal con la grada de fondo, que cortaba la jugada. Ahora:
+  - el plano es más alto, con el césped de fondo (`js/camera.js`, comparado con capturas antes y después);
+  - la escena sale siempre con roja, con amarilla un 40 % de las veces (antes también sin tarjeta) y como mucho una vez por parte;
+  - se puede quitar en Ajustes → «Escenas de tarjeta».
+- **Regates** (`startSkill`, `skillQuality`, `tackles` en `js/main.js`; `js/models.js`; `js/motion.js`):
+  - Brazos: durante el regate iban estirados hacia delante («brazos de zombi»). Ahora van abiertos y flexionados para equilibrar, y la rodilla de la bicicleta sube menos.
+  - Sin regates con el balón en el aire ni lejos del pie (> 1,25 m). La IA espera 1,9 s entre regates (antes encadenaba ruleta, sombrero y elástica en dos segundos con el balón por el aire).
+  - Regate tuyo: la distancia buena es 1,4-3,4 m (mejor 1,4-2,8). Con un rival de tu nivel bien colocado ya puedes superarle si lo haces bien; antes no se podía ni con tu mismo nivel y el regate era inútil.
+  - Si sale bien, el defensa queda desequilibrado 0,45-0,8 s según lo bien hecho (antes 0,3-0,55, y recuperaba al momento).
+  - Si sale mal, ya no siempre te desequilibra a ti: sólo si el rival estaba encima (< 1,6 m) o venía lanzado.
+  - Bicicleta y croqueta salen algo más hacia delante: antes te quedabas regateando de lado sin avanzar.
+  - Cuando te roban el balón, el regate se corta. El balón ya no salta 30 cm al pie del defensor, y el que lo pierde ya no hace el gesto de «sentarse»: era la animación de golpe en el pecho mezclada con el regate.
+  - Rejilla (120 casos): regates buenos 57 → 80. Tras un regate bueno conservas el balón en 75 de 80 casos; antes, tras un regate fallado, sólo 6 de 63 lo conservaban. Los que fallan ahora son a 2,8 m o más contra un rival quieto, o contra un defensa mucho mejor.
+- **Entrenamiento: «Regate 1 contra 1»** (nuevo, `js/situations.js` y `js/training.js`): llegas al defensa y regateas a unos 2 m hacia el lado libre. Si sale mal, la explicación dice el porqué: demasiado lejos, demasiado cerca, el rival no venía lanzado o saliste hacia donde él llegaba.
+- **Prueba cambiada a propósito**: `regate_sin_caidas_y_segun_el_defensor` (`tests/scenarios.cjs`). Antes exigía que un regateador de 78 contra un defensa quieto de 88 fallara siempre. Ahora:
+  - sigue fallando contra el de 88 quieto;
+  - debe poder ganar a uno de su nivel (75) quieto y al de 88 cuando viene lanzado;
+  - nadie cae (desequilibrio ≤ 0,25).
+  - Es un cambio de diseño (el regate dejaba de ser inútil), no un arreglo para que pase.
+- **Pruebas**:
+  - Pasan: `npm test` 111/111, scenarios, training (Conducción 5/10, Regate 10/10, menú con 7 ejercicios), browser, attributes y camera.
+  - El portero que atrapaba el balón con un salto de 0,76 m quedó pendiente y se arregló en la v116.
+- **No probado**: en un móvil real ni con una persona jugando (si los regates se sienten mejor con el dedo).
+
 ## v114 · Atributos que importan: tiro, regate, pase y duelos que se notan
 Tercera entrega del plan «Realistic Gameplay» (estado en [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)). **No publicada**: queda en la rama `claude/v114-atributos` hasta que la persona dueña lo autorice.
 - **Cómo se midió**: el mismo jugador con 60, 75 y 95 en UN atributo (el resto en 75, contra rivales de 75) en situaciones aisladas con el motor del partido y semilla fija. Sonda de la sesión (`attr.cjs`) y, al final, prueba nueva en el repositorio `tests/attributes.cjs` (`npm run test:attributes`, ~70 s).

@@ -39,6 +39,7 @@ import { Career, money } from './career.js';
 import { Ach } from './achievements.js';
 import { applyLayout, setupLayout, openLayoutEditor, layoutState } from './layout.js';
 import { judge as trainJudge } from './training.js';
+import { createPerf, perfReport } from './perf.js';
 import * as Blitz from './blitz.js';
 import { Admin, adminTest } from './admin.js';
 import { connect as netConnect, newCode, cleanCode } from './online.js';
@@ -78,6 +79,8 @@ function cycleMental() {
 }
 let tacticBefore = null, tactic = 'balanced', cameraMode = navigator.webdriver ? 'broadcast' : 'pro', vibOn = true;   // cámara Pro por defecto (las pruebas siguen con la de retransmisión)
 try { vibOn = localStorage.getItem('gl_vib') !== '0'; } catch (_) {}
+// v115: se puede quitar en Ajustes (gl_cine = '0'); el plano bajo hacia la grada cortaba la jugada justo tras un regate
+let cineOn = true; try { cineOn = localStorage.getItem('gl_cine') !== '0'; } catch (_) {}
 // vibración (sólo donde el navegador la permite: Android; Safari en iPhone no tiene navigator.vibrate)
 function buzz(pattern) { if (vibOn && !autoplay && navigator.vibrate) try { navigator.vibrate(pattern); } catch (_) {} }
 try { tactic = localStorage.getItem('gl_tactic') || tactic; cameraMode = localStorage.getItem('gl_camera') || cameraMode; } catch (_) {}
@@ -117,6 +120,9 @@ let quality = 'auto'; try { quality = localStorage.getItem('gl_q') || 'auto'; } 
 if (!QUALS.includes(quality)) quality = 'auto';
 let lowDetail = false;
 let fpsOn = false; try { fpsOn = localStorage.getItem('gl_fps') === '1'; } catch (_) {}
+// v116: panel de rendimiento (Ajustes → «Panel de rendimiento»): medidas del partido e informe para copiar o compartir
+let perfOn = false; try { perfOn = localStorage.getItem('gl_perf') === '1'; } catch (_) {}
+const perf = createPerf();
 // v110: límite de fotogramas (Ajustes). «Máxima» = lo que dé la pantalla (90/120 Hz incluidos); 60 o 30 ahorran batería y calor.
 const CAPS = ['max', '60', '30'], CAPNAME = { max: 'Máxima', 60: '60 FPS', 30: '30 · ahorro' };
 let fpsCap = 'max'; try { const c = localStorage.getItem('gl_cap'); if (CAPS.includes(c)) fpsCap = c; } catch (_) {}
@@ -599,15 +605,24 @@ function startTackle(p, kind) {
   // a quien maneja la persona: plancha si va esprintando o si el balón está fuera del alcance del pie (1,5-3,4 m),
   // así ENTRADA a media distancia es tirarse al suelo a por el balón; pegado al rival, entrada de pie
   const db = Math.hypot(ball.x - p.x, ball.z - p.z);
-  kind = kind || ((sp > 5.5 && (p !== ctrl || input.sprint)) || (p === ctrl && db > 1.5 && db < 3.4) ? 'slide' : 'poke');
-  const lead = kind === 'slide' ? clamp(db / 8, 0.12, 0.4) : 0.12;      // la plancha apunta adonde estará el balón
-  const tx = ball.x + ball.vx * lead, tz = ball.z + ball.vz * lead;
+  // v116: de pie hasta 1,8 m (con el paso hacia el balón llega); antes, a 1,5 m ya era plancha y, de lado, el que se tiraba
+  // recorría casi 1,5 m en 0,2 s y se llevaba al rival por delante (falta casi siempre)
+  // (por la espalda sigue desde 1,5 m: de pie no se llega a un balón que se aleja con el rival delante)
+  const bo0 = ball.owner, back = bo0 && bo0.team !== p.team && (Math.cos(bo0.face) * (bo0.x - p.x) + Math.sin(bo0.face) * (bo0.z - p.z)) / (Math.hypot(bo0.x - p.x, bo0.z - p.z) || 1) > 0.5;
+  kind = kind || ((sp > 5.5 && (p !== ctrl || input.sprint)) || (p === ctrl && db > (back ? 1.5 : 1.8) && db < 3.4) ? 'slide' : 'poke');
+  const lead = kind === 'slide' ? clamp(db / 8, 0.12, 0.4) : 0.16;      // la plancha apunta adonde estará el balón
+  // v116: si alguien lo conduce, el balón va con él: se anticipa con la velocidad del conductor (la del balón
+  // pegado al pie no dice adónde va; el pie entraba donde estaba el balón y llegaba el cuerpo del rival: falta)
+  const bo = ball.owner, bvx = bo ? bo.vx : ball.vx, bvz = bo ? bo.vz : ball.vz;
+  const tx = ball.x + bvx * lead, tz = ball.z + bvz * lead;
   let face = p.face;
   if (Math.hypot(tx - p.x, tz - p.z) < 7) { const da = Math.atan2(Math.sin(Math.atan2(tz - p.z, tx - p.x) - face), Math.cos(Math.atan2(tz - p.z, tx - p.x) - face)); face += clamp(da, -1.2, 1.2); }
   else if (p === ctrl && Math.hypot(input.x, input.z) > 0.2) face = Math.atan2(input.z, input.x);
-  p.face = face; p.tackleKind = kind; p.tackleEl = 0; p.tackleDone = false; p.tackleT = TACKLE[kind].dur; p.tackleSpeed = sp;
-  if (kind === 'slide') { p.slideV = Math.max(7, sp + 1); p.slideT = 0.6; }
-  else { p.pokeT = 0.3; p.vx *= 0.45; p.vz *= 0.45; }
+  p.face = face; p.tackleKind = kind; p.tackleBack = back; p.tackleEl = 0; p.tackleDone = false; p.tackleT = TACKLE[kind].dur; p.tackleSpeed = sp;
+  // v116: la plancha corre lo que hace falta para que el pie llegue al balón (antes, siempre ≥ 7 m/s aunque estuviera cerca)
+  if (kind === 'slide') { const away = back ? Math.max(0, bvx * Math.cos(face) + bvz * Math.sin(face)) : 0; p.slideV = Math.max(sp + 1, clamp((Math.hypot(tx - p.x, tz - p.z) - 1.1) / 0.21 + away, 5, 9)); p.slideT = 0.6; }   // (por la espalda, + lo que se aleja el rival)
+  // v116: la entrada de pie lleva un paso hacia el balón (antes el defensor se clavaba y, de lado, el balón se le iba)
+  else { const lunge = clamp((Math.hypot(tx - p.x, tz - p.z) - 0.85) * 7, 0, 3.4); p.pokeT = 0.3; p.vx = p.vx * 0.45 + Math.cos(face) * lunge; p.vz = p.vz * 0.45 + Math.sin(face) * lunge; }
   logEvent('tackle_start', { by: p.name, team: p.team, kind });
   return true;
 }
@@ -616,7 +631,18 @@ function tackleMove(p, dt) {
   if (p.tackleKind === 'slide') {
     const k = clamp(p.tackleEl / 0.6, 0, 1), v = p.slideV * Math.pow(1 - k, 0.7);
     p.vx = Math.cos(p.face) * v; p.vz = Math.sin(p.face) * v;
-  } else { p.vx *= Math.exp(-dt * 8); p.vz *= Math.exp(-dt * 8); }
+  } else {
+    // v116: el paso hacia el balón dura lo que tarda en estirar la pierna; después frena (antes frenaba desde el primer instante)
+    if (p.tackleEl > 0.12) { p.vx *= Math.exp(-dt * 8); p.vz *= Math.exp(-dt * 8); }
+    // v116: mientras estira la pierna, el pie sigue adonde va el balón (giro limitado): antes la dirección quedaba fija
+    // al empezar y, si el rival seguía corriendo, el pie llegaba tarde o a su pierna. Por la espalda no: ahí no hay balón a la vista.
+    const bo = ball.owner;
+    if (!p.tackleDone && !p.tackleBack && p.tackleEl < TACKLE.poke.to && (!bo || bo.team !== p.team) && ball.y < 0.7 && Math.hypot(ball.x - p.x, ball.z - p.z) < 2) {
+      const ahead = Math.max(0, TACKLE.poke.to - p.tackleEl), bvx = bo ? bo.vx : ball.vx, bvz = bo ? bo.vz : ball.vz;
+      const w = Math.atan2(ball.z + bvz * ahead - p.z, ball.x + bvx * ahead - p.x), da = Math.atan2(Math.sin(w - p.face), Math.cos(w - p.face));
+      p.face += clamp(da, -6 * dt, 6 * dt);
+    }
+  }
 }
 // Regate: éxito según REG (regate). Si sale bien, se va del rival y no le pueden robar durante el amago.
 // Regates según hacia dónde empujas el stick respecto a donde mira el jugador:
@@ -647,13 +673,19 @@ function skillQuality(p, o, od) {
   // fallaba siempre (calidad -0,52). Ahora con buen momento supera a un defensa claramente peor (unos 4 puntos o más); de su nivel o mejor, no.
   // (sólo para la persona: con la IA regateando más, los partidos máquina contra máquina bajaban de 2,2 a 1,8 goles)
   const you = p === ctrl && humanTeam(p.team);
-  const dist = od < 1.2 ? -0.4 : !you ? (od < 3.2 ? 0.25 : od < 4.5 ? 0 : -0.5) : od < 1.6 ? 0.2 : od < 2.6 ? 0.4 : od < 3.2 ? 0.2 : od < 4.5 ? 0 : -0.5;
-  const patient = rush < 1.5 ? (you ? -0.12 : -0.25) : 0;               // defensor parado de cara (contener): difícil
-  return (st(p, 'dri') - oppDef) / 30 + dist + Math.min(rush, 6) * 0.08 + patient - (p.sta < 0.3 ? 0.3 : 0) + (o.balanceT > 0 ? 0.3 : 0) - (you ? 0.38 : 0.45);   // ya desequilibrado: fácil
+  // v115: para la persona, la distancia buena es más ancha (1,4-3,4 m) y un defensor parado ya no lo anula casi siempre:
+  // antes, con la misma media, contra uno que esperaba a 3 m fallaba siempre (el regate no servía de nada); ahora a la
+  // distancia justa le gana al de su nivel por poco, y al mejor sólo si viene lanzado o ya está desequilibrado
+  const dist = od < 1.2 ? -0.4 : !you ? (od < 3.2 ? 0.25 : od < 4.5 ? 0 : -0.5) : od < 1.4 ? 0.2 : od < 2.8 ? 0.45 : od < 3.4 ? 0.3 : od < 4.5 ? 0.05 : -0.5;
+  const patient = rush < 1.5 ? (you ? -0.06 : -0.25) : 0;               // defensor parado de cara (contener): más difícil
+  return (st(p, 'dri') - oppDef) / 30 + dist + Math.min(rush, 6) * 0.08 + patient - (p.sta < 0.3 ? 0.3 : 0) + (o.balanceT > 0 ? 0.3 : 0) - (you ? 0.3 : 0.45);   // ya desequilibrado: fácil
 }
 function skillWins(p, o, od) { return skillQuality(p, o, od) > 0; }
 function startSkill(p, gesture = null, forced = null) {
   if (p.skillT > 0 || p.skillCd > 0 || ball.owner !== p || p.holdBall || p.holdThrow) return;
+  // v115: sólo con el balón en el suelo y a los pies (visto: ruleta, sombrero y elástica seguidos con el balón aún botando a 1,7 m)
+  // (y la IA espera 1,9 s entre regates: ya no encadena tres en dos segundos)
+  if (ball.y > 0.42 || Math.hypot(ball.x - p.x, ball.z - p.z) > 1.25) return;
   const dri = st(p, 'dri'), fx = Math.cos(p.face), fz = Math.sin(p.face), [o, od] = nearestOpp(p);
   let dx = 0, dz = 0;
   if (gesture) { dx = gesture.x; dz = gesture.z; }
@@ -688,13 +720,13 @@ function startSkill(p, gesture = null, forced = null) {
   // lanzado hacia él se come el amago; uno parado y cerca, no)
   const fit = forced ? skillFit(type, p, o, od) + 0.1 : 0;   // regate especial elegido a propósito: algo más de margen
   const sq = skillQuality(p, o, od) + fit, ok = sq > 0 || (!o && !!forced);
-  p.skillT = SKILL_DUR[type] || 0.5; p.skillDur = p.skillT; p.skillCd = 0.8; p.skillDir = side; p.skillType = type; p.skillOk = ok; p.skillAt = simT;
+  p.skillT = SKILL_DUR[type] || 0.5; p.skillDur = p.skillT; p.skillCd = p === ctrl && humanTeam(p.team) ? 0.8 : 1.9; p.shield = 0; p.skillDir = side; p.skillType = type; p.skillOk = ok; p.skillAt = simT;   // v116 shield = 0: proteger y regatear a la vez dejaba el balón parado mientras el jugador salía en autopase
   if (ok && p.info && p.info.super) FX.sparkle(p.x, 0.4, p.z, 10);
   if (p === ctrl) { Sound.kick(0.05); if (ok) buzz([12, 30, 12]); }   // v53: se nota cada regate
   logEvent('skill', { by: p.name, team: p.team, move: type, ok, q: +sq.toFixed(2), od: o ? +od.toFixed(1) : null, dri: st(p, 'dri'), def: o ? st(o, 'def') : null });
   const px = -fz * side, pz = fx * side, q = ok ? 1 : 0.55;              // perpendicular hacia el lado elegido
-  if (type === 'step') p.skillV = { x: fx * 1.5 + px * 2.5 * q, z: fz * 1.5 + pz * 2.5 * q };
-  else if (type === 'croq') p.skillV = { x: fx * 2 + px * 6 * q, z: fz * 2 + pz * 6 * q };
+  if (type === 'step') p.skillV = { x: fx * 1.8 + px * 3.6 * q, z: fz * 1.8 + pz * 3.6 * q };   // v115: sale más de lado tras el amago (antes 2,5: aun saliendo bien, el defensor seguía delante del balón)
+  else if (type === 'croq') p.skillV = { x: fx * 3 + px * 5.5 * q, z: fz * 3 + pz * 5.5 * q };   // v115: algo más hacia delante (antes se quedaba regateando de lado sin avanzar)
   else if (type === 'drag') { p.skillV = { x: -fx * 3.2 + px * 1.2, z: -fz * 3.2 + pz * 1.2 }; p.skillT = 0.55; }
   else if (type === 'roulette') p.skillV = { x: fx * 2.6 + px * 4.6 * q, z: fz * 2.6 + pz * 4.6 * q };       // giro de 360º pisándola, sale de lado
   else if (type === 'elastico') p.skillV = { x: fx * 3 + px * 6.5 * q, z: fz * 3 + pz * 6.5 * q };         // amaga fuera y sale rápido hacia dentro
@@ -725,12 +757,20 @@ function startSkill(p, gesture = null, forced = null) {
     if (o && od < 3.5 && o.role !== 'GK') {                             // el rival se come el amago: su inercia se va al lado contrario
       // nadie se cae (antes la IA quedaba "derribada" 0,3-0,6 s con cada amago): pierde el equilibrio un momento y
       // tiene que frenar y girar; cuanto mejor el regate frente a su defensa, más tarda en rehacerse
-      const k = clamp(0.35 + skillQuality(p, o, od) * 0.3, 0.3, 0.55);   // (con el balón ya no pegado al pie, un amago bueno tiene que dar ventaja real)
+      // v115: 0,45-0,8 s (antes 0,3-0,55: el defensor se rehacía antes de que el regate sirviera para pasarle)
+      const k = clamp(0.45 + skillQuality(p, o, od) * 0.35, 0.45, 0.8);   // (con el balón ya no pegado al pie, un amago bueno tiene que dar ventaja real)
       o.vx = -px * 3.5 + o.vx * 0.3; o.vz = -pz * 3.5 + o.vz * 0.3; o.balanceT = Math.max(o.balanceT || 0, k);
     }
     if (dri >= 80 || Math.random() < 0.45) Sound.say('skill', 1, Math.random() < 0.35 ? ['c_skill', null] : null);   // sin texto en pantalla: se ve en la animación
     if (Sound.ooh && dri >= 85 && Math.random() < 0.35) Sound.ooh();
-  } else { p.immune = 0; p.balanceT = Math.max(p.balanceT || 0, 0.25); if (!['knock', 'rainbow', 'nutmeg'].includes(type)) { p.skillV.x *= 0.5; p.skillV.z *= 0.5; } }   // amago leído: el que regatea queda a contrapié
+  } else {
+    // amago leído: el rival no pica. v115: sólo queda a contrapié si el rival estaba encima (< 1,6 m) o venía lanzado;
+    // si no, sigue con el balón sin ventaja (antes siempre se quedaba clavado y el defensor se lo quitaba al instante)
+    p.immune = 0;
+    const close = o && od < 1.6, rushing = o && -((o.vx * (o.x - p.x) + o.vz * (o.z - p.z)) / (od || 1)) > 3;
+    if (close || rushing) p.balanceT = Math.max(p.balanceT || 0, 0.25);
+    if (!['knock', 'rainbow', 'nutmeg'].includes(type)) { const m = close || rushing ? 0.5 : 0.8; p.skillV.x *= m; p.skillV.z *= m; }
+  }
 }
 function inputDir(p) {
   // stick leído en el momento del botón: si se movía en el mismo fotograma que el botón, antes se usaba la dirección
@@ -1191,8 +1231,8 @@ const matchUI = createMatchUI({
   get subSel() { return subSel; },
   get formName0() { return formName0; }, get formName1() { return formName1; }, formFor, arrangeXI,
   get benches() { return benches; },
-  get vibOn() { return vibOn; },
-  get quality() { return quality; }, get fpsOn() { return fpsOn; }, get fpsCapName() { return CAPNAME[fpsCap]; }, get fpsCapOn() { return fpsCap !== 'max'; },
+  get vibOn() { return vibOn; }, get cineOn() { return cineOn; },
+  get quality() { return quality; }, get fpsOn() { return fpsOn; }, get perfOn() { return perfOn; }, get fpsCapName() { return CAPNAME[fpsCap]; }, get fpsCapOn() { return fpsCap !== 'max'; },
   get kits() { return kits; },
   set carMsg(value) { carMsg = value; },
   set premBack(value) { premBack = value; },
@@ -1423,6 +1463,8 @@ function takeBall(p, how = 'foot') {
   if (!touchBall(p)) return false;
   logEvent('control', { who: p.name, team: p.team, how, speed: +Math.hypot(incoming, ball.vy).toFixed(1), y: +ball.y.toFixed(2) });
   if (p.role === 'GK') p.holdBall = how === 'hands';
+  // v116: al blocar, el balón llega a las manos en 0,15 s desde donde lo tocó (antes saltaba de golpe hasta 0,8 m)
+  if (p.holdBall) p.handOff = { x: ball.x - (p.x + Math.cos(p.face) * 0.32), y: ball.y - 1.12, z: ball.z - (p.z + Math.sin(p.face) * 0.32), t: 0.15 };
   // buen pase: llega al compañero en campo rival tras recorrer distancia
   if (prevLast === p.team && prevFrom && p.role !== 'GK' && Math.abs(p.x - prevFrom.x) > 18 && p.x * dirOf(p.team) > 10) Sound.say('goodpass', 1);
   else if (prevLast !== p.team && p.role !== 'GK' && state === 'play' && Math.random() < 0.5) Sound.say('steal', 1);
@@ -1580,13 +1622,14 @@ function endVar() {
 // corriendo, habla con ellos y enseña la tarjeta; con roja, el expulsado se va andando cabizbajo. El saque (falta o
 // penalti) se prepara al acabar. Tocando la pantalla se salta. No en online, entrenamiento, tutorial ni tanda.
 let cine = null, cineN = [0, 0];
-const cineOK = () => !online && mode !== 'train' && !tut && !shootout && (!navigator.webdriver || globalThis.__cineTest);
+const cineOK = () => cineOn && !online && mode !== 'train' && !tut && !shootout && (!navigator.webdriver || globalThis.__cineTest);
 function gest(p, g, dur) { if (!p) return; if (p.gesture !== g) p.gestureT = 0; p.gesture = g; p.gestureLeft = dur; }
 function foulCine(off, vic, card, info, done, txt, pen) {
   if (!cineOK() || state !== 'play' || !off || !vic) return false;
   const hard = info.kind === 'slide' || (info.speed || 0) > 6 || (info.behind || 0) > 0.5;
-  const ch = globalThis.__cineTest ? 1 : card === 'red' ? 1 : card ? 0.55 : pen ? 0.5 : hard ? 0.3 : 0.08;
-  if (card !== 'red' && cineN[half - 1] >= 2) return false;
+  // v115: sólo con tarjeta (antes también en faltas normales y duras: tras cada regate cortado salía la escena)
+  const ch = globalThis.__cineTest ? 1 : card === 'red' ? 1 : card ? 0.4 : 0;
+  if (card !== 'red' && cineN[half - 1] >= 1) return false;
   if (Math.random() >= ch) return false;
   cineN[half - 1]++;
   const near = (team, not, x, z) => { let b = null, bd = 22; for (const q of teams[team]) { if (q === not || q.role === 'GK' || !q.g.visible) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } return b; };
@@ -2120,9 +2163,10 @@ function tackles(dt) {
     if (r.hit === 'ball') {
       p.tackleDone = true;
       if (!touchBall(p)) return;
-      if (o) { ball.owner = null; o.touchT = 0; o.stun = Math.max(o.stun, 0.22); }
+      if (o) { ball.owner = null; o.touchT = 0; o.stun = Math.max(o.stun, 0.22); o.skillT = 0; o.skillV = null; }   // v115: le quitan el balón: se corta el regate (antes seguía el gesto mezclado con el tropiezo y parecía caerse)
       const v = kind === 'slide' ? 5 + st(p, 'def') * 0.01 : 2.4 + st(p, 'def') * 0.012;
-      ball.x = foot.x; ball.z = foot.z; ball.y = R;
+      // v115: el balón sale desde donde está (antes saltaba de golpe al pie del defensor: hasta 30 cm en un fotograma)
+      ball.x += (foot.x - ball.x) * 0.25; ball.z += (foot.z - ball.z) * 0.25; ball.y = R;
       // la plancha despeja hacia delante; el tackle de pie engancha el balón y lo trae hacia el propio defensor
       let dirx = Math.cos(p.face), dirz = Math.sin(p.face);
       if (kind === 'poke') { const bx = p.x - foot.x, bz = p.z - foot.z, L = Math.hypot(bx, bz) || 1; dirx = bx / L; dirz = bz / L; }
@@ -2130,7 +2174,8 @@ function tackles(dt) {
       ball.noPick = o; ball.noPickT = kind === 'poke' ? 0.5 : 0.3; ball.target = null; ball.shot = false;
       // a quien le roban queda desequilibrado un momento: antes podía meter el pie al instante y recuperarla en el mismo
       // segundo (visto en la transición: robo, contrarrobo y robo sin que nadie pudiera salir)
-      if (o) { o.recoverT = Math.max(o.recoverT || 0, 0.6); o.stun = Math.max(o.stun || 0, 0.35); }   // y trastabilla 0,35 s
+      // v115: sin stun > 0,25 (eso pone la animación de golpe en el pecho y parecía caerse sentado por un toque al balón)
+      if (o) { o.recoverT = Math.max(o.recoverT || 0, 0.6); o.balanceT = Math.max(o.balanceT || 0, 0.4); }
       logEvent('steal', { by: p.name, team: p.team, kind, victim: o ? o.name : null, footD: +r.dBall.toFixed(2), contact: 'ball', ballD: +Math.hypot(p.x - ball.x, p.z - ball.z).toFixed(2) });
       Sound.kick(0.35); if (p === ctrl || Math.random() < 0.4) Sound.say('tackle', 1);
       if (p.role === 'GK' && Math.hypot(ball.x - p.x, ball.z - p.z) < 1.6) { ball.vx *= 0.2; ball.vz *= 0.2; }
@@ -2178,7 +2223,7 @@ function loseTo(o, q, speed, kind) {
   const L = Math.hypot(ball.x - o.x, ball.z - o.z) || 1, ux = (q.x - o.x), uz = (q.z - o.z), M = Math.hypot(ux, uz) || 1;
   ball.owner = null; ball.noPick = o; ball.noPickT = 0.35; ball.target = null; ball.last = q.team; ball.lastTouch = q;
   ball.vx = ux / M * 1.2 + q.vx * 0.6 + (ball.x - o.x) / L * 0.5; ball.vz = uz / M * 1.2 + q.vz * 0.6 + (ball.z - o.z) / L * 0.5; ball.vy = 0.25;
-  o.cw = 0; o.duelT = 0; o.recoverT = Math.max(o.recoverT || 0, 0.6);
+  o.cw = 0; o.duelT = 0; o.recoverT = Math.max(o.recoverT || 0, 0.6); o.skillT = 0; o.skillV = null;
   logEvent('steal', { by: q.name, team: q.team, kind, victim: o.name, contact: kind === 'block' ? 'legs' : 'shoulder' });
   if (o === ctrl) buzz(35); Sound.fx('thud', 0.4);
 }
@@ -2297,6 +2342,7 @@ function ballPhysics(dt) {
   if (o && (o.holdBall || o.holdThrow)) {
     const lead = o.holdThrow ? 0.12 : 0.32, y = o.holdThrow ? 2.15 : 1.12;
     ball.x = o.x + Math.cos(o.face) * lead; ball.z = o.z + Math.sin(o.face) * lead; ball.y = y; ball.vx = ball.vz = ball.vy = 0;
+    const h = o.handOff; if (h && h.t > 0 && o.holdBall) { h.t -= dt; const k = Math.max(0, h.t / 0.15), e = k * k * (3 - 2 * k); ball.x += h.x * e; ball.y = Math.max(R, ball.y + h.y * e); ball.z += h.z * e; }
   } else if (o) {
     const speed = Math.hypot(o.vx,o.vz), control = st(o,'dri')/100;
     // dirección en la que lleva el balón: gira hacia donde corre a un ritmo limitado (no se teletransporta delante al
@@ -2327,7 +2373,7 @@ function ballPhysics(dt) {
       ball.vy -= G * dt; ball.y += ball.vy * dt; if (ball.y < R) { ball.y = R; ball.vy = 0; }
       o.ballDir = Math.atan2(ball.z - o.z, ball.x - o.x); o._crTick = -9;   // al acabar, la conducción sigue desde aquí
     }
-    else if (o.strikeT > 0 || o.shield > 0 || (speed < 0.6 && distance < 1.0 && !(o.orientT > 0)) || (o.skillT > 0 && !['knock', 'rainbow', 'nutmeg'].includes(o.skillType) && distance < 2.2)) {
+    else if (o.strikeT > 0 || (o.shield > 0 && !(o.skillT > 0)) || (speed < 0.6 && distance < 1.0 && !(o.orientT > 0)) || (o.skillT > 0 && !['knock', 'rainbow', 'nutmeg'].includes(o.skillType) && distance < 2.2)) {
       // golpeo, protección o parado con el balón a los pies: control corto (el balón se acomoda en el pie)
       if ((o.touchT || 0) <= 0 && ball.y<R+0.25 && state === 'play') {
         const lead = o.shield > 0 ? 0.55 : o.strikeT>0 ? .46 : 0.46, angle = o.shield > 0 ? o.face : o.ballDir;
@@ -3503,12 +3549,32 @@ function setLowDetail(on) { lowDetail = on; { const sh = !on && !(weakDevice && 
 const fpsEl = document.createElement('div'); fpsEl.id = 'fpsm'; fpsEl.className = 'hide'; document.body.appendChild(fpsEl);
 const fpsM = { t: 0, n: 0 };
 function fpsTick(dt) {
-  if (!fpsOn) return; fpsM.t += dt; fpsM.n++;
-  if (fpsM.t >= 0.5) { const f = Math.round(fpsM.n / fpsM.t); fpsEl.textContent = f + ' FPS' + (lowDetail ? ' · ahorro' : ''); fpsEl.classList.toggle('bad', f < 30); fpsM.t = fpsM.n = 0; }
+  if (!fpsOn && !perfOn) return; fpsM.t += dt; fpsM.n++;
+  if (fpsM.t >= 0.5) {
+    const f = Math.round(fpsM.n / fpsM.t); let txt = f + ' FPS' + (lowDetail ? ' · ahorro' : '');
+    if (perfOn) { const q = perf.stats(), ri = renderer.info.render;   // v116: panel de rendimiento
+      txt += ' · p95 ' + q.p95 + ' ms · tirones ' + q.jank + '\nsim ' + q.simAvg + ' ms · dibujo ' + q.renAvg + ' ms\n' + ri.calls + ' llamadas · ' + Math.round(ri.triangles / 1000) + 'k tri · ' + pr + '×' + (q.latN ? '\nentrada ≈ ' + q.latAvg + ' ms' : '') + (q.netN ? ' · red ' + q.netAvg + ' ms' : ''); }
+    fpsEl.textContent = txt; fpsEl.classList.toggle('bad', f < 30); fpsEl.classList.toggle('perf', perfOn); fpsM.t = fpsM.n = 0; }
 }
-function setFps(on) { fpsOn = on; try { localStorage.setItem('gl_fps', on ? '1' : '0'); } catch (_) {} fpsEl.classList.toggle('hide', !on); }
-setFps(fpsOn);
+function setFps(on) { fpsOn = on; try { localStorage.setItem('gl_fps', on ? '1' : '0'); } catch (_) {} fpsEl.classList.toggle('hide', !on && !perfOn); }
+function setPerf(on) { perfOn = on; try { localStorage.setItem('gl_perf', on ? '1' : '0'); } catch (_) {} fpsEl.classList.toggle('hide', !on && !fpsOn); $('perf-report').classList.toggle('hide', !on); if (on) perf.reset(); }
+setFps(fpsOn); setPerf(perfOn);
 $('o-fps').onclick = () => { setFps(!fpsOn); syncOpts(); };
+$('o-perf').onclick = () => { setPerf(!perfOn); syncOpts(); };
+// tiempo desde el toque hasta el siguiente fotograma dibujado (estimación: no incluye lo que tarda la pantalla)
+for (const ev of ['pointerdown', 'touchstart', 'keydown']) window.addEventListener(ev, () => { if (perfOn) perf.input(performance.now()); }, { capture: true, passive: true });
+function perfInfo() {
+  const ri = renderer.info, c = renderer.domElement; let gpu = '';
+  try { const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'); gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : ''; } catch (_) {}
+  let version = ''; try { version = 'v' + (new URL(import.meta.url).searchParams.get('v') || '?'); } catch (_) {}
+  return { version, date: new Date().toLocaleString(), calls: ri.render.calls, tris: ri.render.triangles, textures: ri.memory.textures, res: c.width + '×' + c.height, pr, quality, lowDetail, cap: CAPNAME[fpsCap],
+    players: players.filter(q => q.g && q.g.visible !== false).length, ua: navigator.userAgent, screen: screen.width + '×' + screen.height, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, gpu };
+}
+$('perf-report').onclick = () => { $('perf-text').textContent = perfReport(perf.stats(), perfInfo()); $('perf-copy').textContent = 'Copiar'; $('perfm').classList.remove('hide'); };
+$('perf-close').onclick = () => $('perfm').classList.add('hide');
+$('perf-copy').onclick = async () => { const t = $('perf-text').textContent; try { await navigator.clipboard.writeText(t); $('perf-copy').textContent = '¡Copiado!'; } catch (_) { const r = document.createRange(); r.selectNodeContents($('perf-text')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); $('perf-copy').textContent = 'Seleccionado: copia con el menú'; } };
+$('perf-share').onclick = async () => { const t = $('perf-text').textContent; if (navigator.share) { try { await navigator.share({ title: 'ER27 · rendimiento', text: t }); } catch (_) {} } else $('perf-copy').onclick(); };
+$('perf-share').classList.toggle('hide', !navigator.share);
 $('o-cap').onclick = () => { fpsCap = CAPS[(CAPS.indexOf(fpsCap) + 1) % CAPS.length]; try { localStorage.setItem('gl_cap', fpsCap); } catch (_) {} syncOpts(); };
 function setQuality(q) {
   quality = q; try { localStorage.setItem('gl_q', q); } catch (_) {}
@@ -3519,6 +3585,7 @@ $('o-q').onclick = () => { setQuality(QUALS[(QUALS.indexOf(quality) + 1) % QUALS
 $('o-lay').onclick = () => { $('setm').classList.add('hide'); openLayoutEditor(() => go('setm')); };
 setupLayout();
 $('o-notif').onclick = async () => { await Native.setEnabled(!Native.on); syncOpts(); };
+$('o-cine').onclick = () => { cineOn = !cineOn; try { localStorage.setItem('gl_cine', cineOn ? '1' : '0'); } catch (_) {} syncOpts(); };
 $('o-vib').onclick = () => { vibOn = !vibOn; try { localStorage.setItem('gl_vib', vibOn ? '1' : '0'); } catch (_) {} buzz(30); syncOpts(); };
 $('o-mus').onclick=()=>{Music.toggle();syncOpts();};
 $('o-musvol').oninput=e=>{Music.start();Music.setOpt('vol',+e.target.value/100);syncOpts();};
@@ -3567,7 +3634,7 @@ function loop(now) {
   accumulator=labHold ? 0 : Math.min(accumulator+dt*(hitStop > 0 ? 0.1 : 1)*(Admin.on&&Admin.flags.slow&&(state==='play'||state==='freeze')?0.45:1),0.15);   // admin: cámara lenta    // labHold: pruebas visuales, dibuja sin simular
   const netHold = onlineGuest() || (onlineHost() && (online.wait || online.selfWait));   // invitado: no simula; anfitrión: espera si el amigo se cae
   if (onlineGuest()) { accumulator = 0; guestTick(dt); }
-  let stepped = false;
+  let stepped = false; const tSim0 = perfOn ? performance.now() : 0;
   while(!netHold && accumulator>=FIXED_DT) {
     snapPrev(); stepped = true;
     update(FIXED_DT);
@@ -3577,7 +3644,9 @@ function loop(now) {
   if (netHold && !onlineGuest()) accumulator = 0;
   if (stepped) markCur();
   if (onlineHost() && now - online.lastSt > 50) { online.lastSt = now; online.net.send('st', hostSnap()); }
+  const tRen0 = perfOn ? performance.now() : 0;
   render(dt); fpsTick((now - (loop.lastFrame || now)) / 1000);
+  if (perfOn) { const t1 = performance.now(); perf.presented(t1); if ((state === 'play' || state === 'freeze' || state === 'goal') && loop.lastFrame) perf.frame(now - loop.lastFrame, tRen0 - tSim0, t1 - tRen0); }
   // en el menú también: si las animaciones CSS lo atascan (<28 FPS sostenidos), se quitan
   if (state !== 'play' && quality === 'auto' && !document.body.classList.contains('lowfx') && !document.hidden) {
     menuFps.t += (now - (loop.lastFrame || now)) / 1000; menuFps.n++;
@@ -3757,7 +3826,7 @@ async function onlineStart(role) {
       $('onlinem').classList.add('hide'); startMatch();
       net.send('cfg', { h: selHome, a: selAway, w: weatherPref, n: teams.map(l => l.slice(0, 11).map(p => p.name)) });
     });
-    net.on('in', hostIn); net.on('ac', hostAc);
+    net.on('in', m => { if (perfOn) perf.netMsg(performance.now()); hostIn(m); }); net.on('ac', hostAc);
   } else {
     onStatus('Conectado. Esperando a tu amigo…');
     net.on('cfg', m => {
@@ -3770,7 +3839,7 @@ async function onlineStart(role) {
       }
       if (Array.isArray(m.n)) m.n.forEach((l, t) => Array.isArray(l) && l.forEach((nm, i) => { const p = teams[t] && teams[t][i]; if (p && typeof nm === 'string') p.name = nm.slice(0, 24); }));
     });
-    net.on('st', d => { if (online && online.live) onlineSync.receive(d); });
+    net.on('st', d => { if (online && online.live) { onlineSync.receive(d); if (perfOn) perf.netMsg(performance.now()); } });
     net.on('ev', m => { if (!onlineGuest() || !m) return; if (m.k === 'rm') { if (online.rmMe) $('rematch').textContent = 'Empezando…'; else $('rematch').textContent = '🔁 Revancha (tu amigo está listo)'; return; } if (m.k === 'f' && typeof m.t === 'string') flash(m.t.slice(0, 60), clamp(+m.ms || 1000, 300, 4000)); else if (m.k === 's' && SOUND_FWD.includes(m.n) && Array.isArray(m.a)) { try { Sound[m.n](...m.a); } catch (_) {} } });
     net.on('end', m => { if (online && m && Array.isArray(m.sc)) gFinal = { sc: m.sc.map(v => clamp(Math.floor(+v || 0), 0, 99)) }; });
   }
@@ -3837,7 +3906,7 @@ window.__game = { get simClock() { return clock; }, get net() { return { online,
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, foul, get cine() { return cine && { t: cine.t, card: cine.card }; }, get appeal() { return appeal && { fn: appeal.fn.name, t: appeal.t }; }, pressAppeal, contactAppeal, askVar, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get quality() { return { quality, pr, lowDetail }; }, back: () => nativeBack(), layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, get helpP() { return helpP; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, get ms() { return matchScene; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, hint: passHint.visible ? (passHintT && passHintT.name) : null, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, back: () => nativeBack(), layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, get helpP() { return helpP; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, cine(card = 'yellow') { globalThis.__cineTest = true; const a = teams[0].find(q => q.role === 'FW') || teams[0][9], b = teams[1].find(q => q.role === 'DF') || teams[1][2]; const r = foulCine(b, a, card, { kind: 'slide', speed: 7 }, () => {}, 'TARJETA', false); globalThis.__cineTest = false; return r; }, get ms() { return matchScene; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, hint: passHint.visible ? (passHintT && passHintT.name) : null, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },

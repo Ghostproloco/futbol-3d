@@ -20,7 +20,7 @@ import { coachFor, coachBoost, hireable, STYLES } from './coaches.js';
 
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export const SCREENS = ['achm', 'carm', 'sqvm', 'modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'endm', 'pausem', 'subm', 'mym', 'squadm'];
+export const SCREENS = ['achm', 'carm', 'sqvm', 'modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'endm', 'pausem', 'perfm', 'subm', 'mym', 'squadm'];
 
 export function createMatchUI(view) {
   const { $, camera, players, ball, hostEv, onlineGuest, minuteStr, shortOf, clamp, QNAME } = view;
@@ -483,9 +483,11 @@ export function createMatchUI(view) {
     $('o-musvol').value=Math.round(Music.opts.vol*100);$('o-mus-volume').textContent=Math.round(Music.opts.vol*100)+'%';
     T('o-musm', !!Music.opts.match, Music.opts.match ? 'Sí' : 'No');
     T('o-vib', vibOn, vibOn ? 'Sí' : 'No');
+    T('o-cine', view.cineOn, view.cineOn ? 'Sí' : 'No');
     if (NATIVE) T('o-notif', Native.on, Native.on ? 'Sí' : 'No');
     T('o-q', true, QNAME[quality]);
     T('o-fps', view.fpsOn, view.fpsOn ? 'Sí' : 'No');
+    T('o-perf', view.perfOn, view.perfOn ? 'Sí' : 'No');
     T('o-cap', true, view.fpsCapName);
   }
 

@@ -3,7 +3,9 @@
 Documento vivo para continuar el trabajo sin volver a investigar el proyecto entero. Historial detallado por versión en
 [NOTAS.md](NOTAS.md); mapa de módulos en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Actualizado: 16 de diciembre de 2026 · publicada **v113** · en curso **v114** (rama `claude/v114-atributos`, sin publicar).
+Actualizado: 18 de diciembre de 2026 · publicada **v113** · sin publicar: **v114** (PR #121) y **v115 + v116** (rama `claude/v115-regates`, que incluye la v114).
+
+Plan vigente: «ELEVEN REIGN 27 — PROYECTO DE EVOLUCIÓN INTEGRAL» (cinco versiones grandes; ahora la **Versión 1 · Gameplay Revolution**: movimiento, conducción, primer toque, controles táctiles, regates, entradas laterales, teletransportes, atributos y panel de rendimiento).
 
 ## Cómo se trabaja
 
@@ -65,14 +67,30 @@ Ver la sección v114 de [NOTAS.md](NOTAS.md). Medido con el mismo jugador con 60
 - Escenario de entrada de lado con variaciones (nuevo). Hallazgo: con variaciones, de lado se hace más falta que robo (igual en v113); queda pendiente.
 - Medido en 40 partidos por versión: goles 1,78 → 2,15 (+0,27 por el tiro, el resto por ~1,5 robos menos); faltas y pases iguales. Sigue por debajo de un partido real (~2,7).
 
+## v115 · Regates de verdad y cámara que no se va al público (sin publicar)
+
+Ver NOTAS v115. Brazos naturales y rodilla más baja en los regates; sin regates con el balón en el aire; la IA espera 1,9 s entre regates; un regate bien hecho (1,4-2,8 m, rival lanzado) supera a un rival de tu nivel y uno mal hecho sólo te desequilibra si el rival estaba encima; robo sin salto del balón ni gesto de «sentarse»; escena de tarjeta más alta (césped de fondo), menos frecuente y desactivable; ejercicio «Regate 1 contra 1» con explicación del fallo.
+
+## v116 · Versión 1, primera entrega (sin publicar)
+
+Ver NOTAS v116. Entrada de pie de lado que roba más que falta (paso hacia el balón, pie que sigue al balón, choque con las piernas y no con un círculo de 37 cm); portero que bloca sin que el balón salte a las manos; autopase de la IA que dejaba el balón parado; **panel de rendimiento** con informe para copiar o compartir desde el iPhone (`js/perf.js`, `npm run test:perf`).
+
 ## Pendiente (siguiente tarea viable)
 
+0. **Plan de evolución, Versión 1**, lo que falta:
+   - Probar en el iPhone con el panel de rendimiento y traer el informe. El primer dato en Chromium da unos 1,76 millones de triángulos y ~116 llamadas de dibujo por fotograma: hay que revisar público y estadio con datos reales.
+   - Opciones del joystick (fijo/flotante, sensibilidad, tamaño, transparencia, zona muerta) y una cola de entradas con caducidad.
+   - Niveles de conducción (control fino, normal, carrera, esprint).
+   - Primer toque orientado más rico.
+   - Goles: 1,93 por partido en la v116, igual que en la v114, y por debajo de un partido real (~2,7). Analizar la creación de ocasiones (tiros, ocasiones claras, tiempo hasta crear una) antes de tocar nada.
+
 1. **Ajustar con personas** el contacto de la v113: si los tambaleos o los balones divididos se notan demasiado o demasiado poco (umbrales en `bumpEffect` y `looseScore`), y si sobran goles (la curva de arranque 1,3 / 0,5 / 0,4 los devuelve al nivel de la v112).
-2. **Entrada de pie de lado**: con posiciones variadas hace más falta que robo (v113 y v114: de 30, 1-3 robos y 10-11 faltas). Revisar la geometría de `tackleContact` / el giro hacia el balón de `startTackle` para que la de lado bien hecha robe, y entonces endurecer la comprobación con variaciones.
+2. ~~Entrada de pie de lado~~: resuelto en la v116 (de 30 con variaciones: 6-8 robos y 5-9 faltas; antes 1-3 y 10-11). Por detrás sigue siendo falta.
 3. **Ajustar con personas**: frecuencia de toques largos y malos controles del jugador que manejas (sensación con el dedo); si pisar el balón ante una entrada (v114) se ve natural.
 4. **Atributos que aún dicen poco**: en el duelo de la IA, regate 60 y 75 rinden parecido (decisiones de la IA); el pase raso sin rival llega igual con cualquier nota.
 5. **v115 · Tiro y pase**: semivolea y volea con física propia, pase de tacón/exterior, centro al segundo palo.
-6. **Pruebas con fallos que ya venían de la v111**: `tests/menu-guide.cjs` espera 8 mosaicos en el inicio y hay 9 (desde el Reto Relámpago); `attack` «hueco» y `salida_portero` son intermitentes (la defensa no interviene en los intentos malos). `touch` `boton_tiro_dispara_con_potencia` falla con la máquina muy cargada (mide la potencia por tiempo real). Revisar si las pruebas están anticuadas o hay algo que corregir.
+6. **Pruebas con fallos que ya venían de antes**: `tests/controls-flow.cjs` «pressure attempts a real clean tackle» falla desde la v114 (el buen regateador aparta el balón y PRESIÓN no roba en esa jugada: ¿la prueba pide algo que ya no debe pasar siempre?).
+   Además, de la v111: `tests/menu-guide.cjs` espera 8 mosaicos en el inicio y hay 9 (desde el Reto Relámpago); `attack` «hueco» y `salida_portero` son intermitentes (la defensa no interviene en los intentos malos). `touch` `boton_tiro_dispara_con_potencia` falla con la máquina muy cargada (mide la potencia por tiempo real). Revisar si las pruebas están anticuadas o hay algo que corregir.
 7. Diagnóstico de rendimiento exportable (FPS medios, percentiles, draw calls) para probar en móviles reales.
 
 ## Bloqueado o con dependencia externa

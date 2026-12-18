@@ -2,7 +2,7 @@
 // motor del partido (mismos jugadores, física, IA y reglas) y esto sólo lee lo que ha pasado.
 // c = { ball, att, def, events, d, t, restart, goal, memo }  (goal: equipo que acaba de marcar, o null; memo: estado del intento)
 // res: 'ok' (bien), 'ko' (mal) o 'rep' (no cuenta: p. ej. te hacen falta; se repite)
-export const LIMIT = { llegar: 15, pases: 25, recibe_delante: 10, gol: 14, robo: 15 };
+export const LIMIT = { llegar: 15, pases: 25, recibe_delante: 10, gol: 14, robo: 15, regate: 12 };
 
 // El resultado lleva además 'tip': por qué salió así (lo que se vio en el intento) y qué probar la próxima vez.
 export function judge(dr, c) {
@@ -50,6 +50,12 @@ function decide(dr, c) {
       if (m.shotT != null && t - m.shotT > 4 && !ours) return ko('Sin gol');
       break;
     }
+    case 'regate': {   // v115: superar al defensa con el balón (1,5 m por detrás de ti)
+      if (theirs) return ko('Te la quitaron');
+      const line = Math.max(...def.filter(p => p.role !== 'GK').map(p => p.x * d));
+      if (ours && own.x * d > line + 1.5) return ok(events.some(e => e.type === 'skill' && e.ok && att.some(p => p.name === e.by)) ? '¡Le has regateado!' : 'Le superaste');
+      break;
+    }
     case 'robo':
       if (ours) return ok('¡Robo!');
       if (events.some(e => e.type === 'shot' && def.some(p => p.name === e.by))) return ko('Te superó y tiró');
@@ -83,6 +89,7 @@ export function explain(dr, r, c) {
     if (dr.goal === 'gol' && shot) return shot.dist > 16 ? 'Tiro lejano bien colocado.' : 'Llegaste cerca y tiraste lejos del portero.';
     if (dr.goal === 'pases') return 'Cada pase fue a un compañero con la línea libre.';
     if (dr.goal === 'llegar') return 'Conduciste por el espacio libre, lejos del alcance de los defensores.';
+    if (dr.goal === 'regate') return r.why === '¡Le has regateado!' ? 'Regate a la distancia justa y salida hacia el lado libre.' : 'Le ganaste con cambio de ritmo y dirección.';
     return '';
   }
   if (foul && ours(foul.by)) return foul.kind === 'slide' ? 'Plancha al cuerpo: entra de frente o de lado, con el balón lejos de su pie.' : 'Llegaste al rival antes que al balón: espera a que se lo adelante.';
@@ -92,6 +99,12 @@ export function explain(dr, r, c) {
     if (pass.kind === 'raso' && cut && cut.type !== 'steal') return 'Un defensor tapaba la línea: otro compañero, conduce para abrirla o pase alto.';
     if (pass.kind === 'alto') return 'El pase alto tardó y el defensor llegó antes: raso si la línea está libre.';
     return 'Le entraron al recibir: pasa a quien tenga espacio, no a uno marcado.';
+  }
+  if (dr.goal === 'regate' && r.why === 'Te la quitaron') {
+    const sk = [...events].reverse().find(e => e.type === 'skill' && ours(e.by));
+    if (!sk) return 'Regatea antes de llegar a él: toque corto de SPRINT con el stick hacia el lado libre.';
+    if (!sk.ok) return sk.od != null && sk.od > 2.8 ? 'Regate demasiado lejos: no se lo cree; espera a tenerlo a unos 2 m.' : sk.od != null && sk.od < 1.3 ? 'Regate demasiado cerca: no hay sitio; hazlo un poco antes.' : 'No se lo creyó: mejor cuando venga lanzado hacia ti, o con un jugador con más regate.';
+    return 'Saliste bien pero el balón quedó a su alcance: tras el regate acelera hacia el lado libre.';
   }
   if (r.why === 'Te han robado' || r.why === 'Te la quitaron') {
     if (!steal) return 'El rival se quedó el balón: pásala o protégela antes de que llegue.';

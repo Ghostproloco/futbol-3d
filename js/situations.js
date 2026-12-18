@@ -52,4 +52,7 @@ export const DRILLS = [
     a: [['FW', 30, 0]], d: [], gk: true, goal: 'gol' },
   { id: 'defensa', name: 'Defensa y entradas', hint: 'Mantén I / CONTENER para ponerte delante del rival; K / ENTRADA cuando se aleje el balón.',
     a: [['DF', -20, 0]], d: [['FW', -6, 0]], gk: false, goal: 'robo', defOwns: true },
+  // v115: practicar el regate: un defensa delante; hay que dejarlo atrás con el balón
+  { id: 'regate', name: 'Regate 1 contra 1', hint: 'Llega hasta el defensa y, a unos 2 m, toca SPRINT con el stick hacia el lado libre; luego acelera.',
+    a: [['FW', 14, 0]], d: [['MF', 24, 0]], gk: true, goal: 'regate' },
 ];

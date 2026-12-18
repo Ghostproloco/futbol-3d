@@ -87,19 +87,25 @@ export function tackleContact({ kind, foot, tackler, ball, victim, strict = fals
   const along = (x, z) => { const dx = x - tackler.x, dz = z - tackler.z, s = dx * ux + dz * uz; return { s, perp: Math.abs(dx * uz - dz * ux) }; };
   const b = along(ball.x, ball.z);
   const ballHit = ball.y < 0.7 && b.s > -0.2 && b.s <= reach + T.ballR * 0.5 && Math.hypot(b.perp, Math.max(0, b.s - reach)) <= T.ballR;
-  let bodyHit = false, behind = 0, v = null, easy = false;
+  let bodyHit = false, behind = 0, v = null, easy = false, side = false;
   if (victim) {
     v = along(victim.x, victim.z);
     const wx = victim.x - tackler.x, wz = victim.z - tackler.z, L = Math.hypot(wx, wz) || 1;
     behind = (Math.cos(victim.face) * wx + Math.sin(victim.face) * wz) / L;
-    easy = kind === 'poke' && behind < 0.6 && !strict; const bR = T.bodyR * (easy ? 0.75 : 1);   // v80: de pie y de frente/lado, roce de pierna más estrecho
+    side = !strict && behind < (kind === 'poke' ? 0.6 : 0.3);
+    // v116: de lado o de frente se choca con las piernas (≈ 26 cm del centro), no con un círculo de 37 cm: el balón va a
+    // 30-35 cm del cuerpo y con el radio de antes cualquier pie que llegaba al balón «tocaba» también al jugador
+    easy = kind === 'poke' && side; const bR = T.bodyR * (easy ? 0.52 : side ? 0.7 : 1);
     bodyHit = v.s > 0 && v.s <= reach + bR * 0.3 && v.perp <= bR;
   }
   const dBall = Math.hypot(foot.x - ball.x, foot.z - ball.z), dBody = victim ? Math.hypot(foot.x - victim.x, foot.z - victim.z) : Infinity;
   // v80: la entrada de pie de frente o de lado que llega al balón lo gana aunque el cuerpo del rival esté a la par
   // (antes, de lado, el pie tenía que llegar 15 cm antes al balón que al cuerpo: 7 faltas de 20); por detrás, igual que antes.
   const lead = easy ? 0.3 : -0.15;   // strict: la lectura de la IA usa la regla de antes (si no, entra mucho más y hace más faltas)
-  if (ballHit && (!bodyHit || b.s < v.s + lead)) return { hit: 'ball', dBall: Math.min(dBall, b.perp), dBody, behind, body: bodyHit };   // v102 body: también tocó al rival (jugada para pedir falta)
+  // v116: de lado o de frente (también en plancha) gana el balón si el pie lo tiene más cerca que el cuerpo del rival.
+  // Antes se comparaba sólo el avance a lo largo de la pierna, y de lado el balón y el cuerpo quedan a la par: casi
+  // toda plancha lateral que llegaba al balón era falta. Por detrás sigue la regla estricta.
+  if (ballHit && (!bodyHit || b.s < v.s + lead || (side && dBall + 0.12 < dBody))) return { hit: 'ball', dBall: Math.min(dBall, b.perp), dBody, behind, body: bodyHit };   // v102 body: también tocó al rival (jugada para pedir falta)
   if (bodyHit) return { hit: 'player', dBall, dBody, behind };
   return { hit: 'miss', dBall, dBody, behind };
 }

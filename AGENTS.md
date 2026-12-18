@@ -22,6 +22,7 @@ Para documentación, revisa enlaces, rutas y comandos. Para cambios de código, 
 | Mi Equipo, cartas, códigos o administración | `test:premium`, `test:appearance`, `test:codes` o `test:admin` según corresponda |
 | Guardado, cuenta y Firebase | `test:cloud` para interfaz; `test:cloud-rules` para reglas de Firestore; `test:cloud-adapter` para el adaptador |
 | Repetición y vídeo | `test:clip` |
+| Panel de rendimiento (`js/perf.js`) o el bucle de dibujo | `node --test tests/perf.test.js` y `test:perf` |
 | Online | Comprueba con dos clientes la conexión, los controles de ambos y la revancha si se ven afectados. |
 
 Ejecuta los scripts `test:*` con `npm run <script>`. Para Chromium y los emuladores, consulta [README.md](README.md#comprobar) y [docs/FIREBASE.md](docs/FIREBASE.md). Si una prueba falla, indica si el fallo se reproduce en la rama base.

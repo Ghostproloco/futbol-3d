@@ -27,9 +27,11 @@ export function cameraFrame(s) {
   }
   // v102: cinemática de falta / revisión de penalti: plano a la altura de los jugadores que gira despacio alrededor
   if (s.cine) {
-    const c = s.cine, k = Math.min(1, c.t / 1.2), e = k * k * (3 - 2 * k), a = -0.55 + c.t * 0.16, d = 10 - e * 3.2;
-    const pz = Math.min(HW + 4, c.z + Math.cos(a) * d);
-    return { pos: [c.x + Math.sin(a) * d, 2.6 - e * 0.9, pz], look: [c.x, 1.05, c.z] };
+    // v115: desde el lado de la banda más cercana, más alto y mirando hacia dentro del campo: de fondo se ve césped (antes
+    // el plano era bajo y en horizontal y media pantalla era grada y público)
+    const c = s.cine, k = Math.min(1, c.t / 1.2), e = k * k * (3 - 2 * k), a = -0.45 + c.t * 0.12, d = 9.5 - e * 2.6, sz = c.z < 0 ? -1 : 1;
+    const pz = clamp(c.z + sz * Math.cos(a) * d, -HW - 3, HW + 3);
+    return { pos: [c.x + Math.sin(a) * d, 4.6 - e * 1.2, pz], look: [c.x, 0.95, c.z] };
   }
   // gol y jugador del partido: plano cercano desde dentro del campo hacia la grada (se ve la celebración)
   if (s.focus && (s.state === 'goal' || s.state === 'mvp')) {
