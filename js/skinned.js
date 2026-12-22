@@ -15,6 +15,7 @@ import { GLTFLoader } from '../lib/addons/GLTFLoader.js';
 import { clone as cloneSkinned } from '../lib/addons/SkeletonUtils.js';
 import { parseMM } from './mm.js';
 import { makeBody, stepMM, solve, mmSource, actSource, clipSource, PAR } from './bodydrive.js';
+import { actFor, saveFor, trapFor } from './acts.js';
 import { designFor, teamTexture, backTexture, releaseDecal } from './kitdesign.js';
 
 const URL_GLB = new URL('../assets/players/jugador.glb', import.meta.url).href;
@@ -581,15 +582,21 @@ function actionFor(p, S, dt) {
   { const sp = Math.hypot(p.vx || 0, p.vz || 0);   // v82: posturas capturadas (en el sitio: sólo cuando apenas se mueve)
     if (p.role === 'GK' && p.gkReady && sp < 1 && !(p.diveT > 0) && !(p.catchT > 0) && !(p.punchT > 0) && !p.holdBall && !(p.getUpT > 0) && BASE.clips.AR_GK_Ready)
       return { name: 'AR_GK_Ready', time: pingPong(S.nowT * 0.8 + hashN(p, 3) * 0.01, BASE.clips.AR_GK_Ready.duration), weight: 1 };
-    if (p.jockeyD > 0 && p.jockeyD < 4.5 && sp < 1.3 && !(p.pokeT > 0) && !(p.tackleT > 0) && !(p.blockT > 0) && BASE.clips.AR_Jockey)
+    if (!(mmOn && BASE.mm) && p.jockeyD > 0 && p.jockeyD < 4.5 && sp < 1.3 && !(p.pokeT > 0) && !(p.tackleT > 0) && !(p.blockT > 0) && BASE.clips.AR_Jockey)
       return { name: 'AR_Jockey', time: pingPong(S.nowT * 0.9 + hashN(p, 5) * 0.01, BASE.clips.AR_Jockey.duration), weight: 1 }; }
   return null;
 }
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 function procWanted(p, sp) {
-  if (p.skillT > 0 || p.controlT > 0 || p.heelT > 0 || p.blockT > 0 || p.windup > 0) return 1;
+  if (mmOn && BASE.mm) {   // v117: con la base de capturas, conducir, controlar, proteger, girar con el balón y esperar el tiro ya no son poses a mano
+    if (p.skillT > 0 && !SOFT[p.skillType]) return 1;
+    if (p._kf || p.heelT > 0 || p.blockT > 0 || p.windup > 0 && !p.windKind) return 1;
+    if (p.headT > 0 || p.throwT > 0 || p.holdThrow || p.punchT > 0 || (p.slideT > 0 && p.role === 'GK')) return 1;
+    if ((p.celebrating && !arCele(p)) || p.waving || p.celeMate || p.drinking || p.lifting > 0 || (p.gesture && !(p.stun > 0.25))) return 1;
+    return 0;                                              // (blocar, abrazar el balón y proteger: piernas de captura y brazos del gesto, ver armsWanted)
+  } else if (p.skillT > 0 || p.controlT > 0 || p.heelT > 0 || p.blockT > 0 || p.windup > 0) return 1;
   if (p.headT > 0 || p.throwT > 0 || p.holdThrow || p.holdBall || p.catchT > 0 || p.punchT > 0) return 1;
-  if (p.pokeT > 0 || p.diveT > 0 || p.getUpT > 0 || (p.slideT > 0 && p.role === 'GK')) return 1;
+  if ((p.pokeT > 0 && !(mmOn && BASE.mm)) || p.diveT > 0 || p.getUpT > 0 || (p.slideT > 0 && p.role === 'GK')) return 1;
   if ((p.celebrating && !arCele(p)) || p.waving || p.celeMate || p.drinking || p.lifting > 0) return 1;
   if (p.gesture && !(p.stun > 0.25)) return 1;   // v102: gestos (protestar, pedir VAR, encararse...)
   if (p.gkReady || (p.shield || 0) > 0 || (p.carryT > 0 && Math.abs(p.turnK || 0) > 0.9 && sp < 6)) return 1;
@@ -628,11 +635,23 @@ function locoSource(p, S, B, dt, sp) {
     const nm = sp < 0.4 ? 'Idle_Loop' : sp < 2.2 ? 'Walk_CMU' : sp < 3.6 ? 'Jog_CMU' : sp < 7 ? 'Run_CMU' : 'Sprint_Loop', c = BASE.clips[nm];
     B.fromMM = false; return clipSource(c, sp < 0.4 ? S.nowT : frac((p.phase || 0) / TAU - 0.25) * c.duration, 0, { con: 0 });
   }
-  const jock = !own && p.jockeyD > 0 && p.jockeyD < 4.5, tagKey = own ? (sp > 4.6 ? 'fast' : 'ball') : jock && db.byTag.def ? 'def' : 'free';
+  const jock = !own && p.jockeyD > 0 && p.jockeyD < 4.5 || own && (p.shield || 0) > 0, tagKey = own && !jock ? (sp > 4.6 ? 'fast' : 'ball') : jock && db.byTag.def ? 'def' : 'free';
   const has = p.wantX != null && Number.isFinite(p.wantX);
   stepMM(db, B, { vx: p.vx || 0, vz: p.vz || 0, tvx: has ? p.wantX : p.vx || 0, tvz: has ? p.wantZ : p.vz || 0, face: p.face || 0, aim: p.aim ?? null,
     tags: TAGS[tagKey], tagKey, far: (p._camD || 0) > 45, touch: own && p.nextTouch != null && p.nextTouch < 0.5 ? { t: p.nextTouch, foot: p.touchFoot ?? p.kickingFoot ?? 1, w: 0.8 } : null }, dt);
   return mmSource(db, B);
+}
+// regates sin captura propia: el cuerpo corre con motion matching y el pie va de verdad al balón entre esos momentos
+const SOFT = { knock: [0.05, 0.4], nutmeg: [0.05, 0.5] };
+const hasAct = n => BASE.mm.byName[n] != null;
+// mezcla los huesos de los dos brazos (6..13) hacia la pose B
+function sampleMix(Q, B, k) { for (let m = 24; m < 56; m += 4) { const s = Q[m] * B[m] + Q[m + 1] * B[m + 1] + Q[m + 2] * B[m + 2] + Q[m + 3] * B[m + 3] < 0 ? -k : k; let n = 0; for (let j = 0; j < 4; j++) { Q[m + j] = Q[m + j] * (1 - k) + B[m + j] * s; n += Q[m + j] ** 2; } n = 1 / (Math.sqrt(n) || 1); for (let j = 0; j < 4; j++) Q[m + j] *= n; } }
+const armsWanted = p => p.holdBall || p.catchT > 0 && p.role === 'GK' || (p.shield || 0) > 0 && TAP_BALL && TAP_BALL.owner === p;
+const AQ = new Float32Array(88), AP = new Float32Array(3);
+function realAct(p, st, dt) {
+  if (p.role === 'GK') { const g = saveFor(p, st, dt, hasAct); if (g) { g.mm = true; p._kf = null; return g; } }
+  if (p.holdBall || p.holdThrow || p.headT > 0 || p.heelT > 0 || p.blockT > 0 || p.getUpT > 0 || p.celebrating || p.punchT > 0 || (p.gesture && !(p.skillT > 0))) return null;
+  const a = p.role === 'GK' && !(p.skillT > 0) ? null : actFor(p, TAP_BALL, st, dt, hasAct); if (a) a.mm = true; return a;
 }
 export function driveSkin(p, t, dt) {
   const S = p.skin; if (!S) return;
@@ -645,17 +664,25 @@ export function driveSkin(p, t, dt) {
   const sp = Math.hypot(p.vx || 0, p.vz || 0), B = S.body;
   S.nowT = t;
   // 1. fuente
-  const A = actionFor(p, S, dt); let src;
-  if (A) {
+  const M1 = mmOn && BASE.mm, st = S.act || (S.act = {}), A = actionFor(p, S, dt) || (M1 ? realAct(p, st, dt) : null); let src;
+  if (A && A.mm) {
+    if (S.cur !== A.name) { S.cur = A.name; S.aS = (S.aS || 0) + 1; }
+    src = actSource(BASE.mm, A.name, A.time, S.aS, { half: A.half, lean: A.lean ?? 0.6, turn: A.turn });
+    B.fromMM = false;
+  } else if (A) {
     const nm = A.name; if (S.cur !== nm) { S.cur = nm; S.aT = 0; S.aS = (S.aS || 0) + 1; } else S.aT += dt;
     const tm = A.time != null ? A.time : S.aT; if (tm < (S.lastTm ?? 0) - 0.08 && A.time != null) S.aS++; S.lastTm = tm;
-    src = A.mm ? actSource(BASE.mm, nm, tm, S.aS, A.opt) : clipSource(BASE.clips[nm], tm, S.aS, { ...A.opt, noFeet: true });
+    src = clipSource(BASE.clips[nm], tm, S.aS, { noFeet: true });
     if (nm.startsWith('Kick_')) { const inner = src.sample; src.sample = (k, Q, P) => { inner(k, Q, P); P[0] = 0; P[2] = 0; }; }   // v99: el avance de la carrera lo pone el juego
     B.fromMM = false;
   } else {
     S.cur = null;
     if (procWanted(p, sp)) { src = { key: procKey(p), con: 0, still: true, sample: (k, Q, P) => procSample(p, Q, P), lean: 0, air: true, half: p.diveT > 0 || p.headT > 0 || p.pokeT > 0 || p.skillT > 0 ? 0.045 : 0.07 }; B.fromMM = false; }
     else src = locoSource(p, S, B, dt, sp);
+  }
+  if (B.fromMM || A && A.save && p.holdBall) {   // brazos del gesto sobre las piernas capturadas (portero con el balón, protección)
+    const want = armsWanted(p) ? 1 : 0; S.arm = (S.arm || 0) + (want - (S.arm || 0)) * (1 - Math.exp(-dt * 13));
+    if (S.arm > 0.02) { procSample(p, AQ, AP); const inner = src.sample, k = S.arm; src.sample = (b, Q, P) => { inner(b, Q, P); sampleMix(Q, AQ, k); }; }
   }
   S.wa = A ? 1 : 0; S.w = !A && !B.fromMM ? 1 : 0;           // (para las mediciones: qué capa lleva el cuerpo)
   // aceleración de verdad (de la velocidad que lleva), suavizada: es la que inclina el cuerpo
@@ -664,7 +691,11 @@ export function driveSkin(p, t, dt) {
   // pie al balón: toque de conducción (sube y baja en 0,22 s, con el contacto en medio) o golpeo
   let ball = null; const tb = TAP_BALL;
   if (tb && !p.holdBall && (p._camD || 0) < 40) {
-    if (p.tapT > 0) ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.35), w: Math.sin(clamp(1 - p.tapT / 0.22, 0, 1) * Math.PI), foot: p.touchFoot ?? p.kickingFoot ?? 1 };
+    const at = z => ({ x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.6), force: true, ...z, ...(z.sole ? { back: 0.02, up: 0.17, lat: 0 } : null) }), tr = M1 && !(A && A.mm) ? trapFor(p, tb, st, dt) : null;
+    if (A && A.mm) { if (A.ball && A.ball.w > 0) ball = at(A.ball); }
+    else if (M1 && !A && p.skillT > 0 && SOFT[p.skillType]) { const [k0, k1] = SOFT[p.skillType], k = 1 - p.skillT / (p.skillDur || 0.5); if (k > k0 && k < k1) ball = at({ foot: (p.skillDir || 1) > 0 ? 1 : 0, w: Math.sin((k - k0) / (k1 - k0) * Math.PI) }); }
+    else if (tr && !A) ball = at(tr);
+    else if (p.tapT > 0) ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.35), w: Math.sin(clamp(1 - p.tapT / 0.22, 0, 1) * Math.PI), foot: p.touchFoot ?? p.kickingFoot ?? 1 };
     else if (A && A.kick && p.strikeT > 0) { const k = clamp((p.swingK - 0.55) / 0.45, 0, 1); ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.7), w: k * k * (3 - 2 * k), foot: p.kickingFoot === 0 ? 0 : 1, force: true, back: 0.16 }; S.kw = ball; }
     else if (A && A.kick && S.kw && S.kw.w > 0.02) { S.kw.w *= Math.exp(-dt * 26); ball = S.kw; }
   }

@@ -552,7 +552,7 @@ export function animate(p, t, dt = 1 / 60) {
     wl.rotation.z = wr.rotation.z = -0.6; curl = 0.25;
   }
   if (p.holdBall) {                         // portero con el balón abrazado
-    al.rotation.z = ar.rotation.z = 0.9; el.rotation.z = er.rotation.z = 1.6; al.rotation.x = -0.35; ar.rotation.x = 0.35; curl = 0.5;
+    al.rotation.z = ar.rotation.z = 0.28; el.rotation.z = er.rotation.z = 1.75; al.rotation.x = -0.1; ar.rotation.x = 0.1; curl = 0.5;   // v117: al pecho (antes quedaba a la altura de la cara)
   }
   if (p.drinking) {                        // v48: pausa de hidratación: botella a la boca con la derecha
     const sip = p.drinking;                  // 0..1: cuánto inclina la botella
@@ -602,24 +602,7 @@ export function animate(p, t, dt = 1 / 60) {
     sn.rotation.z = -0.22 * reach; u.rotation.z = -0.1 * reach; pv.rotation.y = -0.3 * reach;
     al.rotation.z = 0.5; al.rotation.x = -0.9 * reach; ar.rotation.z = -0.3; ar.rotation.x = 0.6 * reach; el.rotation.z = er.rotation.z = 0.35; curl = 0.25;
   }
-  if (p.diveT > 0) {                        // estirada: impulso con una pierna, cuerpo de lado, brazos al balón
-    const el2 = 0.75 - p.diveT, k = clampN(el2 / 0.22, 0, 1), land = clampN((el2 - 0.4) / 0.3, 0, 1);
-    const hi = p.diveHigh ? 1.55 : p.diveLow ? 0.4 : 1, dd = p.diveDir || 1;
-    b.rotation.set(dd * (p.diveLow ? 1.5 : 1.4) * ease(p.diveLow ? Math.min(1, k * 1.4) : k), 0, 0);
-    b.position.y = Math.max(-0.55, 0.42 * Math.sin(Math.min(1, k * 1.1) * Math.PI * 0.85) * hi - 0.5 * land);
-    al.rotation.z = ar.rotation.z = 2.95; el.rotation.z = er.rotation.z = 0.05; wl.rotation.z = wr.rotation.z = -0.25;
-    al.rotation.x = -0.15 + dd * 0.35; ar.rotation.x = 0.15 + dd * 0.35;
-    const push = dd > 0 ? hl : hr, trail = dd > 0 ? hr : hl;
-    hl.rotation.z = hr.rotation.z = 0.1; push.rotation.x = -dd * 0.45; trail.rotation.x = -dd * 0.15;
-    kl.rotation.z = kr.rotation.z = -0.35 - 0.3 * (1 - k); sn.rotation.z = 0.1; u.rotation.z = 0; curl = 0.05;
-    if (p.diveLow) { al.rotation.z = ar.rotation.z = 2.5; al.rotation.x = -0.35 + dd * 0.5; ar.rotation.x = 0.35 + dd * 0.5; el.rotation.z = er.rotation.z = 0.15; }   // estirada rasa: manos pegadas al césped
-    else if (p.diveHigh) { el.rotation.z = er.rotation.z = 0; sn.rotation.z = -0.1; }   // a la escuadra: cuerpo estirado del todo
-  }
-  if (p.getUpT > 0 && !(p.diveT > 0)) {     // se levanta tras la estirada
-    const k = 1 - p.getUpT / 0.5;
-    b.rotation.set((p.diveDir || 1) * 1.3 * (1 - ease(k)), 0, 0); b.position.y = -0.5 * (1 - ease(k));
-    kl.rotation.z = kr.rotation.z = -1.2 * (1 - k); hl.rotation.z = hr.rotation.z = 0.8 * (1 - k);
-  }
+  if (keeperFall(p, dt, { b, sn, u, hl, hr, kl, kr, fl, fr, al, ar, el, er, wl, wr })) curl = p.holdBall ? 0.35 : 0.05;
   if (p.lifting > 0) {                     // v54: levanta el trofeo: los dos brazos arriba, codos algo doblados, manos juntas
     const k = Math.min(1, p.lifting);
     al.rotation.z = ar.rotation.z = 2.95 * k; al.rotation.x = -0.32 * k; ar.rotation.x = 0.32 * k; el.rotation.z = er.rotation.z = 0.55 * k;
@@ -704,9 +687,35 @@ export function animate(p, t, dt = 1 / 60) {
   const open = (gkPose || p.diveT > 0 || p.catchT > 0) && !(p.punchT > 0) ? 1 : 0;
   hand(p, 0, curl, open); hand(p, 1, curl, open);
   blendPose(p,dt);
-  if (p.diveT > 0 || p.getUpT > 0 || p.slideT > 0 || p.stun > 0.25 || p.catchT > 0) keepAboveGround(p);
+  if (p._kf || p.slideT > 0 || p.stun > 0.25 || p.catchT > 0) keepAboveGround(p);
   if (p.skin) driveSkin(p, t, dt);
 }
+// v117: ESTIRADA. Antes el portero caía tumbado en 0,17 s, esperaba el balón en el suelo y se levantaba tieso como una
+// tabla en 0,1 s. Ahora la estirada dura lo que tarda el balón: carga la pierna, empuja, vuela con la rodilla de arriba
+// recogida, llega estirado justo al contacto, cae, encoge el cuerpo, apoya las rodillas y se pone de pie. Sólo es el dibujo:
+// lo que para y lo que no lo sigue decidiendo js/keeper.js.
+//          giro    y     cadera/rodilla empuje  cadera/rodilla arriba  brazo codo  espalda
+const FALL_AIR = { low: [[0, 0, -.06, .2, -.4, .2, -.4, .6, .9, -.12], [.32, .32, -.2, .5, -1.15, .55, -1.1, 1.2, .7, -.28], [.68, 1.05, -.16, -.05, -.2, .85, -1.25, 2.1, .3, 0], [1, 1.5, -.4, .05, -.3, .5, -.85, 2.5, .1, .02]],
+  mid: [[0, 0, -.06, .2, -.4, .2, -.4, .6, .9, -.12], [.32, .26, -.2, .5, -1.15, .55, -1.1, 1.3, .7, -.28], [.68, .8, .1, -.15, -.12, 1, -1.35, 2.5, .25, .06], [1, 1.35, .12, 0, -.2, .65, -1.05, 2.85, .04, .06]],
+  high: [[0, 0, -.06, .2, -.4, .2, -.4, .6, .9, -.12], [.34, .16, -.24, .55, -1.25, .6, -1.2, 1.4, .7, -.3], [.68, .5, .22, -.18, -.08, 1.05, -1.4, 2.8, .2, .1], [1, 1, .5, -.05, -.12, .75, -1.15, 2.98, .02, .12]] };
+const FALL_LAND = [[.2, 1.52, -.62, .3, -.65, .65, -1.15, 2.2, .35, -.08], [.34, 1.35, -.62, .7, -1.3, 1, -1.5, 1.5, .5, -.25], [.6, .72, -.5, 1.05, -1.95, 1.35, -1.75, .95, .35, -.4], [.8, .3, -.26, .75, -1.35, .8, -1.2, .6, .5, -.3], [1.02, 0, 0, .06, -.12, .06, -.12, .25, .6, -.04]];
+export function keeperFall(p, dt, J) {
+  let K = p._kf;
+  if (p.diveT > 0 && (!K || p.diveT > K.dl + 0.1)) K = p._kf = { el: Math.max(0, 0.75 - p.diveT), T: clampN(p.dive?.t ?? 0.34, 0.24, 0.62), h: p.diveHigh ? 'high' : p.diveLow ? 'low' : 'mid', dd: p.diveDir || 1 };
+  if (!K) return false;
+  K.dl = p.diveT; const sp = Math.hypot(p.vx, p.vz);
+  K.el += dt * (K.el > K.T && !(p.diveT > 0) && !(p.getUpT > 0) && sp > 1.6 ? 2 : 1);   // si ya tiene que correr, se levanta más deprisa
+  const s = K.el - K.T;
+  if (s > 1.02 || p.gkThrowT > 0 || p.kickT > 0 || p.swingK > 0 || p.role !== 'GK') { p._kf = null; return false; }
+  const A = FALL_AIR[K.h], row = s <= 0 ? keyRow(A, K.el / K.T) : keyRow([[0, ...A[A.length - 1].slice(1)], ...FALL_LAND], s), [roll, y, hp, kp, hq, kq, arm, elb, spi] = row, dd = K.dd;
+  J.b.rotation.set(dd * roll, 0, 0); J.b.position.y = y; J.sn.rotation.z = spi; J.u.rotation.z = spi * 0.4;
+  const up = dd > 0, [h1, k1, h2, k2] = up ? [J.hl, J.kl, J.hr, J.kr] : [J.hr, J.kr, J.hl, J.kl];   // empuja la pierna contraria al lado al que se tira
+  h1.rotation.set(-dd * 0.28 * Math.min(1, roll), 0, hp); k1.rotation.z = kp; h2.rotation.set(-dd * 0.1, 0, hq); k2.rotation.z = kq; J.fl.rotation.z = J.fr.rotation.z = -0.25 * Math.min(1, roll);
+  const hug = p.holdBall && s > 0 ? clampN(s / 0.22, 0, 1) : 0, az = arm + (0.45 - arm) * hug, ez2 = elb + (1.75 - elb) * hug, lean = dd * (K.h === 'low' ? 0.5 : 0.33) * Math.min(1, roll) * (1 - hug);
+  J.al.rotation.set(-0.16 + lean, 0, az); J.ar.rotation.set(0.16 + lean, 0, az); J.el.rotation.z = J.er.rotation.z = ez2; J.wl.rotation.z = J.wr.rotation.z = -0.2;
+  return true;
+}
+function keyRow(R, k) { let i = 0; while (i < R.length - 2 && k > R[i + 1][0]) i++; const a = R[i], b = R[i + 1], t = ease(clampN((k - a[0]) / ((b[0] - a[0]) || 1), 0, 1)); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * t); }
 // En el suelo (estirada, levantarse, plancha, derribado): nada del cuerpo puede quedar bajo el césped.
 // Antes, al acabar la estirada el portero quedaba medio hundido y la salida a los pies lo metía entero bajo tierra.
 const _wp = new THREE.Vector3();
@@ -721,7 +730,7 @@ function keepAboveGround(p) {
 const JOINTS = p => [p.body, p.pelvis, p.spine, p.upper, p.neck, ...p.legs, ...p.knees, ...p.feet, ...p.toes, ...p.arms, ...p.elbows, ...p.wrists];
 function blendPose(p,dt) {
   const js = p._joints || (p._joints = JOINTS(p)), n = js.length * 3;
-  const fast = p.kickT > 0 || p.passT > 0 || p.swingK > 0 || p.diveT > 0 || p.headT > 0 || p.slideT > 0 || p.pokeT > 0 || p.gkThrowT > 0 || p.throwT > 0 || p.skillT > 0 || p.punchT > 0 || p.catchT > 0;
+  const fast = p.kickT > 0 || p.passT > 0 || p.swingK > 0 || p.diveT > 0 || p._kf || p.headT > 0 || p.slideT > 0 || p.pokeT > 0 || p.gkThrowT > 0 || p.throwT > 0 || p.skillT > 0 || p.punchT > 0 || p.catchT > 0;
   const a=(p.swingK>0||p.kickT>0||p.passT>0)?1:1-Math.exp(-dt*(fast?45:23));
   if (!p._pv || p._pv.length !== n + 1) {
     p._pv = new Float32Array(n + 1);

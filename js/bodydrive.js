@@ -136,8 +136,10 @@ export const mmSource = (db, B) => ({ key: 'mm' + B.jumps, con: db.con[Math.min(
 // acción por nombre dentro de mm.bin
 export function actSource(db, name, time, seq, extra) {
   const c = db.clips[db.byName[name]], at = t => c.s + clamp(t * FPS, 0, c.n - 1.001);
-  return { key: name + '#' + seq, con: db.con[Math.floor(at(time))], sample(back, Q, P) { sampleMM(db, at(time - back), Q, P); }, ...extra };
+  return { key: name + '#' + seq, con: db.con[Math.floor(at(time))], sample(back, Q, P) { sampleMM(db, at(time - back), Q, P); if (extra && extra.turn) spin(Q, P, -extra.turn); }, ...extra };
 }
+// gira la pose entera sobre el suelo (ruleta): a la izquierda con ángulo positivo
+function spin(Q, P, a) { E[0] = 0; E[1] = Math.sin(a / 2); E[2] = 0; E[3] = Math.cos(a / 2); qrot(D, 0, E, 0, P[0], P[1], P[2]); P[0] = D[0]; P[2] = D[2]; qmul(B4, 0, ROOTQI, 0, E, 0); qmul(C4, 0, B4, 0, ROOTQ, 0); qmul(D, 0, C4, 0, Q, 0); Q[0] = D[0]; Q[1] = D[1]; Q[2] = D[2]; Q[3] = D[3]; }
 // clip de anims.json (22 cuaterniones ×10000 y cadera en mm, en ejes del hueso raíz)
 export function clipSource(c, time, seq, extra) {
   return { key: c.name + '#' + seq, con: 0, sample(back, Q, P) { let t = time - back; if (c.loop) t = ((t % c.duration) + c.duration) % c.duration; const x = clamp(t * c.fps, 0, c.n - 1), i = Math.min(c.n - 1, Math.floor(x)), j = Math.min(c.n - 1, i + 1), k = x - i;

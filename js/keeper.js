@@ -90,7 +90,7 @@ export function planSave(gk, cross, ability, available) {
   const tDive = travel / ability.diveSpeed + 0.14;
   if (available > tDive + 0.1) return { kind: 'step', z: cross.z, shuffle: true };
   const speed = Math.min(ability.diveSpeed, travel / Math.max(0.15, Math.min(available, 0.5)));
-  return { kind: 'dive', dir: Math.sign(dz) || 1, height, y: cross.y, vz: Math.sign(dz) * speed, travel, arm: ability.arm, jump: ability.jump };
+  return { kind: 'dive', dir: Math.sign(dz) || 1, height, y: cross.y, vz: Math.sign(dz) * speed, travel, t: available, arm: ability.arm, jump: ability.jump };
 }
 // Qué hace con el balón: blocar o desviar, según velocidad, parte que toca y calidad del contacto.
 export function saveResult(speed, contact, ability, diving) {
