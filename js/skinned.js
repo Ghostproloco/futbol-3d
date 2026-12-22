@@ -13,10 +13,13 @@
 import * as THREE from '../lib/three.module.min.js';
 import { GLTFLoader } from '../lib/addons/GLTFLoader.js';
 import { clone as cloneSkinned } from '../lib/addons/SkeletonUtils.js';
+import { parseMM } from './mm.js';
+import { makeBody, stepMM, solve, mmSource, actSource, clipSource, PAR } from './bodydrive.js';
 import { designFor, teamTexture, backTexture, releaseDecal } from './kitdesign.js';
 
 const URL_GLB = new URL('../assets/players/jugador.glb', import.meta.url).href;
 const URL_ANIM = new URL('../assets/players/anims.json', import.meta.url).href;
+const URL_MM = new URL('../assets/players/mm.bin', import.meta.url).href;   // v117: base de motion matching (js/mm.js)
 const URL_LOD = new URL('../assets/players/jugador-lod.bin', import.meta.url).href;   // v81: índices simplificados (2 512 triángulos)
 // Zonas del cuerpo (atributo aRegion)
 const R = { head: 0, neck: 1, torso: 2, upper: 3, fore: 4, hand: 5, hips: 6, thigh: 7, shin: 8, foot: 9 };
@@ -35,8 +38,6 @@ const MAP = [
 ];
 // v49: andar, trotar y correr con captura real (CMU 07_01, 16_35, 09_01); el esprint sigue siendo el de Quaternius.
 // Hacia atrás y de lado también con captura (143_39, 141_33 y su reflejo), mezclados según la dirección de marcha.
-const LOCO = ['Idle_Loop', 'Walk_CMU', 'Jog_CMU', 'Run_CMU', 'Sprint_Loop', 'Back_CMU', 'SideL_CMU', 'SideR_CMU'];
-const LOCO_SPEED = [0, 1.5, 3, 4.2, 10.5], NF = LOCO_SPEED.length;
 const KICKS = ['10_01', '10_02', '10_03', '10_05', '10_06', '11_01'];
 const SHOT_KICKS = ['10_02', '10_03', '10_05', '10_06', '11_01', 'AR09', 'AR10', 'AR11'], PASS_KICKS = ['10_01', '10_05', '10_03', 'AR08', 'AR08'];
 // v82: capturas de fútbol de Anderson Rohr (pack «Soccer», uso comercial permitido): golpeos (AR09 empeine, AR10/AR11
@@ -47,28 +48,17 @@ const pingPong = (t, d) => { const u = t % (2 * d); return u < d ? u : 2 * d - u
 export const arCele = p => !!(BASE && AR_CELE[p.celeType | 0] && BASE.clips[AR_CELE[p.celeType | 0]]);
 
 let BASE = null;
-export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB, e => globalThis.__boot && globalThis.__boot.set(0.15 + 0.65 * Math.min(1, e.loaded / (e.total || 1150000)))), fetch(URL_ANIM).then(r => r.json()), fetch(URL_LOD).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)])
-  .then(([g, a, lod]) => prepare(g, a, lod)).catch(e => { console.warn('jugador.glb', e); return null; });
+export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB, e => globalThis.__boot && globalThis.__boot.set(0.15 + 0.65 * Math.min(1, e.loaded / (e.total || 1150000)))), fetch(URL_ANIM).then(r => r.json()), fetch(URL_LOD).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), fetch(URL_MM).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && parseMM(b)).catch(e => { console.warn('mm.bin', e); return null; })])
+  .then(([g, a, lod, mm]) => prepare(g, a, lod, mm)).catch(e => { console.warn('jugador.glb', e); return null; });
 export const skinLoaded = () => !!BASE;
 
 const M = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);   // ejes del juego -> modelo
 const MI = M.clone().invert();
 
+// v117: clips planos (ya no pasan por el mezclador de Three.js): ver js/bodydrive.js
 function clipsFrom(data) {
   const out = {};
-  for (const c of data.clips) {
-    const n = Math.round(c.d * c.fps) + 1, times = new Float32Array(n);
-    for (let i = 0; i < n; i++) times[i] = i / c.fps;
-    const tracks = data.bones.map((b, j) => {
-      const v = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) v[i * 4 + k] = c.q[(i * data.bones.length + j) * 4 + k] / 10000;
-      return new THREE.QuaternionKeyframeTrack(b + '.quaternion', times, v);
-    });
-    tracks.push(new THREE.VectorKeyframeTrack('pelvis.position', times, Float32Array.from(c.p, v => v / 1000)));
-    const clip = new THREE.AnimationClip(c.name, c.d, tracks);
-    clip.userData = { contact: c.contact, loop: c.loop };
-    out[c.name] = clip;
-  }
+  for (const c of data.clips) out[c.name] = { name: c.name, duration: c.d, fps: c.fps, n: Math.round(c.d * c.fps) + 1, loop: !!c.loop, q: Int16Array.from(c.q), p: Int16Array.from(c.p), userData: { contact: c.contact } };
   return out;
 }
 
@@ -130,7 +120,7 @@ function clothDrape(geo, reg) {
   geo.setAttribute('aClothN', new THREE.BufferAttribute(aN, 3));
 }
 
-function prepare(gltf, animData, lodBuf) {
+function prepare(gltf, animData, lodBuf, mm) {
   const src = gltf.scene; src.updateMatrixWorld(true);
   const meshes = []; src.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
   const body = meshes.reduce((a, b) => (b.geometry.attributes.position.count > a.geometry.attributes.position.count ? b : a));
@@ -162,15 +152,10 @@ function prepare(gltf, animData, lodBuf) {
   let lodGeo = null;
   if (lodBuf && lodBuf.byteLength % 6 === 0) { const ix = new Uint16Array(lodBuf); let ok = true; for (let i = 0; i < ix.length; i++) if (ix[i] >= geo.attributes.position.count) { ok = false; break; }
     if (ok) { lodGeo = new THREE.BufferGeometry(); for (const k in geo.attributes) lodGeo.setAttribute(k, geo.attributes[k]); lodGeo.setIndex(new THREE.BufferAttribute(ix, 1)); } }
-  BASE = { lodGeo, tpl: src, clips, K, pelvisRest: pelvis.position.clone(), rootQI: pelvis.parent.getWorldQuaternion(new THREE.Quaternion()).invert(), phaseOff: {} };
-  // desfase de cada ciclo: momento en que el pie izquierdo va más adelantado (en el juego, p.phase = π/2)
-  const tmp = cloneSkinned(src), mx = new THREE.AnimationMixer(tmp), fl = tmp.getObjectByName('foot_l'), fr = tmp.getObjectByName('foot_r');
-  const pl = new THREE.Vector3(), pr = new THREE.Vector3();
-  for (const nm of LOCO.slice(1)) {
-    const act = mx.clipAction(clips[nm]); act.play(); let best = 0, bv = -1e9;
-    for (let i = 0; i < 48; i++) { act.time = clips[nm].duration * i / 48; mx.update(0); tmp.updateMatrixWorld(true); fl.getWorldPosition(pl); fr.getWorldPosition(pr); if (pl.z - pr.z > bv) { bv = pl.z - pr.z; best = i / 48; } }
-    BASE.phaseOff[nm] = best; act.stop();
-  }
+  // v117: huesos en el orden de las poses planas y su posición local de reposo (para saber dónde cae cada pie)
+  const order = animData.bones, off = order.map(n => src.getObjectByName(n).position.toArray());
+  const jointOf = Object.fromEntries(MAP), procJ = order.map(n => jointOf[n]);
+  BASE = { lodGeo, tpl: src, clips, K, mm, order, off: mm ? mm.off : off, procJ, procK: order.map(n => K[n]), pelvisRest: pelvis.position.clone() };
   return BASE;
 }
 
@@ -501,9 +486,6 @@ export function attachSkin(p, look) {
     if (!o.geometry.attributes.aRegion && /Hair/.test(o.material.name)) { o.material = browMaterial(o.material, look); owned.push(o.material); }   // cejas (v106: cada uno con su forma)
   });
   const bones = {}; model.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  const mixer = new THREE.AnimationMixer(model);
-  const loco = LOCO.map(nm => { const a = mixer.clipAction(BASE.clips[nm]); a.play(); a.setEffectiveWeight(0); return a; });
-  const act = {}; for (const nm in BASE.clips) if (!LOCO.includes(nm)) { const a = mixer.clipAction(BASE.clips[nm]); a.setEffectiveWeight(0); act[nm] = a; }
   // accesorio en la cabeza (moño): grupo pegado al hueso con los ejes del juego
   const hb = bones.Head, att = new THREE.Group();
   model.updateMatrixWorld(true);
@@ -517,7 +499,7 @@ export function attachSkin(p, look) {
   { const hip = bones.pelvis.getWorldPosition(new THREE.Vector3());
     model.traverse(o => { if (!o.isSkinnedMesh) return; const sc = o.getWorldScale(new THREE.Vector3()).x || 1;
       o.boundingSphere = new THREE.Sphere(o.worldToLocal(hip.clone()), 2.4 / sc); o.frustumCulled = true; }); }
-  return { geoHi: mesh && mesh.geometry, model, mesh, owned, small, mixer, loco, act, cur: null, bones, lean, head: att, w: 1, list: MAP.map(([bn, j]) => [bones[bn], BASE.K[bn], j]), eyeU, U: mesh && mesh.material.userData.U };
+  return { geoHi: mesh && mesh.geometry, model, mesh, owned, small, bones, lean, head: att, w: 0, wa: 0, body: makeBody(), arr: BASE.order.map(n => bones[n]), eyeU, U: mesh && mesh.material.userData.U };
 }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _l = new THREE.Quaternion(), _v = new THREE.Vector3();
@@ -585,7 +567,7 @@ function actionFor(p, S, dt) {
   if (p.gkThrowT > 0) return { name: 'OverhandThrow', time: (1 - p.gkThrowT / 0.5) * 0.9 + 0.2, weight: 1 };
   if (p.celebrating && arCele(p)) {               // v82: celebración capturada; mientras corre hacia el banderín, corre
     const nm = AR_CELE[p.celeType | 0], d = BASE.clips[nm].duration, sp = Math.hypot(p.vx || 0, p.vz || 0);
-    if (!(S.ceE > 0) && sp > (nm === 'AR_Cele_Knee' ? 4.5 : 1.6)) return moveAct(p, S, dt);
+    if (!(S.ceE > 0) && sp > (nm === 'AR_Cele_Knee' ? 4.5 : 1.6)) return null;
     S.ceE = (S.ceE || 0) + dt; return { name: nm, time: Math.min(d - 0.02, S.ceE), weight: 1 };
   }
   if (!p.celebrating) S.ceE = 0;
@@ -601,44 +583,9 @@ function actionFor(p, S, dt) {
       return { name: 'AR_GK_Ready', time: pingPong(S.nowT * 0.8 + hashN(p, 3) * 0.01, BASE.clips.AR_GK_Ready.duration), weight: 1 };
     if (p.jockeyD > 0 && p.jockeyD < 4.5 && sp < 1.3 && !(p.pokeT > 0) && !(p.tackleT > 0) && !(p.blockT > 0) && BASE.clips.AR_Jockey)
       return { name: 'AR_Jockey', time: pingPong(S.nowT * 0.9 + hashN(p, 5) * 0.01, BASE.clips.AR_Jockey.duration), weight: 1 }; }
-  return moveAct(p, S, dt);
-}
-// v54: frenada en seco y giro brusco con captura real (CMU 16_08 y 16_41/16_43; en los giros se quitó el giro del
-// cuerpo al convertirlos: queda el gesto de apoyar, inclinarse y empujar, y la orientación la sigue poniendo el juego).
-// El tiempo del clip avanza con lo que ha frenado o girado el jugador, no con el reloj: los pies van con el cuerpo.
-const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
-const STOP_V = 3.6, STOP_DEC = 5, TURN_RATE = 2.4;
-function moveAct(p, S, dt) {
-  const sp = Math.hypot(p.vx || 0, p.vz || 0), M0 = S.mo || (S.mo = { lsp: sp, lhd: null, st: null, tu: null });
-  if (!(S.nowT - (M0.t ?? -9) < 0.5)) { M0.lsp = M0.lspHi = sp; M0.lhd = null; M0.st = M0.tu = null; }   // venía de otra acción: sin historia
-  M0.t = S.nowT;
-  const hd = sp > 1.2 ? Math.atan2(p.vz, p.vx) : null, rate = hd != null && M0.lhd != null && dt > 0 ? wrapA(hd - M0.lhd) / dt : 0;
-  const dec = dt > 0 ? (M0.lsp - sp) / dt : 0;
-  M0.lsp = sp; M0.lhd = hd;
-  const busy = procWanted(p, sp);
-  if (busy) { M0.st = M0.tu = null; return null; }
-  // giro brusco a media velocidad (antes que la frenada: al girar el juego también frena un poco)
-  if (!M0.tu && !M0.st && sp > 2 && sp < 7.5 && Math.abs(rate) > TURN_RATE) M0.tu = { sd: Math.sign(rate), a: 0, slow: 0, e: 0, u: 0 };
-  if (M0.tu) {
-    const tu = M0.tu; tu.e += dt; tu.a += Math.max(0, rate * tu.sd) * dt;
-    tu.slow = Math.abs(rate) < 0.9 || rate * tu.sd < 0 ? tu.slow + dt : 0;
-    const clip = BASE.clips[tu.sd > 0 ? 'TurnR_CMU' : 'TurnL_CMU'];
-    tu.u = Math.min(1, tu.u + Math.max(0, Math.min(Math.max(tu.a / (Math.PI / 2), tu.e / 0.95) - tu.u, dt / 0.45)));   // como mucho ~2x
-    if (tu.u >= 1 || sp < 0.6 && tu.e > 0.3) M0.tu = null;
-    else return { name: clip.name, time: tu.u * clip.duration, weight: 1 };
-  }
-  // frenada: venía corriendo y frena fuerte sin girar
-  if (!M0.st && M0.lspHi > STOP_V && dec > STOP_DEC && sp < M0.lspHi * 0.7 && Math.abs(rate) < 1.5) M0.st = { u: 0, e: 0, lo: sp, v0: M0.lspHi };
-  M0.lspHi = Math.max(sp, (M0.lspHi || 0) * Math.exp(-dt * 3));
-  if (M0.st) {
-    const st = M0.st; st.e += dt; st.lo = Math.min(st.lo, sp);
-    // el juego frena en ~0,3 s: el gesto (último apoyo, flexión y recuperación) dura al menos ~0,6 s
-    st.u = Math.min(1, st.u + Math.max(0, Math.min(Math.max(1 - sp / st.v0, st.e / 1.1) - st.u, dt / 0.6)));
-    if (sp > st.lo + 1.2 || st.u >= 1) M0.st = null;   // vuelve a arrancar, o terminó el gesto
-    else return { name: 'Stop_CMU', time: st.u * BASE.clips.Stop_CMU.duration, weight: 1 };
-  }
   return null;
 }
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 function procWanted(p, sp) {
   if (p.skillT > 0 || p.controlT > 0 || p.heelT > 0 || p.blockT > 0 || p.windup > 0) return 1;
   if (p.headT > 0 || p.throwT > 0 || p.holdThrow || p.holdBall || p.catchT > 0 || p.punchT > 0) return 1;
@@ -657,89 +604,79 @@ export function dirW(p, sp) {
   return { f: 1 - k + k * f, b: k * b, l: k * l, r: k * r };
 }
 const TAU = Math.PI * 2, frac = x => x - Math.floor(x);
+// pose del esqueleto procedural (models.js) en el mismo formato plano que las capturas
+const Q0I = MI.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)).invert();
+const PW = Array.from({ length: 22 }, () => new THREE.Quaternion());
+function procSample(p, Q, P) {
+  rigWorld(p);
+  for (let b = 0; b < 22; b++) {
+    PW[b].copy(WQ[BASE.procJ[b]]).multiply(BASE.procK[b]);
+    _l.copy(b ? _q.copy(PW[PAR[b]]).invert() : Q0I).multiply(PW[b]); Q[b * 4] = _l.x; Q[b * 4 + 1] = _l.y; Q[b * 4 + 2] = _l.z; Q[b * 4 + 3] = _l.w;
+  }
+  _v.set(0, 0.96, 0).applyQuaternion(p.body.quaternion).add(p.body.position); _v.y -= 0.96; _v.multiplyScalar(0.99).applyQuaternion(M);
+  P[0] = _v.x; P[1] = BASE.pelvisRest.z + _v.y; P[2] = -BASE.pelvisRest.y + _v.z;
+}
+// v117: cada gesto del muñeco procedural con su nombre: al pasar de uno a otro también se suaviza por inercia
+const procKey = p => 'proc' + (p.skillT > 0 ? p.skillType : p.diveT > 0 ? 'dive' : p.getUpT > 0 ? 'up' : p.catchT > 0 ? 'catch' : p.punchT > 0 ? 'punch' : p.headT > 0 ? 'head' : p.pokeT > 0 ? 'poke' : p.controlT > 0 ? 'ctl' : p.gesture || (p.holdBall ? 'hold' : p.windup > 0 ? 'wind' : ''));
+// recargo de cada familia de capturas según lo que está haciendo (0 = la preferida)
+const TAGS = { free: { loco: 0 }, ball: { drib: 0, loco: 0.6 }, fast: { loco: 0, drib: 0.5 }, def: { def: 0, loco: 0.5 } };
+let mmOn = true;
+export function setMM(v) { mmOn = !!v; }                       // pruebas: comparar con y sin
+function locoSource(p, S, B, dt, sp) {
+  const owner = TAP_BALL && TAP_BALL.owner, own = owner === p, db = BASE.mm;
+  if (!db || !mmOn) {   // sin la base (no se pudo cargar): el ciclo más cercano, como antes
+    const nm = sp < 0.4 ? 'Idle_Loop' : sp < 2.2 ? 'Walk_CMU' : sp < 3.6 ? 'Jog_CMU' : sp < 7 ? 'Run_CMU' : 'Sprint_Loop', c = BASE.clips[nm];
+    B.fromMM = false; return clipSource(c, sp < 0.4 ? S.nowT : frac((p.phase || 0) / TAU - 0.25) * c.duration, 0, { con: 0 });
+  }
+  const jock = !own && p.jockeyD > 0 && p.jockeyD < 4.5, tagKey = own ? (sp > 4.6 ? 'fast' : 'ball') : jock && db.byTag.def ? 'def' : 'free';
+  const has = p.wantX != null && Number.isFinite(p.wantX);
+  stepMM(db, B, { vx: p.vx || 0, vz: p.vz || 0, tvx: has ? p.wantX : p.vx || 0, tvz: has ? p.wantZ : p.vz || 0, face: p.face || 0, aim: p.aim ?? null,
+    tags: TAGS[tagKey], tagKey, far: (p._camD || 0) > 45, touch: own && p.nextTouch != null && p.nextTouch < 0.5 ? { t: p.nextTouch, foot: p.touchFoot ?? p.kickingFoot ?? 1, w: 0.8 } : null }, dt);
+  return mmSource(db, B);
+}
 export function driveSkin(p, t, dt) {
   const S = p.skin; if (!S) return;
   S.acc = (S.acc || 0) + dt;
   S.f = (S.f || 0) + 1;
   if (p._vis === false ? S.f % 4 : (p._camD || 0) > 30 && S.f % 2) return;   // v81: fuera de cámara, 1 de cada 4 fotogramas
-  dt = S.acc; S.acc = 0;
+  dt = Math.min(0.1, S.acc); S.acc = 0;
   const near = (p._camD || 0) < 22; if (S.smallOn !== near) { S.smallOn = near; for (const o of S.small) o.visible = near; }
   if (BASE.lodGeo && S.mesh) { const far = (p._camD || 0) > (S.lod ? 24 : 27); if (S.lod !== far) { S.lod = far; S.mesh.geometry = far ? BASE.lodGeo : S.geoHi; } }   // v81: malla lejana (con margen para no parpadear)
-  const sp = Math.hypot(p.vx || 0, p.vz || 0);
-  // capa 2: acción capturada
+  const sp = Math.hypot(p.vx || 0, p.vz || 0), B = S.body;
   S.nowT = t;
-  const A = actionFor(p, S, dt);
+  // 1. fuente
+  const A = actionFor(p, S, dt); let src;
   if (A) {
-    if (S.cur !== A.name) { S.prevAct = S.cur; S.cur = A.name; S.aT = 0; }
-    S.aT += dt;
-  } else if (S.cur) { S.prevAct = S.cur; S.cur = null; }
-  const wantA = A ? 1 : 0;
-  S.wa = (S.wa || 0) + (wantA - (S.wa || 0)) * (1 - Math.exp(-dt * (wantA ? (A.ramp || 22) : 8)));
-  if (S.wa < 0.003) S.wa = 0; if (S.wa > 0.997) S.wa = 1;
-  const want = A ? 0 : procWanted(p, sp);
-  const fast = want && (p.diveT > 0 || p.headT > 0 || p.pokeT > 0 || p.skillT > 0);
-  S.w += (want - S.w) * (1 - Math.exp(-dt * (fast ? 30 : 10)));
-  if (S.w < 0.002) S.w = 0; if (S.w > 0.998) S.w = 1;
-  const w = S.w, wa = S.wa;
-  // capas 1+2 en el mezclador
-  if (w < 1) {
-    let a = 0, b = 1, k = 0;
-    if (sp <= LOCO_SPEED[1]) k = Math.max(0, (sp - 0.35) / (LOCO_SPEED[1] - 0.35));
-    else { for (a = 1; a < NF - 2 && sp > LOCO_SPEED[a + 1]; a++); b = a + 1; k = Math.min(1, (sp - LOCO_SPEED[a]) / (LOCO_SPEED[b] - LOCO_SPEED[a])); }
-    const ph = frac((p.phase || 0) / TAU - 0.25), lw = 1 - wa;
-    // dirección de marcha, suavizada para que no parpadee al cambiar
-    const dw = dirW(p, sp), D = S.dw || (S.dw = { f: 1, b: 0, l: 0, r: 0 }), ek = 1 - Math.exp(-dt * 9);
-    for (const q in D) D[q] += (dw[q] - D[q]) * ek;
-    const dk = Math.min(1, sp / 1.2);   // parado: el idle va en la mezcla de frente
-    const fW = 1 - dk * (D.b + D.l + D.r);
-    S.loco.forEach((act, i) => {
-      const wv = i < NF ? (i === a ? 1 - k : i === b ? k : 0) * fW : dk * (i === NF ? D.b : i === NF + 1 ? D.l : D.r);
-      act.setEffectiveWeight(wv * lw);
-      const c = act.getClip();
-      act.time = i === 0 ? (t * 0.9 + (p.num || 0) * 0.37) % c.duration : frac(ph + BASE.phaseOff[c.name]) * c.duration;
-    });
-    for (const nm in S.act) {
-      const ac = S.act[nm], on = nm === S.cur && A;
-      if (on) {
-        if (!ac.isRunning()) ac.play();
-        const d = ac.getClip().duration;
-        ac.time = A.time != null ? Math.max(0, Math.min(d - 2e-3, A.time)) + (S.f & 1) * 1e-3 : (S.aT % d);
-        // (v82: el +1 ms alterno obliga al mezclador a reescribir los huesos: si el tiempo no cambia, three.js no los
-        // vuelve a escribir y la mezcla con la pose procedural de debajo los iba arrastrando fotograma a fotograma)
-        ac.setEffectiveWeight(wa);
-      } else if (ac.isRunning()) {
-        if (nm === S.prevAct && wa > 0 && !S.cur) ac.setEffectiveWeight(wa); else { ac.setEffectiveWeight(0); ac.stop(); }
-      }
-    }
-    S.mixer.update(0);
-    if (wa < 1) { const hp = S.bones.pelvis.position; hp.x = BASE.pelvisRest.x * (1 - wa) + hp.x * wa; hp.y = BASE.pelvisRest.y * (1 - wa) + hp.y * wa; }
-    // v99: los golpeos de Anderson Rohr traen la carrera de aproximación metida en la cadera (hasta 1,5 m): el cuerpo
-    // aparecía detrás y se deslizaba hasta el balón. El desplazamiento lo pone el juego: el golpeo va en el sitio
-    if (S.cur && S.cur.startsWith('Kick_')) { const hp = S.bones.pelvis.position; hp.x = BASE.pelvisRest.x; hp.y = BASE.pelvisRest.y; }
+    const nm = A.name; if (S.cur !== nm) { S.cur = nm; S.aT = 0; S.aS = (S.aS || 0) + 1; } else S.aT += dt;
+    const tm = A.time != null ? A.time : S.aT; if (tm < (S.lastTm ?? 0) - 0.08 && A.time != null) S.aS++; S.lastTm = tm;
+    src = A.mm ? actSource(BASE.mm, nm, tm, S.aS, A.opt) : clipSource(BASE.clips[nm], tm, S.aS, { ...A.opt, noFeet: true });
+    if (nm.startsWith('Kick_')) { const inner = src.sample; src.sample = (k, Q, P) => { inner(k, Q, P); P[0] = 0; P[2] = 0; }; }   // v99: el avance de la carrera lo pone el juego
+    B.fromMM = false;
+  } else {
+    S.cur = null;
+    if (procWanted(p, sp)) { src = { key: procKey(p), con: 0, still: true, sample: (k, Q, P) => procSample(p, Q, P), lean: 0, air: true, half: p.diveT > 0 || p.headT > 0 || p.pokeT > 0 || p.skillT > 0 ? 0.045 : 0.07 }; B.fromMM = false; }
+    else src = locoSource(p, S, B, dt, sp);
   }
-  // capa 3: pose procedural
-  if (w > 0) {
-    rigWorld(p);
-    const gq = p.g.getWorldQuaternion(_q2);
-    const PW = S.pw || (S.pw = {});
-    const root = S.bones.pelvis.parent; root.getWorldQuaternion(PW[root.name] || (PW[root.name] = new THREE.Quaternion()));
-    for (const [bone, K, j] of S.list) {
-      const tgt = _q.copy(gq).multiply(WQ[j]).multiply(K);
-      const local = _l.copy(PW[bone.parent.name]).invert().multiply(tgt);
-      (PW[bone.name] || (PW[bone.name] = new THREE.Quaternion())).copy(tgt);
-      if (w >= 1) bone.quaternion.copy(local); else bone.quaternion.slerp(local, w);
-    }
-    _v.set(0, 0.96, 0).applyQuaternion(p.body.quaternion).add(p.body.position); _v.y -= 0.96; _v.multiplyScalar(0.99).applyQuaternion(M).applyQuaternion(BASE.rootQI);
-    const hp = S.bones.pelvis.position;
-    const tx = BASE.pelvisRest.x + _v.x, ty = BASE.pelvisRest.y + _v.y, tz = BASE.pelvisRest.z + _v.z;
-    if (w >= 1) hp.set(tx, ty, tz); else hp.lerp(_v.set(tx, ty, tz), w);
+  S.wa = A ? 1 : 0; S.w = !A && !B.fromMM ? 1 : 0;           // (para las mediciones: qué capa lleva el cuerpo)
+  // aceleración de verdad (de la velocidad que lleva), suavizada: es la que inclina el cuerpo
+  const fx = Math.cos(p.face || 0), fz = Math.sin(p.face || 0), ax = ((p.vx || 0) - (S.pvx ?? p.vx ?? 0)) / dt, az = ((p.vz || 0) - (S.pvz ?? p.vz ?? 0)) / dt, ka = 1 - Math.exp(-dt * 12);
+  S.pvx = p.vx || 0; S.pvz = p.vz || 0; S.aL = (S.aL || 0) + (clamp(ax * fz - az * fx, -14, 14) - (S.aL || 0)) * ka; S.aF = (S.aF || 0) + (clamp(ax * fx + az * fz, -14, 14) - (S.aF || 0)) * ka;
+  // pie al balón: toque de conducción (sube y baja en 0,22 s, con el contacto en medio) o golpeo
+  let ball = null; const tb = TAP_BALL;
+  if (tb && !p.holdBall && (p._camD || 0) < 40) {
+    if (p.tapT > 0) ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.35), w: Math.sin(clamp(1 - p.tapT / 0.22, 0, 1) * Math.PI), foot: p.touchFoot ?? p.kickingFoot ?? 1 };
+    else if (A && A.kick && p.strikeT > 0) { const k = clamp((p.swingK - 0.55) / 0.45, 0, 1); ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.7), w: k * k * (3 - 2 * k), foot: p.kickingFoot === 0 ? 0 : 1, force: true, back: 0.16 }; S.kw = ball; }
+    else if (A && A.kick && S.kw && S.kw.w > 0.02) { S.kw.w *= Math.exp(-dt * 26); ball = S.kw; }
   }
-  // v97: capa 4: toque de conducción. La captura de carrera no toca el balón: en cada toque la pierna del pie que lo lleva
-  // va DE VERDAD al balón (cinemática inversa de dos huesos: muslo y gemelo), con el pico justo en el contacto
-  if (p.tapT > 0 && TAP_BALL && !globalThis.__noTapIK && w < 0.5 && wa < 0.5 && (p._camD || 0) < 40) tapIK(p, S, (1 - w * 2) * (1 - wa * 2));
-  S.lean.rotation.x = (1 - w) * (1 - wa) * clamp((p._turn || 0) * sp * 0.02, -0.25, 0.25);
-  const yaw = clamp(p.lookYaw || 0, -1.2, 1.2) * (1 - w) * (1 - wa);
-  if (yaw) { const nb = S.bones.neck_01; nb.getWorldQuaternion(_q); _v.set(0, 1, 0).applyQuaternion(_q.invert()); nb.quaternion.multiply(_q2.setFromAxisAngle(_v, yaw * 0.6)); }
+  // 2-4. inercia, peso y pies
+  const g = p.g, w = { x: p._rx ?? p.x ?? 0, z: p._rz ?? p.z ?? 0, yaw: p._rf ?? p.face ?? 0, sc: g.scale.x || 1, latA: S.aL, fwdA: S.aF, vl: (p.vx || 0) * fz - (p.vz || 0) * fx, vf: (p.vx || 0) * fx + (p.vz || 0) * fz, ball, near: !src.noFeet && (p._camD || 0) < 48 || !!ball };
+  solve(B, BASE.off, src, w, dt);
+  const O = B.O; for (let b = 0; b < 22; b++) S.arr[b].quaternion.set(O[b * 4], O[b * 4 + 1], O[b * 4 + 2], O[b * 4 + 3]);
+  S.arr[0].position.set(B.OP[0], -B.OP[2], B.OP[1]);
+  // la cabeza sigue al balón (y baja la vista cuando lo tiene en los pies)
+  const free = A ? (A.kick ? 0.35 : 0) : B.fromMM ? 1 : 0; S.hk = (S.hk || 0) + (free - (S.hk || 0)) * (1 - Math.exp(-dt * 8));
+  const yaw = clamp(p.lookYaw || 0, -1.2, 1.2) * S.hk, dn = tb && tb.owner === p ? 0.22 : clamp(-(p.lookPitch || 0) * 0.5, -0.2, 0.2); S.dn = (S.dn || 0) + (dn * S.hk - (S.dn || 0)) * (1 - Math.exp(-dt * 6));
+  if (Math.abs(yaw) > 0.01 || Math.abs(S.dn) > 0.01) lookHead(S, O, yaw, S.dn);
   faceLife(p, S, t, dt, sp);
 }
 // v102: vida en la cara y el pecho (sólo cerca de la cámara): parpadeo cada 2-5 s, ojos que siguen al balón con
@@ -781,43 +718,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // v97: el balón del partido (lo pasa main.js) para que el pie apunte a donde está de verdad
 let TAP_BALL = null;
 export function setSkinBall(b) { TAP_BALL = b; }
-const _H = new THREE.Vector3(), _K = new THREE.Vector3(), _A = new THREE.Vector3(), _T = new THREE.Vector3(), _u = new THREE.Vector3(), _b = new THREE.Vector3(), _d1 = new THREE.Vector3(), _d2 = new THREE.Vector3();
-const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qf = new THREE.Quaternion(), _qp = new THREE.Quaternion();
-const _q0 = new THREE.Quaternion();
-function rotBoneWorld(bone, from, to, wgt = 1) {   // gira el hueso en el mundo para llevar la dirección from a to (wgt: cuánto)
-  _qa.setFromUnitVectors(from, to); if (wgt < 1) _qa.slerpQuaternions(_q0, _qa, wgt);
-  bone.parent.getWorldQuaternion(_qp); bone.getWorldQuaternion(_qb);
-  bone.quaternion.copy(_qp.invert().multiply(_qa.multiply(_qb)));
-  bone.updateMatrixWorld(true);
-}
-function tapIK(p, S, gain) {
-  const L = p.kickingFoot === 0 ? 'l' : 'r', th = S.bones['thigh_' + L], ca = S.bones['calf_' + L], ft = S.bones['foot_' + L];
-  if (!th || !ca || !ft) return;
-  const dur = 0.22, k = Math.sin(clamp(1 - p.tapT / dur, 0, 1) * Math.PI), wgt = k * gain * (p.tapLong ? 1 : 0.9);
-  if (wgt < 0.02) return;
-  th.parent.updateWorldMatrix(true, false); th.updateMatrixWorld(true);
-  th.getWorldPosition(_H); ca.getWorldPosition(_K); ft.getWorldPosition(_A);
-  const l1 = _K.distanceTo(_H), l2 = _A.distanceTo(_K); if (l1 < 1e-3 || l2 < 1e-3) return;
-  // tobillo detrás del balón (se empuja con el empeine/interior), un poco hacia su lado y a la altura del tobillo
-  const B = TAP_BALL, fx = Math.cos(p.face || 0), fz = Math.sin(p.face || 0), sd = L === 'l' ? -1 : 1;
-  let bx = B.x - p.x, bz = B.z - p.z; const bd = Math.hypot(bx, bz);
-  if (bd > 1.1) { bx *= 1.1 / bd; bz *= 1.1 / bd; }                // balón ya lejos: la pierna se estira hacia él, sin pasarse
-  const back = 0.18, lat = 0.05 * sd;
-  _T.set(p.x + bx - fx * back - fz * lat, 0.1, p.z + bz - fz * back + fx * lat);
-  _T.lerpVectors(_A, _T, wgt);
-  // dos huesos: la rodilla apunta hacia delante (como al tocar el balón), no hacia donde iba en la zancada
-  const d = clamp(_T.distanceTo(_H), Math.abs(l1 - l2) + 1e-3, (l1 + l2) * 0.995);
-  _u.subVectors(_T, _H).normalize();
-  _b.set(fx, 0.25, fz); _b.addScaledVector(_u, -_b.dot(_u)); if (_b.lengthSq() < 1e-6) _b.set(fx, 0, fz);
-  _b.normalize();
-  const ca1 = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), sa = Math.sqrt(1 - ca1 * ca1);
-  const Kn = _d2.copy(_H).addScaledVector(_u, l1 * ca1).addScaledVector(_b, l1 * sa);
-  _d1.subVectors(_K, _H).normalize(); _u.subVectors(Kn, _H).normalize(); rotBoneWorld(th, _d1, _u);
-  ca.getWorldPosition(_K); ft.getWorldPosition(_A);
-  _d1.subVectors(_A, _K).normalize(); _u.subVectors(_T, _K).normalize(); rotBoneWorld(ca, _d1, _u);
-  // el pie, plano y con la punta hacia delante (un poco hacia fuera: empuja con el interior/empeine)
-  const toe = S.bones['ball_' + L]; if (!toe) return;
-  ft.getWorldPosition(_A); toe.getWorldPosition(_K); _d1.subVectors(_K, _A).normalize();
-  const ya = sd * 0.3; _u.set(fx * Math.cos(ya) - fz * Math.sin(ya), -0.12, fz * Math.cos(ya) + fx * Math.sin(ya)).normalize();
-  rotBoneWorld(ft, _d1, _u, wgt);
+// gira cuello y cabeza en ejes del modelo: yaw a la izquierda, dn hacia abajo (mitad en cada hueso)
+const CH = [0, 1, 2, 3, 4], _hq = new THREE.Quaternion(), _hd = new THREE.Quaternion(), _he = new THREE.Euler(), RTQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+function lookHead(S, O, yaw, dn) {
+  _hq.copy(RTQ); for (const b of CH) _hq.multiply(_l.set(O[b * 4], O[b * 4 + 1], O[b * 4 + 2], O[b * 4 + 3]));   // mundo del cuello (sin su giro nuevo)
+  const nb = S.arr[4]; _he.set(dn * 0.6, yaw * 0.6, 0, 'YXZ'); _hd.setFromEuler(_he);
+  nb.quaternion.copy(_l.set(O[16], O[17], O[18], O[19])).multiply(_q.copy(_hq).invert().multiply(_hd).multiply(_hq));
+  const hb = S.arr[5]; _he.set(dn * 0.5, yaw * 0.25, 0, 'YXZ'); _hd.setFromEuler(_he);
+  _hq.multiply(_l.set(O[20], O[21], O[22], O[23])); hb.quaternion.multiply(_q.copy(_hq).invert().multiply(_hd).multiply(_hq));
 }

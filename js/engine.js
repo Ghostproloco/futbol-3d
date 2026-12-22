@@ -33,6 +33,7 @@ export function segmentDistance(px, pz, ax, az, bx, bz) {
   return { distance: Math.hypot(px - ax - t * dx, pz - az - t * dz), t };
 }
 export function moveVelocity(p, vx, vz, dt, carrying, boost = 1) {
+  p.tvx = vx; p.tvz = vz;                                     // v117: lo que se pide (para la animación)
   const speed = Math.hypot(p.vx, p.vz), target = Math.hypot(vx, vz);
   const agility = ((p.info?.dri ?? 70) + (p.info?.pac ?? 70)) / 2;
   const ax = vx - p.vx, az = vz - p.vz, delta = Math.hypot(ax, az);
@@ -60,6 +61,7 @@ export function moveVelocity(p, vx, vz, dt, carrying, boost = 1) {
 // su rapidez por separado. En un cambio de sentido brusco (> 125º) a velocidad clava el pie: frena muy rápido y sale
 // hacia el otro lado. Así responde al dedo en 0,1-0,3 s sin perder la sensación de peso.
 export function driveUser(p, vx, vz, dt, carrying) {
+  p.tvx = vx; p.tvz = vz;                                     // v117: lo que se pide (para la animación)
   const speed = Math.hypot(p.vx, p.vz), target = Math.hypot(vx, vz);
   const agility = clamp((((p.info?.dri ?? 70) + (p.info?.pac ?? 70)) / 2 - 50) / 45, 0, 1);   // 0 (malo) .. 1 (crack)
   if (target < 0.05) {                                        // stick suelto: frena (sin patinar)

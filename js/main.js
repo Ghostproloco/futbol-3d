@@ -1413,10 +1413,12 @@ function stepPlayer(p, dt) {
   const receiving=!o&&ball.target===p&&!p.recvManual&&Math.hypot(p.x-ball.x,p.z-ball.z)<3.5;
   if (!(p.strikeT>0)&&!(p.strikeRecover>0)&&(sp > 0.3 || jockey || watch || receiving) && p.stun <= 0 && p.diveT <= 0 && !(p.getUpT > 0) && !(p.tackleT > 0)
       && !(p.skillT > 0 && SKILL_KF[p.skillType] && SKILL_KF[p.skillType].ball && p.skillT > (p.skillDur || 0.5) * 0.18)) {   // v53: durante el regate no gira el cuerpo (sale de lado)
+    p.aim = watch || receiving ? Math.atan2(ball.z-p.z,ball.x-p.x) : jockey ? Math.atan2(o.z-p.z,o.x-p.x) : null;   // v117: hacia dónde va a mirar (js/mm.js)
     const a = (watch || receiving) ? Math.atan2(ball.z-p.z,ball.x-p.x) : jockey ? Math.atan2(o.z-p.z,o.x-p.x) : Math.atan2(p.vz,p.vx);
     const delta = Math.atan2(Math.sin(a-p.face), Math.cos(a-p.face));
     p.face += delta * (1-Math.exp(-dt*(watch || jockey || receiving ? 12 : o===p ? 11 : 13)));
   }
+  p.wantX = p.tvx ?? p.vx; p.wantZ = p.tvz ?? p.vz; p.tvx = p.tvz = null;   // v117: velocidad pedida en este paso (la animación prevé con ella el arranque, la frenada y el giro)
   // Phase follows distance travelled: planted feet no longer keep running while stationary.
   if (sp > 0.15) p.phase += dt * sp * stepRateDir(p, sp);   // v49: según la dirección (de frente, atrás, de lado)
   if (p.phaseNudge) { const k = Math.min(1, dt / 0.1), n = p.phaseNudge * k; p.phase += n; p.phaseNudge -= n; if (Math.abs(p.phaseNudge) < 0.01) p.phaseNudge = 0; }   // v48: zancada al toque
@@ -2876,8 +2878,8 @@ function render(dt) {
     // celebraciones y cámara cercana sin pagar el coste en la vista de transmisión
     setDetail(p, (p._camD = camera.position.distanceTo(p.g.position)) < 16);
     _vsph.center.set(p.x, 1, p.z); p._vis = camFrustum.intersectsSphere(_vsph);   // v81: ¿sale en pantalla? (anima menos si no)
+    p.g.position.set(p._rx, 0, p._rz); p.g.rotation.y = -p._rf;   // v117: antes que la pose: los pies se clavan al suelo del sitio donde se dibuja
     animate(p, tNow, dt);
-    p.g.position.set(p._rx, 0, p._rz); p.g.rotation.y = -p._rf;
     if (p._rj > 0) p.g.position.y = p._rj;
     if (p.hurt) { const mv = Math.hypot(p.vx, p.vz) > 0.3 && p.stun <= 0, c = Math.sin(tNow * 7.5); p.g.position.y = mv ? -0.06 * Math.max(0, c) : 0; p.g.rotation.z = mv ? 0.1 * c : 0; }   // v55: cojea
     p.shadow.position.set(p._rx + 0.25, 0.02, p._rz + 0.2);

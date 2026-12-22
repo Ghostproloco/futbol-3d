@@ -752,7 +752,6 @@ export function releasePlayer(p) {
     const seen=new Set();
     sk.model.traverse(o=>{ if(o.isSkinnedMesh && o.skeleton && !seen.has(o.skeleton)) { seen.add(o.skeleton); o.skeleton.dispose(); } });
     for(const m of sk.owned || []) if(!seen.has(m)) { seen.add(m); m.dispose(); }
-    sk.mixer.stopAllAction(); sk.mixer.uncacheRoot(sk.model);
   }
 }
 
