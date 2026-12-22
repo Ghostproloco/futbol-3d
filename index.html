@@ -60,7 +60,7 @@ setTimeout(function(){window.__boot.done();},20000);})();
   <div id="trainbar" class="hide"><div><b id="tr-name"></b><small id="tr-hint"></small></div><span id="tr-score"></span><button id="tr-again" aria-label="Repetir ejercicio (R)">↻ Repetir</button><button id="tr-list">Ejercicios</button></div>
   <div id="pens" class="hide"></div>
   <div id="banner"></div>
-  <div id="laybar" class="hide"><b id="lay-name">Toca un botón</b><button id="lay-minus">−</button><button id="lay-plus">+</button><button id="lay-reset">Restablecer</button><button id="lay-cancel">Cancelar</button><button id="lay-ok" class="ok">Guardar</button><small>Arrastra para mover · − / + para el tamaño</small></div>
+  <div id="laybar" class="hide"><b id="lay-name">Todos los controles</b><button id="lay-minus" aria-label="Más pequeño">−</button><button id="lay-plus" aria-label="Más grande">+</button><label class="lay-op">Transparencia <input id="lay-op" type="range" min="0" max="75" step="5" value="0"><output id="lay-opv">0%</output></label><button id="lay-reset">Restablecer</button><button id="lay-cancel">Cancelar</button><button id="lay-ok" class="ok">Guardar</button><small>Toca un control para cambiar sólo ese; arrástralo para moverlo. Toca fuera para cambiarlos todos.</small></div>
   <div id="goalinfo"></div>
   <button id="share-goal" hidden>📤 Compartir golazo</button>
 </div>
@@ -192,7 +192,13 @@ setTimeout(function(){window.__boot.done();},20000);})();
     <div class="setrow"><span>Música en los menús</span><button id="o-mus" class="tog"></button></div>
     <div class="setrow music-volume"><label for="o-musvol">Volumen <output id="o-mus-volume">45%</output></label><input id="o-musvol" type="range" min="0" max="100" value="45" aria-label="Volumen de Rise to Glory"></div>
     <div class="setrow"><span>Música durante el partido</span><button id="o-musm" class="tog"></button></div>
-    <div class="setrow"><span>Posición y tamaño de los botones</span><button id="o-lay" class="tog on">Editar</button></div>
+    <h3 class="set-h">Controles táctiles</h3>
+    <div class="setrow"><span>Joystick<small id="o-joy-d" class="bk-sub"></small></span><button id="o-joy" class="tog on"></button></div>
+    <div class="setrow"><span>Sensibilidad del joystick<small id="o-sens-d" class="bk-sub"></small></span><button id="o-sens" class="tog on"></button></div>
+    <div class="setrow"><span>Zona muerta<small id="o-dead-d" class="bk-sub"></small></span><button id="o-dead" class="tog on"></button></div>
+    <div class="setrow"><span>Esprintar al pasar del borde<small class="bk-sub">Empuja el pulgar más allá del círculo y corre sin pulsar SPRINT</small></span><button id="o-rim" class="tog"></button></div>
+    <div class="setrow"><span>Posición, tamaño y transparencia<small class="bk-sub">Joystick y botones: uno a uno o todos a la vez</small></span><button id="o-lay" class="tog on">Editar</button></div>
+    <h3 class="set-h">Imagen y partido</h3>
     <div class="setrow"><span>Calidad gráfica</span><button id="o-q" class="tog on"></button></div>
     <div class="setrow"><span>Contador de FPS (fluidez)</span><button id="o-fps" class="tog"></button></div>
     <div class="setrow"><span>Panel de rendimiento<small class="bk-sub">Para pruebas: tiempos, tirones e informe en la pausa</small></span><button id="o-perf" class="tog"></button></div>

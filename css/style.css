@@ -1143,3 +1143,13 @@ body.lowfx #score::after{display:none}
 #hud::before,#hud::after{content:"";position:fixed;left:0;right:0;height:0;background:#000;z-index:0;pointer-events:none;transition:height .45s ease}
 #hud::before{top:0}#hud::after{bottom:0}
 #hud.cinemode::before,#hud.cinemode::after{height:8.5vh}
+/* v117: controles táctiles. --op = opacidad elegida en el editor; dinámico: la zona es toda la mitad izquierda, por debajo
+   del resto del marcador (z-index -1 dentro de #hud: pausa, táctica y marcador se siguen tocando), y el círculo descansa tenue */
+#joy,#joy *,#btns,.b,.b *{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+#jbase,.b{opacity:var(--op,1)}#jbase{transition:border-color .15s,opacity .15s}
+body.joy-dyn #joy{width:50%;height:100%;z-index:-1}
+body.joy-dyn:not(.editlay) #jbase:not(.on){opacity:calc(var(--op,1)*.4)}
+#jbase.rim{border-color:#ffd23c;box-shadow:0 0 0 3px #ffd23c55,inset 0 0 25px #0003}#jbase.rim #knob{background:#ffd23c}
+.set-h{margin:18px 0 2px;text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,#d5ff5f)}
+.lay-op{display:flex;align-items:center;gap:6px;font-size:12px}.lay-op input{width:96px;accent-color:var(--accent,#d5ff5f);touch-action:none}.lay-op output{min-width:34px;text-align:right}
+#laybar small{line-height:1.25}

@@ -1,5 +1,5 @@
 // Botones configurables: mover y cambiar el tamaño del joystick y de los botones del partido.
-// Se guarda en localStorage ('gl_layout') como { id: { dx, dy, s } } y se aplica con las
+// Se guarda en localStorage ('gl_layout') como { id: { dx, dy, s, o } } (o = opacidad, v117; si falta, 1) y se aplica con las
 // propiedades CSS `translate` y `scale` (no chocan con el `transform` de .b.down ni del joystick).
 const KEY = 'gl_layout';
 const ITEMS = [
@@ -7,7 +7,7 @@ const ITEMS = [
   { id: 'b-shoot', name: 'Tiro' }, { id: 'b-pass', name: 'Pase' },
   { id: 'b-long', name: 'Al hueco' }, { id: 'b-cross', name: 'Centro' }, { id: 'b-sprint', name: 'Sprint' },
 ];
-const S_MIN = 0.7, S_MAX = 1.6;
+const S_MIN = 0.7, S_MAX = 1.6, O_MIN = 0.25;
 const $ = id => document.getElementById(id);
 let lay = {};
 try { lay = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { lay = {}; }
@@ -20,8 +20,12 @@ export function applyLayout() {
     const v = lay[it.id] || { dx: 0, dy: 0, s: 1 };
     const mv = $(it.move || it.id), el = $(it.id);
     if (!mv || !el) continue;
-    mv.style.translate = v.dx || v.dy ? `${v.dx}px ${v.dy}px` : '';
+    // joystick dinámico: la zona es toda la mitad izquierda y no se mueve; sólo cambia dónde descansa el círculo
+    const fixed = it.id === 'jbase' && document.body.classList.contains('joy-dyn');
+    mv.style.translate = !fixed && (v.dx || v.dy) ? `${v.dx}px ${v.dy}px` : '';
+    if (it.id === 'jbase') el.style.margin = fixed && (v.dx || v.dy) ? `0 0 ${-v.dy}px ${v.dx}px` : '';
     el.style.scale = v.s !== 1 ? String(v.s) : '';
+    if (v.o != null && v.o < 1) el.style.setProperty('--op', String(Math.max(O_MIN, v.o))); else el.style.removeProperty('--op');
   }
 }
 
@@ -46,7 +50,10 @@ function select(it) {
   sel = it;
   for (const i of ITEMS) $(i.id).classList.toggle('laysel', i === it);
   if (it) { const r = $(it.id).getBoundingClientRect(); $('laybar').classList.toggle('low', r.top + r.height / 2 < innerHeight * 0.5); }
-  $('lay-name').textContent = it ? it.name + ' · ' + Math.round(get(it.id).s * 100) + '%' : 'Toca un botón';
+  $('lay-name').textContent = it ? it.name + ' · ' + Math.round(get(it.id).s * 100) + '%' : 'Todos los controles';
+  // con todos: la media (al moverlo se igualan)
+  const list = it ? [it] : ITEMS, o = list.reduce((s, i) => s + (get(i.id).o ?? 1), 0) / list.length;
+  $('lay-op').value = Math.round((1 - o) * 100); $('lay-opv').textContent = $('lay-op').value + '%';
 }
 const itemAt = t => ITEMS.find(it => t.closest('#' + it.id));
 
@@ -54,7 +61,7 @@ function down(e) {
   if (!editing) return;
   if (e.target.closest('#laybar')) return;
   e.preventDefault(); e.stopPropagation();
-  const it = itemAt(e.target); if (!it) return;
+  const it = itemAt(e.target); if (!it) { select(null); return; }   // fuera: − / + y la transparencia valen para todos
   select(it);
   const v = get(it.id);
   drag = { id: e.pointerId, it, x: e.clientX, y: e.clientY, dx: v.dx, dy: v.dy, k: parentScale($(it.move || it.id)) };
@@ -75,9 +82,14 @@ function up(e) {
 for (const [ev, fn] of [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up]]) addEventListener(ev, fn, true);
 
 function resize(f) {
-  if (!sel) return;
-  const v = get(sel.id); v.s = Math.round(Math.min(S_MAX, Math.max(S_MIN, v.s + f)) * 100) / 100;
-  applyLayout(); keepInside(sel); applyLayout(); select(sel);
+  const list = sel ? [sel] : ITEMS;
+  for (const it of list) { const v = get(it.id); v.s = Math.round(Math.min(S_MAX, Math.max(S_MIN, v.s + f)) * 100) / 100; }
+  applyLayout(); for (const it of list) keepInside(it); applyLayout(); select(sel);
+}
+function setTransparency(pct) {
+  const o = Math.round(Math.min(1, Math.max(O_MIN, 1 - pct / 100)) * 100) / 100;
+  for (const it of sel ? [sel] : ITEMS) get(it.id).o = o;
+  applyLayout(); $('lay-opv').textContent = Math.round((1 - o) * 100) + '%';
 }
 
 export function openLayoutEditor(done) {
@@ -96,6 +108,7 @@ function close(keep) {
 export function setupLayout() {
   $('lay-minus').onclick = () => resize(-0.1);
   $('lay-plus').onclick = () => resize(0.1);
+  $('lay-op').oninput = e => setTransparency(+e.target.value);
   $('lay-reset').onclick = () => { lay = {}; applyLayout(); select(null); };
   $('lay-ok').onclick = () => close(true);
   $('lay-cancel').onclick = () => close(false);
