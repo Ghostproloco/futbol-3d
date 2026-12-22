@@ -17,9 +17,11 @@ function sprint(info, sta = 1, user = false) {
 const LIGHT = { pac: 90, dri: 85, build: 0.93, height: 0.94 }, MID = { pac: 72, dri: 70, build: 1, height: 1 }, HEAVY = { pac: 58, dri: 55, build: 1.07, height: 1.06 };
 const FAST_BIG = { pac: 90, dri: 70, build: 1.07, height: 1.05 };
 
-test('v113: el jugador medio tarda lo mismo de antes en 10 m (1,75 s) y de forma realista', () => {
+// v117: antes pedía 1,75 s ± 0,08, que era clavar la física vieja (0 → 5 m/s en 0,35 s, punta en 0,6 s: ningún ser humano).
+// Con la curva de arranque nueva un jugador medio tarda ~1,9 s, lo que da un futbolista de verdad desde parado (1,7-2,1 s).
+test('v117: el jugador medio hace 10 m y 30 m en tiempos de futbolista de verdad', () => {
   const m = sprint(MID);
-  assert.ok(Math.abs(m[10] - 1.75) < 0.08, `10 m en ${m[10].toFixed(2)} s`);
+  assert.ok(m[10] > 1.75 && m[10] < 2.05, `10 m en ${m[10].toFixed(2)} s`);
   assert.ok(m[30] > 4.3 && m[30] < 5, `30 m en ${m[30].toFixed(2)} s`);
 });
 
@@ -43,10 +45,11 @@ test('v113: se acelera más en los primeros pasos que cerca de la punta', () => 
   assert.ok(accelCurve(9, 7) > 0, 'nunca se queda sin aceleración');
 });
 
-test('v113: el jugador que manejas sigue respondiendo rápido', () => {
+// v117: el tuyo ya no acelera 1,5 veces más que el resto: la misma física para todos (ni más ni menos).
+test('v117: el jugador que manejas corre con la misma física que la IA', () => {
   const u = sprint(MID, 1, true), ai = sprint(MID);
-  assert.ok(u[5] <= ai[5], `tuyo ${u[5].toFixed(2)} s, IA ${ai[5].toFixed(2)} s`);
-  assert.ok(u[5] < 1, 'en menos de un segundo hace 5 m');
+  for (const m of [5, 10, 30]) assert.ok(Math.abs(u[m] - ai[m]) < 0.02, `${m} m: tuyo ${u[m].toFixed(2)} s, IA ${ai[m].toFixed(2)} s`);
+  assert.ok(u[5] < 1.3, `5 m desde parado en ${u[5].toFixed(2)} s`);
 });
 
 test('v113: en un choque el ligero sale más despedido y se conserva el impulso', () => {

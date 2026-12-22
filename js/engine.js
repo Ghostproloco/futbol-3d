@@ -36,12 +36,12 @@ export function segmentDistance(px, pz, ax, az, bx, bz) {
 // Todos los jugadores (el tuyo y la IA de los dos equipos) usan la MISMA física: el pie sólo puede empujar el cuerpo
 // hasta cierto límite. Se separa el cambio de velocidad pedido en dos partes respecto a la carrera: hacia delante o atrás
 // (arrancar / frenar) y de lado (girar). Las dos comparten el agarre (elipse): quien frena a fondo gira menos.
-// g: agilidad 0..1 (media de regate y velocidad: 50 → 0, 95 → 1).
+// g: agilidad 0..1 (media de regate y velocidad: 50 → 0, 95 → 1; menos si es grande o pesado).
 export const MOVE = {
   accel: 11.6,              // m/s² al arrancar parado (jugador medio); se multiplica por accelScale (físico, cansancio y curva)
-  brake: [11.8, 4.2],       // m/s² de frenada: base + g·extra (parar desde 6 m/s: ~0,4 s y ~1,2 m)
+  brake: [11, 5.4],         // m/s² de frenada: base + g·extra (parar desde 6 m/s: ~0,4 s y ~1,2 m)
   cutBrake: 1.1,           // al clavar el pie en un recorte se frena algo más fuerte que al dejar de correr
-  lateral: [17, 10],        // m/s² de giro: base + g·extra (~2,3 g en un jugador de 80: ágil pero con inercia)
+  lateral: [15, 13],        // m/s² de giro: base + g·extra (~24 en un jugador de 80, 18 en uno de 60, 27 en uno de 90)
   sprintLat: 0.8,           // a más de 7,5 m/s sólo queda este tanto del agarre lateral (desde 5,5 m/s baja poco a poco)
   turnAccel: 0.65,          // girando a tope se pierde este tanto de la aceleración hacia delante
   ball: { accel: 0.9, brake: 0.9, lateral: 0.86 },   // con el balón en los pies: algo más lento y más abierto
@@ -50,7 +50,8 @@ export const MOVE = {
   stick: 0.022,             // s: filtro corto del stick (pulgar que tiembla)
   accRef: 11, latRef: 24,   // referencias de accelK y latK (inclinación del cuerpo)
 };
-const agilityOf = p => clamp((((p.info?.dri ?? 70) + (p.info?.pac ?? 70)) / 2 - 50) / 45, 0, 1);
+// (los grandes y pesados frenan y giran peor, igual que arrancan peor: accelFactor en athletics.js)
+const agilityOf = p => clamp((((p.info?.dri ?? 70) + (p.info?.pac ?? 70)) / 2 - 50) / 45 - ((p.info?.build || 1) - 1) * 1.5 - ((p.info?.height || 1) - 1) * 1.5, 0, 1);
 // Un paso de física: acerca (p.vx, p.vz) a (vx, vz) sin pasarse de los límites. cut: está clavando el pie.
 export function pushVelocity(p, vx, vz, dt, carrying, cut = false) {
   const s = Math.hypot(p.vx, p.vz), g = agilityOf(p), C = carrying ? MOVE.ball : null;
@@ -103,6 +104,7 @@ function startCut(p, vx, vz, dt, carrying) {
 // boost se conserva por compatibilidad (v57-v116: el jugador de la persona tenía 1,5 × de aceleración). Ya no hace nada:
 // todos tienen los mismos límites.
 export function moveVelocity(p, vx, vz, dt, carrying, boost = 1) {
+  p.tvx = vx; p.tvz = vz;                                     // v117: lo que se pide (para la animación)
   startCut(p, vx, vz, dt, carrying);
   pushVelocity(p, vx, vz, dt, carrying, !!p.cut);
 }
@@ -111,6 +113,7 @@ export function moveVelocity(p, vx, vz, dt, carrying, boost = 1) {
 // pulgar que tiembla no hace bailar al jugador; un cambio claro, de más de ~70º, pasa al momento). El cuerpo empieza a
 // responder en el primer paso.
 export function driveUser(p, vx, vz, dt, carrying) {
+  p.tvx = vx; p.tvz = vz;                                     // v117: lo que se pide (para la animación)
   const speed = Math.hypot(p.vx, p.vz), target = Math.hypot(vx, vz);
   if (target < 0.05) { p._sT = false; pushVelocity(p, 0, 0, dt, carrying, false); return; }
   if (p._sx == null || p._sT !== true || speed < 0.35) { p._sx = vx; p._sz = vz; }
@@ -148,16 +151,18 @@ export const DRIB = {
   levels: {
     fino: { contact: 0.28, peak: 0.46, steps: 2 },        // andando o con un rival encima
     normal: { contact: 0.44, peak: 0.84, steps: 3 },      // trote
-    carrera: { contact: 0.55, peak: 1.28, steps: 4 },     // corriendo con espacio, o esprintando con un rival cerca
-    esprint: { contact: 0.72, peak: 1.9, steps: 5 },      // esprintando con campo por delante
+    carrera: { contact: 0.66, peak: 1.32, steps: 4 },     // corriendo con espacio, o esprintando con un rival cerca
+    esprint: { contact: 0.92, peak: 1.95, steps: 5 },      // esprintando con campo por delante
   },
   skillPeak: [1.14, 0.26],  // el buen regateador lo lleva más corto: peak × (a − b·técnica)
-  stretch: [0.72, 0.03],    // hasta dónde llega el pie estirando la pierna: a + b·velocidad (m)
+  stretch: [0.72, 0.058],    // hasta dónde llega el pie estirando la pierna: a + b·velocidad (m)
   footTime: 0.07,           // s que tarda el pie en llegar al balón cuando pide un cambio
   minGap: 0.12,             // s mínimos entre dos toques
   turnNeed: 0.32,           // rad: a partir de este cambio de dirección hay que volver a tocarlo ya
   error: [0.035, 0.04, 0.07, 0.05],   // rad de desvío por toque (técnica 0): base, a tope de velocidad, girando 180º, presionado
-  follow: 2.2,              // m/s: como mucho lo que el jugador corrige sus pasos para ir al balón
+  follow: 2.2,              // m/s: como mucho lo que el jugador corrige sus pasos de lado para ir al balón
+  fetch: 3,                 // m/s: si pide girar y el balón está lejos, llega a él esto más rápido que el balón
+  pace: [0.06, 0.05],       // y hacia delante: afloja hasta un 6 % o aprieta hasta un 5 % de lo que pide el stick
 };
 export const techniqueOf = dri => clamp((dri - 45) / 50, 0, 1);
 export function carryLevel(speed, want, near) {
@@ -168,7 +173,9 @@ export function carryLevel(speed, want, near) {
 export const carryDrag = v => DRIB.drag[0] + DRIB.drag[1] * v;
 // velocidad inicial para recorrer `dist` en T s frenando con carryDrag (y lo que recorre con una velocidad dada)
 export function touchSpeed(dist, T) {
-  const [a, b] = DRIB.drag; return Math.max(0, (dist + a * T / b) * b / (1 - Math.exp(-b * T)) - a / b);
+  const [a, b] = DRIB.drag, v = Math.max(0, (dist + a * T / b) * b / (1 - Math.exp(-b * T)) - a / b);
+  if (Math.log(1 + v * b / a) / b >= T) return v;
+  let lo = 0, hi = v; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (touchTravel(m, T) < dist) lo = m; else hi = m; } return hi;   // toque flojo: se para antes de T, justo ahí
 }
 export function touchTravel(v, T) {
   const [a, b] = DRIB.drag, stop = Math.log(1 + v * b / a) / b, t = Math.min(T, stop);
