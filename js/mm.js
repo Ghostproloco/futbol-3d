@@ -26,22 +26,32 @@ export { qmul, qrot };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ---------- carga ----------
+// el fichero va con gzip (tools/dev/bake-mm.cjs); si el servidor ya lo entregó descomprimido, se usa tal cual
+export async function readMM(buf) {
+  const h = new Uint8Array(buf, 0, 2); if (h[0] !== 0x1f || h[1] !== 0x8b) return parseMM(buf);
+  return parseMM(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
 export function parseMM(buf) {
-  const dv = new DataView(buf), hl = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
-  const N = head.frames, R = new Int32Array(buf, 4 + hl, N * 3), A = new Int16Array(buf, 4 + hl + N * 12, N * STRIDE);
+  const hl = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), S = 73, F = head.frames, by = new Uint8Array(buf, 4 + hl), T = F * S;
+  const A0 = new Int32Array(T); let k = 0;
+  for (let ch = 0; ch < S; ch++) { let p = 0, d = 0; for (let i = 0; i < F; i++, k++) { let e = by[k] | by[T + k] << 8; if (e > 32767) e -= 65536; if (ch < 69) { e += d; d = e; } p += e; A0[i * S + ch] = p; } }
+  const R = new Int32Array(F * 3), A = new Int16Array(F * STRIDE);
+  for (let f = 0; f < F; f++) { const o = f * S, a = f * STRIDE;
+    for (let q = 0; q < NB; q++) { const x = A0[o + q * 3] * 4, y = A0[o + q * 3 + 1] * 4, z = A0[o + q * 3 + 2] * 4; A[a + q * 4] = x; A[a + q * 4 + 1] = y; A[a + q * 4 + 2] = z; A[a + q * 4 + 3] = Math.sqrt(Math.max(0, 1.024e9 - x * x - y * y - z * z)); }
+    for (let j = 0; j < 3; j++) { A[a + 88 + j] = A0[o + 66 + j]; R[f * 3 + j] = A0[o + 70 + j]; } A[a + 91] = A0[o + 69]; }
   return buildDB(head, R, A);
 }
-const ROOTQ = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], ROOTQI = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];   // hueso «root» del modelo
+export const ROOTQ = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], ROOTQI = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];   // hueso «root» del modelo
 export function buildDB(head, R, A) {
   const N = head.frames, T = N * 2, par = head.par;
-  const quat = new Int16Array(T * NB * 4), pel = new Float32Array(T * 3), root = new Float32Array(T * 3), con = new Uint8Array(T), clipOf = new Int16Array(T), feat = new Float32Array(T * NF), feet = new Float32Array(T * 12);
+  const quat = new Int16Array(T * NB * 4), pel = new Float32Array(T * 3), root = new Float32Array(T * 3), con = new Uint8Array(T), feet = new Float32Array(T * 12);
   const off = head.off, rest = head.rest.flat(), restI = rest.map((v, i) => i % 4 === 3 ? v : -v), clips = [];
-  for (const c of head.clips) clips.push({ ...c, mir: false, touches: c.t || [] });
-  for (const c of head.clips) clips.push({ ...c, s: c.s + N, mir: true, foot: c.foot == null ? undefined : 1 - c.foot, touches: (c.t || []).map(([f, s]) => [f, 1 - s]) });
+  for (const c of head.clips) clips.push({ ...c, ps: c.s, r: 1, mir: false, touches: c.t || [] });
+  for (const c of head.clips) clips.push({ ...c, s: c.s + N, ps: c.s + N, r: 1, mir: true, foot: c.foot == null ? undefined : 1 - c.foot, touches: (c.t || []).map(([f, s]) => [f, 1 - s]) });
   const L = new Float64Array(NB * 4), G = new Float64Array(NB * 4), D = new Float64Array(4), M = new Float64Array(NB * 4), P = new Float64Array(NB * 3);
   clips.forEach((c, ci) => {
     for (let i = 0; i < c.n; i++) {
-      const f = c.s + i, src = c.mir ? f - N : f, a = src * STRIDE; clipOf[f] = ci;
+      const f = c.s + i, src = c.mir ? f - N : f, a = src * STRIDE;
       const px = A[a + 88] / 1000, py = A[a + 89] / 1000, pz = A[a + 90] / 1000, cc = A[a + 91];
       if (!c.mir) { for (let k = 0; k < NB * 4; k++) { quat[f * 88 + k] = A[a + k]; L[k] = A[a + k] / 32000; } }
       for (let b = 0; b < NB; b++) { if (c.mir) for (let k = 0; k < 4; k++) L[b * 4 + k] = A[a + b * 4 + k] / 32000; if (b) qmul(G, b * 4, G, par[b] * 4, L, b * 4); else qmul(G, 0, ROOTQ, 0, L, 0); }
@@ -59,56 +69,64 @@ export function buildDB(head, R, A) {
         const an = LEGS[s][2] * 3, to = LEGS[s][3] * 3; for (let k = 0; k < 3; k++) { feet[f * 12 + s * 6 + k] = P[an + k]; feet[f * 12 + s * 6 + 3 + k] = P[to + k]; } }
     }
   });
+  // nivela el suelo: en algunas capturas el suelo está torcido y el pie se hundía varios cm. Se mide en los apoyos y se
+  // reparte entre ellos
+  for (const c of clips) { const e = []; for (let i = 0; i < c.n; i++) { const f = c.s + i; let m = 9; for (let s = 0; s < 2; s++) if (con[f] >> s & 1) m = Math.min(m, feet[f * 12 + s * 6 + 4]); if (m < 0.12) e.push([i, m - 0.018]); }
+    if (!e.length) continue; let k = 0; const fix = new Float32Array(c.n); for (let i = 0; i < c.n; i++) { while (k < e.length - 1 && e[k + 1][0] <= i) k++; const [a, u] = e[k], [b, v] = e[Math.min(e.length - 1, k + 1)]; fix[i] = i <= a || b === a ? u : u + (v - u) * (i - a) / (b - a); }
+    for (let i = 0; i < c.n; i++) { let v = 0, n = 0; for (let j = -3; j <= 3; j++) { const g = c.loop ? (i + j + c.n - 1) % (c.n - 1) : i + j; if (g >= 0 && g < c.n) { v += fix[g]; n++; } } v = Math.max(-0.12, Math.min(0.12, v / n)); const f = c.s + i; pel[f * 3 + 1] -= v; for (const q of [1, 4, 7, 10]) feet[f * 12 + q] -= v; } }
+  // copias más rápidas de una captura (la captura no llega a esprintar): comparten las posturas y sólo cambian los rasgos
+  let T2 = T; for (const c of clips.slice()) for (const r of c.x || []) { clips.push({ ...c, name: c.name + '_x' + r, s: T2, r }); T2 += c.n; }
+  const clipOf = new Int16Array(T2), feat = new Float32Array(T2 * NF);
   // rasgos de cada fotograma
-  for (const c of clips) for (let i = 0; i < c.n; i++) {
-    const f = c.s + i, o = f * NF, cs = Math.cos(root[f * 3 + 2]), sn = Math.sin(root[f * 3 + 2]);
+  clips.forEach((c, ci) => { for (let i = 0; i < c.n; i++) {
+    const f = c.ps + i, o = (c.s + i) * NF, cs = Math.cos(root[f * 3 + 2]), sn = Math.sin(root[f * 3 + 2]);
     // más allá del final del clip se extrapola con la velocidad de los últimos fotogramas
-    const at = j => { if (c.loop) { const k = j % c.n, turns = (j - k) / c.n, e = c.s + c.n - 1; const base = c.s + k; return [root[base * 3] + turns * (root[e * 3] - root[c.s * 3]) * c.n / (c.n - 1), root[base * 3 + 1] + turns * (root[e * 3 + 1] - root[c.s * 3 + 1]) * c.n / (c.n - 1), root[base * 3 + 2]]; }
-      if (j < c.n) { const g = c.s + j; return [root[g * 3], root[g * 3 + 1], root[g * 3 + 2]]; }
-      const e = c.s + c.n - 1, b = Math.max(c.s, e - 3), n = e - b || 1, x = j - c.n + 1; return [0, 1, 2].map(k => root[e * 3 + k] + (root[e * 3 + k] - root[b * 3 + k]) / n * x * (k === 2 ? 0.5 : 1)); };
-    HOR.forEach((h, k) => { const [x, z, y] = at(i + h), dx = x - root[f * 3], dz = z - root[f * 3 + 1], dy = y - root[f * 3 + 2];
+    clipOf[c.s + i] = ci;
+    const mix = (j, g) => { const a = Math.floor(j), w = j - a, u = g(a); if (w < 1e-6) return u; const v = g(a + 1); return [u[0] + (v[0] - u[0]) * w, u[1] + (v[1] - u[1]) * w, u[2] + (v[2] - u[2]) * w]; };
+    const at = j => { if (c.loop) { const m = c.n - 1, k = j % m, turns = (j - k) / m, e = c.ps + m, base = c.ps + k; return [root[base * 3] + turns * (root[e * 3] - root[c.ps * 3]), root[base * 3 + 1] + turns * (root[e * 3 + 1] - root[c.ps * 3 + 1]), root[base * 3 + 2]]; }
+      if (j < c.n) { const g = c.ps + j; return [root[g * 3], root[g * 3 + 1], root[g * 3 + 2]]; }
+      const e = c.ps + c.n - 1, b = Math.max(c.ps, e - 3), n = e - b || 1, x = j - c.n + 1; return [0, 1, 2].map(k => root[e * 3 + k] + (root[e * 3 + k] - root[b * 3 + k]) / n * x * (k === 2 ? 0.5 : 1)); };
+    HOR.forEach((h, k) => { const [x, z, y] = mix(i + h * c.r, at), dx = x - root[f * 3], dz = z - root[f * 3 + 1], dy = y - root[f * 3 + 2];
       feat[o + k * 2] = dx * cs - dz * sn; feat[o + k * 2 + 1] = dx * sn + dz * cs; feat[o + 6 + k * 2] = Math.sin(dy); feat[o + 6 + k * 2 + 1] = Math.cos(dy); });
-    const a = c.s + Math.max(0, i - 1), b = c.s + Math.min(c.n - 1, i + 1), dt = (b - a) / FPS || 1;
+    const a = c.ps + Math.max(0, i - 1), b = c.ps + Math.min(c.n - 1, i + 1), dt = (b - a) / FPS / c.r || 1;
     const vx = (root[b * 3] - root[a * 3]) / dt, vz = (root[b * 3 + 1] - root[a * 3 + 1]) / dt, lx = vx * cs - vz * sn, lz = vx * sn + vz * cs;
     for (let s = 0; s < 2; s++) for (let k = 0; k < 3; k++) { feat[o + 12 + s * 3 + k] = feet[f * 12 + s * 6 + k]; feat[o + 18 + s * 3 + k] = (feet[b * 12 + s * 6 + k] - feet[a * 12 + s * 6 + k]) / dt + (k === 0 ? lx : k === 2 ? lz : 0); }
     feat[o + 24] = lx; feat[o + 25] = (pel[b * 3 + 1] - pel[a * 3 + 1]) / dt; feat[o + 26] = lz;
-  }
-  const raw = feat.slice(); for (let f = 0; f < T; f++) for (let k = 0; k < NF; k++) feat[f * NF + k] *= K[k];
-  // cajas de 12 fotogramas para descartar bloques enteros sin mirar dentro
-  const BL = 12, blocks = [];
-  clips.forEach((c, ci) => { const last = c.loop ? c.n : c.n - 6; for (let i = 0; i < last; i += BL) { const e = Math.min(last, i + BL), lo = new Float32Array(NF).fill(1e9), hi = new Float32Array(NF).fill(-1e9);
-    for (let j = i; j < e; j++) for (let k = 0; k < NF; k++) { const v = feat[(c.s + j) * NF + k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } blocks.push({ ci, a: c.s + i, b: c.s + e, lo, hi }); } });
-  const byTag = {}; for (const b of blocks) (byTag[clips[b.ci].tag] || (byTag[clips[b.ci].tag] = [])).push(b);
+  } });
+  const raw = feat.slice(); for (let f = 0; f < T2; f++) for (let k = 0; k < NF; k++) feat[f * NF + k] *= K[k];
+  // cajas de 8 fotogramas y, encima, cajas de 8 cajas: descartan trozos enteros sin mirar dentro. En arrays planos por etiqueta
+  const BL = 8, GR = 8, tmp = {};
+  clips.forEach(c => { const last = c.loop ? c.n - 1 : c.n - (c.tag === 'loco' ? 15 : 10), l = tmp[c.tag] || (tmp[c.tag] = []); for (let i = 0; i < last; i += BL) l.push([c.s + i, c.s + Math.min(last, i + BL)]); });
+  const byTag = {}; for (const tag in tmp) { const l = tmp[tag], n = l.length, g = Math.ceil(n / GR), t = byTag[tag] = { n, g, a: new Int32Array(n), b: new Int32Array(n), lo: new Float32Array(n * NF).fill(1e9), hi: new Float32Array(n * NF).fill(-1e9), glo: new Float32Array(g * NF).fill(1e9), ghi: new Float32Array(g * NF).fill(-1e9) };
+    l.forEach(([a, b], i) => { t.a[i] = a; t.b[i] = b; const o = i * NF, go = (i / GR | 0) * NF; for (let f = a; f < b; f++) for (let k = 0; k < NF; k++) { const v = feat[f * NF + k]; if (v < t.lo[o + k]) t.lo[o + k] = v; if (v > t.hi[o + k]) t.hi[o + k] = v; if (v < t.glo[go + k]) t.glo[go + k] = v; if (v > t.ghi[go + k]) t.ghi[go + k] = v; } }); }
   const byName = {}; clips.forEach((c, i) => { byName[c.name + (c.mir ? '_m' : '')] = i; });
-  return { head, N: T, quat, pel, root, con, clipOf, feat, raw, feet, clips, byTag, byName, off, par };
+  return { head, N: T2, quat, pel, root, con, clipOf, feat, raw, feet, clips, byTag, byName, off, par };
 }
 
 // ---------- búsqueda ----------
 // q: rasgos sin escalar (NF). tags: etiquetas permitidas con su recargo { loco: 0, drib: 0.4 }. cur: fotograma actual (se
 // sigue en él salvo que otro sea claramente mejor). Devuelve { f, cost, curCost }.
 const Qs = new Float32Array(NF);
+function box(lo, hi, o, s, best) { for (let k = 0; k < NF && s < best; k++) { const v = Qs[k], a = lo[o + k], b = hi[o + k]; if (v < a) s += (a - v) * (a - v); else if (v > b) s += (v - b) * (v - b); } return s; }
 export function searchMM(db, q, tags, cur = -1, stay = 0.12, touch = null) {
   for (let k = 0; k < NF; k++) Qs[k] = q[k] * K[k];
   const F = db.feat; let best = 1e9, bf = -1, curCost = 1e9;
-  const tc = f => { if (!touch) return 0; const c = db.clips[db.clipOf[f]]; if (!c.touches.length) return touch.w; let m = 0.5; const i = f - c.s; for (const [tf, s] of c.touches) { if (tf < i - 1) continue; const d = Math.abs((tf - i) / FPS - touch.t) + (s === touch.foot ? 0 : 0.2); if (d < m) m = d; } return touch.w * m * 2; };
-  if (cur >= 0) { const c = db.clips[db.clipOf[cur]]; if (tags[c.tag] != null && (c.loop || cur < c.s + c.n - 6)) { let s = tags[c.tag] + tc(cur); for (let k = 0, o = cur * NF; k < NF; k++) { const d = Qs[k] - F[o + k]; s += d * d; } curCost = s; best = s * (1 - stay) - stay * 0.4; bf = cur; } }
-  for (const tag in tags) { const ex = tags[tag], list = db.byTag[tag]; if (!list) continue;
-    for (const b of list) {
-      let s = ex; const lo = b.lo, hi = b.hi;
-      for (let k = 0; k < NF && s < best; k++) { const v = Qs[k]; if (v < lo[k]) { const d = lo[k] - v; s += d * d; } else if (v > hi[k]) { const d = v - hi[k]; s += d * d; } }
-      if (s >= best) continue;
-      for (let f = b.a; f < b.b; f++) { if (cur >= 0 && f > cur - 6 && f < cur + 7) continue;
-        let c = ex + (touch ? tc(f) : 0); for (let k = 0, o = f * NF; k < NF && c < best; k++) { const d = Qs[k] - F[o + k]; c += d * d; }
-        if (c < best) { best = c; bf = f; } }
-    } }
+  const tc = f => { if (!touch) return 0; const c = db.clips[db.clipOf[f]]; if (!c.touches.length) return touch.w; let m = 0.5; const i = f - c.s; for (const [tf, s] of c.touches) { if (tf < i - 1) continue; const d = Math.abs((tf - i) / FPS / c.r - touch.t) + (s === touch.foot ? 0 : 0.2); if (d < m) m = d; } return touch.w * m * 2; };
+  if (cur >= 0) { const c = db.clips[db.clipOf[cur]]; if (tags[c.tag] != null && (c.loop || cur < c.s + c.n - 7)) { let s = tags[c.tag] + tc(cur); for (let k = 0, o = cur * NF; k < NF; k++) { const d = Qs[k] - F[o + k]; s += d * d; } curCost = s; best = s * (1 - stay) - stay * 0.4; bf = cur; } }
+  for (const tag in tags) { const ex = tags[tag], t = db.byTag[tag]; if (!t) continue;
+    for (let g = 0; g < t.g; g++) { if (box(t.glo, t.ghi, g * NF, ex, best) >= best) continue;
+      for (let i = g * 8, e = Math.min(t.n, i + 8); i < e; i++) { if (box(t.lo, t.hi, i * NF, ex, best) >= best) continue;
+        for (let f = t.a[i]; f < t.b[i]; f++) { if (cur >= 0 && f > cur - 6 && f < cur + 7) continue;
+          let c = ex + (touch ? tc(f) : 0); for (let k = 0, o = f * NF; k < NF && c < best; k++) { const d = Qs[k] - F[o + k]; c += d * d; }
+          if (c < best) { best = c; bf = f; } } } } }
   return { f: bf, cost: best, curCost };
 }
 
 // ---------- muestreo ----------
 // pose en un fotograma fraccionario del clip de f (interpolación lineal normalizada): Q (88) y P (3)
 export function sampleMM(db, f, Q, P) {
-  const c = db.clips[db.clipOf[Math.min(db.N - 1, Math.max(0, Math.floor(f)))]], e = c.s + c.n - 1; let i = Math.floor(f), k = f - i, j = i + 1;
-  if (i >= e) { if (c.loop) j = c.s; else { i = j = e; k = 0; } }
+  const c = db.clips[db.clipOf[Math.min(db.N - 1, Math.max(0, Math.floor(f)))]], e = c.ps + c.n - 1; f += c.ps - c.s; let i = Math.floor(f), k = f - i, j = i + 1;
+  if (i >= e) { if (c.loop) { j = c.ps; i = Math.min(i, e); } else { i = j = e; k = 0; } }
   sample2(db.quat, i * 88, j * 88, k, 1 / 32000, Q);
   const p = db.pel; for (let m = 0; m < 3; m++) P[m] = p[i * 3 + m] + (p[j * 3 + m] - p[i * 3 + m]) * k;
   return c;
@@ -178,3 +196,5 @@ export function fromTo(a, b, o, i) {
   if (w < 1e-6) { q = 0; if (Math.abs(a[0]) > Math.abs(a[2])) { x = -a[1]; y = a[0]; z = 0; } else { x = 0; y = -a[2]; z = a[1]; } } else { x = a[1] * b[2] - a[2] * b[1]; y = a[2] * b[0] - a[0] * b[2]; z = a[0] * b[1] - a[1] * b[0]; }
   const n = 1 / (Math.hypot(x, y, z, q) || 1); o[i] = x * n; o[i + 1] = y * n; o[i + 2] = z * n; o[i + 3] = q * n;
 }
+
+export const conAt = (db, f) => { const g = Math.max(0, Math.min(db.N - 1, Math.floor(f))), c = db.clips[db.clipOf[g]]; return db.con[g - c.s + c.ps]; };

@@ -6,17 +6,17 @@
 //  4. PIES: el pie apoyado se queda CLAVADO en el césped mientras la captura dice que está apoyado; el que toca el balón va
 //     al balón de verdad. La cadera sigue y las rodillas se adaptan (cinemática inversa de dos huesos).
 // Todo es aritmética sobre arrays planos: no usa el mezclador de Three.js ni recalcula matrices de mundo.
-import { NB, FPS, NF, LEGS, qmul, qrot, searchMM, sampleMM, sample2, makeInertia, inertiaStart, inertiaApply, trajFeatures, legIK } from './mm.js';
+import { NB, FPS, NF, LEGS, qmul, qrot, searchMM, sampleMM, sample2, makeInertia, inertiaStart, inertiaApply, trajFeatures, legIK, conAt } from './mm.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const PAR = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20];
 const ROOTQ = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], ROOTQI = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];
 const G = new Float64Array(NB * 4), PF = new Float64Array(NB * 3), D = new Float64Array(4), E = new Float64Array(8), B4 = new Float64Array(4), C4 = new Float64Array(4);
 const Q2 = new Float32Array(88), P2 = new Float32Array(3);
-export const TUNE = { inertia: 0.075, lockMax: 0.24, leanLat: 0.55, leanFwd: 0.35, search: 0.1, footLock: true, ballIK: true };
+export const TUNE = { inertia: 0.075, lockMax: 0.24, leanLat: 0.55, leanFwd: 0.35, search: 0.1, better: 0.85, stay: 0.3, dwell: 0.1, bad: 6, footLock: true, ballIK: true };
 
 export function makeBody() {
   return { Q: new Float32Array(88), P: new Float32Array(3), O: new Float32Array(88), OP: new Float32Array(3), O1: new Float32Array(88), OP1: new Float32Array(3), O2: new Float32Array(88), OP2: new Float32Array(3), S1: new Float32Array(88),
-    I: makeInertia(), key: null, n: 0, f: -1, tS: 0, q: new Float32Array(NF), foot: [{ on: false, x: 0, z: 0, rx: 0, rz: 0 }, { on: false, x: 0, z: 0, rx: 0, rz: 0 }], ank: new Float32Array(6), av: new Float32Array(6), leanX: 0, leanZ: 0, wd: 0, con: 0, jumps: 0, hold: 0 };
+    I: makeInertia(), key: null, n: 0, f: -1, tS: 0, q: new Float32Array(NF), foot: [{ on: false, x: 0, z: 0, rx: 0, rz: 0 }, { on: false, x: 0, z: 0, rx: 0, rz: 0 }], co: [[0, 0, 0], [0, 0, 0]], ank: new Float32Array(6), av: new Float32Array(6), leanX: 0, leanZ: 0, wd: 0, con: 0, jumps: 0, hold: 0 };
 }
 
 // ---------- 1. fuente: motion matching ----------
@@ -25,12 +25,12 @@ export function stepMM(db, B, st, dt) {
   const cf = Math.cos(st.face), sf = Math.sin(st.face), l = (x, z) => x * sf - z * cf, f = (x, z) => x * cf + z * sf;
   const vl = l(st.vx, st.vz), vf = f(st.vx, st.vz), tl = l(st.tvx, st.tvz), tf = f(st.tvx, st.tvz), sp = Math.hypot(vl, vf);
   const q = B.q; trajFeatures(q, vl, vf, tl, tf, 0, st.aim == null ? null : -wrap(st.aim - st.face), 0.18);
-  let jump = false; B.tS -= dt;
+  let jump = false; B.tS -= dt; B.dw = (B.dw || 0) + dt;
   if (B.f >= 0) {
     const i = Math.min(db.N - 1, Math.floor(B.f)), c = db.clips[db.clipOf[i]], as = Math.hypot(db.raw[i * NF + 24], db.raw[i * NF + 26]);
     // la captura corre un poco más o menos deprisa para ir a la velocidad del jugador (así el pie apoyado no patina)
     const want = as > 0.5 && sp > 0.4 ? clamp(sp / as, 0.8, 1.3) : 1; B.rate = (B.rate || 1) + (want - (B.rate || 1)) * Math.min(1, dt * 12);
-    B.f += dt * FPS * B.rate;
+    B.f += dt * FPS * B.rate * c.r;
     if (c.loop && B.f >= c.s + c.n - 1) B.f -= c.n - 1; else if (!c.loop && B.f > c.s + c.n - 8) B.tS = 0;
     // giro o frenada pedidos de golpe: no espera a la próxima búsqueda
     const turn = Math.abs(tl - (B.ptl || 0)) + Math.abs(tf - (B.ptf || 0)); if (turn > 1.5 && B.tS < TUNE.search - 0.034) B.tS = 0;
@@ -41,8 +41,11 @@ export function stepMM(db, B, st, dt) {
     const cur = B.f >= 0 ? Math.min(db.N - 1, Math.floor(B.f)) : -1, R = db.raw;
     if (cur >= 0 && B.fromMM) { const o = cur * NF; for (let k = 12; k < 24; k++) q[k] = R[o + k]; q[25] = R[o + 25]; }
     else { for (let s = 0; s < 2; s++) for (let k = 0; k < 3; k++) { q[12 + s * 3 + k] = B.ank[s * 3 + k]; q[18 + s * 3 + k] = clamp(B.av[s * 3 + k], -6, 6); } q[25] = 0; }
-    const r = searchMM(db, q, st.tags, B.fromMM ? cur : -1, 0.12, st.touch); B.cost = r.cost;
-    if (r.f >= 0 && r.f !== cur) { B.f = r.f; B.rate = 1; jump = true; B.jumps++; }
+    const r = searchMM(db, q, st.tags, B.fromMM ? cur : -1, 0, st.touch); B.cost = r.cost;
+    // sólo cambia de captura si la nueva es claramente mejor (en proporción y en absoluto) y no acaba de cambiar: con una
+    // base grande siempre hay otra «un pelo mejor» y el cuerpo iría saltando entre copias parecidas
+    const keep = cur >= 0 && B.fromMM && r.curCost < 1e8 && (r.cost > r.curCost * TUNE.better - TUNE.stay || (B.dw < TUNE.dwell && r.curCost < TUNE.bad));
+    if (r.f >= 0 && r.f !== cur && !keep) { B.f = r.f; B.rate = clamp(sp / (Math.hypot(R[r.f * NF + 24], R[r.f * NF + 26]) || 1), 0.8, 1.3); if (sp < 0.4) B.rate = 1; jump = true; B.jumps++; B.dw = 0; }
   }
   B.fromMM = true; return jump;
 }
@@ -91,6 +94,16 @@ function legs(B, off, src, w, dt) {
     const mx = (dx * sy - dz * cy) / sc, mz = (dx * cy + dz * sy) / sc;
     tgt.push([A[0] + mx, A[1], A[2] + mz, T[1]]); footG.push([G[an * 4], G[an * 4 + 1], G[an * 4 + 2], G[an * 4 + 3]]);
   }
+  // las correcciones hacia el balón o el suelo se sueltan poco a poco (co): el pie sigue su camino, no vuelve de golpe
+  const nat = tgt.map(t => t.slice()), act = [0, 0];
+  // 4a. pie de apoyo en el golpeo: junto al balón (0,24 m al lado, algo por detrás) y quieto en el césped
+  const pl = w.plant;
+  if (pl && pl.w > 0.01) {
+    const s = pl.foot, t = tgt[s], [bx, bz] = toM(pl.x, pl.z), side = s === 0 ? 1 : -1;
+    if (pl.live || !B.pl) { if (!B.pl || pl.w < 0.99) { const gx = clamp(bx + side * 0.24, side > 0 ? 0.02 : -0.34, side > 0 ? 0.34 : -0.02), gz = clamp(bz - 0.12, t[2] - 0.1, 0.42), [px, pz] = toW(gx, gz); B.pl = { x: px, z: pz }; } }
+    const [mx, mz] = toM(B.pl.x, B.pl.z), far = Math.hypot(mx - t[0], mz - t[2]), W = pl.w * clamp((0.75 - far) / 0.25, 0, 1);
+    t[0] += (mx - t[0]) * W; t[2] += (mz - t[2]) * W; t[1] += (REST_ANK - t[1]) * W; t[3] += (REST_TOE - t[3]) * W; B.foot[s].on = false; B.foot[s].rx = B.foot[s].rz = 0; act[s] = W;
+  } else B.pl = null;
   // 4b. pie al balón: en el toque de conducción y en el golpeo
   const tp = w.ball; let bs = -1; B.bw = 0;
   if (TUNE.ballIK && tp && tp.w > 0.01) {
@@ -100,15 +113,19 @@ function legs(B, off, src, w, dt) {
     if (!tp.force) { if (B.bf != null && B.bfT > 0) bs = B.bf; else { if (air(1 - bs) && !air(bs)) bs = 1 - bs; else if (air(0) === air(1) && dist(1 - bs) < dist(bs) - 0.12) bs = 1 - bs; B.bf = bs; } B.bfT = 0.08; }
     const side = bs === 0 ? 1 : -1, back = tp.back ?? 0.15, r = Math.hypot(bx, bz), k = r > 1.05 ? 1.05 / r : 1, W = tp.w * clamp((1.6 - r) / 0.5, 0, 1), t = tgt[bs];
     const gx = bx * k + side * (tp.lat ?? 0.05), gz = bz * k - back, gy = REST_ANK + (tp.up ?? 0.02) + (tp.y || 0);
-    t[0] += (gx - t[0]) * W; t[2] += (gz - t[2]) * W; t[1] += (gy - t[1]) * W; B.foot[bs].on = false; B.bw = W;
+    t[0] += (gx - t[0]) * W; t[2] += (gz - t[2]) * W; t[1] += (gy - t[1]) * W; B.foot[bs].on = false; B.bw = W; act[bs] = Math.max(act[bs], W);
   }
+  for (let s = 0; s < 2; s++) { const o = B.co[s], t = tgt[s], e = Math.exp(-dt * 13), k = 1 - act[s];
+    for (let i = 0; i < 3; i++) { o[i] *= e; const d = t[i] - nat[s][i]; if (act[s] > 0.02 && (Math.abs(d) > Math.abs(o[i]) || act[s] > 0.85)) o[i] = d; else t[i] = nat[s][i] + o[i] * k + d * (1 - k); }
+    if (act[s] > 0.02 || Math.abs(o[0]) + Math.abs(o[2]) > 0.05) { B.foot[s].on = false; B.foot[s].rx = B.foot[s].rz = 0; } }
   B.bfT = (B.bfT || 0) - dt;
   // 3. inclinación: el tronco se vence hacia donde acelera, girando alrededor del suelo; los pies se quedan donde están
   const kL = 1 - Math.exp(-dt * 9), lz = clamp(w.latA / 9.8 * TUNE.leanLat * (src.lean ?? 1), -0.3, 0.3), lx = clamp(w.fwdA / 9.8 * TUNE.leanFwd * (src.lean ?? 1), -0.2, 0.22);
+  const tilt = pl ? (pl.foot === 0 ? -1 : 1) * -pl.tilt : 0; B.tilt = (B.tilt || 0) + (tilt - (B.tilt || 0)) * (1 - Math.exp(-dt * 20));
   B.leanZ += (lz - B.leanZ) * kL; B.leanX += (lx - B.leanX) * kL;
-  if (Math.abs(B.leanZ) + Math.abs(B.leanX) > 0.004) {
+  const LZ = B.leanZ + B.tilt; if (Math.abs(LZ) + Math.abs(B.leanX) > 0.004) {
     // giro alrededor de x (hacia delante) y de z (hacia la izquierda = -z)
-    const a = B.leanX / 2, b = -B.leanZ / 2; E[0] = Math.sin(a); E[1] = 0; E[2] = 0; E[3] = Math.cos(a); E[4] = 0; E[5] = 0; E[6] = Math.sin(b); E[7] = Math.cos(b); qmul(C4, 0, E, 4, E, 0);
+    const a = B.leanX / 2, b = -LZ / 2; E[0] = Math.sin(a); E[1] = 0; E[2] = 0; E[3] = Math.cos(a); E[4] = 0; E[5] = 0; E[6] = Math.sin(b); E[7] = Math.cos(b); qmul(C4, 0, E, 4, E, 0);
     qrot(D, 0, C4, 0, OP[0], OP[1], OP[2]); OP[0] = D[0]; OP[1] = D[1]; OP[2] = D[2];
     qmul(B4, 0, C4, 0, G, 0); qmul(D, 0, ROOTQI, 0, B4, 0); O[0] = D[0]; O[1] = D[1]; O[2] = D[2]; O[3] = D[3];
     fkLegs(off, O, OP);
@@ -119,7 +136,7 @@ function legs(B, off, src, w, dt) {
   if (B.drop > 0.001) { OP[1] -= B.drop; for (const b of [0, ...LEGS[0], ...LEGS[1]]) PF[b * 3 + 1] -= B.drop; }
   for (let s = 0; s < 2; s++) {
     const [th, ca, an, to] = LEGS[s], t = tgt[s], up = Math.max(0, REST_TOE - t[3]), ty = Math.max(REST_ANK * 0.9, t[1] + (src.air ? 0 : up));
-    const H = v3(th), K = v3(ca), A = v3(an); if (Math.hypot(t[0] - A[0], ty - A[1], t[2] - A[2]) < 0.002 && Math.abs(B.leanZ) + Math.abs(B.leanX) < 0.004) continue;
+    const H = v3(th), K = v3(ca), A = v3(an); if (Math.hypot(t[0] - A[0], ty - A[1], t[2] - A[2]) < 0.002 && Math.abs(LZ) + Math.abs(B.leanX) < 0.004) continue;
     legIK(H, K, A, [t[0], ty, t[2]], E, s === bs && B.bw > 0.3 ? [0, 0.25, 1] : null);
     // muslo: q1 · mundo; gemelo: q2 · q1 · mundo; pie: conserva la orientación que tenía
     qmul(D, 0, E, 0, G, th * 4); qmul(C4, 0, E, 0, G, ca * 4); qmul(B4, 0, E, 4, C4, 0);
@@ -132,11 +149,11 @@ const I4 = new Float64Array(4);
 function setLocal(O, b, par, W) { const p = par * 4; I4[0] = -G[p]; I4[1] = -G[p + 1]; I4[2] = -G[p + 2]; I4[3] = G[p + 3]; qmul(O, b * 4, I4, 0, W, 0); }
 
 // ---------- muestreadores ----------
-export const mmSource = (db, B) => ({ key: 'mm' + B.jumps, con: db.con[Math.min(db.N - 1, Math.floor(B.f))], sample(back, Q, P) { sampleMM(db, Math.max(db.clips[db.clipOf[Math.min(db.N - 1, Math.floor(B.f))]].s, B.f - back * FPS * (B.rate || 1)), Q, P); } });
+export const mmSource = (db, B) => ({ key: 'mm' + B.jumps, con: conAt(db, B.f), sample(back, Q, P) { sampleMM(db, Math.max(db.clips[db.clipOf[Math.min(db.N - 1, Math.floor(B.f))]].s, B.f - back * FPS * (B.rate || 1) * db.clips[db.clipOf[Math.min(db.N - 1, Math.floor(B.f))]].r), Q, P); } });
 // acción por nombre dentro de mm.bin
 export function actSource(db, name, time, seq, extra) {
   const c = db.clips[db.byName[name]], at = t => c.s + clamp(t * FPS, 0, c.n - 1.001);
-  return { key: name + '#' + seq, con: db.con[Math.floor(at(time))], sample(back, Q, P) { sampleMM(db, at(time - back), Q, P); if (extra && extra.turn) spin(Q, P, -extra.turn); }, ...extra };
+  return { key: name + '#' + seq, con: conAt(db, at(time)), sample(back, Q, P) { sampleMM(db, at(time - back), Q, P); if (extra && extra.turn) spin(Q, P, -extra.turn); }, ...extra };
 }
 // gira la pose entera sobre el suelo (ruleta): a la izquierda con ángulo positivo
 function spin(Q, P, a) { E[0] = 0; E[1] = Math.sin(a / 2); E[2] = 0; E[3] = Math.cos(a / 2); qrot(D, 0, E, 0, P[0], P[1], P[2]); P[0] = D[0]; P[2] = D[2]; qmul(B4, 0, ROOTQI, 0, E, 0); qmul(C4, 0, B4, 0, ROOTQ, 0); qmul(D, 0, C4, 0, Q, 0); Q[0] = D[0]; Q[1] = D[1]; Q[2] = D[2]; Q[3] = D[3]; }

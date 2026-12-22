@@ -13,7 +13,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import { GLTFLoader } from '../lib/addons/GLTFLoader.js';
 import { clone as cloneSkinned } from '../lib/addons/SkeletonUtils.js';
-import { parseMM } from './mm.js';
+import { readMM } from './mm.js';
 import { makeBody, stepMM, solve, mmSource, actSource, clipSource, PAR } from './bodydrive.js';
 import { actFor, saveFor, trapFor } from './acts.js';
 import { designFor, teamTexture, backTexture, releaseDecal } from './kitdesign.js';
@@ -49,7 +49,7 @@ const pingPong = (t, d) => { const u = t % (2 * d); return u < d ? u : 2 * d - u
 export const arCele = p => !!(BASE && AR_CELE[p.celeType | 0] && BASE.clips[AR_CELE[p.celeType | 0]]);
 
 let BASE = null;
-export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB, e => globalThis.__boot && globalThis.__boot.set(0.15 + 0.65 * Math.min(1, e.loaded / (e.total || 1150000)))), fetch(URL_ANIM).then(r => r.json()), fetch(URL_LOD).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), fetch(URL_MM).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && parseMM(b)).catch(e => { console.warn('mm.bin', e); return null; })])
+export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB, e => globalThis.__boot && globalThis.__boot.set(0.15 + 0.65 * Math.min(1, e.loaded / (e.total || 1150000)))), fetch(URL_ANIM).then(r => r.json()), fetch(URL_LOD).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), fetch(URL_MM).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && readMM(b)).catch(e => { console.warn('mm.bin', e); return null; })])
   .then(([g, a, lod, mm]) => prepare(g, a, lod, mm)).catch(e => { console.warn('jugador.glb', e); return null; });
 export const skinLoaded = () => !!BASE;
 
@@ -535,8 +535,9 @@ function actionFor(p, S, dt) {
     const shot = kick ? p.strikeKind === 'shot' || p.kickT > 0 : p.windKind === 'shot';
     if (!S.kick || S.kick.over) {                         // elige un golpeo nuevo para cada tiro o pase
       const list = (shot ? SHOT_KICKS : PASS_KICKS).filter(id => BASE.clips['Kick_' + id + '_R']);
-      S.kick = { id: list[hashN(p, S.kickN = (S.kickN || 0) + 1) % list.length], foot: p.kickingFoot === 0 ? 'L' : 'R', shot, t0: null };
+      S.kick = { id: list[hashN(p, S.kickN = (S.kickN || 0) + 1) % list.length], foot: (charge && p.windFoot != null ? p.windFoot : p.kickingFoot) === 0 ? 'L' : 'R', shot, t0: null };
     }
+    { const want = (charge && p.windFoot != null ? p.windFoot : p.kickingFoot) === 0 ? 'L' : 'R'; if (S.kick.foot !== want && !(p.kickT > 0) && !(p.passT > 0)) S.kick.foot = want; }   // v117: siempre la pierna que de verdad golpea
     const clip = BASE.clips['Kick_' + S.kick.id + '_' + S.kick.foot], tc = clip.userData.contact;
     const W = S.kick.shot ? 0.62 : 0.45, F = S.kick.shot ? 0.7 : 0.5;     // armado y seguimiento usados del clip
     const B = S.kick.shot ? 0.2 : 0.14;                                   // lo que queda del armado al tope de la carga (bajada de la pierna)
@@ -544,11 +545,11 @@ function actionFor(p, S, dt) {
     if (charge) {
       const c = Math.min(1, p.windC || 0), e = c * c * (3 - 2 * c);
       time = S.kick.t0 = Math.max(S.kick.t0 ?? 0, tc - W + (W - B) * e);   // nunca hacia atrás
-      return { name: clip.name, time, weight: 1, ramp: 9 };
+      return { name: clip.name, time, weight: 1, kick: true, tc };
     }
     if ((p.swingK > 0 || p.strikeT > 0) && !(p.kickT > 0) && !(p.passT > 0)) { const t0 = S.kick.t0 ?? tc - (S.kick.shot ? 0.4 : 0.3); time = t0 + (tc - t0) * (p.swingK || 0); }   // sin carga (IA): sólo el final del armado, para no ir acelerado
     else { const left = p.kickT > 0 ? p.kickT : p.passT, total = p.kickT > 0 ? 0.42 : 0.3; time = tc + F * Math.min(1, 1 - left / total); }
-    return { name: clip.name, time, weight: 1, kick: true };
+    return { name: clip.name, time, weight: 1, kick: true, tc };
   }
   if (S.kick) S.kick.over = true;
   if (p.slideT > 0 && p.role !== 'GK') {                  // entrada en plancha (0,6 s)
@@ -699,8 +700,13 @@ export function driveSkin(p, t, dt) {
     else if (A && A.kick && p.strikeT > 0) { const k = clamp((p.swingK - 0.55) / 0.45, 0, 1); ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.7), w: k * k * (3 - 2 * k), foot: p.kickingFoot === 0 ? 0 : 1, force: true, back: 0.16 }; S.kw = ball; }
     else if (A && A.kick && S.kw && S.kw.w > 0.02) { S.kw.w *= Math.exp(-dt * 26); ball = S.kw; }
   }
+  // golpeo: el pie de apoyo se clava al lado del balón desde 0,2 s antes del contacto hasta 0,2 s después, y el cuerpo se
+  // vence hacia ese lado para dejar sitio a la pierna que golpea
+  let plant = null;
+  if (A && A.kick && tb && (p._camD || 0) < 40) { const u = A.time - A.tc, sh = p.strikeKind === 'shot' || p.kickT > 0;
+    if (u > -0.24 && u < 0.3 && !(p.windup > 0 && !(p.strikeT > 0))) plant = { foot: p.kickingFoot === 0 ? 1 : 0, w: clamp((u + 0.24) / 0.12, 0, 1) * clamp((0.3 - u) / 0.12, 0, 1), x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, live: p.strikeT > 0, tilt: (sh ? 0.2 : 0.1) * Math.exp(-((u / 0.16) ** 2)) }; }
   // 2-4. inercia, peso y pies
-  const g = p.g, w = { x: p._rx ?? p.x ?? 0, z: p._rz ?? p.z ?? 0, yaw: p._rf ?? p.face ?? 0, sc: g.scale.x || 1, latA: S.aL, fwdA: S.aF, vl: (p.vx || 0) * fz - (p.vz || 0) * fx, vf: (p.vx || 0) * fx + (p.vz || 0) * fz, ball, near: !src.noFeet && (p._camD || 0) < 48 || !!ball };
+  const g = p.g, w = { x: p._rx ?? p.x ?? 0, z: p._rz ?? p.z ?? 0, yaw: p._rf ?? p.face ?? 0, sc: g.scale.x || 1, latA: S.aL, fwdA: S.aF, vl: (p.vx || 0) * fz - (p.vz || 0) * fx, vf: (p.vx || 0) * fx + (p.vz || 0) * fz, ball, plant, near: !src.noFeet && (p._camD || 0) < 48 || !!ball || !!plant };
   solve(B, BASE.off, src, w, dt);
   const O = B.O; for (let b = 0; b < 22; b++) S.arr[b].quaternion.set(O[b * 4], O[b * 4 + 1], O[b * 4 + 2], O[b * 4 + 3]);
   S.arr[0].position.set(B.OP[0], -B.OP[2], B.OP[1]);

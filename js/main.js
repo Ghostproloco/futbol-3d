@@ -813,9 +813,9 @@ function kick(p, vx, vy, vz, power) {
 // a balón parado, de primeras, de cabeza o con las manos sigue siendo inmediato. Si le quitan el balón mientras arma, no sale.
 // v112: qué pie golpea y si es el malo (doShot, passTo y doThrough leen p.weakKick y lo consumen)
 const techOff = k => typeof window !== 'undefined' && window.__tech && window.__tech[k];   // pruebas A/B: apaga una parte de v112
-function setFoot(p, lateral, rushed, strong = false) {
+function setFoot(p, lateral, rushed, strong = false, keep = null) {
   if (techOff('foot')) { p.kickingFoot = lateral < -0.04 ? 0 : 1; p.weakKick = 0; return; }
-  const fp = footProfile(p.info), f = strong ? (fp.foot === 'L' ? 0 : 1) : chooseFoot({ foot: fp.foot, wf: fp.wf, lateral, rushed });
+  const fp = footProfile(p.info), f = keep != null ? keep : strong ? (fp.foot === 'L' ? 0 : 1) : chooseFoot({ foot: fp.foot, wf: fp.wf, lateral, rushed });
   p.kickingFoot = f; p.weakKick = p.role !== 'GK' && f !== (fp.foot === 'L' ? 0 : 1) && fp.wf < 5 ? fp.wf : 0;
 }
 const weakPen = p => p.weakKick ? weakFootPenalty(p.weakKick) : null;
@@ -829,7 +829,7 @@ function strike(p, kind, fn, hands = false, aim = null) {
   { const od = nearestOpp(p)[1]; if (od < 1.7 && !hands) p.strikeT = p.strikeDur = p.strikeDur * (kind === 'shot' ? 0.85 : 0.7); }
   // v112: pie bueno. Con tiempo se acomoda el balón a su pie bueno; con un rival encima o lanzado, golpea con el pie del
   // lado en que lleva el balón (antes: siempre el del lado, aunque fuera por 4 cm; zurdos y diestros daban igual)
-  setFoot(p, -Math.sin(p.face)*(ball.x-p.x)+Math.cos(p.face)*(ball.z-p.z), nearestOpp(p)[1] < 2.2 || Math.hypot(p.vx, p.vz) > 6.5);
+  setFoot(p, -Math.sin(p.face)*(ball.x-p.x)+Math.cos(p.face)*(ball.z-p.z), nearestOpp(p)[1] < 2.2 || Math.hypot(p.vx, p.vz) > 6.5, false, p.windup > 0 ? p.windFoot : null);   // v117: el pie que ya estaba armando
   p.strikeKind=kind;p.strikeFn=fn;p.strikeW0=p.windup||0;if(p===ctrl&&!idleAI&&!autoplay&&!hands){const v=Math.hypot(p.vx,p.vz);p.strikeKeep=v*(kind==='shot'?0.45:0.72);p.strikeT=p.strikeDur=p.strikeDur*(kind==='shot'?0.9:0.78);}else p.strikeKeep=0;   // v57: pase y tiro sin pararse en seco
   p.strikeRecover=0;p.touchT=0;p.kickT=p.passT=0;
   logEvent('strike_prepare',{by:p.name,team:p.team,kind,duration:+p.strikeDur.toFixed(3)});
@@ -1819,7 +1819,9 @@ function humanTick(dt) {
   if (ctrl && ctrl.anticipate) { ctrl.windup = ctrl.anticipate; ctrl.anticipate = 0; }   // armando la pierna para el golpeo de primeras
   if (ctrl && ball.owner === ctrl) ctrl.windup = shootHeld ? Math.min(1, 0.35 + shootPow) : passHeld ? Math.min(0.8, 0.3 + passPow * 0.6) : 0;
   // v99: con qué se está armando (el modelo con captura va avanzando el golpeo real mientras se carga, en vez de una pose fija)
-  if (ctrl) { const own = ball.owner === ctrl && !ctrl.holdBall && !ctrl.holdThrow; ctrl.windKind = own && shootHeld ? 'shot' : own && passHeld ? 'pass' : null; ctrl.windC = shootHeld ? shootPow : passHeld ? passPow : 0; }
+  if (ctrl) { const own = ball.owner === ctrl && !ctrl.holdBall && !ctrl.holdThrow; ctrl.windKind = own && shootHeld ? 'shot' : own && passHeld ? 'pass' : null; ctrl.windC = shootHeld ? shootPow : passHeld ? passPow : 0;
+    // v117: el pie se elige al empezar a cargar y ya no cambia (antes se armaba una pierna y al soltar podía golpear con la otra)
+    if (!ctrl.windKind) ctrl.windFoot = null; else if (ctrl.windFoot == null) { setFoot(ctrl, -Math.sin(ctrl.face) * (ball.x - ctrl.x) + Math.cos(ctrl.face) * (ball.z - ctrl.z), nearestOpp(ctrl)[1] < 2.2 || Math.hypot(ctrl.vx, ctrl.vz) > 6.5); ctrl.windFoot = ctrl.kickingFoot; } }
 }
 function update(dt) {
   tutTick(dt); appealTick(dt);

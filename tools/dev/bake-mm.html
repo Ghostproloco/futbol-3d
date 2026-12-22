@@ -25,7 +25,8 @@ const FPS = 30, tgt = await load(JOBS.target), TR0 = restOf(tgt);
 const RT = Q().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2), rti = TR0.root.q.clone().invert(), TR = {}, TP = {};
 for (const b of BODY) { TR[b] = RT.clone().multiply(rti).multiply(TR0[b].q); TP[b] = TR0[b].p.clone().sub(TR0.root.p).applyQuaternion(rti).applyQuaternion(RT); }
 const OFF = BODY.map((b, i) => i ? TP[b].clone().sub(TP[BODY[PAR[i]]]).applyQuaternion(TR[BODY[PAR[i]]].clone().invert()) : TP[b].clone());   // posición local respecto al padre
-const gauss = (a, s) => { const n = a.length, r = Math.ceil(s * 3), o = new Array(n); for (let i = 0; i < n; i++) { let w = 0, x = 0; for (let k = -r; k <= r; k++) { const j = Math.min(n - 1, Math.max(0, i + k)), g = Math.exp(-k * k / (2 * s * s)); w += g; x += a[j] * g; } o[i] = x / w; } return o; };
+// bordes por reflejo impar: repetir el último valor hacía que la raíz perdiera velocidad al principio y al final del trozo
+const gauss = (a, s) => { const n = a.length, r = Math.ceil(s * 3), o = new Array(n); for (let i = 0; i < n; i++) { let w = 0, x = 0; for (let k = -r; k <= r; k++) { const j = i + k, g = Math.exp(-k * k / (2 * s * s)), m = n - 1, v = j < 0 ? 2 * a[0] - a[Math.min(m, -j)] : j > m ? 2 * a[m] - a[Math.max(0, 2 * m - j)] : a[j]; w += g; x += v * g; } o[i] = x / w; } return o; };
 const cache = {}, out = [];
 for (const job of JOBS.clips) {
   const src = cache[job.file] || (cache[job.file] = await load(job.file)), SR0 = restOf(src), sn = b => job.map === 'ue5' ? (UE5[b] || b) : b;
@@ -77,7 +78,7 @@ for (const job of JOBS.clips) {
   }
   const T = (job.touches || []).filter(t => t[0] >= job.start && t[0] <= job.end).map(t => [Math.round((t[0] - job.start) / rate * FPS), t[1]]);
   const spd = []; for (let i = 1; i < n; i++) spd.push(Math.hypot(rx[i] - rx[i - 1], rz[i] - rz[i - 1]) * FPS);
-  out.push({ name: job.name, tag: job.tag || 'loco', n, loop: !!job.loop, contact: job.contact != null ? +((job.contact - job.start) / rate).toFixed(3) : undefined, foot: job.foot, touches: T, q, p: pp, r: rx.map((x, i) => [Math.round(x * 1000), Math.round(rz[i] * 1000), Math.round(yw[i] * 1000)]).flat(), c: con.map(c => c[0] | c[1] << 1), skate: +(skate / (sn2 || 1)).toFixed(3), con: +(sn2 / (2 * n)).toFixed(2), lift: +lift.toFixed(3), hs: +hs.toFixed(4), v: [Math.min(...spd), spd.reduce((a, b) => a + b, 0) / spd.length, Math.max(...spd)].map(x => +x.toFixed(2)) });
+  out.push({ name: job.name, tag: job.tag || 'loco', n, loop: !!job.loop, contact: job.contact != null ? +((job.contact - job.start) / rate).toFixed(3) : undefined, foot: job.foot, x: job.x, touches: T, q, p: pp, r: rx.map((x, i) => [Math.round(x * 1000), Math.round(rz[i] * 1000), Math.round(yw[i] * 1000)]).flat(), c: con.map(c => c[0] | c[1] << 1), skate: +(skate / (sn2 || 1)).toFixed(3), con: +(sn2 / (2 * n)).toFixed(2), lift: +lift.toFixed(3), hs: +hs.toFixed(4), v: [Math.min(...spd), spd.reduce((a, b) => a + b, 0) / spd.length, Math.max(...spd)].map(x => +x.toFixed(2)) });
 }
 window.OUT = { bones: BODY, par: PAR, rest: BODY.map(b => TR[b].toArray().map(v => +v.toFixed(6))), off: OFF.map(o => o.toArray().map(v => +v.toFixed(5))), clips: out };
 </script>
