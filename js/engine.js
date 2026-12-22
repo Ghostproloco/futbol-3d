@@ -32,67 +32,160 @@ export function segmentDistance(px, pz, ax, az, bx, bz) {
   const t = len ? clamp(((px - ax) * dx + (pz - az) * dz) / len, 0, 1) : 0;
   return { distance: Math.hypot(px - ax - t * dx, pz - az - t * dz), t };
 }
-export function moveVelocity(p, vx, vz, dt, carrying, boost = 1) {
-  const speed = Math.hypot(p.vx, p.vz), target = Math.hypot(vx, vz);
-  const agility = ((p.info?.dri ?? 70) + (p.info?.pac ?? 70)) / 2;
-  const ax = vx - p.vx, az = vz - p.vz, delta = Math.hypot(ax, az);
-  // Braking is stronger than acceleration; still allows a responsive standing turn.
-  const dot = speed * target > 0.01 ? (p.vx * vx + p.vz * vz) / (speed * target) : 1;
-  const brake = target < speed || dot < 0;
-  // boost: el jugador que manejas responde más rápido (arranque y frenada), como en los juegos de fútbol de consola
-  const limit = (brake ? (15 + agility * 0.065) * (1 + (boost - 1) * 0.5) : (7 + agility * 0.065) * boost) * (carrying ? 0.91 : 1) * dt;
-  // v113: al ganar velocidad cuenta el físico, el cansancio y lo rápido que ya va (ver athletics.js). Sólo la parte del
-  // cambio que va en la dirección de la carrera: corregir el rumbo (ir al balón, cerrar a un rival) sigue igual que antes.
-  // (En la primera versión se escalaba todo el cambio y, lanzado, el receptor no podía corregir hacia el pase.)
-  if (!brake) {
-    if (speed < 0.5) { const acc = accelScale(p.info, p.sta, speed), k = delta > 0 ? Math.min(1, limit * acc / delta) : 1; p.vx += ax * k; p.vz += az * k; return; }
-    const ux = p.vx / speed, uz = p.vz / speed, along = ax * ux + az * uz, k = delta > 0 ? Math.min(1, limit / delta) : 1;
-    // igual que antes (mismo límite para todo el cambio), pero la parte que gana velocidad hacia delante se multiplica
-    // por la capacidad de arranque
-    const kp = along > 0 ? k * Math.min(accelScale(p.info, p.sta, speed), 1 / k) : k;   // nunca más allá del objetivo
-    p.vx += ux * along * kp + (ax - ux * along) * k; p.vz += uz * along * kp + (az - uz * along) * k; return;
+// ---------- v117: MOVIMIENTO CON PESO ----------
+// Todos los jugadores (el tuyo y la IA de los dos equipos) usan la MISMA física: el pie sólo puede empujar el cuerpo
+// hasta cierto límite. Se separa el cambio de velocidad pedido en dos partes respecto a la carrera: hacia delante o atrás
+// (arrancar / frenar) y de lado (girar). Las dos comparten el agarre (elipse): quien frena a fondo gira menos.
+// g: agilidad 0..1 (media de regate y velocidad: 50 → 0, 95 → 1).
+export const MOVE = {
+  accel: 11.6,              // m/s² al arrancar parado (jugador medio); se multiplica por accelScale (físico, cansancio y curva)
+  brake: [11.8, 4.2],       // m/s² de frenada: base + g·extra (parar desde 6 m/s: ~0,4 s y ~1,2 m)
+  cutBrake: 1.1,           // al clavar el pie en un recorte se frena algo más fuerte que al dejar de correr
+  lateral: [17, 10],        // m/s² de giro: base + g·extra (~2,3 g en un jugador de 80: ágil pero con inercia)
+  sprintLat: 0.8,           // a más de 7,5 m/s sólo queda este tanto del agarre lateral (desde 5,5 m/s baja poco a poco)
+  turnAccel: 0.65,          // girando a tope se pierde este tanto de la aceleración hacia delante
+  ball: { accel: 0.9, brake: 0.9, lateral: 0.86 },   // con el balón en los pies: algo más lento y más abierto
+  tired: 0.2,               // agotado, frena y gira un 20 % peor
+  cutAngle: 0.96, cutSpeed: 3,   // recorte con apoyo: cambio de más de ~55º a más de 3 m/s
+  stick: 0.022,             // s: filtro corto del stick (pulgar que tiembla)
+  accRef: 11, latRef: 24,   // referencias de accelK y latK (inclinación del cuerpo)
+};
+const agilityOf = p => clamp((((p.info?.dri ?? 70) + (p.info?.pac ?? 70)) / 2 - 50) / 45, 0, 1);
+// Un paso de física: acerca (p.vx, p.vz) a (vx, vz) sin pasarse de los límites. cut: está clavando el pie.
+export function pushVelocity(p, vx, vz, dt, carrying, cut = false) {
+  const s = Math.hypot(p.vx, p.vz), g = agilityOf(p), C = carrying ? MOVE.ball : null;
+  const A = MOVE.accel * accelScale(p.info, p.sta, s) * (C ? C.accel : 1) * dt;
+  const ex = vx - p.vx, ez = vz - p.vz;
+  if (s < 0.3) {                                              // parado: sale hacia donde quiera
+    const e = Math.hypot(ex, ez), k = e > A ? A / e : 1; p.vx += ex * k; p.vz += ez * k; return;
   }
-  const k = delta > 0 ? Math.min(1, limit / delta) : 1;
-  p.vx += ax * k; p.vz += az * k;
+  const grip = 1 - MOVE.tired * (1 - clamp(p.sta ?? 1, 0, 1));
+  const B = (MOVE.brake[0] + MOVE.brake[1] * g) * (cut ? MOVE.cutBrake : 1) * (C ? C.brake : 1) * grip * dt;
+  const L = (MOVE.lateral[0] + MOVE.lateral[1] * g) * (1 - (1 - MOVE.sprintLat) * clamp((s - 5.5) / 2, 0, 1)) * (C ? C.lateral : 1) * grip * dt;
+  const ux = p.vx / s, uz = p.vz / s, par = ex * ux + ez * uz, lat = ez * ux - ex * uz;
+  let a, l;
+  if (par < 0) {                                              // frenar (y girar): reparten el agarre
+    const m = Math.hypot(par / B, lat / L), k = m > 1 ? 1 / m : 1; a = par * k; l = lat * k;
+  } else {                                                    // girar primero; lo que sobra, para ganar velocidad
+    l = clamp(lat, -L, L); a = Math.min(par, A * (1 - MOVE.turnAccel * Math.abs(l) / L));
+  }
+  p.vx += ux * a - uz * l; p.vz += uz * a + ux * l;
 }
-// v57: MANEJO DEL JUGADOR QUE CONTROLAS. En vez de sumar aceleraciones (que hacía los giros lentos y "de coche"),
-// el jugador gira su rumbo hacia el stick a un ritmo alto (casi instantáneo andando, algo menos esprintando) y ajusta
-// su rapidez por separado. En un cambio de sentido brusco (> 125º) a velocidad clava el pie: frena muy rápido y sale
-// hacia el otro lado. Así responde al dedo en 0,1-0,3 s sin perder la sensación de peso.
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// Dónde estará y a qué velocidad irá dentro de T s si sigue pidiendo (vx, vz). La usa la conducción (touchPlan).
+export function predictMove(p, vx, vz, T, carrying) {
+  const q = { x: p.x, z: p.z, vx: p.vx, vz: p.vz, info: p.info, sta: p.sta }, cut = !!p.cut;
+  const n = Math.max(1, Math.ceil(T * 30)), h = T / n;
+  for (let i = 0; i < n; i++) { pushVelocity(q, vx, vz, h, carrying, cut); q.x += q.vx * h; q.z += q.vz * h; }
+  return q;
+}
+// CONTRATO CON LA ANIMACIÓN (js/skinned.js). Los rellenan pushVelocity/startCut y bodyLoad (stepPlayer) en cada paso de
+// 1/60 s para TODOS los jugadores:
+//  p.cut    = null, o { t, dur, ang, foot, v0, dir } mientras clava el pie y sale hacia otro lado:
+//             t segundos desde que empezó, dur lo que dura (previsto), ang ángulo del recorte en radianes (+ hacia la
+//             derecha del jugador), foot pie que clava (el de fuera: 0 izquierdo, 1 derecho), v0 velocidad de entrada
+//             (m/s), dir rumbo de salida. Primera mitad: frena sobre ese pie; segunda: empuja hacia dir.
+//  p.brake  = 0..1, lo fuerte que frena ahora mismo.
+//  p.accelK = -1..1, aceleración hacia delante / MOVE.accRef (negativa: frena). p.latK = -1..1, aceleración lateral /
+//             MOVE.latRef (+ hacia la derecha del jugador). Suavizadas ~50 ms: sirven tal cual para inclinar el cuerpo.
+//  p.nextTouch, p.touchFoot, p.touchKind: próximo toque al conducir (ver carryBall en main.js).
+function startCut(p, vx, vz, dt, carrying) {
+  const s = Math.hypot(p.vx, p.vz), t = Math.hypot(vx, vz), c = p.cut;
+  if (s < MOVE.cutSpeed || t < 1.5) return;
+  const dir = Math.atan2(vz, vx), ang = wrap(dir - Math.atan2(p.vz, p.vx));
+  if (Math.abs(ang) < MOVE.cutAngle || (c && Math.abs(wrap(dir - c.dir)) < 0.7)) return;   // el mismo recorte sigue
+  if (c && c.t < 0.1) { c.dir = dir; return; }                // aún está cayendo sobre el pie: sólo cambia la salida
+  // cuánto va a durar: la misma física hasta ir a menos de ~12º del rumbo nuevo
+  const q = { vx: p.vx, vz: p.vz, info: p.info, sta: p.sta }; let T = 0;
+  while (T < 1) { pushVelocity(q, vx, vz, 1 / 60, carrying, true); T += 1 / 60; if (Math.hypot(q.vx, q.vz) > 0.8 && Math.abs(wrap(dir - Math.atan2(q.vz, q.vx))) < 0.21) break; }
+  p.cut = { t: 0, dur: Math.max(0.16, T), ang, foot: ang > 0 ? 0 : 1, v0: s, dir };
+}
+// boost se conserva por compatibilidad (v57-v116: el jugador de la persona tenía 1,5 × de aceleración). Ya no hace nada:
+// todos tienen los mismos límites.
+export function moveVelocity(p, vx, vz, dt, carrying, boost = 1) {
+  startCut(p, vx, vz, dt, carrying);
+  pushVelocity(p, vx, vz, dt, carrying, !!p.cut);
+}
+// v57 / v117: EL JUGADOR QUE CONTROLAS. Antes giraba el rumbo hacia el stick casi al instante, como un cursor (90º en
+// 0,1 s, punta en 0,5 s). Ahora obedece la misma física que los demás; sólo cambia que el stick pasa un filtro corto (un
+// pulgar que tiembla no hace bailar al jugador; un cambio claro, de más de ~70º, pasa al momento). El cuerpo empieza a
+// responder en el primer paso.
 export function driveUser(p, vx, vz, dt, carrying) {
   const speed = Math.hypot(p.vx, p.vz), target = Math.hypot(vx, vz);
-  const agility = clamp((((p.info?.dri ?? 70) + (p.info?.pac ?? 70)) / 2 - 50) / 45, 0, 1);   // 0 (malo) .. 1 (crack)
-  if (target < 0.05) {                                        // stick suelto: frena (sin patinar)
-    const next = Math.max(0, speed - (carrying ? 26 : 30) * dt);
-    if (speed > 0) { p.vx *= next / speed; p.vz *= next / speed; }
-    p.plantT = 0; p._sT = false; return;
-  }
-  // filtro corto del stick (≈40 ms): un pulgar que tiembla o zigzaguea muy rápido no hace bailar al jugador ni al
-  // balón; un cambio de sentido claro (más de ~125º) pasa al momento
+  if (target < 0.05) { p._sT = false; pushVelocity(p, 0, 0, dt, carrying, false); return; }
   if (p._sx == null || p._sT !== true || speed < 0.35) { p._sx = vx; p._sz = vz; }
   else {
     const dot = (vx * p._sx + vz * p._sz) / ((Math.hypot(p._sx, p._sz) || 1) * target);
-    if (dot < -0.55) { p._sx = vx; p._sz = vz; }
-    else { const k = 1 - Math.exp(-dt / 0.04); p._sx += (vx - p._sx) * k; p._sz += (vz - p._sz) * k; }
+    if (dot < 0.34) { p._sx = vx; p._sz = vz; }
+    else { const k = 1 - Math.exp(-dt / MOVE.stick); p._sx += (vx - p._sx) * k; p._sz += (vz - p._sz) * k; }
   }
   p._sT = true;
-  const want = Math.atan2(p._sz, p._sx);
-  let head = speed > 0.35 ? Math.atan2(p.vz, p.vx) : want;   // parado: sale directamente hacia el stick
-  const da = Math.atan2(Math.sin(want - head), Math.cos(want - head)), ada = Math.abs(da);
-  let sp = speed;
-  if (ada > 2.18 && speed > 3) {                              // cambio de sentido: clavar el pie
-    sp = Math.max(0, speed - (34 + agility * 10) * dt); p.plantT = 0.18;
-    if (sp < 2.2) { head = want; sp = Math.min(sp, 1.5); }
-  } else {
-    // ritmo de giro (rad/s): andando gira al momento; corriendo menos; esprintando aún menos; con balón algo menos
-    const rate = (speed < 2 ? 26 : speed < 5 ? 15 : speed < 7 ? 10.5 : 7.5) * (0.85 + agility * 0.3) * (carrying ? 0.9 : 1);
-    head += clamp(da, -rate * dt, rate * dt);
-    const turnLoss = 1 - 0.22 * Math.min(1, ada / Math.PI * 1.6);   // en la curva pierde algo de velocidad
-    const goal = target * turnLoss, acc = (14 + agility * 6) * (carrying ? 0.92 : 1) * (goal > sp ? accelScale(p.info, p.sta, sp) : 1), brk = 28;   // v113: arranque según físico y cansancio
-    sp = goal > sp ? Math.min(goal, sp + acc * dt) : Math.max(goal, sp - brk * dt);
-    if (p.plantT > 0) p.plantT -= dt;
-  }
-  p.vx = Math.cos(head) * sp; p.vz = Math.sin(head) * sp;
+  moveVelocity(p, p._sx, p._sz, dt, carrying);
+}
+// Carga del cuerpo para la animación, medida del cambio REAL de velocidad en el último paso (vale también para golpeos,
+// entradas y choques, que no pasan por moveVelocity). Ver el contrato de arriba. busy: otra acción manda (sin recorte).
+export function bodyLoad(p, dt, busy = false) {
+  if (!(dt > 0)) return;
+  const ax = p._lvx == null ? 0 : (p.vx - p._lvx) / dt, az = p._lvx == null ? 0 : (p.vz - p._lvz) / dt;
+  const ref = p._lvx == null ? 0 : Math.hypot(p._lvx, p._lvz), s = Math.hypot(p.vx, p.vz);
+  let ux = Math.cos(p.face || 0), uz = Math.sin(p.face || 0);
+  if (ref > 0.6) { ux = p._lvx / ref; uz = p._lvz / ref; } else if (s > 0.6) { ux = p.vx / s; uz = p.vz / s; }
+  p._lvx = p.vx; p._lvz = p.vz;
+  const k = 1 - Math.exp(-dt / 0.05), jump = Math.hypot(ax, az) > 90;   // colocado a mano o choque seco: no es carrera
+  const f = jump ? 0 : ax * ux + az * uz, l = jump ? 0 : az * ux - ax * uz;
+  p.accelK = (p.accelK || 0) + (clamp(f / MOVE.accRef, -1, 1) - (p.accelK || 0)) * k;
+  p.latK = (p.latK || 0) + (clamp(l / MOVE.latRef, -1, 1) - (p.latK || 0)) * k;
+  p.brake = clamp((-p.accelK - 0.2) / 0.8, 0, 1);
+  if (p.cut) { p.cut.t += dt; if (busy || p.cut.t >= p.cut.dur || s + ref < 0.2 && p.cut.t > p.cut.dur * 0.7) p.cut = null; }
+}
+// ---------- v117: CONDUCCIÓN POR TOQUES ----------
+// El balón es un balón: sólo cambia de velocidad cuando un pie lo toca. Entre toques rueda y frena solo. Cada toque se
+// planea: se calcula dónde estará el jugador cuando su pie vuelva a poder tocarlo (la misma física de MOVE) y se le da al
+// balón la velocidad justa para llegar ahí a la vez. Para girar hay que tocarlo; si está lejos, primero hay que llegar.
+export const DRIB = {
+  drag: [4, 0.6],           // m/s² que frena el balón conducido: a + b·v (toque con algo de efecto hacia atrás, césped)
+  // niveles: contact = a qué distancia del cuerpo lo toca el pie · peak = lo más lejos que se lo adelanta · steps = pasos entre toques como mucho
+  levels: {
+    fino: { contact: 0.28, peak: 0.46, steps: 2 },        // andando o con un rival encima
+    normal: { contact: 0.44, peak: 0.84, steps: 3 },      // trote
+    carrera: { contact: 0.55, peak: 1.28, steps: 4 },     // corriendo con espacio, o esprintando con un rival cerca
+    esprint: { contact: 0.72, peak: 1.9, steps: 5 },      // esprintando con campo por delante
+  },
+  skillPeak: [1.14, 0.26],  // el buen regateador lo lleva más corto: peak × (a − b·técnica)
+  stretch: [0.72, 0.03],    // hasta dónde llega el pie estirando la pierna: a + b·velocidad (m)
+  footTime: 0.07,           // s que tarda el pie en llegar al balón cuando pide un cambio
+  minGap: 0.12,             // s mínimos entre dos toques
+  turnNeed: 0.32,           // rad: a partir de este cambio de dirección hay que volver a tocarlo ya
+  error: [0.035, 0.04, 0.07, 0.05],   // rad de desvío por toque (técnica 0): base, a tope de velocidad, girando 180º, presionado
+  follow: 2.2,              // m/s: como mucho lo que el jugador corrige sus pasos para ir al balón
+};
+export const techniqueOf = dri => clamp((dri - 45) / 50, 0, 1);
+export function carryLevel(speed, want, near) {
+  let l = speed < 2.6 && want < 3 ? 0 : want > 6.9 && speed > 5 ? 3 : want > 5 ? 2 : 1;
+  if (near < 1.9) l = Math.min(l, speed > 6 ? 1 : 0); else if (near < 4) l = Math.min(l, speed > 6 ? 2 : 1); else if (near < 7) l = Math.min(l, 2);
+  return ['fino', 'normal', 'carrera', 'esprint'][l];
+}
+export const carryDrag = v => DRIB.drag[0] + DRIB.drag[1] * v;
+// velocidad inicial para recorrer `dist` en T s frenando con carryDrag (y lo que recorre con una velocidad dada)
+export function touchSpeed(dist, T) {
+  const [a, b] = DRIB.drag; return Math.max(0, (dist + a * T / b) * b / (1 - Math.exp(-b * T)) - a / b);
+}
+export function touchTravel(v, T) {
+  const [a, b] = DRIB.drag, stop = Math.log(1 + v * b / a) / b, t = Math.min(T, stop);
+  return (v + a / b) * (1 - Math.exp(-b * t)) / b - a * t / b;
+}
+// Cada cuánto lo toca (s): un número entero de pasos, los más que quepan sin adelantárselo más que el tope del nivel.
+export function touchTime(level, speed, stepT, tech) {
+  const V = DRIB.levels[level], amp = Math.max(0.06, V.peak * (DRIB.skillPeak[0] - DRIB.skillPeak[1] * tech) - V.contact);
+  const Tmax = Math.sqrt(8 * amp / carryDrag(speed)), n = clamp(Math.floor(Tmax / stepT), 1, V.steps);
+  return clamp(n * stepT, 0.22, Math.max(0.22, Tmax));
+}
+// Con qué parte del pie: turn = ángulo entre la carrera y la salida (+ a la derecha), foot = pie que llega (0 izq., 1 der.)
+export function touchKindOf(turn, foot, stop = false) {
+  const t = Math.abs(turn);
+  if (stop || t > 2.2) return 'sole';
+  if (t < 0.2) return 'laces';
+  return (turn > 0) === (foot === 1) ? 'outside' : 'inside';
 }
 // slot (v56): puesto de la formación [papel, x, z] cuando no es el 4-4-2 de serie. Da el carril (z) y adelanta o
 // retrasa al jugador respecto a su línea (un mediocentro defensivo va por detrás, un mediapunta por delante).
