@@ -35,7 +35,8 @@
     "test:back": "node tests/native-back.cjs",
     "test:backup": "node tests/backup-browser.cjs",
     "test:attributes": "node tests/attributes.cjs",
-    "test:perf": "node tests/perf-panel.cjs"
+    "test:perf": "node tests/perf-panel.cjs",
+    "test:touch-options": "node tests/touch-options.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",

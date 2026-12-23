@@ -1150,6 +1150,6 @@ body.lowfx #score::after{display:none}
 body.joy-dyn #joy{width:50%;height:100%;z-index:-1}
 body.joy-dyn:not(.editlay) #jbase:not(.on){opacity:calc(var(--op,1)*.4)}
 #jbase.rim{border-color:#ffd23c;box-shadow:0 0 0 3px #ffd23c55,inset 0 0 25px #0003}#jbase.rim #knob{background:#ffd23c}
-.set-h{margin:18px 0 2px;text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,#d5ff5f)}
+.set-h{margin:18px 0 2px;padding:0 4px;text-align:left;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,#d5ff5f)}
 .lay-op{display:flex;align-items:center;gap:6px;font-size:12px}.lay-op input{width:96px;accent-color:var(--accent,#d5ff5f);touch-action:none}.lay-op output{min-width:34px;text-align:right}
-#laybar small{line-height:1.25}
+#laybar{width:min(800px,94vw);max-width:none;box-sizing:border-box;align-items:center}#laybar small{line-height:1.25}#laybar b{min-width:125px}

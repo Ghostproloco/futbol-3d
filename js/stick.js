@@ -55,7 +55,7 @@ export class Stick {
     if (m < 1e-6) { this.x = this.y = this.kx = this.ky = 0; this.moving = this.sprint = false; return; }
     const ux = dx / m, uy = dy / m;
     // cerca del borde de la pantalla queda menos recorrido: se acorta (hasta la mitad) para poder llegar a tope
-    const k = Math.min(1, Math.max(0.5, (room(this.ox, this.oy, ux, uy, g.W, g.H) - 2) / (R * FULL[this.cfg.sens])));
+    const k = Math.min(1, Math.max(0.5, (room(this.ox, this.oy, ux, uy, g.W, g.H) - 7) / (R * FULL[this.cfg.sens])));
     const v = response(m / (R * k), this.cfg, this.moving); this.moving = v > 0;
     this.sprint = this.cfg.rim && m > R * k * (this.sprint ? RIM_OFF : RIM_ON);
     this.x = ux * v; this.y = uy * v; const kn = Math.min(m, R); this.kx = ux * kn; this.ky = uy * kn;

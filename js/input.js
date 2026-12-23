@@ -65,10 +65,10 @@ export function setupControls(cb) {
   const joyEl = $('joy'); knob = $('knob'); jbase = $('jbase'); joyClass();
   let shift = { x: 0, y: 0 };
   const setShift = (x, y) => { shift = { x, y }; jbase.style.translate = x || y ? `${x}px ${y}px` : ''; };
-  const geom = () => { const r = jbase.getBoundingClientRect(); return { cx: r.left + r.width / 2 - shift.x, cy: r.top + r.height / 2 - shift.y, r: r.width / 2, max: r.width * 0.42, W: innerWidth, H: innerHeight }; };
+  const geom = () => { const r = jbase.getBoundingClientRect(); return { cx: r.left + r.width / 2 - shift.x, cy: r.top + r.height / 2 - shift.y, r: r.width / 2, max: r.width * 0.42, k: r.width / (jbase.offsetWidth || r.width) || 1, W: innerWidth, H: innerHeight }; };
   const joyDraw = () => {
     joy.x = stick.x; joy.y = stick.y; const g = stick.g;
-    setShift(stick.ox - g.cx, stick.oy - g.cy); knob.style.transform = `translate(${stick.kx}px,${stick.ky}px)`; jbase.classList.toggle('rim', stick.sprint);
+    setShift(stick.ox - g.cx, stick.oy - g.cy); knob.style.transform = `translate(${stick.kx / g.k}px,${stick.ky / g.k}px)`; jbase.classList.toggle('rim', stick.sprint);
   };
   // hard: se olvida el dedo; si no, sigue siendo suyo y sólo se pone a cero
   joyRest = (hard = true) => {
@@ -86,16 +86,17 @@ export function setupControls(cb) {
     try { joyEl.setPointerCapture(e.pointerId); } catch (_) {}
     jbase.classList.add('on'); joyDraw();
   });
+  const RAW = 'onpointerrawupdate' in window;   // Chrome: la muestra llega antes que con pointermove (que luego la repetiría)
   const joyMove = e => {
     if (e.pointerId !== joy.id) return;
-    const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [], pts = list.length ? list : [e];
+    const list = e.getCoalescedEvents && !(RAW && e.type === 'pointermove') ? e.getCoalescedEvents() : [], pts = list.length ? list : [e];
     for (const q of pts) stick.move(q.clientX, q.clientY);
     const l = pts[pts.length - 1]; joy.px = l.clientX; joy.py = l.clientY;
     if (joy.hold && Math.hypot(joy.px - joy.hold.x, joy.py - joy.hold.y) < 4) return;   // parado: hasta que no se mueva de verdad, no cuenta
     joy.hold = null; joyDraw();
   };
   joyEl.addEventListener('pointermove', joyMove);
-  if ('onpointerrawupdate' in window) joyEl.addEventListener('pointerrawupdate', joyMove);   // Chrome: la muestra llega antes que con pointermove
+  if (RAW) joyEl.addEventListener('pointerrawupdate', joyMove);
   const joyEnd = e => { if (e.pointerId === joy.id) joyRest(); };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joyEl.addEventListener(ev, joyEnd);
   const bindBtn=(id,down,up)=>{
