@@ -44,7 +44,7 @@ import * as Blitz from './blitz.js';
 import { Admin, adminTest } from './admin.js';
 import { connect as netConnect, newCode, cleanCode } from './online.js';
 import { createOnlineSync, roundOnline as r2 } from './online-sync.js';
-import { moveVelocity, driveUser, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
+import { moveVelocity, driveUser, bodyLoad, predictMove, DRIB, techniqueOf, carryLevel, carryDrag, touchSpeed, touchTravel, touchTime, touchKindOf, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 import { skinReady, setSkinBall } from './skinned.js';
 import { INTRO_T, presentStep, presentCam, introPhase, WATER_T, waterStep, waterCam } from './presentation.js';
 import { buildTrophy, createShow, trophyStep, TROPHY_T, showDraw } from './europa.js';
@@ -1355,42 +1355,44 @@ function steer(p, tx, tz, speed, dt) {
   if (d > 0.3) { const s = speed * Math.min(1, d / 2.5); vx = dx / d * s; vz = dz / d * s; }
   accel(p, vx, vz, dt);
 }
-// Movimiento con inercia: el jugador no cambia de dirección al instante. Gira menos cuanto más rápido va
-// (y con balón), frena en los giros bruscos y acelera según su velocidad (pac) y agilidad (dri).
+// v117: movimiento con peso (engine.js, MOVE): la misma física para todos. accel() es la de la IA y las asistencias;
+// userAccel() la de quien lleva el stick (sólo añade el filtro del pulgar).
 let ballTick = 0;
 function accel(p, vx, vz, dt) {
-  // con el balón suelto entre toques: guarda hacia dónde QUIERE ir (el próximo toque lo llevará ahí) y va a buscar el
-  // balón; así para girar primero llega al balón y luego lo saca hacia el nuevo lado, en vez de dejarlo atrás.
-  if (ball.owner === p && !(p.strikeT > 0) && !(p.shield > 0) && !p.holdBall && !p.holdThrow && state === 'play') {
-    const t = Math.hypot(vx, vz);
-    if (t > 0.5) { p.wantDir = Math.atan2(vz, vx); p._wantTick = ballTick; }
-    const bx = ball.x + ball.vx * 0.15 - p.x, bz = ball.z + ball.vz * 0.15 - p.z, bd = Math.hypot(bx, bz);
-    if (bd > 0.7 && p === ctrl) {
-      // cambio de sentido: si el balón se aleja hacia donde ya no quiere ir, lo frena estirando la pierna (suela) en vez de
-      // perseguirlo dos metros (antes un giro de 180º con balón tardaba 1,6 s)
-      const bs = Math.hypot(ball.vx, ball.vz);
-      const rev = t > 0.5 && bs > 0.8 && bd < 1.7 && (ball.vx * vx + ball.vz * vz) / (bs * t) < -0.3; p.fetching = t > 0.5 && (bx * vx + bz * vz) < -0.3 * bd * t;   // el balón ha quedado detrás de donde quiere ir: vuelve a por él sin frenarse
-      if (rev && (p.touchT || 0) <= 0) { const k = Math.exp(-9 * dt); ball.vx *= k; ball.vz *= k; if (bs > 2.5) { p.tapT = 0.22; p.tapSide = 1; p.turnK = 1.2; } }
-      const sp = t > 0.5 ? t : Math.min(2.2, bd * 1.5); vx = bx / bd * sp; vz = bz / bd * sp;   // sin joystick: se acerca andando
-    } else p.fetching = false;
-  }
-  // con balón: si quiere ir hacia donde no está el balón (> 70º), primero frena y gira sobre él
-  if (ball.owner === p && p.ballDir != null && p._bdTick === ballTick && !(p === ctrl && p.fetching)) {   // yendo a por el balón no se frena (ya va hacia él)
-    const t = Math.hypot(vx, vz);
-    if (t > 1) {
-      const da = Math.abs(Math.atan2(Math.sin(Math.atan2(vz, vx) - p.ballDir), Math.cos(Math.atan2(vz, vx) - p.ballDir)));
-      if (da > 1.2) { const cap = clamp((p === ctrl ? 2.8 : 2.2) + st(p, 'dri') / 60 - (da - 1.2) * 0.8, 1.4, t) / t; vx *= cap; vz *= cap; }   // v47: el tuyo gira con balón sin frenarse tanto
-    }
-  }
-  moveVelocity(p, vx, vz, p.balanceT > 0 ? dt * 0.4 : dt, ball.owner === p, p === ctrl && !autoplay ? 1.5 : 1);   // desequilibrado: reacciona con menos fuerza
+  if (carrying(p)) [vx, vz] = carrySteps(p, vx, vz);
+  moveVelocity(p, vx, vz, p.balanceT > 0 ? dt * 0.4 : dt, ball.owner === p);   // desequilibrado: reacciona con menos fuerza
 }
-// v57: el jugador que manejas no usa accel() (inercia por aceleraciones, giros lentos, ir a buscar el balón): usa
-// driveUser (engine.js), que gira el rumbo hacia el stick casi al momento. El balón le sigue (ver ballPhysics).
 function userAccel(p, vx, vz, dt) {
-  p.fetching = false;
+  if (carrying(p)) [vx, vz] = carrySteps(p, vx, vz);
   driveUser(p, vx, vz, p.balanceT > 0 ? dt * 0.5 : dt, ball.owner === p);
-  // el balón sigue al stick ya filtrado (no al temblor del pulgar)
-  if (ball.owner === p && state === 'play' && Math.hypot(vx, vz) > 0.5) { p.wantDir = p._sT ? Math.atan2(p._sz, p._sx) : Math.atan2(vz, vx); p._wantTick = ballTick; }
+}
+const carrying = p => ball.owner === p && state === 'play' && !(p.strikeT > 0) && !(p.shield > 0) && !p.holdBall && !p.holdThrow;
+// v117: con el balón, el jugador ajusta los pasos para llegar a él (nunca al revés: el balón no viene solo). Si va más o
+// menos hacia donde quiere ir, sólo corrige un poco la carrera; si quiere girar y el balón está fuera del alcance del
+// pie, primero va a por él y luego gira. Guarda lo que quiere (_wv, wantDir) para que el próximo toque lo lleve ahí.
+function carrySteps(p, vx, vz) {
+  const t = Math.hypot(vx, vz); p._wvx = vx; p._wvz = vz;
+  if (t > 0.5) { p.wantDir = Math.atan2(vz, vx); p._wantTick = ballTick; }
+  p.fetching = false;
+  const bx = ball.x - p.x, bz = ball.z - p.z, d = Math.hypot(bx, bz), s = Math.hypot(p.vx, p.vz), bs = Math.hypot(ball.vx, ball.vz);
+  if (d < 0.2 || p.skillT > 0.12) return [vx, vz];
+  const reach = DRIB.stretch[0] + DRIB.stretch[1] * s, c = p._ct || 0.4;
+  const ux = bs > 0.05 ? ball.vx / bs : 0, uz = bs > 0.05 ? ball.vz / bs : 0;
+  if (d > reach && (t < 0.5 || (bx * vx + bz * vz) / (d * t) < 0.8)) {   // lejos y no va hacia él: a por el balón
+    p.fetching = true;
+    const k = clamp((d - c) / 5, 0.08, 0.5), m = touchTravel(bs, k), gx = bx + ux * m, gz = bz + uz * m, g = Math.hypot(gx, gz) || 1;
+    // ya va aflojando para girar, pero siempre más rápido que el balón (si se igualan, los dos se paran y no llega nunca)
+    const v = clamp(bs + DRIB.fetch + (d - reach) * 2, 2.5, Math.max(t, s, 4.5)); return [gx / g * v, gz / g * v];
+  }
+  if (t < 0.5) return [vx, vz];
+  const T = clamp(p.nextTouch ?? 0.3, 0.12, 0.7), q = predictMove(p, vx, vz, T, true), qs = Math.hypot(q.vx, q.vz), m = touchTravel(bs, T);
+  const hx = qs > 0.6 ? q.vx / qs : vx / t, hz = qs > 0.6 ? q.vz / qs : vz / t;
+  let ex = (ball.x + ux * m - q.x - hx * c) / T, ez = (ball.z + uz * m - q.z - hz * c) / T;
+  // de lado corrige los pasos lo que haga falta; hacia delante casi nada (si no, corría detrás del balón cada vez más
+  // deprisa de lo que pide el stick): del ritmo ya se encarga la fuerza del toque
+  const lim = Math.min(DRIB.follow, 0.4 * t + 0.5), ax = vx / t, az = vz / t;
+  const al = clamp(ex * ax + ez * az, -DRIB.pace[0] * t, DRIB.pace[1] * t), la = clamp(ez * ax - ex * az, -lim, lim);
+  return [vx + ax * al - az * la, vz + az * al + ax * la];
 }
 // All facing, gait and action timers belong to simulation, including headless matches.
 // v93: la ropa se ensucia con entradas, estiradas y caídas, y se moja con lluvia (sólo dibujo)
@@ -1406,6 +1408,8 @@ function kitWear(p, dt, sp) {
 }
 function stepPlayer(p, dt) {
   const sp = Math.hypot(p.vx, p.vz), o = ball.owner;
+  bodyLoad(p, dt, p.strikeT > 0 || p.tackleT > 0 || p.stun > 0 || p.diveT > 0 || p.getUpT > 0 || (p.skillT > 0 && p.skillType !== 'knock'));   // v117: accelK, latK, brake y p.cut (engine.js)
+  if (o !== p) p.nextTouch = null;
   kitWear(p, dt, sp);
   const jockey = o && o.team !== p.team && p.role !== 'GK' && Math.hypot(o.x-p.x,o.z-p.z)<7 && sp<6.8;
   p.jockeyD = jockey ? Math.hypot(o.x-p.x,o.z-p.z) : 0;   // v82: para la postura de defensa capturada (sólo dibujo)
@@ -1415,8 +1419,11 @@ function stepPlayer(p, dt) {
       && !(p.skillT > 0 && SKILL_KF[p.skillType] && SKILL_KF[p.skillType].ball && p.skillT > (p.skillDur || 0.5) * 0.18)) {   // v53: durante el regate no gira el cuerpo (sale de lado)
     p.aim = watch || receiving ? Math.atan2(ball.z-p.z,ball.x-p.x) : jockey ? Math.atan2(o.z-p.z,o.x-p.x) : null;   // v117: hacia dónde va a mirar (js/mm.js)
     const a = (watch || receiving) ? Math.atan2(ball.z-p.z,ball.x-p.x) : jockey ? Math.atan2(o.z-p.z,o.x-p.x) : Math.atan2(p.vz,p.vx);
-    const delta = Math.atan2(Math.sin(a-p.face), Math.cos(a-p.face));
-    p.face += delta * (1-Math.exp(-dt*(watch || jockey || receiving ? 12 : o===p ? 11 : 13)));
+    // v117: en un recorte la cadera ya va girando hacia la salida mientras el pie de fuera frena (no espera a la inercia)
+    const c = !watch && !jockey && !receiving && p.cut;
+    const delta = Math.atan2(Math.sin((c ? c.dir : a)-p.face), Math.cos((c ? c.dir : a)-p.face));
+    if (c) p.face += clamp(delta, -dt * Math.max(5, Math.abs(c.ang) / c.dur * 1.15), dt * Math.max(5, Math.abs(c.ang) / c.dur * 1.15));
+    else p.face += delta * (1-Math.exp(-dt*(watch || jockey || receiving ? 12 : o===p ? 11 : 13)));
   }
   p.wantX = p.tvx ?? p.vx; p.wantZ = p.tvz ?? p.vz; p.tvx = p.tvz = null;   // v117: velocidad pedida en este paso (la animación prevé con ella el arranque, la frenada y el giro)
   // Phase follows distance travelled: planted feet no longer keep running while stationary.
@@ -2196,10 +2203,10 @@ function tackles(dt) {
 const DRIB_DECEL = 5;
 // v48: el toque de conducción se ve con el pie: lleva la zancada al pie que está pasando (0,9 rad antes de π/2 izquierdo / 3π/2
 // derecho; ver phaseOff en skinned.js) en 0,1 s. Sólo la animación: el momento físico del toque no cambia.
-function footToBall(p) {
-  const T = Math.PI * 2, ph = ((p.phase || 0) % T + T) % T;
+function footToBall(p, ahead = 0) {
+  const T = Math.PI * 2, ph = (((p.phase || 0) + ahead) % T + T) % T;
   let best = 0, bd = 9; for (const tgt0 of [Math.PI / 2, Math.PI * 1.5]) { const tgt = tgt0 - 0.9; let d = tgt - ph; d -= Math.round(d / T) * T; if (Math.abs(d) < Math.abs(bd)) { bd = d; best = tgt0; } }
-  p.phaseNudge = bd; p.kickingFoot = best < Math.PI ? 0 : 1;
+  p.phaseNudge = bd; p.kickingFoot = p.touchFoot = best < Math.PI ? 0 : 1;
 }
 // v113: CHOQUE DE CUERPOS. Antes dos jugadores que se pisaban sólo se separaban a partes iguales (atravesándose sin
 // perder velocidad). Ahora el más pesado (complexión y altura) se mueve menos, los dos pierden la velocidad con que se
@@ -2231,62 +2238,100 @@ function loseTo(o, q, speed, kind) {
   logEvent('steal', { by: q.name, team: q.team, kind, victim: o.name, contact: kind === 'block' ? 'legs' : 'shoulder' });
   if (o === ctrl) buzz(35); Sound.fx('thud', 0.4);
 }
-// v53: conducción pegada al pie (ver carryBall). CARRY_DEC: lo que frena el balón respecto al pie tras cada toque.
-const CARRY_DEC = 9, CARRY_MIN = 0.36;   // v97: 9 (antes 7): toques más seguidos
+const CARRY_MIN = 0.36;   // balón pegado al pie (evadeChance mide el hueco desde aquí)
 // v97: toque animado con el pie de verdad (IK en js/skinned.js): dura TAP_DUR y el contacto cae TAP_LEAD después de empezar
 const TAP_DUR = 0.22, TAP_LEAD = 0.11;   // el pico de la pierna (sin(π·t)) cae justo a la mitad: en el contacto
-function carryBall(o, dt, speed, control, dx, dz, distance) {
-  const fx = Math.cos(o.ballDir), fz = Math.sin(o.ballDir);
+// v117: CONDUCCIÓN POR TOQUES (constantes y cuentas en engine.js, DRIB). Para la animación, mientras conduce:
+//  p.nextTouch = segundos hasta el próximo contacto previsto (null si no se sabe: va a por el balón o está parado)
+//  p.touchFoot = pie del próximo toque (0 izquierdo, 1 derecho) · p.touchKind = 'inside' | 'outside' | 'laces' | 'sole'
+//  p.touchN = cuántos toques lleva (cambia justo en el contacto) · p.carryLevel = 'fino' | 'normal' | 'carrera' | 'esprint'
+function touchBallTo(o, o2) {   // un toque: manda el balón a donde estará el pie dentro de o2.T segundos
+  const { T, contact, wx, wz, dir = null, err = 0, stop = false } = o2;
+  let q;
+  if (o.skillT > 0.12 && o.skillV) { const V = o.skillV; q = { x: o.x + V.x * T - (V.x - o.vx) / 14, z: o.z + V.z * T - (V.z - o.vz) / 14, vx: V.x, vz: V.z }; }
+  else q = predictMove(o, wx, wz, T, true);
+  const qs = Math.hypot(q.vx, q.vz), w = Math.hypot(wx, wz), hd = dir != null ? dir : qs > 0.8 && w > 0.5 && !stop ? Math.atan2(q.vz, q.vx) : w > 0.5 ? Math.atan2(wz, wx) : o.face;
+  const side = (o.touchFoot === 0 ? -1 : 1) * 0.08;             // un poco hacia el lado del pie que lo lleva
+  let dx = q.x + Math.cos(hd) * contact - Math.sin(hd) * side - ball.x, dz = q.z + Math.sin(hd) * contact + Math.cos(hd) * side - ball.z;
+  const L = Math.hypot(dx, dz) || 1e-6, a = Math.atan2(dz, dx) + err;
+  // al parar: que llegue y se quede (sin plazo); si no, que llegue justo a tiempo
+  const v = stop ? Math.sqrt(2 * carryDrag(1) * L) : Math.min(touchSpeed(L, T) * (1 + err * 0.5), 14);
+  ball.vx = Math.cos(a) * v; ball.vz = Math.sin(a) * v;
+  o._plan = { t: T, dir: w > 0.5 ? Math.atan2(wz, wx) : null, w }; o._ct = contact; o._since = 0; o._reach = 0;
+  o.nextTouch = stop ? null : T; o.touchN = (o.touchN || 0) + 1; o.dribTouches = (o.dribTouches || 0) + 1; o.touchT = DRIB.minGap;
+  return v;
+}
+function tapStart(o, lead, turn, stop, long) {   // el pie sale hacia el balón: el contacto llega dentro de `lead` s
+  const sp = Math.hypot(o.vx, o.vz); footToBall(o, sp > 0.15 ? sp * stepRateDir(o, sp) * lead : 0);
+  const lat = -Math.sin(o.face) * (ball.x - o.x) + Math.cos(o.face) * (ball.z - o.z);
+  if (Math.abs(lat) > 0.22 && Math.abs(turn) < 2.2) { const f = lat < 0 ? 0 : 1; if (f !== o.touchFoot) { o.touchFoot = o.kickingFoot = f; o.phaseNudge = 0; } }   // muy a un lado: con el pie de ese lado
+  o.touchKind = touchKindOf(turn, o.touchFoot, stop);
+  o.tapT = TAP_DUR - (TAP_LEAD - lead); o.tapSide = o.touchFoot === 0 ? -1 : 1; o.tapLong = long ? 1 : 0; o.tapN = (o.tapN || 0) + 1;
+}
+function carryBall(o, dt, speed, dx, dz, distance) {
   let near = 99; for (const q of teams[1 - o.team]) { const dq = Math.hypot(q.x - o.x, q.z - o.z); if (dq < near) near = dq; }
-  const wants = o._wantTick >= ballTick - 2, sprinting = speed > 7;
-  // v97: con un rival encima lo lleva más pegado: el balón ya no se queda atrás como antes, y de lado se lo tienen que poder robar
-  // v99: 4 cm (antes 6): con 6 el defensor que llega de lado lo robaba siempre (ejercicio Conducción: 0 de 10; con 4, 5 de 10 como en v96)
-  const CM = CARRY_MIN - (near < 1.8 ? 0.04 : 0);
-  if (o._crTick !== ballTick - 1) { o.cr = Math.max(CM, dx * fx + dz * fz); o.cw = 0; }   // empieza a conducir: desde donde esté el balón
-  o._crTick = ballTick;
-  // hasta dónde se lo adelanta en cada toque: andando casi pegado, corriendo algo más, esprintando con espacio largo
-  // v53: cada jugador se nota: el buen regateador lo lleva mucho más pegado; el rápido se lo pega más largo al esprintar
-  // v97: más pegado (antes el balón se veía más cerca de lo que estaba en realidad; ahora se ve donde está)
-  let reachMax = (sprinting ? (near > 9 ? 1.3 * (0.82 + st(o, 'pac') / 450) : 0.92) : speed > 4.5 ? 0.7 : speed > 1.5 ? 0.6 : 0.5) * (1.3 - control * 0.5);
-  if (near < 9 && !sprinting) reachMax = CM + (reachMax - CM) * clamp((near - 1.2) / 6, 0.25, 1);   // rival cerca: más corto
+  const CM = CARRY_MIN, wants = o._wantTick >= ballTick - 2, wx = wants ? o._wvx || 0 : 0, wz = wants ? o._wvz || 0 : 0, w = Math.hypot(wx, wz);
+  const tech = techniqueOf(st(o, 'dri')), pressure = clamp((3.5 - near) / 2.5, 0, 1);
+  if (o._crTick !== ballTick - 1) { o._plan = null; o._reach = 0; o._since = 9; o.touchKind = null; }   // empieza a conducir
+  o._crTick = ballTick; o._since = (o._since || 0) + dt;
   if (o.knockT > 0) o.knockT -= dt; if (o.orientT > 0) o.orientT -= dt;
-  if (!wants && !(o.knockT > 0)) {                               // suelta el stick: pisa el balón y se queda con él
-    if (o.cw > 0 || o.cr > CM + 0.12) { if (!(o.soleT > 0)) { o.soleT = 0.3; o.tapT = 0.22; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = 0; o.turnK = 1.2; o.carryT = 0.3; } }
-    o.cw = 0; o.cr += (CM + 0.06 - o.cr) * (1 - Math.exp(-dt * 7));
-  } else {
-    o.cr += o.cw * dt; o.cw -= CARRY_DEC * dt;
-    if (near < 1.8 && o.cw < 0 && o.cw > -1.2) o.cw = -1.2;      // v97: presionado, lo recoge rápido hacia el pie (toques cortos y seguidos)
-    // v97: el pie sale hacia el balón un poco ANTES del toque, para que el contacto se vea en el momento justo
-    if (o.cw < 0 && o.cr > CM && !(o.tapT > 0) && (o.touchT || 0) <= 0 && state === 'play') {
-      const tc = (o.cw + Math.sqrt(o.cw * o.cw + 2 * CARRY_DEC * (o.cr - CM))) / CARRY_DEC;
-      if (tc < TAP_LEAD) { o.tapT = TAP_DUR - (TAP_LEAD - tc); o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = sprinting && near > 9 ? 1 : 0; o.tapN = (o.tapN || 0) + 1; footToBall(o); }
+  const level = o.carryLevel = carryLevel(speed, w, near), V = DRIB.levels[level], reach = DRIB.stretch[0] + DRIB.stretch[1] * speed;
+  const head = speed > 0.8 ? Math.atan2(o.vz, o.vx) : o.face, wantA = w > 0.5 ? Math.atan2(wz, wx) : head, turn = angleDelta(head, wantA);
+  const stepT = speed > 0.4 ? clamp(Math.PI / (speed * stepRateDir(o, speed)), 0.16, 0.6) : 0.5, long = level === 'esprint';
+  const errOf = () => (1 - tech) * (DRIB.error[0] + DRIB.error[1] * Math.min(1, speed / 8) + DRIB.error[2] * Math.abs(turn) / Math.PI + DRIB.error[3] * pressure) * (1.3 - 0.3 * (o.sta ?? 1)) * (Math.random() + Math.random() + Math.random() - 1.5) * 2;
+  const foot = () => { if (!(o.tapT > 0)) tapStart(o, 0, turn, false, long); };
+  if (o.cw > 0) {                                                // autopase (startSkill) o control orientado (takeBall): toque ya decidido
+    const T = clamp(2 * o.cw / 9, 0.3, 0.85); foot(); o.touchKind = 'laces';
+    touchBallTo(o, { T, contact: 0.45, wx, wz, dir: o.ballDir, err: 0 }); o.cw = 0;
+  } else if (o.soleT > 0.28 && !o._sole) {                       // lo aparta con la suela cuando le meten el pie (tackles → evade)
+    o._sole = true; o.touchKind = 'sole'; touchBallTo(o, { T: 0.24, contact: CM, wx, wz });
+  } else if (!o._plan && (o.controlT > 0 || distance < reach)) {   // primer toque: el propio control ya lo deja en su carrera
+    foot(); const turnT = Math.abs(turn) * 0.16; o.touchKind = touchKindOf(turn, o.touchFoot);
+    touchBallTo(o, { T: Math.max(touchTime(level, speed, stepT, tech), (o.controlT || 0) + 0.12, 0.2 + turnT), contact: V.contact, wx, wz, err: errOf() * 0.6 });
+  } else if (state === 'play') {
+    const P = o._plan, ux = dx / (distance || 1), uz = dz / (distance || 1), sepV = (ball.vx - o.vx) * ux + (ball.vz - o.vz) * uz;   // > 0: se aleja
+    const stop = w < 0.5, off = P && P.dir != null && !stop ? Math.abs(angleDelta(P.dir, wantA)) : 0;
+    const change = !(o.knockT > 0.2) && (!P || off > DRIB.turnNeed || (stop && P.w > 0.5) || (!stop && P.w <= 0.5) || (P.w > 0.5 && w > P.w * 1.35 && distance < 0.7));
+    if (o._reach > 0) {                                          // el pie ya va hacia el balón
+      o._reach -= dt; o.nextTouch = Math.max(0, o._reach);
+      if (distance > reach + 0.2) o._reach = 0;                  // se le ha ido: no llega
+    } else if (change && distance < reach && o._since > DRIB.minGap) { o._reach = DRIB.footTime; o._hit = true; o.nextTouch = o._reach; tapStart(o, DRIB.footTime, turn, stop, false); }
+    else {
+      const D = carryDrag(Math.hypot(ball.vx, ball.vz)), g = distance - V.contact, disc = sepV * sepV + 2 * D * g;
+      o.nextTouch = stop && !(P && P.w > 0.5) ? null : g <= 0 && sepV <= 0.2 ? 0 : disc > 0 ? Math.max(0, (sepV + Math.sqrt(disc)) / D) : 0;
+      if (P && !stop && !o.fetching && o._since < P.t * 0.6) o.nextTouch = Math.max(o.nextTouch, P.t - o._since);   // recién tocado: lo planeado (girando, el cálculo de arriba aún no vale)
+      if (o.fetching && o.nextTouch > 1) o.nextTouch = null;
+      // el pie sale hacia el balón un poco ANTES del toque, para que el contacto se vea en el momento justo
+      if (o.nextTouch != null && o.nextTouch < TAP_LEAD && !(o.tapT > 0) && o._since > DRIB.minGap) tapStart(o, o.nextTouch, turn, stop, long);
     }
-    if (o.cr <= CM && o.cw < 0) {                          // el pie llega al balón: toque
-      o.cr = CM;
-      if ((o.touchT || 0) <= 0 && state === 'play') {
-        // v112: TOQUE LARGO. Esprintando, girando fuerte a velocidad, cansado o con un rival encima, a veces el toque sale
-        // largo (mucho menos con buen regate): el balón queda SUELTO 2-3,5 m/s más rápido que él y lo gana quien llegue
-        // antes (lo normal, él mismo). Primera versión: lo alargaba pero seguía «pegado» (conducción) y era un autopase
-        // que dejaba atrás a los defensas: +1 gol por partido en las simulaciones.
-        if (!(o.immune > 0) && !(o.skillT > 0) && !techOff('long') && Math.random() < longTouchChance({ dri: st(o, 'dri'), speed, pressure: clamp((3.5 - near) / 2.5, 0, 1), sta: o.sta ?? 1, turn: o.turnK || 0 })) {
-          const a = o.ballDir + rnd(-0.18, 0.18), rel = 2 + Math.random() * 1.5;
-          ball.owner = null; ball.vx = o.vx + Math.cos(a) * rel; ball.vz = o.vz + Math.sin(a) * rel; ball.vy = 0.45;
-          ball.noPick = o; ball.noPickT = 0.2; ball.target = null; ball.last = o.team; ball.lastTouch = o; ball.lastP = o;
-          o.cw = 0; o.touchT = 0.2; o.tapT = TAP_DUR - TAP_LEAD; o.tapLong = 1; footToBall(o);
-          logEvent('long_touch', { who: o.name, team: o.team, speed: +speed.toFixed(1), near: +near.toFixed(1) }); Sound.kick(0.12);
-          return;
-        }
-        const reach = reachMax;
-        o.cw = Math.sqrt(2 * CARRY_DEC * Math.max(0.04, reach - CM));
-        ball.vy = sprinting && near > 9 ? 0.55 : 0.18 + Math.random() * 0.12;
-        o.touchT = near < 4 ? 0.12 : 0.2; if (!(o.tapT > 0)) { o.tapT = TAP_DUR - TAP_LEAD; o.tapN = (o.tapN || 0) + 1; footToBall(o); } o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.tapLong = sprinting && near > 9 ? 1 : 0;
-        o.dribTouches = (o.dribTouches || 0) + 1;
-        if (o === ctrl) Sound.kick(sprinting ? 0.06 : 0.03);
-      } else o.cw = 0;
+    const arrived = o._hit ? o._reach <= 0 && distance < reach + 0.2 : distance <= V.contact + 0.02 && sepV <= 0.2 || (P && o._since > P.t + 0.06 && distance < reach);
+    if (o._hit && o._reach <= 0 && !arrived) o._hit = false;
+    if (arrived && o._since > DRIB.minGap && ball.y < 0.5 && !(stop && P && P.w <= 0.5)) {
+      const planned = !o._hit; o._hit = false; o._reach = 0;
+      if (!(o.tapT > 0)) tapStart(o, 0, turn, stop, long);
+      o.touchKind = touchKindOf(turn, o.touchFoot, stop);
+      if (stop) { o.soleT = 0.27; o._sole = true; o.turnK = 1.2; o.carryT = 0.3; touchBallTo(o, { T: 0.4, contact: 0.42, wx: 0, wz: 0, stop: true }); }
+      // v112: TOQUE LARGO. Esprintando, girando fuerte a velocidad, cansado o con un rival encima, a veces el toque sale
+      // largo (mucho menos con buen regate): el balón queda SUELTO 2-3,5 m/s más rápido que él y lo gana quien llegue antes.
+      else if (planned && !(o.immune > 0) && !(o.skillT > 0) && !techOff('long') && Math.random() < longTouchChance({ dri: st(o, 'dri'), speed, pressure, sta: o.sta ?? 1, turn })) {
+        const a = head + rnd(-0.18, 0.18), rel = 2 + Math.random() * 1.5;
+        ball.owner = null; ball.vx = o.vx + Math.cos(a) * rel; ball.vz = o.vz + Math.sin(a) * rel; ball.vy = 0.45;
+        ball.noPick = o; ball.noPickT = 0.2; ball.target = null; ball.last = o.team; ball.lastTouch = o; ball.lastP = o;
+        o.touchT = 0.2; o.tapLong = 1; o.nextTouch = null;
+        logEvent('long_touch', { who: o.name, team: o.team, speed: +speed.toFixed(1), near: +near.toFixed(1) }); Sound.kick(0.12);
+        return;
+      } else {
+        // girando, el balón espera un poco más: el jugador tiene que frenar y salir hacia el otro lado
+        const T0 = touchTime(level, Math.max(speed, Math.min(w, speed + 2)), stepT, tech), sharp = Math.abs(turn) > 0.5;
+        const T = sharp ? Math.max(Math.min(T0, 0.5), 0.16 + Math.abs(turn) * (0.1 + speed * 0.018)) : T0;   // el toque que gira es corto
+        touchBallTo(o, { T, contact: V.contact, wx, wz, err: errOf() });
+        ball.vy = long ? 0.5 : 0.15 + Math.random() * 0.1;
+      }
+      if (o === ctrl) Sound.kick(long ? 0.06 : 0.03);
     }
-    o.cr = Math.min(o.cr, 2.3);
   }
-  if (o.soleT > 0) o.soleT -= dt;
+  if (o.soleT > 0) o.soleT -= dt; else o._sole = false;
+  o.cr = distance;
   // v53: DUELO 1 contra 1. (a) Balón contra las piernas de un defensor PLANTADO delante (el que llega lanzado
   // tiene que meter el pie: ver tackles): gana el regate del que conduce frente a la defensa del rival; si pierde,
   // rebota y es del defensor; si gana, lo protege pero frena. (b) Forcejeo hombro con hombro corriendo a la par: al
@@ -2301,7 +2346,7 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
     if (!(o.immune > 0) && bd < 0.42 && qs < 3.5 && along > 0.3 && Math.abs(latS) < 0.55 && speed > 1.2) {   // de frente contra su cuerpo, no al pasarle al lado
       const win = (st(o, 'dri') - st(q, 'def')) / 30 + (strengthOf(o) - strengthOf(q)) / 60 - speed * 0.03 - 0.12;
       if (win <= 0) { loseTo(o, q, speed, 'block'); return; }
-      o.vx *= 0.55; o.vz *= 0.55; o.cr = CM; o.cw = 0; q.balanceT = Math.max(q.balanceT || 0, 0.3);
+      o.vx *= 0.55; o.vz *= 0.55; o.cr = CM; o.cw = 0; o._plan = null; q.balanceT = Math.max(q.balanceT || 0, 0.3);
       logEvent('duel', { by: o.name, team: o.team, vs: q.name, kind: 'block', win: true }); break;
     }
     if (Math.abs(latS) > 0.4 && Math.abs(latS) < 1.15 && along > -0.7 && along < 0.9 && speed > 2.5 && qs > 2.5 && (o.vx * q.vx + o.vz * q.vz) / (speed * qs) > 0.6) {   // corriendo a la par (misma dirección)
@@ -2323,12 +2368,9 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
     }
   }
   if (!duel) o.duelT = 0;
-  // el balón va hacia su sitio respecto al pie (rápido, sin teletransporte; también corrige lo que iba de lado)
-  // v97: el balón se mueve CON el jugador (antes iba ~0,25 m por detrás de su sitio al correr y acababa entre los pies)
-  const tx = o.x + fx * o.cr, tz = o.z + fz * o.cr, k = 1 - Math.exp(-dt * (distance > 1.6 ? 9 : 22));
-  const fx0 = ball.x + o.vx * dt, fz0 = ball.z + o.vz * dt;
-  const nx = fx0 + (tx - fx0) * k, nz = fz0 + (tz - fz0) * k;
-  ball.vx = (nx - ball.x) / dt; ball.vz = (nz - ball.z) / dt; ball.x = nx; ball.z = nz;
+  // entre toques rueda solo: nadie lo empuja ni lo atrae
+  const bs = Math.hypot(ball.vx, ball.vz), f = bs > 0 ? Math.max(0, bs - carryDrag(bs) * dt) / bs : 0;
+  ball.vx *= f; ball.vz *= f; ball.x += ball.vx * dt; ball.z += ball.vz * dt;
   ball.vy -= G * dt; ball.y += ball.vy * dt;
   if (ball.y < R) { ball.y = R; ball.vy = ball.vy < -1.2 ? -ball.vy * 0.3 : 0; }
 }
@@ -2348,22 +2390,14 @@ function ballPhysics(dt) {
     ball.x = o.x + Math.cos(o.face) * lead; ball.z = o.z + Math.sin(o.face) * lead; ball.y = y; ball.vx = ball.vz = ball.vy = 0;
     const h = o.handOff; if (h && h.t > 0 && o.holdBall) { h.t -= dt; const k = Math.max(0, h.t / 0.15), e = k * k * (3 - 2 * k); ball.x += h.x * e; ball.y = Math.max(R, ball.y + h.y * e); ball.z += h.z * e; }
   } else if (o) {
-    const speed = Math.hypot(o.vx,o.vz), control = st(o,'dri')/100;
-    // dirección en la que lleva el balón: gira hacia donde corre a un ritmo limitado (no se teletransporta delante al
-    // cambiar de sentido; en un giro brusco el balón queda detrás y hay que volver a por él). Más rápido con buen
-    // regate y parado; esprintando cuesta más.
-    ballTick++;
-    if (o._bdTick !== ballTick - 1) o.ballDir = Math.hypot(ball.x - o.x, ball.z - o.z) > 0.2 ? Math.atan2(ball.z - o.z, ball.x - o.x) : o.face;
+    const speed = Math.hypot(o.vx,o.vz);
+    // v117: dirección en la que ESTÁ el balón (antes giraba con el stick y arrastraba el balón alrededor del jugador)
+    ballTick++; o.nextTouch = null;   // sólo carryBall sabe cuándo es el próximo toque
+    if (o.cw > 0) { /* autopase o control orientado: startSkill y takeBall ya han puesto la dirección del toque */ }
+    else if (Math.hypot(ball.x - o.x, ball.z - o.z) > 0.2) o.ballDir = Math.atan2(ball.z - o.z, ball.x - o.x); else if (o._bdTick !== ballTick - 1) o.ballDir = o.face;
     o._bdTick = ballTick;
-    {
-      const want = o.wantDir != null && o._wantTick >= ballTick - 2 ? o.wantDir : speed > 0.5 ? Math.atan2(o.vz, o.vx) : o.face, da = Math.atan2(Math.sin(want - o.ballDir), Math.cos(want - o.ballDir));
-      const rate = (3.2 + st(o, 'dri') / 22) * (speed > 7 ? (o === ctrl ? 0.7 : 0.55) : speed > 4.5 ? 0.85 : 1) * (isCtrl(o) && (o.team !== 0 || !autoplay) ? 1.45 : 1);   // el tuyo gira el balón más rápido
-      const human = isCtrl(o) && humanTeam(o.team);   // v57: el balón acompaña el giro del que manejas
-      const r2 = human ? (speed > 7 ? 11 : speed > 4.5 ? 17 : 24) * (0.85 + st(o, 'dri') / 330) : rate;
-      o.ballDir += clamp(da, -r2 * dt, r2 * dt);
-      if (human && Math.abs(da) > 1.6 && speed > 2.5 && !(o.tapT > 0)) { o.tapT = 0.22; o.tapSide = da > 0 ? 1 : -1; }   // giro brusco: toque con la suela/interior
-      o.turnK = da; o.carryT = 0.12;                    // para la animación: giro con la suela / protección
-    }
+    { const want = o.wantDir != null && o._wantTick >= ballTick - 2 ? o.wantDir : speed > 0.5 ? Math.atan2(o.vz, o.vx) : o.face;
+      o.turnK = angleDelta(speed > 0.8 ? Math.atan2(o.vz, o.vx) : o.face, want); o.carryT = 0.12; }   // para la animación: giro con el balón
     const dx = ball.x-o.x, dz=ball.z-o.z, distance = Math.hypot(dx,dz);
     if (distance > (speed > 7 ? 3.4 : 3.0) && o.controlT <= 0 && state === 'play') {
       ball.owner = null; ball.noPick=o; ball.noPickT=0.15; ball.target=null;
@@ -2377,14 +2411,22 @@ function ballPhysics(dt) {
       ball.vy -= G * dt; ball.y += ball.vy * dt; if (ball.y < R) { ball.y = R; ball.vy = 0; }
       o.ballDir = Math.atan2(ball.z - o.z, ball.x - o.x); o._crTick = -9;   // al acabar, la conducción sigue desde aquí
     }
-    else if (o.strikeT > 0 || (o.shield > 0 && !(o.skillT > 0)) || (speed < 0.6 && distance < 1.0 && !(o.orientT > 0)) || (o.skillT > 0 && !['knock', 'rainbow', 'nutmeg'].includes(o.skillType) && distance < 2.2)) {
+    else if (o.strikeT > 0 || (o.shield > 0 && !(o.skillT > 0)) || (speed < 0.6 && distance < 1.0 && !(o.orientT > 0) && !(o.cw > 0) && !(o._wantTick >= ballTick - 2 && Math.hypot(o._wvx, o._wvz) > 0.5)) || (o.skillT > 0 && !['knock', 'rainbow', 'nutmeg'].includes(o.skillType) && distance < 2.2)) {
       // golpeo, protección o parado con el balón a los pies: control corto (el balón se acomoda en el pie)
+      const still = !(o.strikeT > 0) && !(o.shield > 0) && !(o.skillT > 0);
       if ((o.touchT || 0) <= 0 && ball.y<R+0.25 && state === 'play') {
-        const lead = o.shield > 0 ? 0.55 : o.strikeT>0 ? .46 : 0.46, angle = o.shield > 0 ? o.face : o.ballDir;
-        const tx=o.x+Math.cos(angle)*lead, tz=o.z+Math.sin(angle)*lead, gain = o.strikeT>0&&distance<1.2 ? 18 : o.skillT > 0 ? 9 : 7;
-        ball.vx=o.vx+(tx-ball.x)*gain; ball.vz=o.vz+(tz-ball.z)*gain;
-        o.touchT = o.strikeT>0 ? .045 : o.skillT > 0 ? .05 : .14;   // en el regate de control lo acompaña con toques seguidos ball.vy = 0;
-        if (o.strikeT <= 0 && distance > 0.3) { o.tapT = 0.2; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; }
+        if (still) {   // v117: parado, el balón está quieto; sólo lo acomoda con la suela, despacio, si ha quedado lejos o detrás
+          const off = angleDelta(o.face, o.ballDir), angle = o.face + (Math.abs(off) > 1 ? Math.sign(off) * Math.max(1, Math.abs(off) - 0.6) : off);
+          const ex = o.x + Math.cos(angle) * 0.42 - ball.x, ez = o.z + Math.sin(angle) * 0.42 - ball.z, e = Math.hypot(ex, ez);
+          if (e > 0.14) { const v = Math.min(1.5, e * 4); ball.vx = o.vx + ex / e * v; ball.vz = o.vz + ez / e * v; o.touchT = 0.16; if (e > 0.3) { o.tapT = 0.2; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; o.touchKind = 'sole'; } }
+        } else {
+          const lead = o.shield > 0 ? 0.55 : 0.46, angle = o.shield > 0 ? o.face : o.ballDir;
+          const tx=o.x+Math.cos(angle)*lead, tz=o.z+Math.sin(angle)*lead, gain = o.strikeT>0&&distance<1.2 ? 18 : o.skillT > 0 ? 9 : 7;
+          let ex = (tx-ball.x)*gain, ez = (tz-ball.z)*gain; const e = Math.hypot(ex, ez); if (e > 6) { ex *= 6 / e; ez *= 6 / e; }
+          ball.vx=o.vx+ex; ball.vz=o.vz+ez;
+          o.touchT = o.strikeT>0 ? .045 : o.skillT > 0 ? .05 : .14;   // en el regate de control lo acompaña con toques seguidos
+          if (!(o.strikeT > 0) && distance > 0.3) { o.tapT = 0.2; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; }
+        }
       }
       ball.x+=ball.vx*dt; ball.z+=ball.vz*dt; const drag=Math.exp(-3*dt); ball.vx*=drag; ball.vz*=drag;
       ball.y=Math.max(R,ball.y+ball.vy*dt); ball.vy=ball.y>R ? ball.vy-G*dt : 0;
@@ -2396,7 +2438,7 @@ function ballPhysics(dt) {
       // va por delante, cw = a qué velocidad se separa). Cada toque lo adelanta un poco (más corriendo, mucho más
       // esprintando con espacio) y frena hasta que el pie lo vuelve a alcanzar; el toque se sincroniza con la zancada.
       // Sin dirección en el stick lo para con la suela. Así no se escapa al regatear ni al girar.
-      carryBall(o, dt, speed, control, dx, dz, distance);
+      carryBall(o, dt, speed, dx, dz, distance);
     }
     if(o.strikeT>0){const dx=ball.x-o.x,dz=ball.z-o.z,sc=o.g.scale.x;o.strikeContact={x:(dx*Math.cos(o.face)+dz*Math.sin(o.face))/sc,z:(-dx*Math.sin(o.face)+dz*Math.cos(o.face))/sc,y:ball.y/sc};}
   } else {
