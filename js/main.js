@@ -15,7 +15,9 @@ import { TUT_STEPS, TUT_REWARD } from './tutorial.js';
 import { Music } from './music.js';
 import { cameraFrame } from './camera.js';
 import { passLane, passThreat, passOptions, passMargin, summarize, laneMargin } from './support.js';
-import { input, readInput, setupControls, resetControls, setStick } from './input.js';
+import { input, readInput, setupControls, resetControls, setStick, joyOpts, setJoyOpts, touchState } from './input.js';
+import { MODES as JOY_MODES, SENS as JOY_SENS, DEAD as JOY_DEAD } from './stick.js';
+import { ActionQueue, receiveTtl } from './actionqueue.js';
 import { buildPlayer, animate, stepRate, stepRateDir, KICK_FOLLOW, PASS_FOLLOW, setDetail, releasePlayer, modelResources } from './models.js';
 import { Sound } from './audio.js';
 import { receptionPoint, receivingOverride, pressurePoint } from './assistance.js';
@@ -485,6 +487,9 @@ function startTutorial() { mode = 'quick'; diff = DIFFS[0]; startMatch(); tut = 
 
 // ---------- Entrada ----------
 let shootHeld = false, shootPow = 0, passHeld = false, passPow = 0, firstTime = null, longHeld = false, passStyle = null;
+// v117: acciones pulsadas un poco antes de tiempo (js/actionqueue.js). Una cola por persona (ranura).
+const newQueue = () => new ActionQueue((it, why, wait) => logEvent('queued_action', { kind: it.kind, res: 'dropped', why, wait: +wait.toFixed(2), ctx: it.ctx, by: it.who ? it.who.name : null, team: it.who ? it.who.team : 0 }));
+let actQ = newQueue();
 // ---------- Online: dos personas en el mismo partido ----------
 // El anfitrión simula todo. Su jugador usa las variables de siempre (ranura 0); el del invitado (equipo 1) tiene su
 // propia ranura 1 con su controlado, su joystick y sus pulsaciones. withSlot(1, fn) cambia las variables a la ranura 1
@@ -496,15 +501,15 @@ const onlineHost = () => !!(online && online.role === 'host' && online.live);
 const onlineGuest = () => !!(online && online.role === 'guest' && online.live);
 const humanTeam = t => t === 0 ? !autoplay && !idleAI : onlineHost();
 const IN_KEYS = ['x', 'z', 'sprint', 'press', 'jockey', 'sprintBtn', 'gesture'];
-function newSlot() { return { ctrl: null, shootHeld: false, shootPow: 0, passHeld: false, passPow: 0, firstTime: null, longHeld: false, passStyle: null, switchLock: 0, input: { x: 0, z: 0, sprint: false, press: false, jockey: false, sprintBtn: false, gesture: null } }; }
+function newSlot() { return { ctrl: null, shootHeld: false, shootPow: 0, passHeld: false, passPow: 0, firstTime: null, longHeld: false, passStyle: null, switchLock: 0, actQ: newQueue(), input: { x: 0, z: 0, sprint: false, press: false, jockey: false, sprintBtn: false, gesture: null } }; }
 function saveSlot() {
   const o = slots[curSlot] || (slots[curSlot] = newSlot());
-  Object.assign(o, { ctrl, shootHeld, shootPow, passHeld, passPow, firstTime, longHeld, passStyle, switchLock });
+  Object.assign(o, { ctrl, shootHeld, shootPow, passHeld, passPow, firstTime, longHeld, passStyle, switchLock, actQ });
   for (const k of IN_KEYS) o.input[k] = input[k];
 }
 function loadSlot(t) {
   const o = slots[t] || (slots[t] = newSlot());
-  ({ ctrl, shootHeld, shootPow, passHeld, passPow, firstTime, longHeld, passStyle, switchLock } = o);
+  ({ ctrl, shootHeld, shootPow, passHeld, passPow, firstTime, longHeld, passStyle, switchLock, actQ } = o);
   for (const k of IN_KEYS) input[k] = o.input[k];
   curSlot = t;
 }
@@ -531,9 +536,54 @@ const SHOT_STYLE = { up: 'chip', down: 'low', side: 'finesse', dup: 'power', ddo
 // SPRINT arrastrado: regate especial según la dirección
 const SPRINT_MOVE = { up: 'rainbow', down: 'fake', side: 'roulette', dup: 'elastico', ddown: 'nutmeg' };
 // teclado, joystick y botones táctiles viven en input.js; aquí sólo se reciben las acciones
-setupControls({ action, cancel:cancelControl, pause: () => pauseGame(), active: () => state === 'play' || state === 'freeze', touch: () => Sound.init() });
+setupControls({ action, cancel:cancelControl, pause: () => pauseGame(), active: () => state === 'play' || state === 'freeze', live: () => state === 'play', touch: () => Sound.init() });
 
-function cancelControl(id){if(id==='b-pass'){passHeld=false;passPow=0;}if(id==='b-shoot'){shootHeld=false;shootPow=0;passHeld=false;passPow=0;}if(id==='b-long'){longHeld=false;input.press=false;}if(id==='b-cross')input.jockey=false;if(id==='b-sprint')input.sprintBtn=false;firstTime=null;}
+function cancelControl(id){if(id==='b-pass'){passHeld=false;passPow=0;}if(id==='b-shoot'){shootHeld=false;shootPow=0;passHeld=false;passPow=0;}if(id==='b-long'){longHeld=false;input.press=false;}if(id==='b-cross')input.jockey=false;if(id==='b-sprint')input.sprintBtn=false;
+  // v117: que el sistema corte un dedo sólo anula lo de ese botón (perder el de SPRINT ya no borraba el remate preparado con el otro)
+  const k={'b-pass':'pass','b-shoot':'shot','b-long':'through','b-cross':'cross'}[id];if(k&&firstTime&&firstTime.kind===k)firstTime=null;
+  if(k&&actQ.find(k)?.open)actQ.clear('ball','cancelled',simT);}
+
+// ---- Cola de acciones ----
+// En qué situación está el jugador c respecto al balón
+function ballCtx(c) {
+  const o = ball.owner;
+  if (o) return o === c ? 'attacking' : o.team === c.team ? 'mate' : 'defending';
+  return ball.target === c && ball.last === c.team ? 'receiving' : 'loose';
+}
+const eta = c => Math.hypot(ball.x - c.x, ball.z - c.z) / Math.max(4, Math.hypot(ball.vx, ball.vz));
+const queueAct = (kind, extra = {}) => { const c = ctrl; return actQ.push({ kind, who: c, ctx: ballCtx(c), t: simT, ...extra }); };
+// ¿puede golpear ya? (aturdido, a mitad de una entrada o de otro golpeo, no: antes el pase o el tiro se perdía sin más)
+const kickReady = c => ball.owner === c && !(c.stun > 0) && !(c.tackleT > 0) && !(c.strikeT > 0);
+const skillReady = c => ball.owner === c && !(c.stun > 0) && !(c.tackleT > 0) && !(c.strikeT > 0) && !(c.skillT > 0) && !(c.skillCd > 0) && !c.holdBall && !c.holdThrow && ball.y <= 0.42 && Math.hypot(ball.x - c.x, ball.z - c.z) <= 1.25;
+// golpea ahora o, si aún no puede, en cuanto pueda
+function kickOrQueue(kind, hold, run) {
+  const c = ctrl, dir = Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : null;
+  if (state !== 'play' || setPiece || c.holdBall || c.holdThrow || window.__noStrike || kickReady(c)) run(dir); else queueAct(kind, { hold, dir, run });
+}
+// hacia dónde se golpea: el stick al contacto o, si ya se soltó, el que había al pulsar
+const kickDir = (c, dir) => Math.hypot(input.x, input.z) > 0.25 || !dir ? inputDir(c) : dir;
+// deja preparado el golpeo de primeras del jugador controlado
+function prepFirst(kind, loose, held = 0) {
+  readIn(); actQ.clear('ball', 'replaced', simT);
+  firstTime = { p: ctrl, loose, kind, t: 1.6, dir: Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : null };
+  if (kind === 'shot') { firstTime.held = held; if (ball.y > 1.65) ctrl.wantHeader = 0.7; }
+}
+// un paso de simulación: saca lo que ya se puede hacer (una vez) y tira lo que ya no toca
+function queueTick() {
+  if (!actQ.size || !ctrl || state !== 'play') return;
+  const c = ctrl, ctx = ballCtx(c);
+  const it = actQ.take({ t: simT, who: c, ctx }, q => q.kind === 'tackle' ? c.stun <= 0 && !(c.recoverT > 0) && !(c.tackleT > 0)
+    : q.follow ? c !== q.who && ctx === 'receiving'
+    : ctx === 'attacking' && (q.ctx !== 'receiving' || !(c.controlT > 0)) && (q.kind === 'skill' ? skillReady(c) : kickReady(c)));
+  if (!it) return;
+  if (it.follow && firstTime) { logEvent('queued_action', { kind: it.kind, res: 'dropped', why: 'replaced', wait: +(simT - it.t).toFixed(2), ctx: it.ctx, by: it.who.name, team: c.team }); return; }   // la pared ya ha preparado lo suyo
+  logEvent('queued_action', { kind: it.kind, res: 'late', wait: +(simT - it.t).toFixed(2), ctx: it.ctx, by: c.name, team: c.team });
+  if (it.kind === 'tackle') startTackle(c);
+  else if (it.follow) {   // pedida mientras salía el pase: el receptor la hace de primeras (o al controlar, si es regate o centro)
+    if (it.kind === 'skill' || it.kind === 'cross') actQ.push({ ...it, who: c, follow: false, ctx: 'receiving', t: simT, ttl: receiveTtl(eta(c)) });
+    else { prepFirst(it.kind, false, simT - it.t); if (it.kind === 'shot' && !it.open) firstTime.pow = clamp(0.3 + it.hold * 1.25, 0.3, 1); }
+  } else it.run(it.dir);
+}
 
 // style (gesto al soltar el botón o tecla modificadora): 'up' | 'down' | 'side' | null
 //  TIRO: arriba = vaselina, abajo = raso, lado = con rosca · PASE: arriba = bombeado, abajo = raso fuerte · AL HUECO: arriba = bombeado
@@ -553,11 +603,27 @@ function action(kind, on, style = null) {
   const nearPath = (() => { if (ball.owner || !ctrl) return false; const v2 = ball.vx * ball.vx + ball.vz * ball.vz; if (v2 < 9) return false;
     const t = ((ctrl.x - ball.x) * ball.vx + (ctrl.z - ball.z) * ball.vz) / v2; if (t < 0 || t > 1.5) return false;
     return Math.hypot(ball.x + ball.vx * t - ctrl.x, ball.z + ball.vz * t - ctrl.z) < 2.4; })();
-  const passIn = !ball.owner && ball.target === ctrl && ball.last === ctrl.team, incoming = passIn || nearPath;
-  if (incoming && (kind === 'passDown' || (kind === 'long' && on))) { readIn(); firstTime = { p: ctrl, loose: !passIn, kind: kind === 'long' ? 'through' : 'pass', t: 1.6, dir: Math.hypot(input.x, input.z) > 0.25 ? { x: input.x, z: input.z } : null }; return; }
-  if (incoming && kind === 'shootDown') { firstTime = { p: ctrl, loose: !passIn, kind: 'shot', t: 1.6, held: 0 }; if(ball.y>1.65)ctrl.wantHeader=.7; return; }   // remate de primeras (antes: entrada a un balón de un compañero)
+  // v117: control largo: el balón se le ha ido un poco pero sigue siendo suyo (él fue el último en tocarlo). Antes, PASE cambiaba de jugador y TIRO era una entrada
+  const ownLoose = !ball.owner && ball.lastTouch === ctrl && state === 'play' && !(ctrl.kickT > 0) && !(ctrl.passT > 0) && ball.y < 1.5 && Math.hypot(ball.x - ctrl.x, ball.z - ctrl.z) < 3 && Math.hypot(ball.vx, ball.vz) < 9;
+  const passIn = !ball.owner && ball.target === ctrl && ball.last === ctrl.team, incoming = passIn || nearPath || ownLoose;
+  // v117: con el pase saliendo de la bota, lo que se pulsa es para el que lo recibe (pase y tiro, pase y pase…)
+  const striking = attacking && ctrl.strikeT > 0 && state === 'play' && { passDown: 'pass', shootDown: 'shot', long: on ? 'through' : null, cross: on ? 'cross' : null, skill: 'skill' }[kind];
+  if (striking) {
+    if (ctrl.strikeKind === 'pass') queueAct(striking, { follow: true, open: striking !== 'skill', run: striking === 'skill' ? () => skillNow(style) : crossNow });
+    else logEvent('queued_action', { kind: striking, res: 'dropped', why: 'striking', wait: 0, ctx: 'attacking', by: ctrl.name, team: ctrl.team });
+    return;
+  }
+  // se suelta un botón cuya acción ya está en la cola (open: aún con el dedo puesto)
+  const rel = { passUp: 'pass', shootUp: 'shot', long: on ? null : 'through', cross: on ? null : 'cross' }[kind], open = rel && actQ.find(rel);
+  if (open && open.open) { open.open = false; open.hold = simT - open.t; return; }
+  if (incoming && (kind === 'passDown' || (kind === 'long' && on))) { prepFirst(kind === 'long' ? 'through' : 'pass', !passIn); return; }
+  if (incoming && kind === 'shootDown') { prepFirst('shot', !passIn); return; }   // remate de primeras (antes: entrada a un balón de un compañero)
   if (kind === 'shootUp' && firstTime && firstTime.kind === 'shot') { firstTime.pow = Math.max(0.3, Math.min(1, 0.3 + firstTime.held * 1.25)); return; }
   if (kind === 'passUp' && firstTime) return;
+  // v117: REGATE y CENTRO con el pase en camino: se hacen al controlar (antes se perdían)
+  if ((passIn || ownLoose) && ((kind === 'skill' && on !== false) || (kind === 'cross' && on))) {
+    firstTime = null; queueAct(kind, { ctx: 'receiving', ttl: receiveTtl(eta(ctrl)), run: kind === 'skill' ? () => skillNow(style) : crossNow }); return;
+  }
   if (kind === 'passDown') {
     // toque = pase corto; mantener = pase largo (más lejos cuanto más tiempo)
     if (attacking) { passHeld = true; passPow = 0; }
@@ -565,37 +631,43 @@ function action(kind, on, style = null) {
   } else if (kind === 'passUp') {
     if (passHeld && ball.owner === ctrl && (state === 'play' || freeze < 0.6)) {
       const c = ctrl, pw = passPow;
-      if (style === 'up') strike(c, 'pass', () => doPass(c, inputDir(c), true, Math.max(0.3, pw)));          // bombeado (corto o largo según la carga)
-      else if (style === 'down') strike(c, 'pass', () => { passStyle = 'driven'; doPass(c, inputDir(c), false); passStyle = null; });   // raso y fuerte
-      else if (style === 'side') strike(c, 'pass', () => doWall(c, inputDir(c)));                                // pared: la devuelve de primeras
+      kickOrQueue('pass', pw / 1.3, dir => {
+      const to = () => kickDir(c, dir);
+      if (style === 'up') strike(c, 'pass', () => doPass(c, to(), true, Math.max(0.3, pw)));          // bombeado (corto o largo según la carga)
+      else if (style === 'down') strike(c, 'pass', () => { passStyle = 'driven'; doPass(c, to(), false); passStyle = null; });   // raso y fuerte
+      else if (style === 'side') strike(c, 'pass', () => doWall(c, to()));                                // pared: la devuelve de primeras
       else if (style === 'dup') strike(c, 'pass', () => doSwitch(c));                                               // cambio de juego al otro costado
       else if (style === 'ddown') doHeel(c);                                               // de tacón, al de atrás (sin armado: es un toque)
-      else if (pw < 0.42) strike(c, 'pass', () => doPass(c, inputDir(c), false)); else strike(c, 'pass', () => doPass(c, inputDir(c), true, pw));
+      else if (pw < 0.42) strike(c, 'pass', () => doPass(c, to(), false)); else strike(c, 'pass', () => doPass(c, to(), true, pw));
+      });
     }
     passHeld = false; passPow = 0;
   } else if (kind === 'long') {
     // al hueco sale al SOLTAR (así el gesto decide si va raso o bombeado)
     if (on && attacking) longHeld = true;
-    else if (!on && longHeld) { longHeld = false; if (ball.owner === ctrl && (state === 'play' || freeze < 0.6)) { const c = ctrl, sd = style === 'down', su = style === 'up'; strike(c, 'pass', () => { if (sd) passStyle = 'driven'; doThrough(c, inputDir(c), null, su); passStyle = null; }); } }
+    else if (!on && longHeld) { longHeld = false; if (ball.owner === ctrl && (state === 'play' || freeze < 0.6)) { const c = ctrl, sd = style === 'down', su = style === 'up'; kickOrQueue('through', 0, dir => strike(c, 'pass', () => { if (sd) passStyle = 'driven'; doThrough(c, kickDir(c, dir), null, su); passStyle = null; })); } }
     else { longHeld = false; input.press = !!on && !attacking; }
   } else if (kind === 'cross') {
-    if (on && attacking && (state === 'play' || freeze < 0.6)) { const c = ctrl; strike(c, 'pass', () => doPass(c, inputDir(c), true, 0.65)); }
+    if (on && attacking && (state === 'play' || freeze < 0.6)) kickOrQueue('cross', 0, crossNow);
     else input.jockey = !!on && !attacking;
   } else if (kind === 'skill') {
-    if (attacking && state === 'play') {
-      if (style && style.move) startSkill(ctrl, Math.hypot(style.x, style.z) > 0.1 ? style : null, SPRINT_MOVE[style.move]);
-      else startSkill(ctrl, style && typeof style === 'object' ? style : null);
-    }
+    if (attacking && state === 'play') { if (skillReady(ctrl)) skillNow(style); else if (!ctrl.holdBall && !ctrl.holdThrow) queueAct('skill', { run: () => skillNow(style) }); }
   } else if (kind === 'shootDown') {
     if (attacking && setPiece === 'throw') { passHeld = true; passPow = 0; }
     else if (attacking) { shootHeld = true; shootPow = 0; }
-    else if (state === 'play' && !startTackle(ctrl)) ctrl.tackleQueued = 0.3;   // pulsado durante un tropiezo o al levantarse: entra al recuperarse
+    else if (state === 'play' && !startTackle(ctrl)) queueAct('tackle');   // pulsado durante un tropiezo o al levantarse: entra al recuperarse
   } else if (kind === 'shootUp') {
     if (shootHeld && ball.owner === ctrl && ctrl.holdBall) { const c = ctrl; strike(c, 'shot', () => gkLong(c, inputDir(c)), true); logEvent('gk_punt', { by: c.name, human: 1 }); }   // portero: despeje largo de volea
-    else if (shootHeld && ball.owner === ctrl) { const c = ctrl, pw = Math.max(0.15, shootPow), az = input.z, ks = SHOT_STYLE[style] || 'normal'; strike(c, 'shot', () => doShot(c, pw, az, ks)); }
+    else if (shootHeld && ball.owner === ctrl) { const c = ctrl, pw = Math.max(0.15, shootPow), az = input.z, ks = SHOT_STYLE[style] || 'normal'; kickOrQueue('shot', shootPow / 1.25, () => strike(c, 'shot', () => doShot(c, pw, az, ks))); }
     else if (passHeld && ball.owner === ctrl) action('passUp');
     shootHeld = false; shootPow = 0;
   }
+}
+// centro y regate del jugador controlado (al pulsar o al salir de la cola)
+function crossNow(dir) { const c = ctrl; strike(c, 'pass', () => doPass(c, kickDir(c, dir), true, 0.65)); }
+function skillNow(style) {
+  if (style && style.move) startSkill(ctrl, Math.hypot(style.x, style.z) > 0.1 ? style : null, SPRINT_MOVE[style.move]);
+  else startSkill(ctrl, style && typeof style === 'object' ? style : null);
 }
 // Entrada: 'poke' (de pie, corta) o 'slide' (plancha, comprometida: no puede cambiar de dirección).
 // Se gira hacia el balón como mucho 70º antes de meter el pie; el resultado lo decide tackles() por contacto.
@@ -1205,7 +1277,7 @@ const matchUI = createMatchUI({
   get passPow() { return passPow; },
   get setPiece() { return setPiece; },
   get restart() { return restart; },
-  get firstTime() { return firstTime; },
+  get joyOpts() { return joyOpts(); }, get firstTime() { return firstTime; }, get queuedKind() { return actQ.kind; },
   get clubs() { return clubs; },
   get score() { return score; },
   get shootout() { return shootout; },
@@ -1798,13 +1870,9 @@ function celebrateAI(dt) {
     p.x += p.vx * dt; p.z += p.vz * dt;
   }
 }
-// movimiento del jugador que maneja una persona; true si ha empezado una entrada en cola (el bucle pasa al siguiente)
-function humanMove(p, dt) {
-  if (p.tackleQueued > 0) { p.tackleQueued -= dt; if (ball.owner && ball.owner.team === p.team) p.tackleQueued = 0; else if (p.stun <= 0 && p.recoverT <= 0 && state === 'play') { p.tackleQueued = 0; startTackle(p); return true; } }
-  controlUser(p, dt); return false;
-}
 // lo que hace cada persona en cada paso: golpeo de primeras, carga de tiro/pase y armado de la pierna
 function humanTick(dt) {
+  queueTick();
   if (firstTime) {
     const f = firstTime; f.t -= dt; if (f.kind === 'shot' && f.pow == null) f.held += dt;
     if (f.p === ctrl && Math.abs(input.z) > 0.2) f.aimZ = input.z;   // recuerda hacia dónde apuntabas mientras venía el balón
@@ -1971,8 +2039,8 @@ function update(dt) {
     if (p.stun > 0) { accel(p, 0, 0, dt * 0.5); }
     else if (p.tackleT > 0) tackleMove(p, dt);
     else if (p.skillT > 0.12 && p.skillV && (ball.owner === p || ['knock', 'rainbow', 'nutmeg'].includes(p.skillType))) { const k = Math.min(1, dt * 14), KF = SKILL_KF[p.skillType], m = KF ? skillKey(KF.prof, 1 - p.skillT / (p.skillDur || 0.5))[0] : 1; p.vx += (p.skillV.x * m - p.vx) * k; p.vz += (p.skillV.z * m - p.vz) * k; }   // v53: perfil del regate (amago quieto, salida rápida)
-    else if (onlineHost() && p.team === 1 && slots[1] && p === slots[1].ctrl) { if (withSlot(1, () => humanMove(p, dt))) continue; }
-    else if (p === ctrl && !idleAI) { if (humanMove(p, dt)) continue; }
+    else if (onlineHost() && p.team === 1 && slots[1] && p === slots[1].ctrl) withSlot(1, () => controlUser(p, dt));
+    else if (p === ctrl && !idleAI) controlUser(p, dt);
     else if (p.role === 'GK') keeperAI(p, dt);
     else if (ball.owner === p) ownerAI(p, dt);
     else if (state === 'freeze') accel(p, 0, 0, dt);
@@ -3412,14 +3480,15 @@ function startMvp(p, best) {
 function endMvp() { if (state !== 'mvp') return; state = 'end'; if (mvpP) mvpP.waving = false; mvpP = null; $('mvpshow').classList.add('hide'); $('endm').classList.remove('hide'); }
 addEventListener('pointerdown', () => { if (state === 'mvp' && mvpT < 3.6) endMvp(); }, true);
 let prevState = 'play';
-function clearInput() {
-  if (curSlot === 0) resetControls(); else { input.x = input.z = 0; input.press = input.sprint = input.jockey = input.sprintBtn = false; }
+// hard: además olvida los dedos puestos (pausa, llamada, otra app); si no, el pulgar del joystick sigue valiendo al reanudarse
+function clearInput(hard = false) {
+  if (curSlot === 0) resetControls(!hard); else { input.x = input.z = 0; input.press = input.sprint = input.jockey = input.sprintBtn = false; }
   shootHeld=passHeld=false; shootPow=passPow=0;
-  for (const sl of slots) if (sl && sl !== slots[curSlot]) { sl.shootHeld = sl.passHeld = false; sl.shootPow = sl.passPow = 0; sl.firstTime = null; }
-  firstTime = null; for (const q of players) { q.tackleQueued = 0; q.recvAssist = 0; }   // ninguna acción en cola sobrevive a un saque, falta o pausa
+  for (const sl of slots) if (sl && sl !== slots[curSlot]) { sl.shootHeld = sl.passHeld = false; sl.shootPow = sl.passPow = 0; sl.firstTime = null; sl.actQ.clear(); }
+  firstTime = null; longHeld = false; actQ.clear(null, 'cleared', simT); for (const q of players) q.recvAssist = 0;   // ninguna acción en cola sobrevive a un saque, falta o pausa
 }
-addEventListener('blur',()=>{ clearInput(); pauseGame(); });
-function pauseGame() { if (online && online.live) { $('pausem').classList.remove('hide'); return; } if (state !== 'play' && state !== 'freeze') return; clearInput(); prevState = state; state = 'pause'; $('pausem').classList.remove('hide'); }
+addEventListener('blur',()=>{ clearInput(true); pauseGame(); });
+function pauseGame() { if (online && online.live) { $('pausem').classList.remove('hide'); return; } if (state !== 'play' && state !== 'freeze') return; clearInput(true); prevState = state; state = 'pause'; $('pausem').classList.remove('hide'); }
 $('restart-next').onclick=cycleRestartReceiver;
 $('restart-wall').onclick=()=>{ if (cycleWall()) buzz(15); };   // v79: barrera de 2 a 5
 $('pause').onclick = pauseGame;
@@ -3628,6 +3697,9 @@ function setQuality(q) {
 }
 setLowDetail(quality === 'baja');
 $('o-q').onclick = () => { setQuality(QUALS[(QUALS.indexOf(quality) + 1) % QUALS.length]); syncOpts(); };
+// v117: joystick (se guarda en 'gl_joy'; al cambiar de tipo, el editor recoloca el círculo)
+const cycleJoy = (k, list) => () => { setJoyOpts({ [k]: list[(list.indexOf(joyOpts()[k]) + 1) % list.length] }); applyLayout(); syncOpts(); };
+$('o-joy').onclick = cycleJoy('mode', JOY_MODES); $('o-sens').onclick = cycleJoy('sens', JOY_SENS); $('o-dead').onclick = cycleJoy('dead', JOY_DEAD); $('o-rim').onclick = cycleJoy('rim', [false, true]);
 $('o-lay').onclick = () => { $('setm').classList.add('hide'); openLayoutEditor(() => go('setm')); };
 setupLayout();
 $('o-notif').onclick = async () => { await Native.setEnabled(!Native.on); syncOpts(); };
@@ -3661,7 +3733,7 @@ $('menu').addEventListener('click', e => {
 renderPick();
 $('sq0').onclick = () => showSquad(0); $('sq1').onclick = () => showSquad(1);
 $('sqclose').onclick = () => $('squadm').classList.add('hide');
-document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearInput(true); pauseGame(); } });
 document.addEventListener('gesturestart', e => e.preventDefault());
 addEventListener('contextmenu', e => e.preventDefault());
 
@@ -3952,7 +4024,7 @@ window.__game = { get simClock() { return clock; }, get net() { return { online,
       takeBall(p, how) { ball.owner = null; ball.x = p.x + Math.cos(p.face) * 0.45; ball.z = p.z + Math.sin(p.face) * 0.45; ball.y = R; ball.vx = ball.vy = ball.vz = 0; return takeBall(p, how); }, switchPlayer, sendOff, foul, get cine() { return cine && { t: cine.t, card: cine.card }; }, get appeal() { return appeal && { fn: appeal.fn.name, t: appeal.t }; }, pressAppeal, contactAppeal, askVar, doShot, doPass, passTo, startTackle, spd, accel, keeperAI,
       play() { restart = null; state = 'play'; setPiece = null; kickoffLock = -1; freeze = 0; half = 1; clock = 30; },
       place(p, x, z, face = 0, v = [0, 0]) { p.x = x; p.z = z; p.face = face; p.vx = v[0]; p.vz = v[1]; p.stun = p.tackleT = p.slideT = p.diveT = p.getUpT = 0; },
-      get quality() { return { quality, pr, lowDetail }; }, back: () => nativeBack(), layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, get helpP() { return helpP; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, cine(card = 'yellow') { globalThis.__cineTest = true; const a = teams[0].find(q => q.role === 'FW') || teams[0][9], b = teams[1].find(q => q.role === 'DF') || teams[1][2]; const r = foulCine(b, a, card, { kind: 'slide', speed: 7 }, () => {}, 'TARJETA', false); globalThis.__cineTest = false; return r; }, get ms() { return matchScene; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, hint: passHint.visible ? (passHintT && passHintT.name) : null, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: ctrl ? ctrl.tackleQueued > 0 : false }; }, stick: setStick, action,
+      get quality() { return { quality, pr, lowDetail }; }, back: () => nativeBack(), layoutState, get officials() { return officials; }, get shootout() { return shootout; }, get pens() { return lastPens; }, Comp, endMatch, clear() { events.length = 0; }, setAutoplay(v) { autoplay = v; }, mvpTest(v) { mvpTest = !!v; }, injTest(v) { injTest = !!v; }, wallTest(v) { wallTest = v; }, injure, talk: halftimeTalk, get talkSpd() { return talkSpd; }, penHist, get show() { return show; }, get mvp() { return mvpP && { name: mvpP.name, t: mvpT }; }, idleAuto(v, ago = 4000) { idleTest = !!v; lastHumanT = performance.now() - ago; }, get idleAI() { return idleAI; }, setCtrl(p) { ctrl = p; }, get helpP() { return helpP; }, resetRoster, hold(v) { labHold = !!v; }, FX, Admin, adminTest, cam(c) { labCam = c; }, cine(card = 'yellow') { globalThis.__cineTest = true; const a = teams[0].find(q => q.role === 'FW') || teams[0][9], b = teams[1].find(q => q.role === 'DF') || teams[1][2]; const r = foulCine(b, a, card, { kind: 'slide', speed: 7 }, () => {}, 'TARJETA', false); globalThis.__cineTest = false; return r; }, get ms() { return matchScene; }, situation(sit) { return setupSituation(sit); }, get train() { return train; }, trainStart(i) { startTraining(i); }, trainReset() { trainReset(); }, support(v) { supportOn = !!v; }, renderTag() { $('tag').classList.remove('hide'); placeTag(); }, get marks() { return { aim: aimBand.visible, aimPos: aimBand.position.toArray().map(v => +v.toFixed(1)), aimScale: aimBand.scale.toArray(), fill: ctrlFill.visible, own: ownerRing.visible, hint: passHint.visible ? (passHintT && passHintT.name) : null, traj: trajDots.visible, trajCol: trajDots.material.color.getHex() }; }, drawNow() { updateTraj(); }, get queued() { return { first: firstTime ? firstTime.kind : null, tackle: !!actQ.find('tackle'), act: actQ.kind }; }, get touch() { return touchState(); }, joyOpts, setJoyOpts, stick: setStick, action,
       // opciones de pase del poseedor ahora mismo (diagnóstico de jugadas)
       options() { const o = ball.owner; if (!o) return null; const l = passOptions(o, teams[o.team], teams[1 - o.team], dirOf(o.team), ball);
         return { team: o.team, by: o.name, sum: summarize(l), list: l.map(({ p, ...r }) => ({ ...r, L: +r.L.toFixed(1), lane: +r.lane.toFixed(1), open: +r.open.toFixed(1), prog: +r.prog.toFixed(1) })) }; } },

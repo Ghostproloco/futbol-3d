@@ -18,6 +18,15 @@ import { Career, money, valueOf } from './career.js';
 import { Ach, ACH } from './achievements.js';
 import { coachFor, coachBoost, hireable, STYLES } from './coaches.js';
 
+// texto bajo tu jugador mientras una acción espera en la cola (js/actionqueue.js)
+const QUEUED = { tackle: 'ENTRADA…', pass: 'PASE…', through: 'AL HUECO…', shot: 'TIRO…', cross: 'CENTRO…', skill: 'REGATE…' };
+// v117: opciones del joystick (js/stick.js): nombre y explicación de cada valor
+const JOY_TXT = {
+  mode: { fijo: ['Fijo', 'Siempre en el mismo sitio'], flotante: ['Flotante', 'Si tocas fuera del círculo, va debajo del pulgar'], dinamico: ['Dinámico', 'Aparece donde pongas el pulgar en la mitad izquierda'] },
+  sens: { baja: ['Baja', 'Más recorrido: apuntar y andar con precisión'], media: ['Media', 'Equilibrada'], alta: ['Alta', 'Con un gesto corto ya corres a tope'] },
+  dead: { pequena: ['Pequeña', 'Responde al mínimo roce'], media: ['Media', 'No se mueve si sólo apoyas el pulgar'], grande: ['Grande', 'Para pulgares que se mueven sin querer'] },
+};
+
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const SCREENS = ['achm', 'carm', 'sqvm', 'modesm', 'evm', 'compm', 'trainm', 'home', 'menu', 'rivalm', 'prem', 'setm', 'endm', 'pausem', 'perfm', 'subm', 'mym', 'squadm'];
@@ -155,7 +164,7 @@ export function createMatchUI(view) {
     }
     // acción preparada (se ejecuta una vez al llegar el balón o al recuperarse; se borra con pérdida, falta o saque)
     const q = firstTime && firstTime.p === ctrl ? { k: firstTime.kind, txt: 'DE PRIMERAS: ' + ({ pass: 'PASE', through: 'HUECO', shot: 'TIRO' })[firstTime.kind] }
-      : ctrl.tackleQueued > 0 ? { k: 'tackle', txt: 'ENTRADA…' } : null, ql = $('qlbl');
+      : view.queuedKind ? { k: view.queuedKind, txt: QUEUED[view.queuedKind] } : null, ql = $('qlbl');
     ql.classList.toggle('hide', !q);
     if (q && ql.dataset.src !== q.txt) { ql.dataset.src = q.txt; ql.textContent = q.txt; ql.dataset.k = q.k; }
   }
@@ -489,6 +498,9 @@ export function createMatchUI(view) {
     T('o-fps', view.fpsOn, view.fpsOn ? 'Sí' : 'No');
     T('o-perf', view.perfOn, view.perfOn ? 'Sí' : 'No');
     T('o-cap', true, view.fpsCapName);
+    const J = view.joyOpts;
+    for (const [id, k] of [['o-joy', 'mode'], ['o-sens', 'sens'], ['o-dead', 'dead']]) { const [n, d] = JOY_TXT[k][J[k]]; T(id, true, n); $(id + '-d').textContent = d; }
+    T('o-rim', J.rim, J.rim ? 'Sí' : 'No');
   }
 
   function setScoreboard() {

@@ -11,7 +11,8 @@ const keyStyle = () => keys.KeyQ ? 'up' : keys.KeyF ? 'down' : keys.KeyE ? 'side
 // 8 direcciones agrupadas en 5: up, down, side (izq./der.), dup (diagonal arriba), ddown (diagonal abajo)
 export {GESTURE} from './gesture-guide.js';
 import {showControlGuide,hideControlGuide} from './gesture-guide.js';
-const heldButtons=new Map();
+import { Stick, cleanJoy } from './stick.js';
+const heldButtons=new Map();   // botón → { type, cancel, soft } mientras un dedo lo mantiene
 function showGesture(el,g){input.gesture=g?{btn:el.id,g}:null;showControlGuide(el,g);}
 // sector de 45º del gesto: arriba / abajo / lado / diagonal arriba / diagonal abajo (+ dirección en pantalla = mundo)
 const swipeStyle = (sx, sy, e) => {
@@ -21,10 +22,23 @@ const swipeStyle = (sx, sy, e) => {
   lastGesture = { g, x: dx / m, z: dy / m }; return g;
 };
 export let lastGesture = null;
-const joy = { id: null, x: 0, y: 0 };
-let sprintAt = 0, knob, jbase, CB = null;
+const joy = { id: null, x: 0, y: 0, type: '', hold: null };   // hold: el dedo sigue puesto pero no cuenta (se paró el juego)
+let sprintAt = 0, knob, jbase, CB = null, joyRest = null;
 
-// cb: { action(kind, on), pause(), active() -> bool, touch() (primer toque: desbloquea el audio) }
+// ---------- Opciones del joystick (Ajustes): se guardan en 'gl_joy' ----------
+const JOY_KEY = 'gl_joy';
+let joyCfg = cleanJoy(null);
+try { joyCfg = cleanJoy(JSON.parse(localStorage.getItem(JOY_KEY) || 'null')); } catch (_) {}
+const stick = new Stick(joyCfg);
+export const joyOpts = () => ({ ...joyCfg });
+export function setJoyOpts(o) {
+  joyCfg = cleanJoy({ ...joyCfg, ...o }); stick.cfg = joyCfg;
+  try { localStorage.setItem(JOY_KEY, JSON.stringify(joyCfg)); } catch (_) {}
+  resetControls(); joyClass(); return joyOpts();
+}
+function joyClass() { document.body.classList.toggle('joy-dyn', joyCfg.mode === 'dinamico'); document.body.classList.toggle('joy-fijo', joyCfg.mode === 'fijo'); }
+
+// cb: { action(kind, on), pause(), active() -> bool, live() -> bool (balón en juego), touch() (primer toque: desbloquea el audio) }
 export function setupControls(cb) {
   CB = cb;
   addEventListener('keydown', e => {
@@ -45,45 +59,60 @@ export function setupControls(cb) {
     if (e.code === 'KeyL') cb.action('long', false, keyStyle());
     if (e.code === 'KeyI') cb.action('cross', false);
   });
-  // v57: JOYSTICK FLOTANTE. Si el pulgar cae lejos del círculo, el círculo se mueve debajo del pulgar (antes el
-  // desplazamiento se medía desde la esquina: tocar un poco más arriba ya era correr a tope hacia arriba y costaba
-  // apuntar). Zona muerta del 10 % y curva suave para poder andar y ajustar fino; a partir del 85 % es velocidad máxima.
-  // Si el pulgar se va muy lejos, el círculo le sigue (no se queda "atascado" al tope).
-  const joyEl = $('joy'); knob = $('knob'); jbase = $('jbase');
-  let ox = 0, oy = 0, shift = { x: 0, y: 0 };
-  const baseCenter = () => { const r = jbase.getBoundingClientRect(); return { x: r.left + r.width / 2 - shift.x, y: r.top + r.height / 2 - shift.y, w: r.width }; };
+  // JOYSTICK (v117: fijo, flotante o dinámico; la geometría y la respuesta están en stick.js). Cada dedo lleva su id: un
+  // segundo dedo en la zona no lo roba. Si el juego se para con el pulgar puesto (saque, falta), el valor se queda en cero
+  // y vuelve solo al reanudarse o al mover el dedo: antes había que levantarlo y volver a tocar.
+  const joyEl = $('joy'); knob = $('knob'); jbase = $('jbase'); joyClass();
+  let shift = { x: 0, y: 0 };
   const setShift = (x, y) => { shift = { x, y }; jbase.style.translate = x || y ? `${x}px ${y}px` : ''; };
-  const joyMove = e => {
-    const max = jbase.getBoundingClientRect().width * 0.42;
-    let dx = e.clientX - ox, dy = e.clientY - oy, m = Math.hypot(dx, dy);
-    if (m > max * 1.6) { const k = (m - max * 1.6) / m; ox += dx * k; oy += dy * k; const c = baseCenter(); setShift(ox - c.x, oy - c.y); dx = e.clientX - ox; dy = e.clientY - oy; m = Math.hypot(dx, dy); }
-    if (m > max) { dx *= max / m; dy *= max / m; }
-    const r = Math.hypot(dx, dy) / max, mag = r < 0.1 ? 0 : Math.min(1, Math.pow((r - 0.1) / 0.75, 0.85));
-    joy.x = r ? dx / max / r * mag : 0; joy.y = r ? dy / max / r * mag : 0;
-    knob.style.transform = `translate(${dx}px,${dy}px)`;
+  const geom = () => { const r = jbase.getBoundingClientRect(); return { cx: r.left + r.width / 2 - shift.x, cy: r.top + r.height / 2 - shift.y, r: r.width / 2, max: r.width * 0.42, k: r.width / (jbase.offsetWidth || r.width) || 1, W: innerWidth, H: innerHeight }; };
+  const joyDraw = () => {
+    joy.x = stick.x; joy.y = stick.y; const g = stick.g;
+    setShift(stick.ox - g.cx, stick.oy - g.cy); knob.style.transform = `translate(${stick.kx / g.k}px,${stick.ky / g.k}px)`; jbase.classList.toggle('rim', stick.sprint);
+  };
+  // hard: se olvida el dedo; si no, sigue siendo suyo y sólo se pone a cero
+  joyRest = (hard = true) => {
+    if (joy.id === null) hard = true;
+    if (hard) { joy.id = null; joy.hold = null; stick.up(); knob.style.transform = ''; setShift(0, 0); jbase.classList.remove('on', 'rim'); }
+    else joy.hold = { x: joy.px, y: joy.py };
+    joy.x = joy.y = 0;
   };
   joyEl.addEventListener('pointerdown', e => {
-    cb.touch(); joy.id = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (_) {}
-    const c = baseCenter(), near = Math.hypot(e.clientX - c.x, e.clientY - c.y) < c.w * 0.55;
-    if (near || document.body.classList.contains('editlay')) { ox = c.x; oy = c.y; setShift(0, 0); }
-    else { ox = e.clientX; oy = e.clientY; setShift(ox - c.x, oy - c.y); }
-    jbase.classList.add('on'); joyMove(e);
+    if (e.button > 0) return; cb.touch();
+    if (joy.id !== null && joy.id !== e.pointerId) return;   // segundo dedo: no roba el joystick
+    if (joy.id !== null) joyRest();
+    if (!stick.down(e.clientX, e.clientY, geom())) return;
+    joy.id = e.pointerId; joy.type = e.pointerType; joy.hold = null; joy.px = e.clientX; joy.py = e.clientY;
+    try { joyEl.setPointerCapture(e.pointerId); } catch (_) {}
+    jbase.classList.add('on'); joyDraw();
   });
-  joyEl.addEventListener('pointermove', e => { if (e.pointerId === joy.id) joyMove(e); });
-  const joyEnd = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; setShift(0, 0); jbase.classList.remove('on'); };
-  joyEl.addEventListener('lostpointercapture', joyEnd);
-  joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+  const RAW = 'onpointerrawupdate' in window;   // Chrome: la muestra llega antes que con pointermove (que luego la repetiría)
+  const joyMove = e => {
+    if (e.pointerId !== joy.id) return;
+    const list = e.getCoalescedEvents && !(RAW && e.type === 'pointermove') ? e.getCoalescedEvents() : [], pts = list.length ? list : [e];
+    for (const q of pts) stick.move(q.clientX, q.clientY);
+    const l = pts[pts.length - 1]; joy.px = l.clientX; joy.py = l.clientY;
+    if (joy.hold && Math.hypot(joy.px - joy.hold.x, joy.py - joy.hold.y) < 4) return;   // parado: hasta que no se mueva de verdad, no cuenta
+    joy.hold = null; joyDraw();
+  };
+  joyEl.addEventListener('pointermove', joyMove);
+  if (RAW) joyEl.addEventListener('pointerrawupdate', joyMove);
+  const joyEnd = e => { if (e.pointerId === joy.id) joyRest(); };
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joyEl.addEventListener(ev, joyEnd);
   const bindBtn=(id,down,up)=>{
     const el=$(id);let sx=0,sy=0,last=null,pointer=null;
     function finish(e,cancel=false){
       if(pointer===null||(e&&e.pointerId!==pointer))return;
-      pointer=null;heldButtons.delete(id);el.classList.remove('down');input.gesture=null;hideControlGuide(id);
+      const q=pointer;pointer=null;heldButtons.delete(id);try{el.releasePointerCapture(q);}catch(_){}el.classList.remove('down');input.gesture=null;hideControlGuide(id);
       if(cancel){cb.cancel?.(id);return;}
       up&&up(swipeStyle(sx,sy,e&&e.clientX!=null?e:last));
     }
     el.addEventListener('pointerdown',e=>{
-      if(!cb.active()||pointer!==null)return;e.preventDefault();cb.touch();sx=e.clientX;sy=e.clientY;last=e;pointer=e.pointerId;
-      heldButtons.set(id,()=>finish(null,true));el.classList.add('down');try{el.setPointerCapture(e.pointerId);}catch(_){}
+      if(e.button>0||!cb.active())return;
+      if(pointer!==null){if(pointer!==e.pointerId)return;finish(null,true);}   // otro dedo en el mismo botón no cuenta; el mismo id otra vez = el anterior se perdió
+      e.preventDefault();cb.touch();sx=e.clientX;sy=e.clientY;last=e;pointer=e.pointerId;
+      // soft: el juego se paró con el dedo puesto (sólo SPRINT lo aprovecha: sigue pulsado al reanudarse)
+      heldButtons.set(id,{type:e.pointerType,cancel:()=>finish(null,true),rebase:()=>{sx=last.clientX;sy=last.clientY;input.gesture=null;}});el.classList.add('down');try{el.setPointerCapture(e.pointerId);}catch(_){}
       down&&down();showGesture(el,null);
     });
     el.addEventListener('pointermove',e=>{if(e.pointerId===pointer){last=e;showGesture(el,swipeStyle(sx,sy,e));}});
@@ -98,6 +127,7 @@ export function setupControls(cb) {
   // regate con gesto: deslizar rápido por el campo (fuera del joystick y los botones) = regate hacia ese lado
   let sw = null;
   addEventListener('pointerdown', e => { if (!cb.active() || e.target.closest('#joy,#btns,button,#restart-panel,#trainbar,.panel')) return; sw = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+  addEventListener('pointercancel', e => { if (sw && e.pointerId === sw.id) sw = null; });
   addEventListener('pointerup', e => {
     if (!sw || e.pointerId !== sw.id) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y, m = Math.hypot(dx, dy), dt = performance.now() - sw.t; sw = null;
     if (m > 45 && dt < 450) cb.action('skill', true, { x: dx / m, z: dy / m });
@@ -105,30 +135,58 @@ export function setupControls(cb) {
   // SPRINT: mantener = correr; toque corto con balón = regate
   // arrastrar SPRINT en una dirección = regate especial (sombrero, amago, ruleta, elástica, caño)
   bindBtn('b-sprint', () => { input.sprintBtn = true; sprintAt = performance.now(); }, g => { input.sprintBtn = false; if (g) cb.action('skill', true, { move: g, x: lastGesture.x, z: lastGesture.z }); else if (performance.now() - sprintAt < 200) cb.action('skill'); });
+
+  // ---------- Dedos perdidos ----------
+  // La lista de toques del sistema manda: si un control cree que tiene un dedo y ya no está (una llamada, el centro de
+  // control, un aviso… en iPhone a veces no llega el pointercancel), se suelta en cuanto toca o levanta cualquier otro.
+  const reconcile = e => {
+    const on = sel => [...e.touches].some(t => t.target && t.target.closest && t.target.closest(sel));
+    if (joy.id !== null && joy.type === 'touch' && !on('#joy')) joyRest();
+    for (const [id, h] of [...heldButtons]) if (h.type === 'touch' && !on('#' + id)) h.cancel();
+  };
+  for (const ev of ['touchstart', 'touchend', 'touchcancel']) addEventListener(ev, reconcile, { capture: true, passive: true });
+  // la app deja de verse o cambia de orientación: todo suelto (también online, donde la pausa no para el partido)
+  addEventListener('blur', () => resetControls()); addEventListener('pagehide', () => resetControls()); addEventListener('orientationchange', () => resetControls());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) resetControls(); }); document.addEventListener('freeze', () => resetControls());
+  // cambio de tamaño (barra de Safari, giro): el círculo vuelve a colocarse bajo el pulgar sin soltarlo; si la pantalla gira, se suelta
+  let wide = innerWidth > innerHeight;
+  addEventListener('resize', () => {
+    const w = innerWidth > innerHeight; if (w !== wide) { wide = w; resetControls(); return; }
+    if (joy.id !== null) { const o = stick.g; stick.g = geom(); if (joyCfg.mode === 'fijo') { stick.ox += stick.g.cx - o.cx; stick.oy += stick.g.cy - o.cy; } if (!joy.hold) joyDraw(); }
+  });
+  // iOS: sin zoom por doble toque, sin lupa ni menú de selección sobre los controles (no tienen 'click' que perder)
+  for (const el of [joyEl, $('btns')]) { el.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); for (const ev of ['dblclick', 'selectstart', 'dragstart']) el.addEventListener(ev, e => e.preventDefault()); }
 }
 
 // Stick virtual (pruebas y entrenamiento guiado): mismo camino que el joystick táctil
-export function setStick(x, z) { joy.x = x; joy.y = z; }
+export function setStick(x, z) { joy.x = x; joy.y = z; joy.hold = null; }
+// estado de los toques (pruebas)
+export const touchState = () => ({ joy: joy.id, hold: !!joy.hold, x: joy.x, z: joy.y, rim: stick.sprint, held: [...heldButtons.keys()], sprint: !!input.sprintBtn });
 
 // Se llama una vez por paso de simulación: combina joystick y teclado en una dirección de módulo <= 1
 export function readInput() {
   pollPad();
+  // el dedo seguía puesto cuando se paró el juego: al volver a jugarse, vuelve a contar
+  if (CB?.live?.()) { if (joy.hold) { joy.hold = null; joy.x = stick.x; joy.y = stick.y; } if (sprintHeld && !input.sprintBtn) input.sprintBtn = heldButtons.has('b-sprint'); sprintHeld = false; }
   let x = joy.x + pad.x, z = joy.y + pad.z;
   if (keys.ArrowLeft || keys.KeyA) x -= 1; if (keys.ArrowRight || keys.KeyD) x += 1;
   if (keys.ArrowUp || keys.KeyW) z -= 1; if (keys.ArrowDown || keys.KeyS) z += 1;
   const m = Math.hypot(x, z); if (m > 1) { x /= m; z /= m; }
   input.x = x; input.z = z;
-  input.sprint = !!(keys.ShiftLeft || keys.ShiftRight || input.sprintBtn || pad.sprint);
+  input.sprint = !!(keys.ShiftLeft || keys.ShiftRight || input.sprintBtn || pad.sprint || (stick.sprint && joy.id !== null && !joy.hold));
 }
 
-// Suelta todo (pausa, pérdida de foco): sin esto una tecla o un dedo "pegado" seguía moviendo al jugador
-export function resetControls() {
+// Suelta todo (pausa, pérdida de foco): sin esto una tecla o un dedo "pegado" seguía moviendo al jugador.
+// soft (saque, falta, cambio de jugador automático): se borra lo que hubiera, pero el pulgar del joystick y el de SPRINT
+// siguen siendo suyos y vuelven a contar cuando el balón está en juego (ver readInput)
+let sprintHeld = false;
+export function resetControls(soft = false) {
   for (const k in keys) keys[k] = false;
-  input.x = input.z = joy.x = joy.y = 0; input.press = input.sprint = input.sprintBtn = input.jockey = false; joy.id = null;
-  if (knob) knob.style.transform = ''; if (jbase) { jbase.classList.remove('on'); jbase.style.translate = ''; }
-  for(const cancel of [...heldButtons.values()])cancel();
+  if (joyRest) joyRest(!soft); else joy.x = joy.y = 0;
+  input.x = input.z = 0; input.press = input.sprint = input.sprintBtn = input.jockey = false; sprintHeld = false;
+  for (const [id, h] of [...heldButtons]) if (soft && id === 'b-sprint') { sprintHeld = true; sprintAt = -1e9; h.rebase(); } else h.cancel();
   input.gesture=null;hideControlGuide();
-  document.querySelectorAll('.b.down').forEach(el => el.classList.remove('down'));
+  document.querySelectorAll('.b.down').forEach(el => { if (!heldButtons.has(el.id)) el.classList.remove('down'); });
 }
 
 // ---------- Mando (PlayStation / Xbox por Bluetooth o USB, "standard mapping" de la Gamepad API) ----------
