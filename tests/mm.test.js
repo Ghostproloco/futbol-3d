@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { readMM, searchMM, sampleMM, trajFeatures, conAt, NF, NB, FPS } from '../js/mm.js';
+import { makeBody, stepMM, solve, mmSource, actSource } from '../js/bodydrive.js';
+
+const file = fs.readFileSync(new URL('../assets/players/mm.bin', import.meta.url));
+const db = await readMM(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+const walk = (secs, plan) => {          // jugador virtual: plan(t) -> velocidad pedida; devuelve lo que se ve
+  const B = makeBody(), dt = 1 / 60, out = []; let x = 0, z = 0, vx = 0, vz = 0, face = 0;
+  for (let i = 0; i < secs * 60; i++) { const [tx, tz] = plan(i * dt), dx = tx - vx, dz = tz - vz, d = Math.hypot(dx, dz), k = d > 7 * dt ? 7 * dt / d : 1; vx += dx * k; vz += dz * k; x += vx * dt; z += vz * dt;
+    if (Math.hypot(vx, vz) > 0.5) face = Math.atan2(vz, vx); const c = Math.cos(face), s = Math.sin(face);
+    stepMM(db, B, { vx, vz, tvx: tx, tvz: tz, face, aim: null, tags: { loco: 0 }, tagKey: 'free', far: false, touch: null }, dt);
+    solve(B, db.off, mmSource(db, B), { x, z, yaw: face, sc: 1, vl: vx * s - vz * c, vf: vx * c + vz * s, latA: 0, fwdA: 0, ball: null, plant: null, near: true }, dt);
+    out.push({ v: Math.hypot(vx, vz), clip: db.clips[db.clipOf[Math.floor(B.f)]], jumps: B.jumps, q: Float32Array.from(B.O), on: B.foot.map(f => f.on), pos: B.foot.map(f => [f.x, f.z]) }); }
+  return out; };
+
+test('mm.bin se lee entero: cuaterniones unitarios y rasgos finitos', () => {
+  assert.ok(db.clips.length > 100); assert.equal(db.head.bones.length, NB);
+  for (const v of db.feat) assert.ok(Number.isFinite(v));
+  for (let i = 0; i < db.quat.length; i += 4 * 97) { const n = Math.hypot(db.quat[i], db.quat[i + 1], db.quat[i + 2], db.quat[i + 3]) / 32000; assert.ok(Math.abs(n - 1) < 0.01, `cuaternión ${i}: ${n}`); }
+});
+test('cada captura tiene su espejo y las copias rápidas van más deprisa con las mismas posturas', () => {
+  for (const c of db.head.clips) { assert.ok(db.byName[c.name] != null, c.name); assert.ok(db.byName[c.name + '_m'] != null, c.name + '_m'); }
+  const a = db.clips[db.byName.run_fast_c], b = db.clips[db.byName['run_fast_c_x1.4']]; assert.equal(b.ps, a.ps);
+  assert.ok(Math.abs(db.raw[(b.s + 5) * NF + 26] / db.raw[(a.s + 5) * NF + 26] - 1.4) < 0.01);
+});
+test('los ciclos cierran: la última postura es la primera', () => {
+  for (const c of db.clips.filter(c => c.loop && c.r === 1)) { for (let b = 0; b < NB; b++) { let d = 0; for (let k = 0; k < 4; k++) d += db.quat[c.ps * 88 + b * 4 + k] * db.quat[(c.ps + c.n - 1) * 88 + b * 4 + k]; assert.ok(Math.abs(d) / 1.024e9 > 0.999, `${c.name} hueso ${b}`); } }
+});
+test('con el pie apoyado, la punta queda a ras de césped', () => {
+  let bad = 0, n = 0; for (const c of db.clips) if (c.r === 1 && c.tag === 'loco') for (let i = 0; i < c.n; i++) { const f = c.ps + i; if (!db.con[f]) continue; let m = 9; for (let s = 0; s < 2; s++) if (db.con[f] >> s & 1) m = Math.min(m, db.feet[f * 12 + s * 6 + 4]); n++; if (m < -0.04 || m > 0.09) bad++; }
+  assert.ok(bad / n < 0.03, `${bad} de ${n}`);
+});
+test('la búsqueda por cajas da lo mismo que mirar todos los fotogramas', () => {
+  const q = new Float32Array(NF), scale = Float32Array.from({ length: NF }, (_, k) => { for (let f = 0; f < db.N; f++) if (Math.abs(db.raw[f * NF + k]) > 0.01) return db.feat[f * NF + k] / db.raw[f * NF + k]; return 1; });
+  for (let t = 0; t < 60; t++) { const f0 = (t * 7919) % db.N; for (let k = 0; k < NF; k++) q[k] = db.raw[f0 * NF + k] * (1 + 0.2 * Math.sin(t + k)); const r = searchMM(db, q, { loco: 0 }, -1, 0);
+    let best = 1e9; const T = db.byTag.loco; for (let i = 0; i < T.n; i++) for (let f = T.a[i]; f < T.b[i]; f++) { let c = 0; for (let k = 0; k < NF; k++) { const d = q[k] * scale[k] - db.feat[f * NF + k]; c += d * d; } if (c < best) best = c; }
+    assert.ok(Math.abs(best - r.cost) < 1e-2 * Math.max(1, best), `${best} / ${r.cost}`); }
+});
+test('elige captura acorde a la velocidad: parado, andar, trotar, correr, esprintar', () => {
+  for (const v of [0, 1.5, 3.4, 5.5, 7.5]) { const o = walk(5, () => [v, 0]), e = o[o.length - 1], cv = Math.hypot(...[24, 26].map(k => db.raw[Math.floor(e.clip.s + e.clip.n / 2) * NF + k])); assert.ok(Math.abs(cv - v) < 0.35 * v + 0.35, `${v} m/s: ${e.clip.name} va a ${cv.toFixed(2)}`); }
+});
+test('corriendo recto no salta de una captura a otra ni pega tirones', () => {
+  const o = walk(10, () => [5.5, 0]).slice(150); assert.ok(o[o.length - 1].jumps - o[0].jumps <= 8, `cambios ${o[o.length - 1].jumps - o[0].jumps}`);
+  let m = 0; for (let i = 1; i < o.length; i++) for (let b = 0; b < 88; b += 4) { let d = 0; for (let k = 0; k < 4; k++) d += o[i].q[b + k] * o[i - 1].q[b + k]; m = Math.max(m, 2 * Math.acos(Math.min(1, Math.abs(d))) * 57.3); } assert.ok(m < 35, `giro máximo ${m.toFixed(0)}º por fotograma`);
+});
+test('el pie apoyado se queda clavado mientras dura el apoyo', () => {
+  const o = walk(6, () => [5, 0]).slice(90); let runs = 0; for (let s = 0; s < 2; s++) for (let i = 1; i < o.length; i++) if (o[i].on[s] && o[i - 1].on[s]) { runs++; assert.deepEqual(o[i].pos[s], o[i - 1].pos[s]); } assert.ok(runs > 60);
+});
+test('las acciones no se salen de su captura', () => {
+  const Q = new Float32Array(88), P = new Float32Array(3); for (const n of ['step', 'croq', 'turn', 'drag', 'poke', 'chest', 'gkHigh']) for (const t of [-1, 0, 0.3, 99]) { const s = actSource(db, n, t, 1); s.sample(0, Q, P); for (const v of Q) assert.ok(Number.isFinite(v)); assert.ok(P[1] > 0.1 && P[1] < 1.6, `${n} ${t} cadera ${P[1]}`); }
+});
