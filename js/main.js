@@ -2244,7 +2244,7 @@ const TAP_DUR = 0.22, TAP_LEAD = 0.11;   // el pico de la pierna (sin(π·t)) ca
 //  p.touchFoot = pie del próximo toque (0 izquierdo, 1 derecho) · p.touchKind = 'inside' | 'outside' | 'laces' | 'sole'
 //  p.touchN = cuántos toques lleva (cambia justo en el contacto) · p.carryLevel = 'fino' | 'normal' | 'carrera' | 'esprint'
 function touchBallTo(o, o2) {   // un toque: manda el balón a donde estará el pie dentro de o2.T segundos
-  const { T, contact, wx, wz, dir = null, err = 0, stop = false } = o2, dri = st(o, 'dri');
+  const { T, contact, wx, wz, dir = null, err = 0, stop = false } = o2;
   let q;
   if (o.skillT > 0.12 && o.skillV) { const V = o.skillV; q = { x: o.x + V.x * T - (V.x - o.vx) / 14, z: o.z + V.z * T - (V.z - o.vz) / 14, vx: V.x, vz: V.z }; }
   else q = predictMove(o, wx, wz, T, true);
@@ -2256,7 +2256,7 @@ function touchBallTo(o, o2) {   // un toque: manda el balón a donde estará el 
   const v = stop ? Math.sqrt(2 * carryDrag(1) * L) : Math.min(touchSpeed(L, T) * (1 + err * 0.5), 14);
   ball.vx = Math.cos(a) * v; ball.vz = Math.sin(a) * v;
   o._plan = { t: T, dir: w > 0.5 ? Math.atan2(wz, wx) : null, w }; o._ct = contact; o._since = 0; o._reach = 0;
-  o.touchN = (o.touchN || 0) + 1; o.dribTouches = (o.dribTouches || 0) + 1; o.touchT = DRIB.minGap;
+  o.nextTouch = stop ? null : T; o.touchN = (o.touchN || 0) + 1; o.dribTouches = (o.dribTouches || 0) + 1; o.touchT = DRIB.minGap;
   return v;
 }
 function tapStart(o, lead, turn, stop, long) {   // el pie sale hacia el balón: el contacto llega dentro de `lead` s
@@ -2266,7 +2266,7 @@ function tapStart(o, lead, turn, stop, long) {   // el pie sale hacia el balón:
   o.touchKind = touchKindOf(turn, o.touchFoot, stop);
   o.tapT = TAP_DUR - (TAP_LEAD - lead); o.tapSide = o.touchFoot === 0 ? -1 : 1; o.tapLong = long ? 1 : 0; o.tapN = (o.tapN || 0) + 1;
 }
-function carryBall(o, dt, speed, control, dx, dz, distance) {
+function carryBall(o, dt, speed, dx, dz, distance) {
   let near = 99; for (const q of teams[1 - o.team]) { const dq = Math.hypot(q.x - o.x, q.z - o.z); if (dq < near) near = dq; }
   const CM = CARRY_MIN, wants = o._wantTick >= ballTick - 2, wx = wants ? o._wvx || 0 : 0, wz = wants ? o._wvz || 0 : 0, w = Math.hypot(wx, wz);
   const tech = techniqueOf(st(o, 'dri')), pressure = clamp((3.5 - near) / 2.5, 0, 1);
@@ -2280,7 +2280,7 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
   const foot = () => { if (!(o.tapT > 0)) tapStart(o, 0, turn, false, long); };
   if (o.cw > 0) {                                                // autopase (startSkill) o control orientado (takeBall): toque ya decidido
     const T = clamp(2 * o.cw / 9, 0.3, 0.85); foot(); o.touchKind = 'laces';
-    touchBallTo(o, { T, contact: 0.45, wx, wz, dir: o.ballDir, err: 0 }); o.cw = 0; o._pd = o.ballDir;
+    touchBallTo(o, { T, contact: 0.45, wx, wz, dir: o.ballDir, err: 0 }); o.cw = 0;
   } else if (o.soleT > 0.28 && !o._sole) {                       // lo aparta con la suela cuando le meten el pie (tackles → evade)
     o._sole = true; o.touchKind = 'sole'; touchBallTo(o, { T: 0.24, contact: CM, wx, wz });
   } else if (!o._plan && (o.controlT > 0 || distance < reach)) {   // primer toque: el propio control ya lo deja en su carrera
@@ -2297,6 +2297,7 @@ function carryBall(o, dt, speed, control, dx, dz, distance) {
     else {
       const D = carryDrag(Math.hypot(ball.vx, ball.vz)), g = distance - V.contact, disc = sepV * sepV + 2 * D * g;
       o.nextTouch = stop && !(P && P.w > 0.5) ? null : g <= 0 && sepV <= 0.2 ? 0 : disc > 0 ? Math.max(0, (sepV + Math.sqrt(disc)) / D) : 0;
+      if (P && !stop && !o.fetching && o._since < P.t * 0.6) o.nextTouch = Math.max(o.nextTouch, P.t - o._since);   // recién tocado: lo planeado (girando, el cálculo de arriba aún no vale)
       if (o.fetching && o.nextTouch > 1) o.nextTouch = null;
       // el pie sale hacia el balón un poco ANTES del toque, para que el contacto se vea en el momento justo
       if (o.nextTouch != null && o.nextTouch < TAP_LEAD && !(o.tapT > 0) && o._since > DRIB.minGap) tapStart(o, o.nextTouch, turn, stop, long);
@@ -2387,9 +2388,9 @@ function ballPhysics(dt) {
     ball.x = o.x + Math.cos(o.face) * lead; ball.z = o.z + Math.sin(o.face) * lead; ball.y = y; ball.vx = ball.vz = ball.vy = 0;
     const h = o.handOff; if (h && h.t > 0 && o.holdBall) { h.t -= dt; const k = Math.max(0, h.t / 0.15), e = k * k * (3 - 2 * k); ball.x += h.x * e; ball.y = Math.max(R, ball.y + h.y * e); ball.z += h.z * e; }
   } else if (o) {
-    const speed = Math.hypot(o.vx,o.vz), control = st(o,'dri')/100;
+    const speed = Math.hypot(o.vx,o.vz);
     // v117: dirección en la que ESTÁ el balón (antes giraba con el stick y arrastraba el balón alrededor del jugador)
-    ballTick++;
+    ballTick++; o.nextTouch = null;   // sólo carryBall sabe cuándo es el próximo toque
     if (o.cw > 0) { /* autopase o control orientado: startSkill y takeBall ya han puesto la dirección del toque */ }
     else if (Math.hypot(ball.x - o.x, ball.z - o.z) > 0.2) o.ballDir = Math.atan2(ball.z - o.z, ball.x - o.x); else if (o._bdTick !== ballTick - 1) o.ballDir = o.face;
     o._bdTick = ballTick;
@@ -2425,7 +2426,6 @@ function ballPhysics(dt) {
           if (!(o.strikeT > 0) && distance > 0.3) { o.tapT = 0.2; o.tapSide = Math.sin(o.ballDir - o.face) > 0 ? -1 : 1; }
         }
       }
-      if (still) o.nextTouch = null;
       ball.x+=ball.vx*dt; ball.z+=ball.vz*dt; const drag=Math.exp(-3*dt); ball.vx*=drag; ball.vz*=drag;
       ball.y=Math.max(R,ball.y+ball.vy*dt); ball.vy=ball.y>R ? ball.vy-G*dt : 0;
     } else if (o.skillT > 0 && (o.skillType === 'rainbow' || o.skillType === 'nutmeg')) {
@@ -2436,7 +2436,7 @@ function ballPhysics(dt) {
       // va por delante, cw = a qué velocidad se separa). Cada toque lo adelanta un poco (más corriendo, mucho más
       // esprintando con espacio) y frena hasta que el pie lo vuelve a alcanzar; el toque se sincroniza con la zancada.
       // Sin dirección en el stick lo para con la suela. Así no se escapa al regatear ni al girar.
-      carryBall(o, dt, speed, control, dx, dz, distance);
+      carryBall(o, dt, speed, dx, dz, distance);
     }
     if(o.strikeT>0){const dx=ball.x-o.x,dz=ball.z-o.z,sc=o.g.scale.x;o.strikeContact={x:(dx*Math.cos(o.face)+dz*Math.sin(o.face))/sc,z:(-dx*Math.sin(o.face)+dz*Math.cos(o.face))/sc,y:ball.y/sc};}
   } else {
