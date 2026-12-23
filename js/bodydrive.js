@@ -12,7 +12,7 @@ const PAR = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18,
 const ROOTQ = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], ROOTQI = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];
 const G = new Float64Array(NB * 4), PF = new Float64Array(NB * 3), D = new Float64Array(4), E = new Float64Array(8), B4 = new Float64Array(4), C4 = new Float64Array(4);
 const Q2 = new Float32Array(88), P2 = new Float32Array(3);
-export const TUNE = { inertia: 0.075, lockMax: 0.24, leanLat: 0.55, leanFwd: 0.35, search: 0.1, better: 0.85, stay: 0.3, dwell: 0.1, bad: 6, footLock: true, ballIK: true };
+export const TUNE = { inertia: 0.075, lockMax: 0.24, leanLat: 0.55, leanFwd: 0.35, search: 0.1, better: 0.85, stay: 0.3, dwell: 0.1, bad: 6, calm: 3, footLock: true, ballIK: true };
 
 export function makeBody() {
   return { Q: new Float32Array(88), P: new Float32Array(3), O: new Float32Array(88), OP: new Float32Array(3), O1: new Float32Array(88), OP1: new Float32Array(3), O2: new Float32Array(88), OP2: new Float32Array(3), S1: new Float32Array(88),
@@ -41,7 +41,11 @@ export function stepMM(db, B, st, dt) {
     const cur = B.f >= 0 ? Math.min(db.N - 1, Math.floor(B.f)) : -1, R = db.raw;
     if (cur >= 0 && B.fromMM) { const o = cur * NF; for (let k = 12; k < 24; k++) q[k] = R[o + k]; q[25] = R[o + 25]; }
     else { for (let s = 0; s < 2; s++) for (let k = 0; k < 3; k++) { q[12 + s * 3 + k] = B.ank[s * 3 + k]; q[18 + s * 3 + k] = clamp(B.av[s * 3 + k], -6, 6); } q[25] = 0; }
-    const r = searchMM(db, q, st.tags, B.fromMM ? cur : -1, 0, st.touch); B.cost = r.cost;
+    // carrera estable (va como se le pide y no gira): prefiere los ciclos, que no se acaban; una captura de arranque o de
+    // curva se terminaría a media carrera y habría que saltar a otra
+    const calm = sp > 1 ? clamp(1 - Math.hypot(tl - vl, tf - vf) / 1.2, 0, 1) : 0, tags = B.tg || (B.tg = {}); for (const k in tags) delete tags[k];
+    for (const k in st.tags) { tags[k] = st.tags[k]; if (k === 'loco') { tags.cyc = st.tags[k]; tags[k] += calm * TUNE.calm; } }
+    const r = searchMM(db, q, tags, B.fromMM ? cur : -1, 0, st.touch); B.cost = r.cost;
     // sólo cambia de captura si la nueva es claramente mejor (en proporción y en absoluto) y no acaba de cambiar: con una
     // base grande siempre hay otra «un pelo mejor» y el cuerpo iría saltando entre copias parecidas
     const keep = cur >= 0 && B.fromMM && r.curCost < 1e8 && (r.cost > r.curCost * TUNE.better - TUNE.stay || (B.dw < TUNE.dwell && r.curCost < TUNE.bad));

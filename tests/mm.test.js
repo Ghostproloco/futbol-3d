@@ -12,7 +12,7 @@ const walk = (secs, plan) => {          // jugador virtual: plan(t) -> velocidad
     if (Math.hypot(vx, vz) > 0.5) face = Math.atan2(vz, vx); const c = Math.cos(face), s = Math.sin(face);
     stepMM(db, B, { vx, vz, tvx: tx, tvz: tz, face, aim: null, tags: { loco: 0 }, tagKey: 'free', far: false, touch: null }, dt);
     solve(B, db.off, mmSource(db, B), { x, z, yaw: face, sc: 1, vl: vx * s - vz * c, vf: vx * c + vz * s, latA: 0, fwdA: 0, ball: null, plant: null, near: true }, dt);
-    out.push({ v: Math.hypot(vx, vz), clip: db.clips[db.clipOf[Math.floor(B.f)]], jumps: B.jumps, q: Float32Array.from(B.O), on: B.foot.map(f => f.on), pos: B.foot.map(f => [f.x, f.z]) }); }
+    out.push({ v: Math.hypot(vx, vz), cv: Math.hypot(db.raw[Math.floor(B.f) * NF + 24], db.raw[Math.floor(B.f) * NF + 26]), clip: db.clips[db.clipOf[Math.floor(B.f)]], jumps: B.jumps, q: Float32Array.from(B.O), on: B.foot.map(f => f.on), pos: B.foot.map(f => [f.x, f.z]) }); }
   return out; };
 
 test('mm.bin se lee entero: cuaterniones unitarios y rasgos finitos', () => {
@@ -29,17 +29,17 @@ test('los ciclos cierran: la última postura es la primera', () => {
   for (const c of db.clips.filter(c => c.loop && c.r === 1)) { for (let b = 0; b < NB; b++) { let d = 0; for (let k = 0; k < 4; k++) d += db.quat[c.ps * 88 + b * 4 + k] * db.quat[(c.ps + c.n - 1) * 88 + b * 4 + k]; assert.ok(Math.abs(d) / 1.024e9 > 0.999, `${c.name} hueso ${b}`); } }
 });
 test('con el pie apoyado, la punta queda a ras de césped', () => {
-  let bad = 0, n = 0; for (const c of db.clips) if (c.r === 1 && c.tag === 'loco') for (let i = 0; i < c.n; i++) { const f = c.ps + i; if (!db.con[f]) continue; let m = 9; for (let s = 0; s < 2; s++) if (db.con[f] >> s & 1) m = Math.min(m, db.feet[f * 12 + s * 6 + 4]); n++; if (m < -0.04 || m > 0.09) bad++; }
+  let bad = 0, n = 0; for (const c of db.clips) if (c.r === 1 && (c.tag === 'loco' || c.tag === 'cyc')) for (let i = 0; i < c.n; i++) { const f = c.ps + i; if (!db.con[f]) continue; let m = 9; for (let s = 0; s < 2; s++) if (db.con[f] >> s & 1) m = Math.min(m, db.feet[f * 12 + s * 6 + 4]); n++; if (m < -0.04 || m > 0.09) bad++; }
   assert.ok(bad / n < 0.03, `${bad} de ${n}`);
 });
 test('la búsqueda por cajas da lo mismo que mirar todos los fotogramas', () => {
   const q = new Float32Array(NF), scale = Float32Array.from({ length: NF }, (_, k) => { for (let f = 0; f < db.N; f++) if (Math.abs(db.raw[f * NF + k]) > 0.01) return db.feat[f * NF + k] / db.raw[f * NF + k]; return 1; });
-  for (let t = 0; t < 60; t++) { const f0 = (t * 7919) % db.N; for (let k = 0; k < NF; k++) q[k] = db.raw[f0 * NF + k] * (1 + 0.2 * Math.sin(t + k)); const r = searchMM(db, q, { loco: 0 }, -1, 0);
-    let best = 1e9; const T = db.byTag.loco; for (let i = 0; i < T.n; i++) for (let f = T.a[i]; f < T.b[i]; f++) { let c = 0; for (let k = 0; k < NF; k++) { const d = q[k] * scale[k] - db.feat[f * NF + k]; c += d * d; } if (c < best) best = c; }
+  for (let t = 0; t < 60; t++) { const f0 = (t * 7919) % db.N; for (let k = 0; k < NF; k++) q[k] = db.raw[f0 * NF + k] * (1 + 0.2 * Math.sin(t + k)); const r = searchMM(db, q, { loco: 0, cyc: 0 }, -1, 0);
+    let best = 1e9; for (const T of [db.byTag.loco, db.byTag.cyc]) for (let i = 0; i < T.n; i++) for (let f = T.a[i]; f < T.b[i]; f++) { let c = 0; for (let k = 0; k < NF; k++) { const d = q[k] * scale[k] - db.feat[f * NF + k]; c += d * d; } if (c < best) best = c; }
     assert.ok(Math.abs(best - r.cost) < 1e-2 * Math.max(1, best), `${best} / ${r.cost}`); }
 });
 test('elige captura acorde a la velocidad: parado, andar, trotar, correr, esprintar', () => {
-  for (const v of [0, 1.5, 3.4, 5.5, 7.5]) { const o = walk(5, () => [v, 0]), e = o[o.length - 1], cv = Math.hypot(...[24, 26].map(k => db.raw[Math.floor(e.clip.s + e.clip.n / 2) * NF + k])); assert.ok(Math.abs(cv - v) < 0.35 * v + 0.35, `${v} m/s: ${e.clip.name} va a ${cv.toFixed(2)}`); }
+  for (const v of [0, 1.5, 3.4, 5.5, 7.5]) { const o = walk(5, () => [v, 0]), e = o[o.length - 1], cv = e.cv; assert.ok(Math.abs(cv - v) < 0.35 * v + 0.35, `${v} m/s: ${e.clip.name} va a ${cv.toFixed(2)}`); }
 });
 test('corriendo recto no salta de una captura a otra ni pega tirones', () => {
   const o = walk(10, () => [5.5, 0]).slice(150); assert.ok(o[o.length - 1].jumps - o[0].jumps <= 8, `cambios ${o[o.length - 1].jumps - o[0].jumps}`);

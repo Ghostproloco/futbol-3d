@@ -42,12 +42,14 @@ export function parseMM(buf) {
   return buildDB(head, R, A);
 }
 export const ROOTQ = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], ROOTQI = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];   // hueso «root» del modelo
+// las carreras cerradas en ciclo van con etiqueta propia («cyc»): cuando el jugador va recto y estable tienen preferencia
+const tagOf = c => c.loop && c.tag === 'loco' ? 'cyc' : c.tag;
 export function buildDB(head, R, A) {
   const N = head.frames, T = N * 2, par = head.par;
   const quat = new Int16Array(T * NB * 4), pel = new Float32Array(T * 3), root = new Float32Array(T * 3), con = new Uint8Array(T), feet = new Float32Array(T * 12);
   const off = head.off, rest = head.rest.flat(), restI = rest.map((v, i) => i % 4 === 3 ? v : -v), clips = [];
-  for (const c of head.clips) clips.push({ ...c, ps: c.s, r: 1, mir: false, touches: c.t || [] });
-  for (const c of head.clips) clips.push({ ...c, s: c.s + N, ps: c.s + N, r: 1, mir: true, foot: c.foot == null ? undefined : 1 - c.foot, touches: (c.t || []).map(([f, s]) => [f, 1 - s]) });
+  for (const c of head.clips) clips.push({ ...c, tag: tagOf(c), ps: c.s, r: 1, mir: false, touches: c.t || [] });
+  for (const c of head.clips) clips.push({ ...c, tag: tagOf(c), s: c.s + N, ps: c.s + N, r: 1, mir: true, foot: c.foot == null ? undefined : 1 - c.foot, touches: (c.t || []).map(([f, s]) => [f, 1 - s]) });
   const L = new Float64Array(NB * 4), G = new Float64Array(NB * 4), D = new Float64Array(4), M = new Float64Array(NB * 4), P = new Float64Array(NB * 3);
   clips.forEach((c, ci) => {
     for (let i = 0; i < c.n; i++) {
