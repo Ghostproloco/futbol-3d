@@ -693,10 +693,12 @@ export function driveSkin(p, t, dt) {
   let ball = null; const tb = TAP_BALL;
   if (tb && !p.holdBall && (p._camD || 0) < 40) {
     const at = z => ({ x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.6), force: true, ...z, ...(z.sole ? { back: 0.02, up: 0.17, lat: 0 } : null) }), tr = M1 && !(A && A.mm) ? trapFor(p, tb, st, dt) : null;
+    // peso del toque de conducción: sube y baja con el gesto, y si el balón llega unas centésimas tarde el pie lo espera
+    const nt = tb.owner === p && !A ? p.nextTouch : null, tapW = Math.max(p.tapT > 0 ? Math.min(1, 1.35 * Math.sin(clamp(1 - p.tapT / 0.22, 0, 1) * Math.PI)) : 0, nt != null && nt < 0.09 ? 1 - nt / 0.09 : 0);
     if (A && A.mm) { if (A.ball && A.ball.w > 0) ball = at(A.ball); }
     else if (M1 && !A && p.skillT > 0 && SOFT[p.skillType]) { const [k0, k1] = SOFT[p.skillType], k = 1 - p.skillT / (p.skillDur || 0.5); if (k > k0 && k < k1) ball = at({ foot: (p.skillDir || 1) > 0 ? 1 : 0, w: Math.sin((k - k0) / (k1 - k0) * Math.PI) }); }
-    else if (tr && !A) ball = at(tr);
-    else if (p.tapT > 0) ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.35), w: Math.sin(clamp(1 - p.tapT / 0.22, 0, 1) * Math.PI), foot: p.touchFoot ?? p.kickingFoot ?? 1 };
+    else if (tr && !A && tr.w >= tapW) ball = at(tr);
+    else if (tapW > 0.01) ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.35), w: tapW, foot: p.touchFoot ?? p.kickingFoot ?? 1 };
     else if (A && A.kick && p.strikeT > 0) { const k = clamp((p.swingK - 0.55) / 0.45, 0, 1); ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.7), w: k * k * (3 - 2 * k), foot: p.kickingFoot === 0 ? 0 : 1, force: true, back: 0.16 }; S.kw = ball; }
     else if (A && A.kick && S.kw && S.kw.w > 0.02) { S.kw.w *= Math.exp(-dt * 26); ball = S.kw; }
   }

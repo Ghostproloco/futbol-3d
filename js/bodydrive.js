@@ -12,7 +12,7 @@ const PAR = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18,
 const ROOTQ = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], ROOTQI = [Math.SQRT1_2, 0, 0, Math.SQRT1_2];
 const G = new Float64Array(NB * 4), PF = new Float64Array(NB * 3), D = new Float64Array(4), E = new Float64Array(8), B4 = new Float64Array(4), C4 = new Float64Array(4);
 const Q2 = new Float32Array(88), P2 = new Float32Array(3);
-export const TUNE = { inertia: 0.075, lockMax: 0.24, leanLat: 0.55, leanFwd: 0.35, search: 0.1, better: 0.85, stay: 0.3, dwell: 0.1, bad: 6, calm: 3, footLock: true, ballIK: true };
+export const TUNE = { inertia: 0.075, lockMax: 0.24, leanLat: 0.55, leanFwd: 0.35, search: 0.1, better: 0.85, stay: 0.3, dwell: 0.1, bad: 6, calm: 3, lunge: 0.16, dropBall: 0.13, footLock: true, ballIK: true };
 
 export function makeBody() {
   return { Q: new Float32Array(88), P: new Float32Array(3), O: new Float32Array(88), OP: new Float32Array(3), O1: new Float32Array(88), OP1: new Float32Array(3), O2: new Float32Array(88), OP2: new Float32Array(3), S1: new Float32Array(88),
@@ -115,12 +115,13 @@ function legs(B, off, src, w, dt) {
     // de los dos pies, el que está en el aire; si los dos valen, el que dice el juego
     const air = s => !(src.con >> s & 1), dist = s => Math.hypot(tgt[s][0] - bx, tgt[s][2] - bz);
     if (!tp.force) { if (B.bf != null && B.bfT > 0) bs = B.bf; else { if (air(1 - bs) && !air(bs)) bs = 1 - bs; else if (air(0) === air(1) && dist(1 - bs) < dist(bs) - 0.12) bs = 1 - bs; B.bf = bs; } B.bfT = 0.08; }
-    const side = bs === 0 ? 1 : -1, back = tp.back ?? 0.15, r = Math.hypot(bx, bz), k = r > 1.05 ? 1.05 / r : 1, W = tp.w * clamp((1.6 - r) / 0.5, 0, 1), t = tgt[bs];
+    const side = bs === 0 ? 1 : -1, back = tp.back ?? 0.15, r = Math.hypot(bx, bz), k = r > 1.15 ? 1.15 / r : 1, W = tp.w * clamp((1.7 - r) / 0.5, 0, 1), t = tgt[bs];
     const gx = bx * k + side * (tp.lat ?? 0.05), gz = bz * k - back, gy = REST_ANK + (tp.up ?? 0.02) + (tp.y || 0);
     t[0] += (gx - t[0]) * W; t[2] += (gz - t[2]) * W; t[1] += (gy - t[1]) * W; B.foot[bs].on = false; B.bw = W; act[bs] = Math.max(act[bs], W);
   }
   for (let s = 0; s < 2; s++) { const o = B.co[s], t = tgt[s], e = Math.exp(-dt * 13), k = 1 - act[s];
     for (let i = 0; i < 3; i++) { o[i] *= e; const d = t[i] - nat[s][i]; if (act[s] > 0.02 && (Math.abs(d) > Math.abs(o[i]) || act[s] > 0.85)) o[i] = d; else t[i] = nat[s][i] + o[i] * k + d * (1 - k); }
+    if (!(pl && pl.foot === s && act[s] > 0.02)) t[3] = nat[s][3] + t[1] - nat[s][1];   // la punta sube y baja con el tobillo (si no, se hundía en el césped)
     if (act[s] > 0.02 || Math.abs(o[0]) + Math.abs(o[2]) > 0.05) { B.foot[s].on = false; B.foot[s].rx = B.foot[s].rz = 0; } }
   B.bfT = (B.bfT || 0) - dt;
   // 3. inclinación: el tronco se vence hacia donde acelera, girando alrededor del suelo; los pies se quedan donde están
@@ -134,8 +135,12 @@ function legs(B, off, src, w, dt) {
     qmul(B4, 0, C4, 0, G, 0); qmul(D, 0, ROOTQI, 0, B4, 0); O[0] = D[0]; O[1] = D[1]; O[2] = D[2]; O[3] = D[3];
     fkLegs(off, O, OP);
   }
+  // balón lejos: la cadera se adelanta hacia él (zancada larga), como quien estira la pierna para llegar
+  let hx = 0, hz = 0; if (bs >= 0 && B.bw > 0.02) { const [th, ca, an] = LEGS[bs], H = v3(th), L = (Math.hypot(...off[ca]) + Math.hypot(...off[an])) * 0.985, t = tgt[bs], dx = t[0] - H[0], dz = t[2] - H[2], d = Math.hypot(dx, dz), h = H[1] - TUNE.dropBall - t[1], far = d - Math.sqrt(Math.max(0, L * L - h * h)); if (far > 0) { const m = Math.min(TUNE.lunge, far) * B.bw / (d || 1); hx = dx * m; hz = dz * m; } }
+  const kH = 1 - Math.exp(-dt * 20); B.hx = (B.hx || 0) + (hx - (B.hx || 0)) * kH; B.hz = (B.hz || 0) + (hz - (B.hz || 0)) * kH;
+  if (Math.abs(B.hx) + Math.abs(B.hz) > 0.002) { OP[0] += B.hx; OP[2] += B.hz; for (const b of [0, ...LEGS[0], ...LEGS[1]]) { PF[b * 3] += B.hx; PF[b * 3 + 2] += B.hz; } }
   // si un pie clavado queda lejos, la cadera baja un poco en vez de estirar la pierna como un palo
-  let drop = 0; for (let s = 0; s < 2; s++) { const [th, ca, an] = LEGS[s], H = v3(th), L = Math.hypot(...off[ca]) + Math.hypot(...off[an]), t = tgt[s], d = Math.hypot(t[0] - H[0], t[2] - H[2]), need = H[1] - Math.max(REST_ANK, t[1]), can = Math.sqrt(Math.max(0, (L * 0.992) ** 2 - d * d)); if (need > can) drop = Math.max(drop, Math.min(0.09, need - can)); }
+  let drop = 0; for (let s = 0; s < 2; s++) { const [th, ca, an] = LEGS[s], H = v3(th), L = Math.hypot(...off[ca]) + Math.hypot(...off[an]), t = tgt[s], d = Math.hypot(t[0] - H[0], t[2] - H[2]), need = H[1] - Math.max(REST_ANK, t[1]), can = Math.sqrt(Math.max(0, (L * 0.992) ** 2 - d * d)); if (need > can) drop = Math.max(drop, Math.min(s === bs ? TUNE.dropBall : 0.09, need - can)); }
   B.drop = (B.drop || 0) + (drop - (B.drop || 0)) * (1 - Math.exp(-dt * 18));
   if (B.drop > 0.001) { OP[1] -= B.drop; for (const b of [0, ...LEGS[0], ...LEGS[1]]) PF[b * 3 + 1] -= B.drop; }
   for (let s = 0; s < 2; s++) {

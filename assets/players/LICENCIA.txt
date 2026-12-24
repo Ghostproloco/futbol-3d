@@ -14,5 +14,11 @@ anims.json — animaciones reasignadas al esqueleto de jugador.glb con tools/dev
    defensa de cara (clips Kick_AR* y AR_*): "Free mocap pack 05: Soccer" de Anderson Rohr (uso comercial permitido; el pack
    original no se redistribuye, sólo estas conversiones).
 
+mm.bin (v117) — base de capturas para el motor de animación (js/mm.js), hecha con tools/dev/bake-mm.cjs y la lista
+tools/dev/bake-mm-jobs.json:
+ - Andar, trotar, correr, frenar, girar, salir, ir de lado y de espaldas: Carnegie Mellon University (misma cita de arriba).
+ - Regates, robos, controles, paradas y conducción: "Free mocap pack 05: Soccer" de Anderson Rohr, sólo trozos convertidos
+   al esqueleto del juego; el pack original no se redistribuye.
+
 futbolista.glb — maniquí de "Universal Animation Library" (Standard) de Quaternius, CC0 1.0. Ya no lo carga el juego:
 se guarda como origen de las animaciones de Quaternius para volver a generar anims.json.
