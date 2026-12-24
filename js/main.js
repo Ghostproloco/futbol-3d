@@ -903,6 +903,8 @@ function strike(p, kind, fn, hands = false, aim = null) {
   // lado en que lleva el balón (antes: siempre el del lado, aunque fuera por 4 cm; zurdos y diestros daban igual)
   setFoot(p, -Math.sin(p.face)*(ball.x-p.x)+Math.cos(p.face)*(ball.z-p.z), nearestOpp(p)[1] < 2.2 || Math.hypot(p.vx, p.vz) > 6.5, false, p.windup > 0 ? p.windFoot : null);   // v117: el pie que ya estaba armando
   p.strikeKind=kind;p.strikeFn=fn;p.strikeW0=p.windup||0;if(p===ctrl&&!idleAI&&!autoplay&&!hands){const v=Math.hypot(p.vx,p.vz);p.strikeKeep=v*(kind==='shot'?0.45:0.72);p.strikeT=p.strikeDur=p.strikeDur*(kind==='shot'?0.9:0.78);}else p.strikeKeep=0;   // v57: pase y tiro sin pararse en seco
+  // v117: si el balón va adelantado (más de 0,8 m), no golpea al aire: sigue corriendo hasta él y entonces le da
+  { const far=hands?0:Math.hypot(ball.x-p.x,ball.z-p.z)-0.8; p.strikeFar=far>0; if(far>0) p.strikeT=p.strikeDur=p.strikeDur+Math.min(0.18,far*0.4); }
   p.strikeRecover=0;p.touchT=0;p.kickT=p.passT=0;
   logEvent('strike_prepare',{by:p.name,team:p.team,kind,duration:+p.strikeDur.toFixed(3)});
 }
@@ -910,6 +912,7 @@ function strikeTick(p, dt) {
   if (!(p.strikeT > 0)) return false;
   if (ball.owner !== p || state !== 'play' || p.stun > 0 || p.tackleT > 0) { p.strikeT = 0; p.strikeFn = null; p.swingK = 0;p.strikeAim=null;p.strikeFacing=null; return false; }
   p.strikeT -= dt; p.swingK = 1 - Math.max(0, p.strikeT) / p.strikeDur;
+  if(p.strikeFar&&Math.hypot(ball.x-p.x,ball.z-p.z)<0.8)p.strikeFar=false;
   strikeMotion(p,dt); // adjustment step, plant and orient before contact
   if(p.strikeT<=0&&!p.holdBall&&Math.hypot(ball.x-p.x,ball.z-p.z)>1.25){p.strikeFn=null;p.strikeAim=null;p.strikeFacing=null;p.swingK=0;ball.owner=null;ball.noPick=p;ball.noPickT=.15;logEvent('strike_cancel',{by:p.name,reason:'ball_out_of_reach'});return true;}
   if (p.strikeT <= 0) { const f = p.strikeFn; p.strikeFn = null; p.strikeT = 0; p.swingK = 0; if (f) withSlot(slotOf(p), f);p.strikeAim=null;p.strikeRecover=p.strikeKind==='shot'?.12:.045; }
