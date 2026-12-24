@@ -22,7 +22,7 @@ export const topRef = info => 8.5 * (0.86 + ((info?.pac ?? 70) - 60) * 0.0055);
 export const fatigueAccel = sta => 0.7 + 0.3 * clamp(sta ?? 1, 0, 1);
 // v117: curva de arranque de un esprint real: los primeros pasos dan casi toda la aceleración y cada vez menos al
 // acercarse a la punta (a = a0·(1 − FALL·v/punta): se acerca a la punta en unos 2 s, no en medio segundo como antes).
-const FALL = 0.93, FLOOR = 0.08;
+export const FALL = 0.93; const FLOOR = 0.08;
 export function accelCurve(speed, top) {
   return Math.max(FLOOR, 1 - FALL * clamp(speed / Math.max(top, 1), 0, 1.2));
 }
