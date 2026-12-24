@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import { readMM, searchMM, sampleMM, trajFeatures, conAt, NF, NB, FPS } from '../js/mm.js';
 import { makeBody, stepMM, solve, mmSource, actSource } from '../js/bodydrive.js';
+import { gunzipSync } from '../js/inflate.js';
 
 const file = fs.readFileSync(new URL('../assets/players/mm.bin', import.meta.url));
 const db = await readMM(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
@@ -50,4 +52,25 @@ test('el pie apoyado se queda clavado mientras dura el apoyo', () => {
 });
 test('las acciones no se salen de su captura', () => {
   const Q = new Float32Array(88), P = new Float32Array(3); for (const n of ['step', 'croq', 'turn', 'drag', 'poke', 'chest', 'gkHigh']) for (const t of [-1, 0, 0.3, 99]) { const s = actSource(db, n, t, 1); s.sample(0, Q, P); for (const v of Q) assert.ok(Number.isFinite(v)); assert.ok(P[1] > 0.1 && P[1] < 1.6, `${n} ${t} cadera ${P[1]}`); }
+});
+// ---------- carga y coste (v117, rendimiento) ----------
+const bytes = () => file.buffer.slice(file.byteOffset, file.byteOffset + file.length);
+const same = (a, b) => { for (const k of ['quat', 'pel', 'root', 'con', 'clipOf', 'feat', 'raw', 'feet']) assert.deepEqual(a[k], b[k], k); assert.deepEqual(a.clips, b.clips); for (const t in a.byTag) for (const k of ['a', 'b', 'lo', 'hi', 'glo', 'ghi']) assert.deepEqual(a.byTag[t][k], b.byTag[t][k], t + k); };
+test('preparada a trozos sale la misma base que de un tirón', async () => { same(await readMM(bytes(), 2), db); });
+test('sin DecompressionStream (Safari antiguo) también se lee; un fichero roto o cortado da error y no una base a medias', async () => {
+  assert.deepEqual(Buffer.from(gunzipSync(bytes())), zlib.gunzipSync(file));
+  const D = globalThis.DecompressionStream; try { globalThis.DecompressionStream = undefined; same(await readMM(bytes()), db);
+    const bad = new Uint8Array(bytes()); bad[222222] ^= 8; await assert.rejects(readMM(bad.buffer)); await assert.rejects(readMM(bytes().slice(0, 200000))); } finally { globalThis.DecompressionStream = D; }
+  await assert.rejects(readMM(zlib.gunzipSync(file).buffer.slice(0, 300000)));
+});
+test('el listón de la búsqueda no cambia la decisión: cambia de captura cuando antes y sólo entonces', () => {
+  const q = new Float32Array(NF); let jumps = 0;
+  for (let t = 0; t < 200; t++) { const cur = (t * 6151) % (db.N - 40), g = t % 3 ? cur + t % 9 : (t * 7919) % db.N; for (let k = 0; k < NF; k++) q[k] = db.raw[(k < 12 ? g : cur) * NF + k];
+    const tags = { loco: t % 2 ? 3 : 0, cyc: 0, drib: 0.6 }, full = searchMM(db, q, tags, cur, 0), lim = searchMM(db, q, tags, cur, 0.15, null, 0.3); assert.equal(lim.curCost, full.curCost);
+    const want = full.f !== cur && !(full.cost > full.curCost * 0.85 - 0.3); assert.equal(lim.f !== cur, want, `consulta ${t}`); if (want) { jumps++; assert.equal(lim.f, full.f); } }
+  assert.ok(jumps > 20 && jumps < 190, `${jumps} cambios`);
+});
+test('si hay muchas búsquedas a la vez espera su turno, pero nunca más de dos', () => {
+  const B = makeBody(), st = { vx: 5, vz: 0, tvx: 5, tvz: 0, face: 0, aim: null, tags: { loco: 0 }, tagKey: 'free', far: false, touch: null, wait: true }; let last = 0, worst = 0;
+  for (let i = 0; i < 300; i++) { B.did = false; stepMM(db, B, st, 1 / 60); if (B.did) { if (i) worst = Math.max(worst, i - last); last = i; } } assert.ok(worst <= 9, `${worst} fotogramas entre búsquedas`);
 });
