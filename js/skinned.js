@@ -11,6 +11,7 @@
 // textura y un poco hinchada; la piel se tiñe al tono de cada jugador; el pelo es una capa que sigue la forma real de la
 // cabeza (corto, rapado, afro, cresta, degradado...) y la barba se pinta sobre la cara.
 import * as THREE from '../lib/three.module.min.js';
+import { STRIKE_FOLLOW } from './motion.js';   // lo que dura el gesto tras el contacto: el mismo valor que usa el juego
 import { GLTFLoader } from '../lib/addons/GLTFLoader.js';
 import { clone as cloneSkinned } from '../lib/addons/SkeletonUtils.js';
 import { readMM } from './mm.js';
@@ -530,7 +531,7 @@ function actionFor(p, S, dt) {
   // v99: cargando el tiro o el pase (botón mantenido): el golpeo capturado va avanzando con la carga (carrera, apoyo,
   // pierna atrás) y se queda arriba; al soltar sigue desde ahí hasta el contacto. Antes: pose fija del muñeco mientras se
   // cargaba y, al soltar, 0,6 s de clip metidos en 0,2 s (parecía que la animación saltaba)
-  const charge = !kick && p.windup > 0 && p.windKind && !p.holdBall && !p.holdThrow;
+  const charge = !kick && p.windup > 0 && p.windKind && !p.holdBall && !p.holdThrow && Math.hypot(p.vx || 0, p.vz || 0) < 2.4;   // v117: cargando en carrera sigue corriendo y arma la pierna al soltar (antes se deslizaba con la pose del armado)
   if ((kick || charge) && !(p.headT > 0) && !p.holdBall) {
     const shot = kick ? p.strikeKind === 'shot' || p.kickT > 0 : p.windKind === 'shot';
     if (!S.kick || S.kick.over) {                         // elige un golpeo nuevo para cada tiro o pase
@@ -548,7 +549,7 @@ function actionFor(p, S, dt) {
       return { name: clip.name, time, weight: 1, kick: true, tc };
     }
     if ((p.swingK > 0 || p.strikeT > 0) && !(p.kickT > 0) && !(p.passT > 0)) { const t0 = S.kick.t0 ?? tc - (S.kick.shot ? 0.4 : 0.3); time = t0 + (tc - t0) * (p.swingK || 0); }   // sin carga (IA): sólo el final del armado, para no ir acelerado
-    else { const left = p.kickT > 0 ? p.kickT : p.passT, total = p.kickT > 0 ? 0.42 : 0.3; time = tc + F * Math.min(1, 1 - left / total); }
+    else { const left = p.kickT > 0 ? p.kickT : p.passT, total = p.kickT > 0 ? STRIKE_FOLLOW.shot : STRIKE_FOLLOW.pass; time = tc + F * Math.min(1, 1 - left / total); }
     return { name: clip.name, time, weight: 1, kick: true, tc };
   }
   if (S.kick) S.kick.over = true;
@@ -699,8 +700,7 @@ export function driveSkin(p, t, dt) {
     else if (M1 && !A && p.skillT > 0 && SOFT[p.skillType]) { const [k0, k1] = SOFT[p.skillType], k = 1 - p.skillT / (p.skillDur || 0.5); if (k > k0 && k < k1) ball = at({ foot: (p.skillDir || 1) > 0 ? 1 : 0, w: Math.sin((k - k0) / (k1 - k0) * Math.PI) }); }
     else if (tr && !A && tr.w >= tapW) ball = at(tr);
     else if (tapW > 0.01) ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.35), w: tapW, foot: p.touchFoot ?? p.kickingFoot ?? 1 };
-    else if (A && A.kick && p.strikeT > 0) { const k = clamp((p.swingK - 0.55) / 0.45, 0, 1); ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.7), w: k * k * (3 - 2 * k), foot: p.kickingFoot === 0 ? 0 : 1, force: true, back: 0.16 }; S.kw = ball; }
-    else if (A && A.kick && S.kw && S.kw.w > 0.02) { S.kw.w *= Math.exp(-dt * 26); ball = S.kw; }
+    else if (A && A.kick && p.strikeT > 0) { const k = clamp((p.swingK - 0.55) / 0.45, 0, 1); ball = { x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, y: clamp((tb.y || 0.18) - 0.18, 0, 0.7), w: k * k * (3 - 2 * k), foot: p.kickingFoot === 0 ? 0 : 1, force: true, back: 0.16 }; }   // (tras el contacto el pie sigue su recorrido: bodydrive suelta la corrección poco a poco)
   }
   // golpeo: el pie de apoyo se clava al lado del balón desde 0,2 s antes del contacto hasta 0,2 s después, y el cuerpo se
   // vence hacia ese lado para dejar sitio a la pierna que golpea
