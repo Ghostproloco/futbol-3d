@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ActionQueue, TTL, FOLLOW_TTL, receiveTtl, staleReason } from '../js/actionqueue.js';
-import { Stick, response, cleanJoy, JOY_DEFAULTS, MODES, SENS, DEAD, deadZone, fullTravel, NOISE } from '../js/stick.js';
+import { Stick, response, cleanJoy, JOY_DEFAULTS, MODES, SENS, DEAD, deadZone, fullTravel, NOISE, SCHEMES } from '../js/stick.js';
+import { guideFor } from '../js/gesture-guide.js';
 
 const A = { name: 'A' }, B = { name: 'B' };
 const mk = () => { const drops = []; const q = new ActionQueue((it, why) => drops.push(it.kind + ':' + why)); return { q, drops }; };
@@ -84,4 +85,20 @@ test('esprintar por el borde: sólo si está activado, con histéresis', () => {
   let s = new Stick(); s.down(G.cx, G.cy, G); s.move(G.cx + 75, G.cy); assert.equal(s.sprint, false);
   s = new Stick({ rim: true, mode: 'fijo' }); s.down(G.cx, G.cy, G); s.move(G.cx + 55, G.cy); assert.equal(s.sprint, false); s.move(G.cx + 70, G.cy); assert.equal(s.sprint, true);
   s.move(G.cx + 60, G.cy); assert.equal(s.sprint, true); s.move(G.cx + 50, G.cy); assert.equal(s.sprint, false); s.move(G.cx + 70, G.cy); s.up(); assert.equal(s.sprint, false); assert.equal(s.x, 0);
+});
+
+test('esquema de botones: quien ya jugaba sigue con los gestos; clásico no enseña flechas', () => {
+  assert.deepEqual(SCHEMES, ['clasico', 'avanzado']);
+  assert.equal(cleanJoy({ mode: 'fijo' }).scheme, 'avanzado'); assert.equal(cleanJoy({ scheme: 'clasico' }).scheme, 'clasico'); assert.equal(cleanJoy({ scheme: 'x' }).scheme, 'avanzado');
+  for (const id of ['b-shoot', 'b-pass', 'b-long', 'b-sprint']) {
+    assert.ok(guideFor(id, { attacking: true, classic: false }).options.length > 0, id);
+    const g = guideFor(id, { attacking: true, classic: true }); assert.equal(g.options.length, 0, id); assert.ok(g.hint && !/desliza/i.test(g.hint), id);
+  }
+  assert.equal(guideFor('b-shoot', { attacking: false, classic: true }).title, 'ENTRADA');
+});
+test('con el balón suelto entre dos toques la acción espera a recuperarlo y se tira si lo coge otro', () => {
+  const { q, drops } = mk(); q.push({ kind: 'shot', who: A, t: 0, ctx: 'loose', ttl: receiveTtl(0.3) }); let n = 0;
+  const ready = () => true, env = ctx => ({ t: 0.4, who: A, ctx });
+  assert.equal(staleReason(q.find('shot'), env('loose')), null); if (q.take(env('attacking'), ready)) n++; if (q.take(env('attacking'), ready)) n++; assert.equal(n, 1);
+  q.push({ kind: 'shot', who: A, t: 0, ctx: 'loose', ttl: receiveTtl(0.3) }); assert.equal(q.take(env('defending'), ready), null); assert.deepEqual(drops, ['shot:context']);
 });

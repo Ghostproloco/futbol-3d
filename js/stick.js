@@ -3,7 +3,10 @@
 // - Flotante: si el pulgar cae lejos, el círculo va debajo del pulgar; si se va muy lejos, le sigue.
 // - Dinámico: aparece donde cae el pulgar en toda la mitad izquierda.
 export const MODES = ['fijo', 'flotante', 'dinamico'], SENS = ['baja', 'media', 'alta'], DEAD = ['pequena', 'media', 'grande'];
-export const JOY_DEFAULTS = Object.freeze({ mode: 'flotante', sens: 'media', dead: 'media', rim: false });
+// esquema de los botones: clásico = un botón, una acción (deslizar el dedo no la cambia); avanzado = deslizar al soltar elige
+// el tipo de tiro, pase o regate (como hasta la v116; por eso es el de siempre para quien ya jugaba)
+export const SCHEMES = ['clasico', 'avanzado'];
+export const JOY_DEFAULTS = Object.freeze({ mode: 'flotante', sens: 'media', dead: 'media', rim: false, scheme: 'avanzado' });
 // recorrido (en radios del círculo) para correr a tope, y forma de la respuesta
 const FULL = { baja: 1, media: 0.85, alta: 0.62 }, POW = { baja: 1.2, media: 1, alta: 0.85 };
 const DEADZONE = { pequena: 0.07, media: 0.13, grande: 0.22 };
@@ -15,7 +18,7 @@ const FOLLOW = 1.6, RIM_ON = 1.3, RIM_OFF = 1.1;
 
 export function cleanJoy(raw) {
   const o = raw && typeof raw === 'object' ? raw : {}, pick = (l, v, d) => l.includes(v) ? v : d;
-  return { mode: pick(MODES, o.mode, JOY_DEFAULTS.mode), sens: pick(SENS, o.sens, JOY_DEFAULTS.sens), dead: pick(DEAD, o.dead, JOY_DEFAULTS.dead), rim: o.rim === true };
+  return { mode: pick(MODES, o.mode, JOY_DEFAULTS.mode), sens: pick(SENS, o.sens, JOY_DEFAULTS.sens), dead: pick(DEAD, o.dead, JOY_DEFAULTS.dead), rim: o.rim === true, scheme: pick(SCHEMES, o.scheme, JOY_DEFAULTS.scheme) };
 }
 export const fullTravel = cfg => FULL[cfg.sens];
 export const deadZone = cfg => DEADZONE[cfg.dead];

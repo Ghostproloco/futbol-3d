@@ -38,9 +38,17 @@ try {
  const after=await p.evaluate(n=>{const c=__game.players.find(q=>q.name===n);return {x:c.x,z:c.z};},before.n);
  assert.ok(Math.hypot(after.x-before.x,after.z-before.z)>1.5,'el stick mueve');
  // L1 cambia de jugador cuando no tienes el balón
- await p.evaluate(()=>{const g=__game,o=g.players.find(q=>q.team===1&&q.role==='MF');g.takeBall(o);});
- const n0=await p.evaluate(()=>__game.ctrl.name);await tap(4);const n1=await p.evaluate(()=>__game.ctrl.name);
+ await p.evaluate(()=>{const g=__game,o=g.players.find(q=>q.team===1&&q.role==='MF');g.lab.takeBall(o);o.stun=3;});   // con el balón puesto en sus pies (antes sólo cambiaba el dueño, el balón seguía junto a tu jugador y lo recuperaba en el acto: fallaba también en la v116)
+ // (el mando se lee en cada paso de simulación: con la máquina cargada, 120 ms de reloj podían caer entre dos pasos y el toque no existía)
+ const [n0,n1]=await p.evaluate(()=>{const g=__game;g.lab.hold(true);g.step(1/60);const a=g.ctrl.name;padPress(4,true);g.step(1/60);const b=g.ctrl.name;padPress(4,false);g.step(1/60);g.lab.hold(false);return [a,b];});
  assert.notEqual(n0,n1,'L1 cambia de jugador');
+ // el mando se apaga con ○ y el stick puestos: no se queda cargando ni corriendo
+ await p.evaluate(()=>{const g=__game,L=g.lab;L.hold(true);L.situation({a:[['MF',-5,0],['FW',12,6]],d:[['DF',34,-20]],gk:true,defOwns:false});L.takeBall(g.ctrl);g.step(.2);L.clear();padPress(1,true);__pad.axes[0]=1;g.step(.3);});
+ const chg=await p.evaluate(()=>({c:__game.ctrl.windC,x:Math.hypot(__game.input.x,__game.input.z)}));
+ await p.evaluate(()=>{__pad.connected=false;__game.step(.2);});const off=await p.evaluate(()=>({k:__game.ctrl.windKind,x:Math.hypot(__game.input.x,__game.input.z)}));
+ await p.evaluate(()=>{padPress(1,false);__pad.axes[0]=0;__pad.connected=true;__game.step(.8);__game.lab.hold(false);});
+ const sh=await p.evaluate(()=>__game.lab.events.filter(e=>e.type==='shot').length);
+ assert.ok(chg.c>0.2&&chg.x>0.9,'el mando carga el tiro: '+JSON.stringify(chg));assert.ok(!off.k&&off.x===0&&sh===0,'mando apagado: todo suelto '+JSON.stringify({off,sh}));
  // OPTIONS pausa
  await tap(9);assert.equal(await p.evaluate(()=>__game.state),'pause');
  assert.deepEqual(errors,[]);console.log('gamepad ok',{moved,c0,n0,n1});

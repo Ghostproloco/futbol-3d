@@ -9,8 +9,18 @@ const ITEMS = [
 ];
 const S_MIN = 0.7, S_MAX = 1.6, O_MIN = 0.25;
 const $ = id => document.getElementById(id);
-let lay = {};
-try { lay = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { lay = {}; }
+// lo guardado se limpia al leerlo: un valor roto (texto, null, NaN) dejaba el botón sin sitio o rompía el editor
+export function cleanLayout(raw) {
+  const out = {}, num = (v, d, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
+  if (raw && typeof raw === 'object') for (const it of ITEMS) {
+    const v = raw[it.id]; if (!v || typeof v !== 'object') continue;
+    out[it.id] = { dx: num(v.dx, 0, -4000, 4000), dy: num(v.dy, 0, -4000, 4000), s: num(v.s, 1, S_MIN, S_MAX) };
+    if (Number.isFinite(v.o)) out[it.id].o = num(v.o, 1, O_MIN, 1);
+  }
+  return out;
+}
+const load = () => { try { return cleanLayout(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (_) { return {}; } };
+let lay = load();
 
 function save() { try { localStorage.setItem(KEY, JSON.stringify(lay)); } catch (_) {} }
 const get = id => lay[id] || (lay[id] = { dx: 0, dy: 0, s: 1 });
@@ -25,6 +35,10 @@ export function applyLayout() {
     mv.style.translate = !fixed && (v.dx || v.dy) ? `${v.dx}px ${v.dy}px` : '';
     if (it.id === 'jbase') el.style.margin = fixed && (v.dx || v.dy) ? `0 0 ${-v.dy}px ${v.dx}px` : '';
     el.style.scale = v.s !== 1 ? String(v.s) : '';
+    // colocado en otra pantalla (otro móvil, con o sin la barra de Safari, girado): si aquí se sale, se mete sin tocar lo guardado
+    if (!editing && !fixed && (v.dx || v.dy) && !el.classList.contains('on') && el.getBoundingClientRect().width) {
+      const q = inside(it, { ...v }); if (q.dx !== v.dx || q.dy !== v.dy) mv.style.translate = `${q.dx}px ${q.dy}px`;
+    }
     if (v.o != null && v.o < 1) el.style.setProperty('--op', String(Math.max(O_MIN, v.o))); else el.style.removeProperty('--op');
   }
 }
@@ -36,12 +50,13 @@ function parentScale(el) {
 }
 
 // Mantener el elemento dentro de la pantalla.
-function keepInside(it) {
-  const el = $(it.id), v = get(it.id), r = el.getBoundingClientRect(), k = parentScale($(it.move || it.id));
+const keepInside = it => inside(it, get(it.id));
+function inside(it, v) {
+  const el = $(it.id), r = el.getBoundingClientRect(), k = parentScale($(it.move || it.id));
   const W = innerWidth, H = innerHeight, m = 4;
   if (r.left < m) v.dx += (m - r.left) / k; else if (r.right > W - m) v.dx -= (r.right - W + m) / k;
   if (r.top < m) v.dy += (m - r.top) / k; else if (r.bottom > H - m) v.dy -= (r.bottom - H + m) / k;
-  v.dx = Math.round(v.dx); v.dy = Math.round(v.dy);
+  v.dx = Math.round(v.dx); v.dy = Math.round(v.dy); return v;
 }
 
 let editing = false, sel = null, drag = null, onDone = null;
@@ -98,8 +113,7 @@ export function openLayoutEditor(done) {
   applyLayout(); select(null);
 }
 function close(keep) {
-  if (!keep) { try { lay = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { lay = {}; } }
-  else save();
+  if (!keep) lay = load(); else save();
   editing = false; drag = null; select(null);
   document.body.classList.remove('editlay'); $('hud').classList.add('hide'); $('laybar').classList.add('hide');
   applyLayout(); onDone && onDone();
@@ -113,5 +127,7 @@ export function setupLayout() {
   $('lay-ok').onclick = () => close(true);
   $('lay-cancel').onclick = () => close(false);
   applyLayout();
+  // el HUD sólo tiene medidas cuando se ve: al aparecer (empieza el partido) y al cambiar de tamaño o girar, se comprueba que todo cabe
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!editing && !$('hud').classList.contains('hide')) applyLayout(); }).observe($('hud'));
 }
 export const layoutState = () => JSON.parse(JSON.stringify(lay));

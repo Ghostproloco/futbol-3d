@@ -7,6 +7,8 @@ export const GESTURE={
 };
 const labels={up:'Arriba',down:'Abajo',side:'A un lado',dup:'Diagonal arriba',ddown:'Diagonal abajo'};
 const nice={VASELINA:'Vaselina',RASO:'Tiro raso',ROSCA:'Con rosca',TRALLAZO:'Trallazo',TRIVELA:'Trivela',BOMBEADO:'Pase bombeado','RASO FUERTE':'Raso fuerte',PARED:'Pared','CAMBIO DE JUEGO':'Cambio de juego','TACÓN':'Tacón','HUECO POR ARRIBA':'Hueco por arriba','HUECO RASO FUERTE':'Hueco raso fuerte',SOMBRERO:'Sombrero','AMAGO DE TIRO':'Amago de tiro',RULETA:'Ruleta','ELÁSTICA':'Elástica',CAÑO:'Caño'};
+let classic=false;
+export function setGuideScheme(v){classic=!!v;lastSignature='';}
 export function guideFor(id,c={}){
  const title={'b-pass':'PASE','b-shoot':'TIRO','b-long':'AL HUECO','b-sprint':'SPRINT','b-cross':'CENTRO'}[id]||'CONTROL';
  if(c.incoming&&['b-pass','b-long','b-shoot'].includes(id))return {title:'DE PRIMERAS',neutral:id==='b-shoot'?'Remate de primeras':id==='b-long'?'Pase al hueco de primeras':'Pase de primeras',hint:'Apunta con el joystick. La acción sale al recibir.',options:[]};
@@ -14,6 +16,8 @@ export function guideFor(id,c={}){
  if(!c.attacking)return {title:{'b-pass':'CAMBIO','b-shoot':'ENTRADA','b-long':'PRESIÓN','b-cross':'CONTENER','b-sprint':'SPRINT'}[id],neutral:{'b-pass':'Cambiar jugador','b-shoot':'Entrar al balón','b-long':'Presionar al rival','b-cross':'Contener al rival','b-sprint':'Correr'}[id],hint:id==='b-pass'?'Toca para cambiar. El joystick elige el compañero.':id==='b-shoot'?'Cerca: de pie · A distancia: plancha.':id==='b-long'?'Mantén para acercarte al balón e intentar el robo.':id==='b-cross'?'Mantén para defender de frente.':'Mantén para correr.',options:[]};
  if(c.keeper)return {title:'SAQUE DEL PORTERO',neutral:id==='b-sprint'?'Correr':c.passLong?'Envío largo':'Saque corto',hint:'Muévete por el área y apunta. PASE: saque con la mano · Mantén PASE: más lejos · TIRO: despeje largo de volea.',options:[]};
  const neutral=id==='b-pass'?(c.passLong?'Pase largo':'Pase raso'):id==='b-shoot'?'Tiro normal':id==='b-long'?'Al hueco raso':id==='b-sprint'?'Correr · toque: regate':'Centro al área';
+ // esquema clásico: deslizar no cambia la acción, así que no se enseñan las flechas
+ if(c.classic??classic)return {title,neutral:id==='b-sprint'?'Correr · toque: regate':neutral,hint:{'b-pass':'Toque: raso · Mantén: largo.','b-shoot':'Mantén para cargar y suelta.','b-long':'Apunta con el joystick y suelta.','b-sprint':'Mantén para correr. Toque corto: regate.'}[id]||'Apunta con el joystick y toca para centrar.',options:[]};
  const options=Object.entries(GESTURE[id]||{}).map(([key,action])=>({key,label:nice[action]||action,direction:labels[key]}));
  return {title,neutral,hint:id==='b-pass'?'Toque: raso · Mantén: largo. Desliza y suelta para elegir.':options.length?'Mantén, desliza hacia la flecha y suelta.':'Apunta con el joystick y toca para centrar.',options};
 }

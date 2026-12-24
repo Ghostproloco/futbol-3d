@@ -23,20 +23,24 @@ const PORT = 8796, W = 844, H = 390, SHOTS = process.env.SHOTS;
 
     // ---------- Ajustes ----------
     const d0 = await E(() => ({ joy: __game.lab.joyOpts(), lay: __game.lab.layoutState() }));
-    check('partida_antigua_no_se_rompe', d0.joy.mode === 'flotante' && d0.joy.sens === 'media' && d0.joy.dead === 'media' && d0.joy.rim === false && d0.lay['b-long'].dx === -10 && d0.lay['b-long'].s === 1.1, d0);
+    check('partida_antigua_no_se_rompe', d0.joy.mode === 'flotante' && d0.joy.sens === 'media' && d0.joy.dead === 'media' && d0.joy.rim === false && d0.joy.scheme === 'avanzado' && d0.lay['b-long'].dx === -10 && d0.lay['b-long'].s === 1.1, d0);
     await pg.tap('#h-set'); await pg.waitForSelector('#o-joy', { state: 'visible', timeout: 8000 });
     await E(() => document.getElementById('o-joy').scrollIntoView({ block: 'center' })); await shot('ajustes-1');
     await E(() => document.getElementById('o-lay').scrollIntoView({ block: 'center' })); await shot('ajustes-2');
+    // en la pantalla más estrecha (iPhone SE en vertical) y con los textos más largos, ningún botón se encoge ni pisa su texto
+    await pg.setViewportSize({ width: 320, height: 568 });
+    const tight = await E(() => { for (const [id, t] of [['o-joy', 'Dinámico'], ['o-scheme', 'Avanzado'], ['o-dead', 'Pequeña']]) document.getElementById(id).textContent = t; return [...document.querySelectorAll('#setm .setrow')].filter(r => r.offsetParent && r.querySelector(':scope>button')).map(r => { const b = r.querySelector(':scope>button'), a = b.getBoundingClientRect(), q = r.querySelector('span').getBoundingClientRect(); return { n: r.querySelector('span').textContent.slice(0, 24), bad: b.scrollWidth > b.clientWidth + 1 || a.right > innerWidth || a.left < q.right - 1 }; }).filter(v => v.bad); });
+    await shot('ajustes-estrecho'); await pg.setViewportSize({ width: W, height: H }); check('ajustes_no_se_pisan_en_pantalla_estrecha', tight.length === 0, tight);
     const seen = {};
-    for (const [id, k, n] of [['o-joy', 'mode', 3], ['o-sens', 'sens', 3], ['o-dead', 'dead', 3], ['o-rim', 'rim', 2]]) {
+    for (const [id, k, n] of [['o-joy', 'mode', 3], ['o-sens', 'sens', 3], ['o-dead', 'dead', 3], ['o-rim', 'rim', 2], ['o-scheme', 'scheme', 2]]) {
       seen[k] = []; for (let i = 0; i < n; i++) { await pg.tap('#' + id); seen[k].push(await E(([id, k]) => [String(__game.lab.joyOpts()[k]), document.getElementById(id).textContent, String(JSON.parse(localStorage.getItem('gl_joy'))[k]), document.getElementById(id + '-d')?.textContent || ''], [id, k])); }
     }
     check('ajustes_cambian_y_se_guardan', Object.entries(seen).every(([k, l]) => new Set(l.map(v => v[0])).size === l.length && new Set(l.map(v => v[1])).size === l.length && l.every(v => v[0] === v[2])), Object.fromEntries(Object.entries(seen).map(([k, l]) => [k, l.map(v => v[0] + '=' + v[1])])));
-    await E(() => __game.lab.setJoyOpts({ mode: 'dinamico', sens: 'alta', dead: 'pequena', rim: true })); await pg.reload(); await pg.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
-    const again = await E(() => ({ ...__game.lab.joyOpts(), cls: document.body.className })); check('se_recuerdan_al_volver_a_abrir', again.mode === 'dinamico' && again.sens === 'alta' && again.dead === 'pequena' && again.rim === true && /joy-dyn/.test(again.cls), again);
+    await E(() => __game.lab.setJoyOpts({ mode: 'dinamico', sens: 'alta', dead: 'pequena', rim: true, scheme: 'clasico' })); await pg.reload(); await pg.waitForFunction(() => !!window.__game, null, { timeout: 120000 });
+    const again = await E(() => ({ ...__game.lab.joyOpts(), cls: document.body.className })); check('se_recuerdan_al_volver_a_abrir', again.mode === 'dinamico' && again.sens === 'alta' && again.dead === 'pequena' && again.rim === true && again.scheme === 'clasico' && /joy-dyn/.test(again.cls), again);
 
     // ---------- Editor: tamaño y transparencia ----------
-    await E(() => { document.getElementById('account-dialog')?.close(); __game.lab.setJoyOpts({ mode: 'flotante', sens: 'media', dead: 'media', rim: false }); });
+    await E(() => { document.getElementById('account-dialog')?.close(); __game.lab.setJoyOpts({ mode: 'flotante', sens: 'media', dead: 'media', rim: false, scheme: 'avanzado' }); });
     await pg.tap('#h-set'); await pg.waitForSelector('#o-lay', { state: 'visible' }); await pg.tap('#o-lay'); await pg.waitForSelector('#laybar', { state: 'visible' });
     const vis = () => E(() => Object.fromEntries(['jbase', 'b-shoot', 'b-pass', 'b-long', 'b-cross', 'b-sprint'].map(i => { const e = document.getElementById(i); return [i, { w: Math.round(e.getBoundingClientRect().width), o: +(+getComputedStyle(e).opacity).toFixed(2) }]; })));
     const setOp = v => E(v => { const e = document.getElementById('lay-op'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
@@ -50,9 +54,13 @@ const PORT = 8796, W = 844, H = 390, SHOTS = process.env.SHOTS;
     check('restablecer_lo_deja_de_fabrica', Object.values(v3).every(v => v.o === 1) && v3['b-long'].w < v1['b-long'].w, { v3 });
 
     // ---------- Partido ----------
-    await pg.reload(); await pg.waitForFunction(() => !!window.__game, null, { timeout: 120000 }); await E(() => document.getElementById('account-dialog')?.close());
+    // botones guardados en otra pantalla (se saldrían por la izquierda) y con valores rotos: al jugar, todo a la vista y lo guardado no se toca
+    await E(() => localStorage.setItem('gl_layout', JSON.stringify({ 'b-shoot': { dx: -900, dy: 0, s: 1 }, 'b-pass': { dx: 'x', dy: null, s: 'grande' }, 'b-long': null, jbase: 7 }))); await pg.reload(); await pg.waitForFunction(() => !!window.__game, null, { timeout: 120000 }); await E(() => document.getElementById('account-dialog')?.close());
     await pg.tap('#t-quick'); await pg.tap('#play'); await pg.tap('#kickoff'); await pg.tap('#intro'); await pg.waitForFunction(() => ['play', 'freeze'].includes(__game.state), null, { timeout: 30000 });
     await E(() => { __game.lab.hold(true); window.__slow = true; });
+    const place = await E(() => ({ fuera: ['jbase', 'b-shoot', 'b-pass', 'b-long', 'b-cross', 'b-sprint'].filter(i => { const r = document.getElementById(i).getBoundingClientRect(); return !(r.width > 20 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight); }), guardado: JSON.parse(localStorage.getItem('gl_layout'))['b-shoot'].dx }));
+    check('botones_de_otra_pantalla_quedan_a_la_vista', place.fuera.length === 0 && place.guardado === -900, place);
+    await E(() => { document.getElementById('lay-reset').click(); localStorage.removeItem('gl_layout'); });
     const cdp = await ctx.newCDPSession(pg), fingers = new Map();
     const pts = () => [...fingers].map(([id, p]) => ({ id, x: p.x, y: p.y, radiusX: 8, radiusY: 8 }));
     const T = {   // dedos: down/move/up de uno sin tocar a los demás; cancel: el sistema se los lleva todos
@@ -61,7 +69,7 @@ const PORT = 8796, W = 844, H = 390, SHOTS = process.env.SHOTS;
       async up(id) { const p = fingers.get(id); fingers.delete(id); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: fingers.size ? [{ id, x: p.x, y: p.y }] : [] }); },
       async cancel() { fingers.clear(); await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); },
     };
-    const J = o => E(o => { __game.lab.setJoyOpts(o); }, { mode: 'flotante', sens: 'media', dead: 'media', rim: false, ...o });
+    const J = o => E(o => { __game.lab.setJoyOpts(o); }, { mode: 'flotante', sens: 'media', dead: 'media', rim: false, scheme: 'avanzado', ...o });
     const st = () => E(() => { const G = __game; G.step(1 / 60); const t = G.lab.touch, r = document.getElementById('jbase').getBoundingClientRect(); return { ...t, in: +Math.hypot(G.input.x, G.input.z).toFixed(3), ix: +G.input.x.toFixed(2), iz: +G.input.z.toFixed(2), spr: G.input.sprint, bx: Math.round(r.left + r.width / 2), by: Math.round(r.top + r.height / 2), down: [...document.querySelectorAll('.b.down')].map(e => e.id), on: document.getElementById('jbase').classList.contains('on') }; });
     // tu jugador solo con el balón (o sin él) y el rival lejos
     const scene = own => E(own => { const G = __game, L = G.lab; L.hold(true); L.setAutoplay(false); const { att } = L.situation({ a: [['MF', -5, 0], ['FW', 12, 6]], d: [['DF', 34, -20]], gk: true, defOwns: false }); const u = att[0]; L.setCtrl(u); if (own) L.takeBall(u); L.stick(0, 0); G.step(0.3); L.clear(); window.__u = u; return { x: u.x, z: u.z }; }, own);
@@ -107,10 +115,30 @@ const PORT = 8796, W = 844, H = 390, SHOTS = process.env.SHOTS;
     const gs = await E(() => { const e = __game.lab.events.find(e => e.type === 'shot'); return e && (e.style || e.kind || e.st || JSON.stringify(e)); }); const g5 = await st();
     check('deslizar_fuera_del_boton_es_el_gesto', ge && ge.g === 'up' && /chip/.test(gs) && clean(g5), { ge, gs });
 
+    // esquema clásico: deslizar no cambia la acción ni la guía la enseña; el avanzado, sí (comprobado arriba)
+    await J({ scheme: 'clasico' }); await scene(true); await T.down(3, B.shoot.x, B.shoot.y); await E(() => __game.step(0.3)); await T.move(3, B.shoot.x, B.shoot.y - 70); const k1 = await E(() => ({ gesto: __game.input.gesture, flechas: document.querySelectorAll('#gesture-guide .gesture-option').length })); await shot('clasico'); await T.up(3); await E(() => __game.step(0.8));
+    const k2 = await E(() => __game.lab.events.filter(e => e.type === 'shot').map(e => e.kind)); await J({});
+    check('esquema_clasico_deslizar_no_cambia_la_accion', !k1.gesto && k1.flechas === 0 && k2.join() === 'normal', { k1, k2 });
+    // SPRINT mantenido 3 s con el pulgar que se va corriendo (37 px): soltar no hace un regate; un deslizamiento de verdad, sí
+    await scene(true); await T.down(2, B.sprint.x, B.sprint.y); for (let i = 1; i <= 15; i++) { await pg.waitForTimeout(190); await T.move(2, B.sprint.x - i * 2, B.sprint.y - i * 1.5); } await T.up(2); await E(() => __game.step(0.2)); const w1 = await E(() => __game.lab.events.filter(e => e.type === 'skill').length);
+    await scene(true); await T.down(2, B.sprint.x, B.sprint.y); await pg.waitForTimeout(600); for (let i = 1; i <= 5; i++) { await T.move(2, B.sprint.x - i * 10, B.sprint.y); await pg.waitForTimeout(30); } await T.up(2); await E(() => __game.step(0.2)); const w2 = await E(() => __game.lab.events.filter(e => e.type === 'skill').length);
+    check('sprint_con_el_pulgar_a_la_deriva_no_regatea', w1 === 0 && w2 === 1, { deriva: w1, gesto: w2 });
+    // de un botón a otro sin levantar: manda el primero y el segundo no se pulsa
+    await J({ scheme: 'clasico' }); await scene(true); await T.down(3, B.pass.x, B.pass.y); await E(() => __game.step(0.05)); await T.move(3, B.shoot.x, B.shoot.y); const x1 = await st(); await T.up(3); await E(() => __game.step(0.6)); const x2 = await E(() => __game.lab.events.filter(e => ['pass', 'shot'].includes(e.type)).map(e => e.type)), x3 = await st(); await J({});
+    check('deslizar_de_pase_a_tiro_solo_pasa', x1.held.join() === 'b-pass' && x2.join() === 'pass' && clean(x3), { x1: x1.held, x2 });
+    // con el pulgar en el joystick, los botones del marcador responden al otro dedo, una sola vez
+    const hudTap = {}; for (const id of ['#mental', '#pause']) { await scene(true); await T.down(1, c.x, c.y); await T.move(1, c.x + 50, c.y); const p = await mid(id), m0 = await pg.textContent('#mental'); await E(id => { window.__cl = 0; document.querySelector(id).addEventListener('click', () => { window.__cl++; }); }, id); await T.down(2, p.x, p.y); await pg.waitForTimeout(50); await T.up(2); await pg.waitForTimeout(350);
+      hudTap[id] = await E(m0 => ({ clicks: __cl, st: __game.state, joy: __game.lab.touch.joy !== null, cambia: document.getElementById('mental').textContent !== m0 }), m0); await T.up(1); await E(() => { if (__game.state === 'pause') document.getElementById('resume').click(); }); }
+    check('pausa_y_tactica_con_el_otro_pulgar_en_el_joystick', hudTap['#mental'].clicks === 1 && hudTap['#mental'].cambia && hudTap['#mental'].joy && hudTap['#pause'].clicks === 1 && hudTap['#pause'].st === 'pause' && !hudTap['#pause'].joy, hudTap);
+    // mantener CONTENER sin mover nada durante 3,3 s es jugar: la IA no se queda el control (sin tocar nada, sí)
+    await scene(false); await E(() => { __game.lab.idleAuto(true, 0); window.__slow = false; }); const cr = await mid('#b-cross'); await T.down(2, cr.x, cr.y); await pg.waitForTimeout(3300); const i1 = await E(() => ({ ia: __game.lab.idleAI, held: __game.lab.touch.held.join() })); await T.up(2); await pg.waitForTimeout(3600); const i2 = await E(() => { const v = __game.lab.idleAI; __game.lab.idleAuto(false); return v; }); await pg.waitForFunction(() => !__game.lab.idleAI); await E(() => { window.__slow = true; });
+    check('mantener_un_boton_no_activa_la_ia', !i1.ia && i1.held === 'b-cross' && i2 === true, { i1, i2 });
+
     // dedos perdidos: con el joystick y dos botones puestos, cada forma de perderlos deja todo suelto
     const cases = {
       pointercancel: () => T.cancel(),
-      lostpointercapture: () => E(() => { for (const id of ['joy', 'b-sprint', 'b-shoot']) { const e = document.getElementById(id); for (let i = 0; i < 999; i++) if (e.hasPointerCapture(i)) e.releasePointerCapture(i); } }).then(async () => { await T.move(1, c.x + 44, c.y); await T.move(2, B.sprint.x + 6, B.sprint.y); await T.move(3, B.shoot.x + 6, B.shoot.y); }),
+      // un movimiento antes: la captura no es efectiva hasta el siguiente evento de ese dedo, y sin haberla tenido el navegador no avisa de que se pierde
+      lostpointercapture: () => T.move(2, B.sprint.x + 2, B.sprint.y).then(() => T.move(3, B.shoot.x + 2, B.shoot.y)).then(() => E(() => { for (const id of ['joy', 'b-sprint', 'b-shoot']) { const e = document.getElementById(id); for (let i = 0; i < 999; i++) if (e.hasPointerCapture(i)) e.releasePointerCapture(i); } })).then(async () => { await T.move(1, c.x + 44, c.y); await T.move(2, B.sprint.x + 6, B.sprint.y); await T.move(3, B.shoot.x + 6, B.shoot.y); }),
       blur: () => E(() => { dispatchEvent(new Event('blur')); }),
       pagehide: () => E(() => { dispatchEvent(new Event('pagehide')); }),
       segundo_plano: () => E(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }),
@@ -129,6 +157,9 @@ const PORT = 8796, W = 844, H = 390, SHOTS = process.env.SHOTS;
     // un dedo que se pierde sin avisar (llamada en iPhone): se suelta al tocar con otro
     await scene(false); await E(() => { document.getElementById('b-sprint').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 77, pointerType: 'touch', bubbles: true, cancelable: true, clientX: 700, clientY: 300 })); document.getElementById('joy').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 78, pointerType: 'touch', bubbles: true, cancelable: true, clientX: 86, clientY: 300 })); });
     const l0 = await st(); await T.down(5, 560, 120); const l1 = await st(); await T.up(5); check('dedo_perdido_sin_aviso_se_suelta', l0.sprint && l0.joy === 78 && clean(l1), { antes: l0.held, luego: l1.held });
+    // sin captura (el navegador no la da) y levantando el dedo fuera del botón: el botón tampoco se queda pulsado
+    await scene(false); await E(() => { const e = document.getElementById('b-sprint'); e.setPointerCapture = () => { throw new Error('no'); }; addEventListener('pointerdown', v => { for (let n = v.target; n && n.releasePointerCapture; n = n.parentElement) try { n.releasePointerCapture(v.pointerId); } catch (_) {} }, { once: true }); });
+    await T.down(2, B.sprint.x, B.sprint.y); const n0 = await st(); await T.move(2, 420, 120); await T.up(2); const n1 = await st(); await E(() => { delete document.getElementById('b-sprint').setPointerCapture; }); check('sin_captura_y_levantando_fuera_no_se_queda_pulsado', n0.sprint && clean(n1), { antes: n0.held, luego: n1.held });
     // con el balón parado el pulgar sigue siendo suyo: al reanudarse vuelve a contar sin levantarlo
     await scene(false); await T.down(1, c.x, c.y); await T.move(1, c.x + 50, c.y); await T.down(2, B.sprint.x, B.sprint.y); const h0 = await st();
     const h1 = await E(() => { const G = __game, b = G.ball; b.owner = null; b.last = 1; b.target = null; b.x = 0; b.z = 45; b.y = 0.2; b.vx = 0; b.vz = 3; let n = 0; while (G.state === 'play' && n++ < 240) G.step(1 / 60); return { state: G.state, ...G.lab.touch, in: Math.hypot(G.input.x, G.input.z) }; });
@@ -150,6 +181,19 @@ const PORT = 8796, W = 844, H = 390, SHOTS = process.env.SHOTS;
     await scene(true); await E(() => { __u.stun = 0.3; __game.step(0.02); __game.lab.clear(); }); await tap('#b-shoot'); await E(() => { const L = __game.lab, o = L.teams[1].find(p => p.role === 'DF'); L.place(o, __u.x + 1.5, __u.z); L.takeBall(o); o.stun = 3; __game.step(0.8); });
     const q2 = await E(() => __game.lab.events.filter(e => ['shot', 'tackle_start', 'queued_action'].includes(e.type)).map(e => e.type + (e.res ? ':' + e.res + ':' + e.why : '')));
     check('si_te_la_quitan_el_tiro_en_cola_se_tira', q2.includes('queued_action:dropped:context') && !q2.includes('shot') && !q2.includes('tackle_start'), { q2 });
+
+    // le quitan el balón mientras carga: la carga se acaba; si lo recupera, soltar el botón no dispara lo que nadie pidió
+    const rob = {}; for (const b of ['shoot', 'pass', 'long']) { await scene(true); await T.down(3, B[b].x, B[b].y); await E(() => { const G = __game, L = G.lab; G.step(0.3); const o = L.teams[1].find(p => p.role === 'DF'); L.place(o, __u.x + 3, __u.z); L.takeBall(o); o.stun = 3; G.step(0.3); L.takeBall(__u); G.step(0.1); }); await T.up(3); await E(() => __game.step(0.6)); rob[b] = await E(() => __game.lab.events.filter(e => ['shot', 'pass', 'strike_prepare', 'tackle_start'].includes(e.type)).length); }
+    check('robo_mientras_carga_anula_la_carga', Object.values(rob).every(n => n === 0) && clean(await st()), rob);
+    // soltar justo cuando el balón va suelto entre dos toques: sale al recuperarlo, una vez
+    const lo = {}; for (const [b, t] of [['shoot', 'shot'], ['pass', 'pass'], ['long', 'pass']]) { await scene(true); await T.down(3, B[b].x, B[b].y); await E(() => { const G = __game, k = G.ball, u = __u; G.step(0.2); k.owner = null; k.lastTouch = k.lastP = u; k.last = 0; k.target = null; k.x = u.x + 1.2; k.z = u.z; k.vx = 2; k.vz = 0; G.step(0.03); G.lab.clear(); }); await T.up(3); await E(() => __game.step(1.2)); lo[b] = await E(t => __game.lab.events.filter(e => e.type === t && e.team === 0).length, t); }
+    check('soltar_con_el_balon_suelto_entre_toques_sale_una_vez', Object.values(lo).every(n => n === 1), lo);
+    // TIRO un poco antes de que llegue el pase: un tiro de primeras y ninguna entrada
+    const ant = {}; for (const s of [0.5, 0.25, 0.08]) { await scene(false); await E(s => { const G = __game, L = G.lab, u = __u, m = L.teams[0].find(p => p !== u && p.role === 'FW'), b = G.ball; L.place(m, 12, 6, Math.PI); L.takeBall(m); L.setCtrl(m); L.passTo(m, u); G.step(1 / 60); L.setCtrl(u); L.clear(); let n = 0; while (!b.owner && n++ < 200 && Math.hypot(b.x - u.x, b.z - u.z) / Math.max(1, Math.hypot(b.vx, b.vz)) > s) G.step(1 / 60); }, s); await tap('#b-shoot'); await E(() => __game.step(1.2)); ant[s] = await E(() => ({ tiros: __game.lab.events.filter(e => e.type === 'shot').length, entradas: __game.lab.events.filter(e => e.type === 'tackle_start').length })); }
+    check('tiro_antes_de_que_llegue_el_pase', Object.values(ant).every(v => v.tiros === 1 && v.entradas === 0), ant);
+    // la acción se decide en el propio evento del dedo: ni un fotograma ni un paso de espera
+    await scene(true); await T.down(3, B.shoot.x, B.shoot.y); await E(() => { __game.step(0.3); window.__n = __game.lab.events.length; addEventListener('pointerup', () => { window.__same = __game.lab.events.slice(__n).map(e => e.type); }, { once: true }); }); await T.up(3); const same = await E(() => __same); await E(() => __game.step(0.6));
+    check('la_accion_sale_en_el_mismo_evento_del_dedo', same.includes('strike_prepare'), { same });
 
     check('sin_errores_js', errs.length === 0, { errs: errs.slice(0, 3) });
   } catch (e) { console.error(e); failed++; }
