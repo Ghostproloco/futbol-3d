@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moveVelocity, driveUser, bodyLoad, predictMove, MOVE, DRIB, carryLevel, carryDrag, touchSpeed, touchTravel, touchTime, touchKindOf } from '../js/engine.js';
+import { moveVelocity, driveUser, bodyLoad, predictMove, MOVE, DRIB, carryLevel, carryDrag, touchSpeed, touchTravel, touchTime, touchKindOf, contactAt, runReach, interceptPoint, groundTravel, ROLL_DECEL, carryPeak } from '../js/engine.js';
+import { receptionPoint } from '../js/assistance.js';
+import { receivingVelocity } from '../js/motion.js';
+import { createOnlineSync } from '../js/online-sync.js';
 
 // v117: movimiento con peso. Ventanas de respuesta medidas en pasos de 1/60 s, con las mismas puntas que el partido.
 const dt = 1 / 60, topOf = r => 8.5 * (0.86 + (r - 60) * 0.0055), sp = p => Math.hypot(p.vx, p.vz);
@@ -67,4 +70,67 @@ test('v117: pie y superficie del toque', () => {
   assert.equal(touchKindOf(-1, 1), 'inside'); assert.equal(touchKindOf(-1, 0), 'outside');
   assert.equal(touchKindOf(3, 0), 'sole'); assert.equal(touchKindOf(0, 1, true), 'sole');
   assert.ok(MOVE.cutAngle > 0.9);
+});
+
+// ---- revisión de v117 ----
+test('v117: runReach da los metros que de verdad corre el jugador', () => {
+  for (const r of [55, 80, 95]) for (const sta of [1, 0.4]) for (const v0 of [0, 5, 7]) for (const cap of [4, 6, 7.8]) {
+    const vm = cap * (0.86 + (r - 60) * 0.0055), p = { ...mk(r, v0), sta }; if (v0 > vm) continue;
+    for (let i = 1; i <= 132; i++) { moveVelocity(p, vm, 0, dt, false); p.x += p.vx * dt; if (i % 18 === 0) inside(runReach({ info: p.info, sta }, v0, vm, i * dt), p.x - 0.15, p.x + 0.15, `r${r} sta${sta} v0 ${v0} hasta ${vm.toFixed(1)} en ${(i * dt).toFixed(1)} s`); }
+  }
+  // corriendo en contra: primero hay que frenar
+  assert.ok(runReach(mk(80), -4, 7, 0.2) < 0 && runReach(mk(80), -4, 7, 1) < runReach(mk(80), 0, 7, 1) - 1.2);
+});
+
+test('v117: el que va a por el balón llega a la vez que el balón cuando la cuenta dice que llega', () => {
+  const roll = (b, h) => { const s = Math.hypot(b.vx, b.vz), d = groundTravel(s, h), k = s ? Math.max(0, s - ROLL_DECEL * h) / s : 0; if (s) { b.x += b.vx / s * d; b.z += b.vz / s * d; } b.vx *= k; b.vz *= k; };
+  for (const [fn, cap] of [['corte', 7.4], ['recepción', 7.8]]) {
+    let n = 0; const miss = [];
+    for (const r of [60, 80, 90]) for (const [z, vx, vz] of [[2, 0, 0], [4, 0, 0], [4, 5, 0], [4, 0, 4], [-6, -3, 2]]) for (const v of [6, 9, 12, 15]) {
+      const vm = cap * (0.86 + (r - 60) * 0.0055), p = { ...mk(r), x: 20, z, vx, vz }, b = { x: 0, y: 0.18, z: 0, vx: v, vy: 0, vz: 0 }, at = () => fn === 'corte' ? interceptPoint(b, p, vm) : receptionPoint(b, p, vm, 200, 200);
+      const q0 = at(); if (fn === 'corte' ? q0.t > 4.9 : !q0.reachable) continue;
+      let best = 9; for (let i = 0; i < 300 && best > 0.6; i++) { const w = receivingVelocity(p, at(), vm); moveVelocity(p, w.x, w.z, dt, false); p.x += p.vx * dt; p.z += p.vz * dt; roll(b, dt); best = Math.min(best, Math.hypot(b.x - p.x, b.z - p.z)); }
+      n++; if (best > 0.75) miss.push(`r${r} z ${z} (${vx},${vz}) balón a ${v}: a ${best.toFixed(2)} m`);
+    }
+    assert.ok(n >= 55 && miss.length <= 1, `${fn}: ${miss.length} de ${n} · ${miss.join(' · ')}`);
+  }
+});
+
+test('v117: acelerando tras un giro el rumbo no tiembla', () => {
+  for (const user of [true, false]) for (const deg of [20, 60, 120, 180]) for (const v0 of [1, 3, 7]) {
+    const a = deg * Math.PI / 180, p = mk(80, v0), top = topOf(80); p.vz = 0.05; let flips = 0, sign = 0;
+    for (let i = 0; i < 90; i++) { go(p, Math.cos(a) * top, Math.sin(a) * top, user); const e = Math.atan2(Math.sin(Math.atan2(p.vz, p.vx) - a), Math.cos(Math.atan2(p.vz, p.vx) - a)); if (sp(p) > 0.5 && Math.abs(e) > 0.01 && Math.abs(e) < 1.5) { if (sign && Math.sign(e) !== sign) flips++; sign = Math.sign(e); } }
+    assert.ok(flips <= 1, `${deg}º desde ${v0} m/s (${user ? 'persona' : 'IA'}): cruza el rumbo ${flips} veces`);
+  }
+});
+
+test('v117: con un rival encima, el toque que arranca o gira no se va más lejos que los demás', () => {
+  // parado o andando y pidiendo salir a tope: el toque de siempre (planeado sólo por tiempo) lo mandaba a 0,7-0,9 m
+  const V = DRIB.levels.fino, cap = V.peak * (DRIB.skillPeak[0] - DRIB.skillPeak[1] * 0.7) * DRIB.close[0]; let long = 0;
+  for (const v0 of [0, 1.5, 3, 5]) for (const deg of [0, 60, 120, 180]) {
+    const p = mk(80, v0), a = deg * Math.PI / 180, wx = Math.cos(a) * 6, wz = Math.sin(a) * 6, plan = T => {
+      const q = predictMove(p, wx, wz, T, true), h = Math.atan2(q.vz, q.vx), dx = q.x + Math.cos(h) * V.contact - 0.3, dz = q.z + Math.sin(h) * V.contact, L = Math.hypot(dx, dz), v = touchSpeed(L, T);
+      return carryPeak(p, { x: 0.3, z: 0, vx: dx / L * v, vz: dz / L * v }, wx, wz, T);
+    };
+    const t0 = plan(0.45), t1 = plan(DRIB.close[1]); if (t0 > cap) long++;
+    assert.ok(t1 <= Math.max(cap, 0.6), `${v0} m/s, ${deg}º: el toque corto se va a ${t1.toFixed(2)} m`); assert.ok(t1 <= t0 + 0.02);
+  }
+  assert.ok(long > 0, 'sin acortarlo, algún toque se pasa del tope');
+});
+
+test('v117: ningún toque previsto donde el pie no llega', () => {
+  const reach = v => DRIB.stretch[0] + DRIB.stretch[1] * v;
+  assert.ok(reach(8.6) <= 0.92, `alcance a tope: ${reach(8.6)}`);
+  for (const k in DRIB.levels) for (let v = 0; v < 9; v += 0.5) assert.ok(contactAt(k, v) < reach(v) && contactAt(k, v) <= 0.8 && contactAt(k, v) > 0.2, `${k} a ${v} m/s`);
+});
+
+test('v117 online: el invitado recibe el pie y el próximo toque, y no arrastra lo que pidió su propia simulación', () => {
+  const pl = o => ({ x: 0, z: 0, face: 0, vx: 5, vz: 0, phase: 0, g: { visible: true, scale: { x: 1 } }, shadow: { visible: true }, info: { pac: 80, dri: 80 }, ...o });
+  const mkSync = p => createOnlineSync({ roster: [p], ball: { x: 1, y: 0.18, z: 0, vx: 6, vy: 0, vz: 0, owner: p }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)) });
+  const st = { state: 'play', clock: 10, half: 1, flip: 1, score: [0, 0], ctrl: null, setPiece: null, restart: null, focus: null, replayAngle: 0 };
+  for (const [nt, foot] of [[0.21, 1], [0, 0], [null, 0]]) {
+    const guest = pl({ wantX: 9, wantZ: 9, aim: 1, cut: { t: 0 }, nextTouch: 0.4 }), H = mkSync(pl({ nextTouch: nt, touchFoot: foot })), Gu = mkSync(guest);
+    Gu.receive(JSON.parse(JSON.stringify(H.snapshot(st)))); Gu.interpolate(1 / 60, () => {});
+    assert.equal(guest.nextTouch, nt); assert.equal(guest.touchFoot, foot); assert.equal(guest.wantX, null); assert.equal(guest.aim, null); assert.equal(guest.cut, null);
+  }
 });

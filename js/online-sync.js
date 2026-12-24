@@ -1,7 +1,7 @@
 import { angleDelta } from './motion.js';
 import { stepRateDir } from './models.js';
 
-const ANIM_N = ['passT', 'kickT', 'diveT', 'slideT', 'swingK', 'skillT', 'catchT', 'tapT', 'punchT', 'getUpT', 'windup', 'throwT', 'stun', 'pokeT', 'headT', 'gkThrowT', 'carryT', 'turnK', 'heelT', 'controlT', 'blockT', 'restartWindup', 'lookYaw', 'lookPitch', 'tapSide', 'strikeW0', 'skillDur', 'diveDir', 'shield', 'kickingFoot', 'celeType', 'sta', 'tackleT'];
+const ANIM_N = ['passT', 'kickT', 'diveT', 'slideT', 'swingK', 'skillT', 'catchT', 'tapT', 'punchT', 'getUpT', 'windup', 'throwT', 'stun', 'pokeT', 'headT', 'gkThrowT', 'carryT', 'turnK', 'heelT', 'controlT', 'blockT', 'restartWindup', 'lookYaw', 'lookPitch', 'tapSide', 'strikeW0', 'skillDur', 'diveDir', 'shield', 'kickingFoot', 'celeType', 'sta', 'tackleT', 'touchFoot', 'jockeyD'];
 const ANIM_B = ['holdBall', 'holdThrow', 'diveLow', 'diveHigh', 'gkReady', 'waving', 'dejected', 'celebrating', 'tapLong'];
 const ANIM_S = ['strikeKind', 'kickStyle', 'skillType', 'controlKind', 'catchKind'];
 
@@ -18,7 +18,8 @@ export function createOnlineSync({ roster, ball, clamp }) {
     let bits = 0; for (let i = 0; i < ANIM_B.length; i++) if (p[ANIM_B[i]]) bits |= 1 << i;
     const s = {}; for (let i = 0; i < ANIM_S.length; i++) if (p[ANIM_S[i]]) s[i] = p[ANIM_S[i]];
     return [r2(p.x), r2(p.z), r2(p.face), r2(p.vx), r2(p.vz), p.g.visible ? 1 : 0, a, bits, s,
-      p.skillDir ? [r2(p.skillDir.x), r2(p.skillDir.z)] : 0, p.strikeContact ? [r2(p.strikeContact.x), r2(p.strikeContact.y), r2(p.strikeContact.z)] : 0, p.celeMate ? ridx(p.celeMate) : -1];
+      p.skillDir ? [r2(p.skillDir.x), r2(p.skillDir.z)] : 0, p.strikeContact ? [r2(p.strikeContact.x), r2(p.strikeContact.y), r2(p.strikeContact.z)] : 0, p.celeMate ? ridx(p.celeMate) : -1,
+      p.nextTouch != null && p.nextTouch < 0.7 ? r2(p.nextTouch) : null];   // v117: próximo toque al conducir
   }
 
   function snapshot({ state, clock, half, flip, score, ctrl, setPiece, restart, focus, replayAngle }) {
@@ -49,6 +50,8 @@ export function createOnlineSync({ roster, ball, clamp }) {
       for (let j = 0; j < ANIM_B.length; j++) p[ANIM_B[j]] = !!(f[7] & (1 << j));
       for (let j = 0; j < ANIM_S.length; j++) p[ANIM_S[j]] = f[8][j] || null;
       p.skillDir = f[9] ? { x: f[9][0], z: f[9][1] } : null; p.strikeContact = f[10] ? { x: f[10][0], y: f[10][1], z: f[10][2] } : null; p.celeMate = roster[f[11]] || null;
+      // v117: la animación prevé con lo que PIDE el jugador; aquí no se sabe (y lo último que simuló este móvil ya no vale)
+      p.nextTouch = f[12] ?? null; p.wantX = p.wantZ = p.aim = p.cut = null;
       const sp = Math.hypot(p.vx, p.vz); if (sp > 0.15) p.phase += dt * sp * stepRateDir(p, sp);
     }
     return D;

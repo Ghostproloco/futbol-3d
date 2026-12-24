@@ -1,5 +1,5 @@
 // Shared match mathematics. Metres, seconds; independent from Three.js and rendering.
-import { accelScale } from './athletics.js';
+import { accelScale, accelFactor, fatigueAccel, topRef, FALL } from './athletics.js';
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const TACTICS = {
   // width/depth/support: forma con balón · block: altura del bloque sin balón · outlet: delanteros arriba al defender
@@ -68,11 +68,30 @@ export function pushVelocity(p, vx, vz, dt, carrying, cut = false) {
   if (par < 0) {                                              // frenar (y girar): reparten el agarre
     const m = Math.hypot(par / B, lat / L), k = m > 1 ? 1 / m : 1; a = par * k; l = lat * k;
   } else {                                                    // girar primero; lo que sobra, para ganar velocidad
-    l = clamp(lat, -L, L); a = Math.min(par, A * (1 - MOVE.turnAccel * Math.abs(l) / L));
+    // de lado, sólo lo justo para quedar en el rumbo pedido a la velocidad que lleva (con el lateral entero de la
+    // velocidad pedida se pasaba al otro lado en cada paso y el cuerpo temblaba ±8º mientras aceleraba)
+    const to = s + par; l = clamp(lat * (s + Math.min(par, A)) / to, -L, L); a = Math.min(par, A * (1 - MOVE.turnAccel * Math.abs(l) / L));
+    if (Math.abs(l) > Math.abs(lat) * (s + a) / to) l = lat * (s + a) / to;
   }
   p.vx += ux * a - uz * l; p.vz += uz * a + ux * l;
 }
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+// Metros que avanza en línea recta en t s, saliendo a v0 m/s hacia ese lado (negativo: va en contra y primero frena) y
+// sin pasar de vmax. Es la cuenta exacta de la curva de pushVelocity (a = a0·(1 − FALL·v/punta)). La usan la recepción
+// y la persecución del balón suelto: con sus cuentas viejas (11 m/s² constantes, o la punta tras 0,15 s) creían llegar
+// 0,8-1,9 m más lejos de lo que ahora se corre en 1 s, y el jugador iba a un punto por el que el balón ya había pasado.
+export function runReach(p, v0, vmax, t) {
+  let d = 0;
+  if (v0 < 0) {
+    const B = MOVE.brake[0] + MOVE.brake[1] * agilityOf(p), tb = -v0 / B;
+    if (t <= tb) return v0 * t + B * t * t / 2;
+    d = -v0 * v0 / (2 * B); t -= tb; v0 = 0;
+  }
+  if (v0 >= vmax) return d + vmax * t;
+  const top = topRef(p.info), k = FALL * MOVE.accel * accelFactor(p.info) * fatigueAccel(p.sta) / top, vi = top / FALL;
+  const tt = vmax < vi * 0.999 ? Math.min(t, Math.log((vi - v0) / (vi - vmax)) / k) : t;
+  return d + vi * tt - (vi - v0) * (1 - Math.exp(-k * tt)) / k + vmax * (t - tt);
+}
 // Dónde estará y a qué velocidad irá dentro de T s si sigue pidiendo (vx, vz). La usa la conducción (touchPlan).
 export function predictMove(p, vx, vz, T, carrying) {
   const q = { x: p.x, z: p.z, vx: p.vx, vz: p.vz, info: p.info, sta: p.sta }, cut = !!p.cut;
@@ -147,21 +166,28 @@ export function bodyLoad(p, dt, busy = false) {
 // balón la velocidad justa para llegar ahí a la vez. Para girar hay que tocarlo; si está lejos, primero hay que llegar.
 export const DRIB = {
   drag: [4, 0.6],           // m/s² que frena el balón conducido: a + b·v (toque con algo de efecto hacia atrás, césped)
-  // niveles: contact = a qué distancia del cuerpo lo toca el pie · peak = lo más lejos que se lo adelanta · steps = pasos entre toques como mucho
+  // niveles: contact = a qué distancia del cuerpo lo toca el pie · peak = lo más lejos que se lo adelanta · steps = pasos entre toques como mucho ·
+  // time = segundos entre toques como mucho (mientras el balón va lejos del pie no se puede girar: con toques de 0,75-0,85 s el
+  // jugador tardaba hasta 1,2 s en completar un giro esprintando)
   levels: {
     fino: { contact: 0.28, peak: 0.46, steps: 2 },        // andando o con un rival encima
     normal: { contact: 0.44, peak: 0.84, steps: 3 },      // trote
-    carrera: { contact: 0.66, peak: 1.32, steps: 4 },     // corriendo con espacio, o esprintando con un rival cerca
-    esprint: { contact: 0.92, peak: 1.95, steps: 5 },      // esprintando con campo por delante
+    carrera: { contact: 0.62, peak: 1.25, steps: 3, time: 0.6 },     // corriendo con espacio, o esprintando con un rival cerca
+    esprint: { contact: 0.8, peak: 1.8, steps: 4, time: 0.66 },      // esprintando con campo por delante
   },
   skillPeak: [1.14, 0.26],  // el buen regateador lo lleva más corto: peak × (a − b·técnica)
-  stretch: [0.72, 0.058],    // hasta dónde llega el pie estirando la pierna: a + b·velocidad (m)
+  // hasta dónde llega el pie estirando la pierna, del cuerpo al centro del balón: a + b·velocidad (m). Medido en la
+  // animación: la punta del pie llega a 0,75-0,85 m corriendo (con 0,72 + 0,058·v se tocaban balones a 1,1 m, en el aire)
+  stretch: [0.68, 0.027],
   footTime: 0.07,           // s que tarda el pie en llegar al balón cuando pide un cambio
+  close: [1.15, 0.2],       // con un rival a menos de 4 m, si el balón se iba a separar más de peak × 1,15 el toque se acorta (hasta 0,2 s)
   minGap: 0.12,             // s mínimos entre dos toques
   turnNeed: 0.32,           // rad: a partir de este cambio de dirección hay que volver a tocarlo ya
   error: [0.035, 0.04, 0.07, 0.05],   // rad de desvío por toque (técnica 0): base, a tope de velocidad, girando 180º, presionado
   follow: 2.2,              // m/s: como mucho lo que el jugador corrige sus pasos de lado para ir al balón
   fetch: 3,                 // m/s: si pide girar y el balón está lejos, llega a él esto más rápido que el balón
+  open: 0.35,               // m: mientras llega al balón ya se abre esto hacia el lado al que quiere girar
+  ease: 0.93,               // y si quiere parar o darse la vuelta, ya va este tanto de rápido
   pace: [0.06, 0.05],       // y hacia delante: afloja hasta un 6 % o aprieta hasta un 5 % de lo que pide el stick
 };
 export const techniqueOf = dri => clamp((dri - 45) / 50, 0, 1);
@@ -170,6 +196,8 @@ export function carryLevel(speed, want, near) {
   if (near < 1.9) l = Math.min(l, speed > 6 ? 1 : 0); else if (near < 4) l = Math.min(l, speed > 6 ? 2 : 1); else if (near < 7) l = Math.min(l, 2);
   return ['fino', 'normal', 'carrera', 'esprint'][l];
 }
+// a qué distancia toca el pie en cada nivel (nunca donde no llega estirando la pierna a esa velocidad)
+export const contactAt = (level, speed) => Math.min(DRIB.levels[level].contact, DRIB.stretch[0] + DRIB.stretch[1] * speed - 0.03);
 export const carryDrag = v => DRIB.drag[0] + DRIB.drag[1] * v;
 // velocidad inicial para recorrer `dist` en T s frenando con carryDrag (y lo que recorre con una velocidad dada)
 export function touchSpeed(dist, T) {
@@ -184,8 +212,19 @@ export function touchTravel(v, T) {
 // Cada cuánto lo toca (s): un número entero de pasos, los más que quepan sin adelantárselo más que el tope del nivel.
 export function touchTime(level, speed, stepT, tech) {
   const V = DRIB.levels[level], amp = Math.max(0.06, V.peak * (DRIB.skillPeak[0] - DRIB.skillPeak[1] * tech) - V.contact);
-  const Tmax = Math.sqrt(8 * amp / carryDrag(speed)), n = clamp(Math.floor(Tmax / stepT), 1, V.steps);
+  const Tmax = Math.sqrt(8 * amp / carryDrag(speed)), n = clamp(Math.floor(Math.min(Tmax, V.time || 9) / stepT), 1, V.steps);
   return clamp(n * stepT, 0.22, Math.max(0.22, Tmax));
+}
+// Lo más que se separa el balón del jugador en los T s siguientes a un toque (la carrera de MOVE y el freno de carryDrag)
+export function carryPeak(p, b, wx, wz, T) {
+  const q = { x: p.x, z: p.z, vx: p.vx, vz: p.vz, info: p.info, sta: p.sta }, cut = !!p.cut, n = Math.max(1, Math.ceil(T * 30)), h = T / n;
+  let x = b.x, z = b.z, vx = b.vx, vz = b.vz, m = 0;
+  for (let i = 0; i < n; i++) {
+    pushVelocity(q, wx, wz, h, true, cut); q.x += q.vx * h; q.z += q.vz * h;
+    const s = Math.hypot(vx, vz), k = s > 0 ? Math.max(0, s - carryDrag(s) * h) / s : 0; x += vx * h; z += vz * h; vx *= k; vz *= k;
+    m = Math.max(m, Math.hypot(x - q.x, z - q.z));
+  }
+  return m;
 }
 // Con qué parte del pie: turn = ángulo entre la carrera y la salida (+ a la derecha), foot = pie que llega (0 izq., 1 der.)
 export function touchKindOf(turn, foot, stop = false) {
@@ -221,7 +260,7 @@ export function shapeTarget(role, index, bx, bz, possession, offsideLine, tactic
 }
 // Punto donde un jugador puede llegar antes al balón: avanza el vuelo (parábola) y luego la rodada con
 // deceleración constante, y devuelve el primer punto al que llega corriendo a vmax tras su reacción.
-export function interceptPoint(ball, p, vmax, g = 9.8, react = 0.15, reach = 0.6) {
+export function interceptPoint(ball, p, vmax, g = 9.8, react = 0.05, reach = 0.6) {
   const hs = Math.hypot(ball.vx, ball.vz), ux = hs > 0.01 ? ball.vx / hs : 0, uz = hs > 0.01 ? ball.vz / hs : 0;
   const tAir = ball.y > 0.3 || ball.vy > 0.5 ? Math.max(0, (ball.vy + Math.sqrt(Math.max(0, ball.vy * ball.vy + 2 * g * (ball.y - 0.3)))) / g) : 0;
   const at = t => {
@@ -233,8 +272,8 @@ export function interceptPoint(ball, p, vmax, g = 9.8, react = 0.15, reach = 0.6
     // en el aire: espera a que baje a una altura jugable (pecho, 1,5 m). Antes bastaba con faltar 0,25 s para caer,
     // y en un envío largo el balón aún pasaba a 2 m: el receptor esperaba debajo y se le escapaba por encima
     if (t < tAir && ball.y + ball.vy * t - g * t * t / 2 > 1.5) continue;
-    const q = at(t);
-    if (Math.hypot(q.x - p.x, q.z - p.z) - reach <= vmax * Math.max(0, t - react)) return { ...q, t };
+    const q = at(t), dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz), v0 = L > 0.01 ? ((p.vx || 0) * dx + (p.vz || 0) * dz) / L : 0;
+    if (L - reach <= runReach(p, v0, vmax, Math.max(0, t - react))) return { ...q, t };
   }
   const q = at(Math.min(tEnd, 5)); return { ...q, t: Math.min(tEnd, 5) };
 }
