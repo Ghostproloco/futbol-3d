@@ -14,7 +14,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { STRIKE_FOLLOW } from './motion.js';   // lo que dura el gesto tras el contacto: el mismo valor que usa el juego
 import { GLTFLoader } from '../lib/addons/GLTFLoader.js';
 import { clone as cloneSkinned } from '../lib/addons/SkeletonUtils.js';
-import { readMM } from './mm.js';
+import { loadMM } from './mm-load.js';
 import { makeBody, stepMM, solve, mmSource, actSource, clipSource, PAR } from './bodydrive.js';
 import { actFor, saveFor, trapFor } from './acts.js';
 import { designFor, teamTexture, backTexture, releaseDecal } from './kitdesign.js';
@@ -50,8 +50,13 @@ const pingPong = (t, d) => { const u = t % (2 * d); return u < d ? u : 2 * d - u
 export const arCele = p => !!(BASE && AR_CELE[p.celeType | 0] && BASE.clips[AR_CELE[p.celeType | 0]]);
 
 let BASE = null;
-export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB, e => globalThis.__boot && globalThis.__boot.set(0.15 + 0.65 * Math.min(1, e.loaded / (e.total || 1150000)))), fetch(URL_ANIM).then(r => r.json()), fetch(URL_LOD).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), fetch(URL_MM).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && readMM(b)).catch(e => { console.warn('mm.bin', e); return null; })])
-  .then(([g, a, lod, mm]) => prepare(g, a, lod, mm)).catch(e => { console.warn('jugador.glb', e); return null; });
+// v117: la base de motion matching se prepara aparte (js/mm-load.js, en un trabajador): si tarda, falla o llega rota, el
+// juego arranca igual con los ciclos de siempre y la base se engancha en cuanto esté, aunque sea a mitad de partido.
+// Si la descarga falla se reintenta una vez, ya con el juego en marcha.
+const MM_WAIT = 5000, mmTry = () => loadMM(URL_MM).catch(e => { console.warn('mm.bin', e); return null; }), mmP = mmTry();
+const mmSoon = Promise.race([mmP, new Promise(r => setTimeout(r, MM_WAIT, null))]);
+export const skinReady = Promise.all([new GLTFLoader().loadAsync(URL_GLB, e => globalThis.__boot && globalThis.__boot.set(0.15 + 0.65 * Math.min(1, e.loaded / (e.total || 1150000)))), fetch(URL_ANIM).then(r => r.json()), fetch(URL_LOD).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), mmSoon])
+  .then(([g, a, lod, mm]) => { const base = prepare(g, a, lod, mm); if (!mm) mmP.then(late => late || new Promise(r => setTimeout(r, 4000)).then(mmTry)).then(late => { if (late) { base.mm = late; base.off = late.off; } }); return base; }).catch(e => { console.warn('jugador.glb', e); return null; });
 export const skinLoaded = () => !!BASE;
 
 const M = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);   // ejes del juego -> modelo
@@ -474,6 +479,7 @@ function eyeMaterial(base, look) {
 }
 
 // ---------- instancia por jugador ----------
+let skinSeq = 0;   // turno de cada jugador: los que se animan 1 de cada 2 (o 4) fotogramas no caen todos en el mismo
 export function attachSkin(p, look) {
   if (!BASE) return null;
   const model = cloneSkinned(BASE.tpl);
@@ -501,7 +507,7 @@ export function attachSkin(p, look) {
   { const hip = bones.pelvis.getWorldPosition(new THREE.Vector3());
     model.traverse(o => { if (!o.isSkinnedMesh) return; const sc = o.getWorldScale(new THREE.Vector3()).x || 1;
       o.boundingSphere = new THREE.Sphere(o.worldToLocal(hip.clone()), 2.4 / sc); o.frustumCulled = true; }); }
-  return { geoHi: mesh && mesh.geometry, model, mesh, owned, small, bones, lean, head: att, w: 0, wa: 0, body: makeBody(), arr: BASE.order.map(n => bones[n]), eyeU, U: mesh && mesh.material.userData.U };
+  return { geoHi: mesh && mesh.geometry, model, mesh, owned, small, bones, lean, head: att, w: 0, wa: 0, body: makeBody(), arr: BASE.order.map(n => bones[n]), ph: skinSeq++ % 4, eyeU, U: mesh && mesh.material.userData.U };
 }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _l = new THREE.Quaternion(), _v = new THREE.Vector3();
@@ -631,6 +637,9 @@ const procKey = p => 'proc' + (p.skillT > 0 ? p.skillType : p.diveT > 0 ? 'dive'
 const TAGS = { free: { loco: 0 }, ball: { drib: 0, loco: 0.6 }, fast: { loco: 0, drib: 0.5 }, def: { def: 0, loco: 0.5 } };
 let mmOn = true;
 export function setMM(v) { mmOn = !!v; }                       // pruebas: comparar con y sin
+// búsquedas por fotograma: si coinciden muchas (el árbitro pita y los 22 cambian de plan), las que sobran esperan al
+// siguiente. El que lleva el balón no espera nunca y nadie espera más de dos turnos (ver stepMM)
+const SEARCH_MAX = 4; let srchT = -1, srchN = 0;
 function locoSource(p, S, B, dt, sp) {
   const owner = TAP_BALL && TAP_BALL.owner, own = owner === p, db = BASE.mm;
   if (!db || !mmOn) {   // sin la base (no se pudo cargar): el ciclo más cercano, como antes
@@ -639,9 +648,10 @@ function locoSource(p, S, B, dt, sp) {
   }
   const jock = !own && p.jockeyD > 0 && p.jockeyD < 4.5 || own && (p.shield || 0) > 0, tagKey = own && !jock ? (sp > 4.6 ? 'fast' : 'ball') : jock && db.byTag.def ? 'def' : 'free';
   const has = p.wantX != null && Number.isFinite(p.wantX);
-  stepMM(db, B, { vx: p.vx || 0, vz: p.vz || 0, tvx: has ? p.wantX : p.vx || 0, tvz: has ? p.wantZ : p.vz || 0, face: p.face || 0, aim: p.aim ?? null,
-    tags: TAGS[tagKey], tagKey, far: (p._camD || 0) > 45, touch: own && p.nextTouch != null && p.nextTouch < 0.5 ? { t: p.nextTouch, foot: p.touchFoot ?? p.kickingFoot ?? 1, w: 0.8 } : null }, dt);
-  return mmSource(db, B);
+  if (S.nowT !== srchT) { srchT = S.nowT; srchN = 0; }
+  B.did = false; stepMM(db, B, { wait: !own && srchN >= SEARCH_MAX, vx: p.vx || 0, vz: p.vz || 0, tvx: has ? p.wantX : p.vx || 0, tvz: has ? p.wantZ : p.vz || 0, face: p.face || 0, aim: p.aim ?? null,
+    tags: TAGS[tagKey], tagKey, far: (p._camD || 0) > 45 || p._vis === false, touch: own && p.nextTouch != null && p.nextTouch < 0.5 ? { t: p.nextTouch, foot: p.touchFoot ?? p.kickingFoot ?? 1, w: 0.8 } : null }, dt);
+  if (B.did) srchN++; return mmSource(db, B);
 }
 // regates sin captura propia: el cuerpo corre con motion matching y el pie va de verdad al balón entre esos momentos
 const SOFT = { knock: [0.05, 0.4], nutmeg: [0.05, 0.5] };
@@ -659,7 +669,7 @@ export function driveSkin(p, t, dt) {
   const S = p.skin; if (!S) return;
   S.acc = (S.acc || 0) + dt;
   S.f = (S.f || 0) + 1;
-  if (p._vis === false ? S.f % 4 : (p._camD || 0) > 30 && S.f % 2) return;   // v81: fuera de cámara, 1 de cada 4 fotogramas
+  if (p._vis === false ? (S.f + S.ph) % 4 : (p._camD || 0) > 30 && (S.f + S.ph) % 2) return;   // v81: fuera de cámara, 1 de cada 4 fotogramas
   dt = Math.min(0.1, S.acc); S.acc = 0;
   const near = (p._camD || 0) < 22; if (S.smallOn !== near) { S.smallOn = near; for (const o of S.small) o.visible = near; }
   if (BASE.lodGeo && S.mesh) { const far = (p._camD || 0) > (S.lod ? 24 : 27); if (S.lod !== far) { S.lod = far; S.mesh.geometry = far ? BASE.lodGeo : S.geoHi; } }   // v81: malla lejana (con margen para no parpadear)
@@ -708,7 +718,7 @@ export function driveSkin(p, t, dt) {
   if (A && A.kick && tb && (p._camD || 0) < 40) { const u = A.time - A.tc, sh = p.strikeKind === 'shot' || p.kickT > 0;
     if (u > -0.24 && u < 0.3 && !(p.windup > 0 && !(p.strikeT > 0))) plant = { foot: p.kickingFoot === 0 ? 1 : 0, w: clamp((u + 0.24) / 0.12, 0, 1) * clamp((0.3 - u) / 0.12, 0, 1), x: tb._rx ?? tb.x, z: tb._rz ?? tb.z, live: p.strikeT > 0, tilt: (sh ? 0.2 : 0.1) * Math.exp(-((u / 0.16) ** 2)) }; }
   // 2-4. inercia, peso y pies
-  const g = p.g, w = { x: p._rx ?? p.x ?? 0, z: p._rz ?? p.z ?? 0, yaw: p._rf ?? p.face ?? 0, sc: g.scale.x || 1, latA: S.aL, fwdA: S.aF, vl: (p.vx || 0) * fz - (p.vz || 0) * fx, vf: (p.vx || 0) * fx + (p.vz || 0) * fz, ball, plant, near: !src.noFeet && (p._camD || 0) < 48 || !!ball || !!plant };
+  const g = p.g, w = { x: p._rx ?? p.x ?? 0, z: p._rz ?? p.z ?? 0, yaw: p._rf ?? p.face ?? 0, sc: g.scale.x || 1, latA: S.aL, fwdA: S.aF, vl: (p.vx || 0) * fz - (p.vz || 0) * fx, vf: (p.vx || 0) * fx + (p.vz || 0) * fz, ball, plant, near: !src.noFeet && (p._camD || 0) < 48 && p._vis !== false || !!ball || !!plant };
   solve(B, BASE.off, src, w, dt);
   const O = B.O; for (let b = 0; b < 22; b++) S.arr[b].quaternion.set(O[b * 4], O[b * 4 + 1], O[b * 4 + 2], O[b * 4 + 3]);
   S.arr[0].position.set(B.OP[0], -B.OP[2], B.OP[1]);

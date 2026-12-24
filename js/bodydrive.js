@@ -20,7 +20,7 @@ export function makeBody() {
 }
 
 // ---------- 1. fuente: motion matching ----------
-// st: { vx, vz, tvx, tvz (mundo), face, aim (mundo o null), tags, touch, far }
+// st: { vx, vz, tvx, tvz (mundo), face, aim (mundo o null), tags, touch, far, wait }
 export function stepMM(db, B, st, dt) {
   const cf = Math.cos(st.face), sf = Math.sin(st.face), l = (x, z) => x * sf - z * cf, f = (x, z) => x * cf + z * sf;
   const vl = l(st.vx, st.vz), vf = f(st.vx, st.vz), tl = l(st.tvx, st.tvz), tf = f(st.tvx, st.tvz), sp = Math.hypot(vl, vf);
@@ -36,19 +36,20 @@ export function stepMM(db, B, st, dt) {
     const turn = Math.abs(tl - (B.ptl || 0)) + Math.abs(tf - (B.ptf || 0)); if (turn > 1.5 && B.tS < TUNE.search - 0.034) B.tS = 0;
   } else B.tS = 0;
   if (B.tags !== st.tagKey) { B.tags = st.tagKey; B.tS = 0; }
-  if (B.tS <= 0) {
-    B.tS = TUNE.search * (st.far ? 2.5 : 1) * (0.9 + ((B.n = (B.n * 7 + 3) % 11) / 55)); B.ptl = tl; B.ptf = tf;
+  if (B.tS <= 0 && !(st.wait && B.fromMM && B.f >= 0 && (B.late = (B.late || 0) + 1) <= 2)) {   // (st.wait: demasiadas búsquedas en este fotograma, se deja para el siguiente)
+    B.did = true; B.late = 0; B.tS = TUNE.search * (st.far ? 2.5 : 1) * (0.9 + ((B.n = (B.n * 7 + 3) % 11) / 55)); B.ptl = tl; B.ptf = tf;
     const cur = B.f >= 0 ? Math.min(db.N - 1, Math.floor(B.f)) : -1, R = db.raw;
     if (cur >= 0 && B.fromMM) { const o = cur * NF; for (let k = 12; k < 24; k++) q[k] = R[o + k]; q[25] = R[o + 25]; }
     else { for (let s = 0; s < 2; s++) for (let k = 0; k < 3; k++) { q[12 + s * 3 + k] = B.ank[s * 3 + k]; q[18 + s * 3 + k] = clamp(B.av[s * 3 + k], -6, 6); } q[25] = 0; }
     // carrera estable (va como se le pide y no gira): prefiere los ciclos, que no se acaban; una captura de arranque o de
     // curva se terminaría a media carrera y habría que saltar a otra
-    const calm = sp > 1 ? clamp(1 - Math.hypot(tl - vl, tf - vf) / 1.2, 0, 1) : 0, tags = B.tg || (B.tg = {}); for (const k in tags) delete tags[k];
+    const calm = sp > 1 ? clamp(1 - Math.hypot(tl - vl, tf - vf) / 1.2, 0, 1) : 0, tags = B.tgOf === st.tags ? B.tg : (B.tgOf = st.tags, B.tg = {});
     for (const k in st.tags) { tags[k] = st.tags[k]; if (k === 'loco') { tags.cyc = st.tags[k]; tags[k] += calm * TUNE.calm; } }
-    const r = searchMM(db, q, tags, B.fromMM ? cur : -1, 0, st.touch); B.cost = r.cost;
     // sólo cambia de captura si la nueva es claramente mejor (en proporción y en absoluto) y no acaba de cambiar: con una
-    // base grande siempre hay otra «un pelo mejor» y el cuerpo iría saltando entre copias parecidas
-    const keep = cur >= 0 && B.fromMM && r.curCost < 1e8 && (r.cost > r.curCost * TUNE.better - TUNE.stay || (B.dw < TUNE.dwell && r.curCost < TUNE.bad));
+    // base grande siempre hay otra «un pelo mejor» y el cuerpo iría saltando entre copias parecidas. El listón va dentro de
+    // la búsqueda: mientras la captura actual encaja bien no hace falta mirar casi nada
+    const r = searchMM(db, q, tags, B.fromMM ? cur : -1, 1 - TUNE.better, st.touch, TUNE.stay); B.cost = r.f === cur ? r.curCost : r.cost;
+    const keep = B.dw < TUNE.dwell && r.curCost < TUNE.bad;
     if (r.f >= 0 && r.f !== cur && !keep) { B.f = r.f; B.rate = clamp(sp / (Math.hypot(R[r.f * NF + 24], R[r.f * NF + 26]) || 1), 0.8, 1.3); if (sp < 0.4) B.rate = 1; jump = true; B.jumps++; B.dw = 0; }
   }
   B.fromMM = true; return jump;
@@ -81,14 +82,17 @@ function fkLegs(off, Q, P) {
   qmul(G, 0, ROOTQ, 0, Q, 0); PF[0] = P[0]; PF[1] = P[1]; PF[2] = P[2];
   for (const L of LEGS) { let pb = 0; for (const b of L) { qmul(G, b * 4, G, pb * 4, Q, b * 4); qrot(D, 0, G, pb * 4, off[b][0], off[b][1], off[b][2]); PF[b * 3] = PF[pb * 3] + D[0]; PF[b * 3 + 1] = PF[pb * 3 + 1] + D[1]; PF[b * 3 + 2] = PF[pb * 3 + 2] + D[2]; pb = b; } }
 }
-const REST_ANK = 0.075, REST_TOE = 0.018, v3 = i => [PF[i * 3], PF[i * 3 + 1], PF[i * 3 + 2]];
+const REST_ANK = 0.075, REST_TOE = 0.018, v3 = (i, o = [0, 0, 0]) => { o[0] = PF[i * 3]; o[1] = PF[i * 3 + 1]; o[2] = PF[i * 3 + 2]; return o; };
+// memoria de trabajo de legs(): se rellena entera en cada llamada (crear estos arrays por jugador y fotograma era basura)
+const VA = [0, 0, 0], VT = [0, 0, 0], VH = [0, 0, 0], VK = [0, 0, 0], TI = [0, 0, 0], TG = [[0, 0, 0, 0], [0, 0, 0, 0]], NT = [[0, 0, 0, 0], [0, 0, 0, 0]], FG = [[0, 0, 0, 0], [0, 0, 0, 0]], POLE = [0, 0.25, 1], LEGB = [0, ...LEGS[0], ...LEGS[1]];
+const set4 = (o, a, b, c, d) => { o[0] = a; o[1] = b; o[2] = c; o[3] = d; };
 function legs(B, off, src, w, dt) {
   const O = B.O, OP = B.OP, cy = Math.cos(w.yaw), sy = Math.sin(w.yaw), sc = w.sc || 1;
   // modelo -> mundo: girar yaw alrededor de y. Aquí x = izquierda y z = delante; el mundo del juego mira a +x con yaw = 0
   const toW = (x, z) => [w.x + sc * (z * cy + x * sy), w.z + sc * (z * sy - x * cy)], toM = (wx, wz) => { const a = (wx - w.x) / sc, b = (wz - w.z) / sc; return [a * sy - b * cy, a * cy + b * sy]; };
-  const tgt = [], footG = [];
+  const tgt = TG, footG = FG;
   for (let s = 0; s < 2; s++) {
-    const [, , an, to] = LEGS[s], A = v3(an), T = v3(to), F = B.foot[s], c = TUNE.footLock && !src.noLock && (src.con >> s & 1) && T[1] < 0.12;
+    const [, , an, to] = LEGS[s], A = v3(an, VA), T = v3(to, VT), F = B.foot[s], c = TUNE.footLock && !src.noLock && (src.con >> s & 1) && T[1] < 0.12;
     const [wx, wz] = toW(T[0] , T[2]);
     let dx = 0, dz = 0;
     if (c && !F.on) { F.on = true; F.x = wx + F.rx; F.z = wz + F.rz; }
@@ -96,10 +100,10 @@ function legs(B, off, src, w, dt) {
       if (!c || m > lim) { if (m > lim * 1.6) { dx = dz = 0; } F.on = false; F.rx = dx; F.rz = dz; } }
     if (!F.on) { dx = F.rx; dz = F.rz; const e = Math.exp(-dt * 14); F.rx *= e; F.rz *= e; } else { F.rx = dx; F.rz = dz; }
     const mx = (dx * sy - dz * cy) / sc, mz = (dx * cy + dz * sy) / sc;
-    tgt.push([A[0] + mx, A[1], A[2] + mz, T[1]]); footG.push([G[an * 4], G[an * 4 + 1], G[an * 4 + 2], G[an * 4 + 3]]);
+    set4(tgt[s], A[0] + mx, A[1], A[2] + mz, T[1]); set4(NT[s], A[0] + mx, A[1], A[2] + mz, T[1]); set4(footG[s], G[an * 4], G[an * 4 + 1], G[an * 4 + 2], G[an * 4 + 3]);
   }
   // las correcciones hacia el balón o el suelo se sueltan poco a poco (co): el pie sigue su camino, no vuelve de golpe
-  const nat = tgt.map(t => t.slice()), act = [0, 0];
+  const nat = NT, act = [0, 0];
   // 4a. pie de apoyo en el golpeo: junto al balón (0,24 m al lado, algo por detrás) y quieto en el césped
   const pl = w.plant;
   if (pl && pl.w > 0.01) {
@@ -142,11 +146,11 @@ function legs(B, off, src, w, dt) {
   // si un pie clavado queda lejos, la cadera baja un poco en vez de estirar la pierna como un palo
   let drop = 0; for (let s = 0; s < 2; s++) { const [th, ca, an] = LEGS[s], H = v3(th), L = Math.hypot(...off[ca]) + Math.hypot(...off[an]), t = tgt[s], d = Math.hypot(t[0] - H[0], t[2] - H[2]), need = H[1] - Math.max(REST_ANK, t[1]), can = Math.sqrt(Math.max(0, (L * 0.992) ** 2 - d * d)); if (need > can) drop = Math.max(drop, Math.min(s === bs ? TUNE.dropBall : 0.09, need - can)); }
   B.drop = (B.drop || 0) + (drop - (B.drop || 0)) * (1 - Math.exp(-dt * 18));
-  if (B.drop > 0.001) { OP[1] -= B.drop; for (const b of [0, ...LEGS[0], ...LEGS[1]]) PF[b * 3 + 1] -= B.drop; }
+  if (B.drop > 0.001) { OP[1] -= B.drop; for (const b of LEGB) PF[b * 3 + 1] -= B.drop; }
   for (let s = 0; s < 2; s++) {
     const [th, ca, an, to] = LEGS[s], t = tgt[s], up = Math.max(0, REST_TOE - t[3]), ty = Math.max(REST_ANK * 0.9, t[1] + (src.air ? 0 : up));
-    const H = v3(th), K = v3(ca), A = v3(an); if (Math.hypot(t[0] - A[0], ty - A[1], t[2] - A[2]) < 0.002 && Math.abs(LZ) + Math.abs(B.leanX) < 0.004) continue;
-    legIK(H, K, A, [t[0], ty, t[2]], E, s === bs && B.bw > 0.3 ? [0, 0.25, 1] : null);
+    const H = v3(th, VH), K = v3(ca, VK), A = v3(an, VA); if (Math.hypot(t[0] - A[0], ty - A[1], t[2] - A[2]) < 0.002 && Math.abs(LZ) + Math.abs(B.leanX) < 0.004) continue;
+    TI[0] = t[0]; TI[1] = ty; TI[2] = t[2]; legIK(H, K, A, TI, E, s === bs && B.bw > 0.3 ? POLE : null);
     // muslo: q1 · mundo; gemelo: q2 · q1 · mundo; pie: conserva la orientación que tenía
     qmul(D, 0, E, 0, G, th * 4); qmul(C4, 0, E, 0, G, ca * 4); qmul(B4, 0, E, 4, C4, 0);
     setLocal(O, th, 0, D); G.set(D, th * 4); setLocal(O, ca, th, B4); G.set(B4, ca * 4);
@@ -158,7 +162,11 @@ const I4 = new Float64Array(4);
 function setLocal(O, b, par, W) { const p = par * 4; I4[0] = -G[p]; I4[1] = -G[p + 1]; I4[2] = -G[p + 2]; I4[3] = G[p + 3]; qmul(O, b * 4, I4, 0, W, 0); }
 
 // ---------- muestreadores ----------
-export const mmSource = (db, B) => ({ key: 'mm' + B.jumps, con: conAt(db, B.f), sample(back, Q, P) { sampleMM(db, Math.max(db.clips[db.clipOf[Math.min(db.N - 1, Math.floor(B.f))]].s, B.f - back * FPS * (B.rate || 1) * db.clips[db.clipOf[Math.min(db.N - 1, Math.floor(B.f))]].r), Q, P); } });
+// (la de cada jugador se reutiliza: se rellena en cada fotograma, nadie la guarda)
+export function mmSource(db, B) {
+  let S = B.src; if (!S || S.db !== db) S = B.src = { db, key: '', n: -1, con: 0, sample: null, own(back, Q, P) { const c = db.clips[db.clipOf[Math.min(db.N - 1, Math.floor(B.f))]]; sampleMM(db, Math.max(c.s, B.f - back * FPS * (B.rate || 1) * c.r), Q, P); } };
+  if (S.n !== B.jumps) { S.n = B.jumps; S.key = 'mm' + B.jumps; } S.con = conAt(db, B.f); S.sample = S.own; return S;
+}
 // acción por nombre dentro de mm.bin
 export function actSource(db, name, time, seq, extra) {
   const c = db.clips[db.byName[name]], at = t => c.s + clamp(t * FPS, 0, c.n - 1.001);
