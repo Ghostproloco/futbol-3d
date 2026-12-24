@@ -2,6 +2,17 @@
 // {a}, {b}…: partes que cambian (números, nombres). Lo que falte se ve con: node tools/i18n-missing.cjs
 export default {
   "Controles táctiles": "Touch controls",
+  "Esquema de botones": "Button scheme",
+  "Avanzado": "Advanced",
+  "Un botón, una acción: deslizar el dedo no la cambia": "One button, one action: swiping doesn't change it",
+  "Desliza al soltar: vaselina, rosca, pared, ruleta…": "Swipe as you release: chip, curler, one-two, roulette…",
+  "Sólo con el esquema de botones Avanzado.": "Only with the Advanced button scheme.",
+  "Toque: raso · Mantén: largo.": "Tap: ground pass · Hold: long pass.",
+  "Mantén para cargar y suelta.": "Hold to charge, then release.",
+  "Apunta con el joystick y suelta.": "Aim with the joystick and release.",
+  "Mantén para correr. Toque corto: regate.": "Hold to sprint. Quick tap: skill move.",
+  "Mantén TIRO para cargar y suelta. Si sueltas con la barra en la franja verde, golpeo perfecto (más preciso y fuerte).": "Hold SHOOT to charge and release. Release with the bar in the green band for a perfect strike (more accurate and powerful).",
+  "Con el balón, toca SPRINT un momento: tu jugador regatea hacia donde apunta el joystick.": "With the ball, quickly tap SPRINT: your player dribbles the way the joystick points.",
   "Imagen y partido": "Graphics and match",
   "Fijo": "Fixed",
   "Flotante": "Floating",

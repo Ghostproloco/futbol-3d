@@ -22,6 +22,7 @@ import { coachFor, coachBoost, hireable, STYLES } from './coaches.js';
 const QUEUED = { tackle: 'ENTRADA…', pass: 'PASE…', through: 'AL HUECO…', shot: 'TIRO…', cross: 'CENTRO…', skill: 'REGATE…' };
 // v117: opciones del joystick (js/stick.js): nombre y explicación de cada valor
 const JOY_TXT = {
+  scheme: { clasico: ['Clásico', 'Un botón, una acción: deslizar el dedo no la cambia'], avanzado: ['Avanzado', 'Desliza al soltar: vaselina, rosca, pared, ruleta…'] },
   mode: { fijo: ['Fijo', 'Siempre en el mismo sitio'], flotante: ['Flotante', 'Si tocas fuera del círculo, va debajo del pulgar'], dinamico: ['Dinámico', 'Aparece donde pongas el pulgar en la mitad izquierda'] },
   sens: { baja: ['Baja', 'Más recorrido: apuntar y andar con precisión'], media: ['Media', 'Equilibrada'], alta: ['Alta', 'Con un gesto corto ya corres a tope'] },
   dead: { pequena: ['Pequeña', 'Responde al mínimo roce'], media: ['Media', 'No se mueve si sólo apoyas el pulgar'], grande: ['Grande', 'Para pulgares que se mueven sin querer'] },
@@ -499,7 +500,7 @@ export function createMatchUI(view) {
     T('o-perf', view.perfOn, view.perfOn ? 'Sí' : 'No');
     T('o-cap', true, view.fpsCapName);
     const J = view.joyOpts;
-    for (const [id, k] of [['o-joy', 'mode'], ['o-sens', 'sens'], ['o-dead', 'dead']]) { const [n, d] = JOY_TXT[k][J[k]]; T(id, true, n); $(id + '-d').textContent = d; }
+    for (const [id, k] of [['o-joy', 'mode'], ['o-sens', 'sens'], ['o-dead', 'dead'], ['o-scheme', 'scheme']]) { const [n, d] = JOY_TXT[k][J[k]]; T(id, true, n); $(id + '-d').textContent = d; }
     T('o-rim', J.rim, J.rim ? 'Sí' : 'No');
   }
 

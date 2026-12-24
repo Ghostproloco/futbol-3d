@@ -15,8 +15,8 @@ import { TUT_STEPS, TUT_REWARD } from './tutorial.js';
 import { Music } from './music.js';
 import { cameraFrame } from './camera.js';
 import { passLane, passThreat, passOptions, passMargin, summarize, laneMargin } from './support.js';
-import { input, readInput, setupControls, resetControls, setStick, joyOpts, setJoyOpts, touchState } from './input.js';
-import { MODES as JOY_MODES, SENS as JOY_SENS, DEAD as JOY_DEAD } from './stick.js';
+import { input, readInput, setupControls, resetControls, setStick, joyOpts, setJoyOpts, touchState, handsOn } from './input.js';
+import { MODES as JOY_MODES, SENS as JOY_SENS, DEAD as JOY_DEAD, SCHEMES as JOY_SCHEMES } from './stick.js';
 import { ActionQueue, receiveTtl } from './actionqueue.js';
 import { buildPlayer, animate, stepRate, stepRateDir, KICK_FOLLOW, PASS_FOLLOW, setDetail, releasePlayer, modelResources } from './models.js';
 import { Sound } from './audio.js';
@@ -462,7 +462,7 @@ function eventSound(e) {
 var tut = null;   // { i, moved, done } (var: logEvent puede llamarse antes de esta línea al cargar)
 function tutShow() {
   const st = TUT_STEPS[tut.i];
-  $('tut-n').textContent = `Paso ${tut.i + 1} de ${TUT_STEPS.length}`; $('tut-t').textContent = st.t; $('tut-d').textContent = st.d;
+  $('tut-n').textContent = `Paso ${tut.i + 1} de ${TUT_STEPS.length}`; $('tut-t').textContent = st.t; $('tut-d').textContent = joyOpts().scheme === 'clasico' && st.dc || st.d;
   $('tut').classList.remove('hide', 'ok');
   document.querySelectorAll('.tut-hl').forEach(x => x.classList.remove('tut-hl')); const el = $(st.el); if (el) el.classList.add('tut-hl');
 }
@@ -486,7 +486,7 @@ function tutEnd(completed) {
 function startTutorial() { mode = 'quick'; diff = DIFFS[0]; startMatch(); tut = { i: 0, moved: 0, done: false }; tutShow(); }
 
 // ---------- Entrada ----------
-let shootHeld = false, shootPow = 0, passHeld = false, passPow = 0, firstTime = null, longHeld = false, passStyle = null;
+let shootHeld = false, shootPow = 0, passHeld = false, passPow = 0, firstTime = null, longHeld = false, passStyle = null, chargeP = null;   // chargeP: con quién se empezó a cargar
 // v117: acciones pulsadas un poco antes de tiempo (js/actionqueue.js). Una cola por persona (ranura).
 const newQueue = () => new ActionQueue((it, why, wait) => logEvent('queued_action', { kind: it.kind, res: 'dropped', why, wait: +wait.toFixed(2), ctx: it.ctx, by: it.who ? it.who.name : null, team: it.who ? it.who.team : 0 }));
 let actQ = newQueue();
@@ -501,15 +501,15 @@ const onlineHost = () => !!(online && online.role === 'host' && online.live);
 const onlineGuest = () => !!(online && online.role === 'guest' && online.live);
 const humanTeam = t => t === 0 ? !autoplay && !idleAI : onlineHost();
 const IN_KEYS = ['x', 'z', 'sprint', 'press', 'jockey', 'sprintBtn', 'gesture'];
-function newSlot() { return { ctrl: null, shootHeld: false, shootPow: 0, passHeld: false, passPow: 0, firstTime: null, longHeld: false, passStyle: null, switchLock: 0, actQ: newQueue(), input: { x: 0, z: 0, sprint: false, press: false, jockey: false, sprintBtn: false, gesture: null } }; }
+function newSlot() { return { ctrl: null, shootHeld: false, shootPow: 0, passHeld: false, passPow: 0, firstTime: null, longHeld: false, passStyle: null, chargeP: null, switchLock: 0, actQ: newQueue(), input: { x: 0, z: 0, sprint: false, press: false, jockey: false, sprintBtn: false, gesture: null } }; }
 function saveSlot() {
   const o = slots[curSlot] || (slots[curSlot] = newSlot());
-  Object.assign(o, { ctrl, shootHeld, shootPow, passHeld, passPow, firstTime, longHeld, passStyle, switchLock, actQ });
+  Object.assign(o, { ctrl, shootHeld, shootPow, passHeld, passPow, firstTime, longHeld, passStyle, chargeP, switchLock, actQ });
   for (const k of IN_KEYS) o.input[k] = input[k];
 }
 function loadSlot(t) {
   const o = slots[t] || (slots[t] = newSlot());
-  ({ ctrl, shootHeld, shootPow, passHeld, passPow, firstTime, longHeld, passStyle, switchLock, actQ } = o);
+  ({ ctrl, shootHeld, shootPow, passHeld, passPow, firstTime, longHeld, passStyle, chargeP, switchLock, actQ } = o);
   for (const k of IN_KEYS) input[k] = o.input[k];
   curSlot = t;
 }
@@ -541,7 +541,8 @@ setupControls({ action, cancel:cancelControl, pause: () => pauseGame(), active: 
 function cancelControl(id){if(id==='b-pass'){passHeld=false;passPow=0;}if(id==='b-shoot'){shootHeld=false;shootPow=0;passHeld=false;passPow=0;}if(id==='b-long'){longHeld=false;input.press=false;}if(id==='b-cross')input.jockey=false;if(id==='b-sprint')input.sprintBtn=false;
   // v117: que el sistema corte un dedo sólo anula lo de ese botón (perder el de SPRINT ya no borraba el remate preparado con el otro)
   const k={'b-pass':'pass','b-shoot':'shot','b-long':'through','b-cross':'cross'}[id];if(k&&firstTime&&firstTime.kind===k)firstTime=null;
-  if(k&&actQ.find(k)?.open)actQ.clear('ball','cancelled',simT);}
+  if(k&&actQ.find(k)?.open)actQ.clear('ball','cancelled',simT);
+  if(onlineGuest())online.net.send('ac',{k:'cancel',on:false,st:id});}   // sin avisar, al anfitrión se le quedaba el tiro cargando para siempre
 
 // ---- Cola de acciones ----
 // En qué situación está el jugador c respecto al balón
@@ -551,7 +552,7 @@ function ballCtx(c) {
   return ball.target === c && ball.last === c.team ? 'receiving' : 'loose';
 }
 const eta = c => Math.hypot(ball.x - c.x, ball.z - c.z) / Math.max(4, Math.hypot(ball.vx, ball.vz));
-const queueAct = (kind, extra = {}) => { const c = ctrl; return actQ.push({ kind, who: c, ctx: ballCtx(c), t: simT, ...extra }); };
+const queueAct = (kind, extra = {}) => { const c = ctrl; return actQ.push({ kind, who: c, ctx: ballCtx(c), t: simT, ...(ball.owner || kind === 'tackle' ? null : { ttl: receiveTtl(eta(c)) }), ...extra }); };
 // ¿puede golpear ya? (aturdido, a mitad de una entrada o de otro golpeo, no: antes el pase o el tiro se perdía sin más)
 const kickReady = c => ball.owner === c && !(c.stun > 0) && !(c.tackleT > 0) && !(c.strikeT > 0);
 const skillReady = c => ball.owner === c && !(c.stun > 0) && !(c.tackleT > 0) && !(c.strikeT > 0) && !(c.skillT > 0) && !(c.skillCd > 0) && !c.holdBall && !c.holdThrow && ball.y <= 0.42 && Math.hypot(ball.x - c.x, ball.z - c.z) <= 1.25;
@@ -605,6 +606,7 @@ function action(kind, on, style = null) {
     return Math.hypot(ball.x + ball.vx * t - ctrl.x, ball.z + ball.vz * t - ctrl.z) < 2.4; })();
   // v117: control largo: el balón se le ha ido un poco pero sigue siendo suyo (él fue el último en tocarlo). Antes, PASE cambiaba de jugador y TIRO era una entrada
   const ownLoose = !ball.owner && ball.lastTouch === ctrl && state === 'play' && !(ctrl.kickT > 0) && !(ctrl.passT > 0) && ball.y < 1.5 && Math.hypot(ball.x - ctrl.x, ball.z - ctrl.z) < 3 && Math.hypot(ball.vx, ball.vz) < 9;
+  const mine = ball.owner === ctrl || ownLoose;   // soltar el botón justo cuando el balón va suelto entre dos toques también vale (sale al recuperarlo)
   const passIn = !ball.owner && ball.target === ctrl && ball.last === ctrl.team, incoming = passIn || nearPath || ownLoose;
   // v117: con el pase saliendo de la bota, lo que se pulsa es para el que lo recibe (pase y tiro, pase y pase…)
   const striking = attacking && ctrl.strikeT > 0 && state === 'play' && { passDown: 'pass', shootDown: 'shot', long: on ? 'through' : null, cross: on ? 'cross' : null, skill: 'skill' }[kind];
@@ -629,7 +631,7 @@ function action(kind, on, style = null) {
     if (attacking) { passHeld = true; passPow = 0; }
     else if (!ball.owner || ball.owner.team === 1) switchPlayer();
   } else if (kind === 'passUp') {
-    if (passHeld && ball.owner === ctrl && (state === 'play' || freeze < 0.6)) {
+    if (passHeld && mine && (state === 'play' || freeze < 0.6)) {
       const c = ctrl, pw = passPow;
       kickOrQueue('pass', pw / 1.3, dir => {
       const to = () => kickDir(c, dir);
@@ -645,7 +647,7 @@ function action(kind, on, style = null) {
   } else if (kind === 'long') {
     // al hueco sale al SOLTAR (así el gesto decide si va raso o bombeado)
     if (on && attacking) longHeld = true;
-    else if (!on && longHeld) { longHeld = false; if (ball.owner === ctrl && (state === 'play' || freeze < 0.6)) { const c = ctrl, sd = style === 'down', su = style === 'up'; kickOrQueue('through', 0, dir => strike(c, 'pass', () => { if (sd) passStyle = 'driven'; doThrough(c, kickDir(c, dir), null, su); passStyle = null; })); } }
+    else if (!on && longHeld) { longHeld = false; if (mine && (state === 'play' || freeze < 0.6)) { const c = ctrl, sd = style === 'down', su = style === 'up'; kickOrQueue('through', 0, dir => strike(c, 'pass', () => { if (sd) passStyle = 'driven'; doThrough(c, kickDir(c, dir), null, su); passStyle = null; })); } }
     else { longHeld = false; input.press = !!on && !attacking; }
   } else if (kind === 'cross') {
     if (on && attacking && (state === 'play' || freeze < 0.6)) kickOrQueue('cross', 0, crossNow);
@@ -658,7 +660,7 @@ function action(kind, on, style = null) {
     else if (state === 'play' && !startTackle(ctrl)) queueAct('tackle');   // pulsado durante un tropiezo o al levantarse: entra al recuperarse
   } else if (kind === 'shootUp') {
     if (shootHeld && ball.owner === ctrl && ctrl.holdBall) { const c = ctrl; strike(c, 'shot', () => gkLong(c, inputDir(c)), true); logEvent('gk_punt', { by: c.name, human: 1 }); }   // portero: despeje largo de volea
-    else if (shootHeld && ball.owner === ctrl) { const c = ctrl, pw = Math.max(0.15, shootPow), az = input.z, ks = SHOT_STYLE[style] || 'normal'; kickOrQueue('shot', shootPow / 1.25, () => strike(c, 'shot', () => doShot(c, pw, az, ks))); }
+    else if (shootHeld && mine) { const c = ctrl, pw = Math.max(0.15, shootPow), az = input.z, ks = SHOT_STYLE[style] || 'normal'; kickOrQueue('shot', shootPow / 1.25, () => strike(c, 'shot', () => doShot(c, pw, az, ks))); }
     else if (passHeld && ball.owner === ctrl) action('passUp');
     shootHeld = false; shootPow = 0;
   }
@@ -1888,6 +1890,11 @@ function humanTick(dt) {
       else if (f.kind === 'through') doThrough(f.p, fd); else if (f.kind === 'shot') { readIn(); doShot(f.p, f.pow ?? Math.min(1, 0.3 + f.held * 1.25), input.z); } else doPass(f.p, fd, false); }
     else if (firstTime && (f.t <= 0 || f.p !== ctrl || ball.owner || (!f.loose && ball.target !== f.p))) firstTime = null;
   }
+  // v117: una carga es de quien la empezó: si le quitan el balón o cambia el jugador, se acaba (antes seguía cargando con el
+  // rival en posesión y, al recuperar el balón, el botón soltaba un tiro a tope que nadie había pedido)
+  if (!shootHeld && !passHeld && !longHeld) chargeP = null;
+  else if (!chargeP) chargeP = ctrl;
+  else if (state === 'play' && (ctrl !== chargeP || (ball.owner && ball.owner !== ctrl))) { shootHeld = passHeld = longHeld = false; shootPow = passPow = 0; chargeP = null; }
   if (shootHeld) { shootPow = Math.min(1, shootPow + dt * 1.25); }
   if (passHeld) { passPow = Math.min(1, passPow + dt * 1.3); }
   // armado visible de la pierna mientras la persona carga el tiro o el pase
@@ -2878,6 +2885,7 @@ function setIdleAI(on) { idleAI = on; const b = document.getElementById('autobad
 function idleTick(now) {
   const can = !online && (!navigator.webdriver || idleTest) && (state === 'play' || state === 'freeze') && mode !== 'train' && !tut && !autoplay && !shootout;
   const moving = Math.hypot(input.x || 0, input.z || 0) > 0.1;
+  if (moving || handsOn()) lastHumanT = now;   // mantener CONTENER, SPRINT o el pulgar quieto también es jugar (a los 3 s le quitaba el control)
   const want = can && !moving && now - lastHumanT > 3000;
   if (want !== idleAI) setIdleAI(want);
 }
@@ -3484,11 +3492,12 @@ let prevState = 'play';
 function clearInput(hard = false) {
   if (curSlot === 0) resetControls(!hard); else { input.x = input.z = 0; input.press = input.sprint = input.jockey = input.sprintBtn = false; }
   shootHeld=passHeld=false; shootPow=passPow=0;
-  for (const sl of slots) if (sl && sl !== slots[curSlot]) { sl.shootHeld = sl.passHeld = false; sl.shootPow = sl.passPow = 0; sl.firstTime = null; sl.actQ.clear(); }
-  firstTime = null; longHeld = false; actQ.clear(null, 'cleared', simT); for (const q of players) q.recvAssist = 0;   // ninguna acción en cola sobrevive a un saque, falta o pausa
+  // hard es algo de este móvil (pausa, aviso): lo que esté haciendo el otro jugador online no se toca
+  if (!hard) for (const sl of slots) if (sl && sl !== slots[curSlot]) { sl.longHeld = false; sl.shootHeld = sl.passHeld = false; sl.shootPow = sl.passPow = 0; sl.firstTime = null; sl.actQ.clear(); }
+  firstTime = null; longHeld = false; actQ.clear(null, 'cleared', simT); for (const q of players) if (!hard || q.team === curSlot) q.recvAssist = 0;   // ninguna acción en cola sobrevive a un saque, falta o pausa
 }
 addEventListener('blur',()=>{ clearInput(true); pauseGame(); });
-function pauseGame() { if (online && online.live) { $('pausem').classList.remove('hide'); return; } if (state !== 'play' && state !== 'freeze') return; clearInput(true); prevState = state; state = 'pause'; $('pausem').classList.remove('hide'); }
+function pauseGame() { if (online && online.live) { clearInput(true); $('pausem').classList.remove('hide'); return; } if (state !== 'play' && state !== 'freeze') return; clearInput(true); prevState = state; state = 'pause'; $('pausem').classList.remove('hide'); }
 $('restart-next').onclick=cycleRestartReceiver;
 $('restart-wall').onclick=()=>{ if (cycleWall()) buzz(15); };   // v79: barrera de 2 a 5
 $('pause').onclick = pauseGame;
@@ -3699,7 +3708,7 @@ setLowDetail(quality === 'baja');
 $('o-q').onclick = () => { setQuality(QUALS[(QUALS.indexOf(quality) + 1) % QUALS.length]); syncOpts(); };
 // v117: joystick (se guarda en 'gl_joy'; al cambiar de tipo, el editor recoloca el círculo)
 const cycleJoy = (k, list) => () => { setJoyOpts({ [k]: list[(list.indexOf(joyOpts()[k]) + 1) % list.length] }); applyLayout(); syncOpts(); };
-$('o-joy').onclick = cycleJoy('mode', JOY_MODES); $('o-sens').onclick = cycleJoy('sens', JOY_SENS); $('o-dead').onclick = cycleJoy('dead', JOY_DEAD); $('o-rim').onclick = cycleJoy('rim', [false, true]);
+$('o-joy').onclick = cycleJoy('mode', JOY_MODES); $('o-sens').onclick = cycleJoy('sens', JOY_SENS); $('o-dead').onclick = cycleJoy('dead', JOY_DEAD); $('o-scheme').onclick = cycleJoy('scheme', JOY_SCHEMES); $('o-rim').onclick = cycleJoy('rim', [false, true]);
 $('o-lay').onclick = () => { $('setm').classList.add('hide'); openLayoutEditor(() => go('setm')); };
 setupLayout();
 $('o-notif').onclick = async () => { await Native.setEnabled(!Native.on); syncOpts(); };
@@ -3804,7 +3813,7 @@ $('tut-skip').onclick = () => tutEnd(false);
 // ===================== ONLINE CONTRA UN AMIGO =====================
 // El anfitrión (quien crea la sala) lleva el equipo 0 y simula el partido; el invitado lleva el equipo 1, ve el campo
 // girado (su equipo ataca hacia delante en su pantalla) y sólo dibuja lo que llega del anfitrión, 20 veces por segundo.
-const ONLINE_ACTIONS = new Set(['passDown', 'passUp', 'shootDown', 'shootUp', 'long', 'cross', 'skill', 'switch', 'tackle', 'press', 'jockey']);
+const ONLINE_ACTIONS = new Set(['passDown', 'passUp', 'shootDown', 'shootUp', 'long', 'cross', 'skill', 'switch', 'tackle', 'press', 'jockey', 'cancel']);
 const onlineSync = createOnlineSync({ roster, ball, clamp });
 function hostSnap() {
   return onlineSync.snapshot({
@@ -3857,6 +3866,9 @@ function guestAction(kind, on, style) {
   let st = style;
   if (st && typeof st === 'object' && camRel && Number.isFinite(st.x)) { const x = st.x, z = st.z; st = { ...st, x: r2(x * camRel.rx + z * camRel.fx), z: r2(x * camRel.rz + z * camRel.fz) }; }
   online.net.send('ac', { k: kind, on: !!on, st: st == null ? null : st });
+  // PRESIÓN y CONTENER viajan con el joystick (cada 'in'): sin guardarlos aquí, el siguiente 'in' los apagaba en el anfitrión
+  const own = ball.owner && ball.owner === ctrl;
+  if (kind === 'long') input.press = !!on && !own; if (kind === 'cross') input.jockey = !!on && !own;
   if (kind === 'shootDown') { shootHeld = true; shootPow = 0; } else if (kind === 'shootUp') shootHeld = false;
   if (kind === 'passDown') { passHeld = true; passPow = 0; } else if (kind === 'passUp') passHeld = false;
 }
@@ -3877,6 +3889,7 @@ function hostIn(m) {
 }
 function hostAc(m) {
   if (!onlineHost() || !m || !ONLINE_ACTIONS.has(m.k)) return;
+  if (m.k === 'cancel') { if (typeof m.st === 'string') withSlot(1, () => cancelControl(m.st)); return; }
   let st = m.st;
   if (st && typeof st === 'object') st = { move: typeof st.move === 'string' ? st.move.slice(0, 12) : undefined, x: clamp(+st.x || 0, -1, 1), z: clamp(+st.z || 0, -1, 1) };
   else if (typeof st !== 'string') st = null;

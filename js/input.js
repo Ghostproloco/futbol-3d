@@ -10,13 +10,14 @@ const keyStyle = () => keys.KeyQ ? 'up' : keys.KeyF ? 'down' : keys.KeyE ? 'side
 // gesto al soltar un botón: deslizar el dedo fuera del punto donde se pulsó (> 26 px)
 // 8 direcciones agrupadas en 5: up, down, side (izq./der.), dup (diagonal arriba), ddown (diagonal abajo)
 export {GESTURE} from './gesture-guide.js';
-import {showControlGuide,hideControlGuide} from './gesture-guide.js';
+import {showControlGuide,hideControlGuide,setGuideScheme} from './gesture-guide.js';
 import { Stick, cleanJoy } from './stick.js';
+const DRIFT = 15;   // px/s
 const heldButtons=new Map();   // botón → { type, cancel, soft } mientras un dedo lo mantiene
 function showGesture(el,g){input.gesture=g?{btn:el.id,g}:null;showControlGuide(el,g);}
 // sector de 45º del gesto: arriba / abajo / lado / diagonal arriba / diagonal abajo (+ dirección en pantalla = mundo)
 const swipeStyle = (sx, sy, e) => {
-  const dx = e.clientX - sx, dy = e.clientY - sy, m = Math.hypot(dx, dy); if (m < 26) return null;
+  const dx = e.clientX - sx, dy = e.clientY - sy, m = Math.hypot(dx, dy); if (m < 26 || joyCfg.scheme === 'clasico') return null;   // clásico: deslizar no cambia la acción
   const a = Math.atan2(-dy, Math.abs(dx)) * 180 / Math.PI;   // -90 (abajo) .. 90 (arriba)
   const g = a > 67.5 ? 'up' : a > 22.5 ? 'dup' : a > -22.5 ? 'side' : a > -67.5 ? 'ddown' : 'down';
   lastGesture = { g, x: dx / m, z: dy / m }; return g;
@@ -36,7 +37,7 @@ export function setJoyOpts(o) {
   try { localStorage.setItem(JOY_KEY, JSON.stringify(joyCfg)); } catch (_) {}
   resetControls(); joyClass(); return joyOpts();
 }
-function joyClass() { document.body.classList.toggle('joy-dyn', joyCfg.mode === 'dinamico'); document.body.classList.toggle('joy-fijo', joyCfg.mode === 'fijo'); }
+function joyClass() { setGuideScheme(joyCfg.scheme === 'clasico'); document.body.classList.toggle('joy-dyn', joyCfg.mode === 'dinamico'); document.body.classList.toggle('joy-fijo', joyCfg.mode === 'fijo'); }
 
 // cb: { action(kind, on), pause(), active() -> bool, live() -> bool (balón en juego), touch() (primer toque: desbloquea el audio) }
 export function setupControls(cb) {
@@ -100,7 +101,7 @@ export function setupControls(cb) {
   const joyEnd = e => { if (e.pointerId === joy.id) joyRest(); };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) joyEl.addEventListener(ev, joyEnd);
   const bindBtn=(id,down,up)=>{
-    const el=$(id);let sx=0,sy=0,last=null,pointer=null;
+    const el=$(id);let sx=0,sy=0,last=null,pointer=null,downAt=0;
     function finish(e,cancel=false){
       if(pointer===null||(e&&e.pointerId!==pointer))return;
       const q=pointer;pointer=null;heldButtons.delete(id);try{el.releasePointerCapture(q);}catch(_){}el.classList.remove('down');input.gesture=null;hideControlGuide(id);
@@ -110,12 +111,18 @@ export function setupControls(cb) {
     el.addEventListener('pointerdown',e=>{
       if(e.button>0||!cb.active())return;
       if(pointer!==null){if(pointer!==e.pointerId)return;finish(null,true);}   // otro dedo en el mismo botón no cuenta; el mismo id otra vez = el anterior se perdió
-      e.preventDefault();cb.touch();sx=e.clientX;sy=e.clientY;last=e;pointer=e.pointerId;
+      e.preventDefault();cb.touch();sx=e.clientX;sy=e.clientY;last=e;pointer=e.pointerId;downAt=e.timeStamp;
       // soft: el juego se paró con el dedo puesto (sólo SPRINT lo aprovecha: sigue pulsado al reanudarse)
       heldButtons.set(id,{type:e.pointerType,cancel:()=>finish(null,true),rebase:()=>{sx=last.clientX;sy=last.clientY;input.gesture=null;}});el.classList.add('down');try{el.setPointerCapture(e.pointerId);}catch(_){}
       down&&down();showGesture(el,null);
     });
-    el.addEventListener('pointermove',e=>{if(e.pointerId===pointer){last=e;showGesture(el,swipeStyle(sx,sy,e));}});
+    el.addEventListener('pointermove',e=>{
+      if(e.pointerId!==pointer)return;
+      // SPRINT se mantiene muchos segundos y el pulgar se va corriendo poco a poco: el origen del gesto le sigue despacio
+      // (15 px/s), así esa deriva no acaba en un sombrero al soltar; un deslizamiento de verdad es mucho más rápido
+      if(id==='b-sprint'&&e.timeStamp-downAt>400){const dx=e.clientX-sx,dy=e.clientY-sy,m=Math.hypot(dx,dy),k=m>0?Math.min(1,DRIFT*Math.min(.25,Math.max(0,e.timeStamp-last.timeStamp)/1000)/m):0;sx+=dx*k;sy+=dy*k;}
+      last=e;showGesture(el,swipeStyle(sx,sy,e));
+    });
     el.addEventListener('pointerup',e=>finish(e));
     el.addEventListener('pointercancel',e=>finish(e,true));
     el.addEventListener('lostpointercapture',e=>finish(e,true));
@@ -135,6 +142,22 @@ export function setupControls(cb) {
   // SPRINT: mantener = correr; toque corto con balón = regate
   // arrastrar SPRINT en una dirección = regate especial (sombrero, amago, ruleta, elástica, caño)
   bindBtn('b-sprint', () => { input.sprintBtn = true; sprintAt = performance.now(); }, g => { input.sprintBtn = false; if (g) cb.action('skill', true, { move: g, x: lastGesture.x, z: lastGesture.z }); else if (performance.now() - sprintAt < 200) cb.action('skill'); });
+
+  // ---------- Botones del marcador con otro dedo puesto ----------
+  // El navegador sólo da 'click' al dedo que está solo: con el pulgar en el joystick, PAUSA, la táctica o el receptor del
+  // saque no respondían. Aquí se pulsan a mano; si además llega el click de verdad, se ignora (no cuenta dos veces).
+  let hud = null, made = null;
+  addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || !cb.active() || (joy.id === null && !heldButtons.size)) return;
+    const el = e.target.closest && e.target.closest('button:not(.b)'); if (el && el.id !== 'appealb') hud = { el, id: e.pointerId, x: e.clientX, y: e.clientY };   // appealb ya va con pointerdown
+  }, true);
+  addEventListener('pointercancel', e => { if (hud && hud.id === e.pointerId) hud = null; }, true);
+  addEventListener('pointerup', e => {
+    if (!hud || hud.id !== e.pointerId) return; const h = hud; hud = null;
+    if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 24 || !h.el.isConnected) return;
+    made = null; h.el.click(); made = { el: h.el, t: performance.now() };
+  });
+  addEventListener('click', e => { if (made && e.isTrusted && performance.now() - made.t < 700 && made.el.contains(e.target)) { made = null; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
   // ---------- Dedos perdidos ----------
   // La lista de toques del sistema manda: si un control cree que tiene un dedo y ya no está (una llamada, el centro de
@@ -160,6 +183,8 @@ export function setupControls(cb) {
 
 // Stick virtual (pruebas y entrenamiento guiado): mismo camino que el joystick táctil
 export function setStick(x, z) { joy.x = x; joy.y = z; joy.hold = null; }
+// ¿hay alguien tocando? (un dedo, una tecla o un botón del mando mantenidos, aunque no se muevan)
+export const handsOn = () => joy.id !== null || heldButtons.size > 0 || Object.values(keys).some(Boolean) || (pad.on && pad.prev.some(Boolean));
 // estado de los toques (pruebas)
 export const touchState = () => ({ joy: joy.id, hold: !!joy.hold, x: joy.x, z: joy.y, rim: stick.sprint, held: [...heldButtons.keys()], sprint: !!input.sprintBtn });
 
@@ -220,7 +245,9 @@ function padNav(dir) {
 }
 function pollPad() {
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
-  if (!gp) { if (pad.on) { pad.on = false; pad.x = pad.z = 0; pad.sprint = false; document.body.classList.remove('pad'); } return; }
+  if (!gp) { if (pad.on) {   // se apaga o se queda sin batería con un botón pulsado: ese botón ya no se va a soltar, así que se anula
+    for (const [i, id] of [[0, 'b-pass'], [1, 'b-shoot'], [2, 'b-cross'], [3, 'b-long']]) if (pad.prev[i]) CB?.cancel?.(id);
+    pad.prev = []; pad.rs = false; pad.on = false; pad.x = pad.z = 0; pad.sprint = false; document.body.classList.remove('pad'); } return; }
   if (!pad.on) { pad.on = true; document.body.classList.add('pad'); CB?.touch?.(); padToast('🎮 Mando conectado · ✕ pase · ○ tiro · □ centro · △ al hueco · R1 sprint · L1 cambio'); }
   const b = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
   const dz = v => Math.abs(v) < 0.18 ? 0 : v;
