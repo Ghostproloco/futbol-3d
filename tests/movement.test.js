@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moveVelocity, driveUser, bodyLoad, predictMove, MOVE, DRIB, carryLevel, carryDrag, touchSpeed, touchTravel, touchTime, touchKindOf, contactAt, runReach, interceptPoint, groundTravel, ROLL_DECEL, carryPeak } from '../js/engine.js';
+import { moveVelocity, driveUser, bodyLoad, predictMove, MOVE, DRIB, carryLevel, carryDrag, touchSpeed, touchTravel, touchTime, touchKindOf, contactAt, runReach, interceptPoint, groundTravel, ROLL_DECEL, carryPeak, defReaction, watchPose, seenPose } from '../js/engine.js';
 import { receptionPoint } from '../js/assistance.js';
 import { receivingVelocity } from '../js/motion.js';
 import { createOnlineSync } from '../js/online-sync.js';
@@ -133,4 +133,20 @@ test('v117 online: el invitado recibe el pie y el próximo toque, y no arrastra 
     Gu.receive(JSON.parse(JSON.stringify(H.snapshot(st)))); Gu.interpolate(1 / 60, () => {});
     assert.equal(guest.nextTouch, nt); assert.equal(guest.touchFoot, foot); assert.equal(guest.wantX, null); assert.equal(guest.aim, null); assert.equal(guest.cut, null);
   }
+});
+
+test('v117: el que defiende reacciona tarde a un recorte, pero no a una carrera recta', () => {
+  assert.ok(defReaction(90) < defReaction(60)); for (const d of [30, 60, 75, 90, 99]) inside(defReaction(d), 0.15, 0.3, `reacción con ${d}`);
+  const late = defReaction(75), o = mk(80, 6); let H, now = 0;
+  const run = (vx, vz, n) => { for (let i = 0; i < n; i++) { go(o, vx, vz); now += dt; H = watchPose(H, o, now); } return seenPose(H, now, late); };
+  const off = e => Math.hypot(e.x - o.x, e.z - o.z);
+  assert.ok(off(run(6, 0, 60)) < 0.05, 'en recto lo ve donde está');
+  const e = run(0, 6, Math.round(late * 60)); assert.ok(off(e) > 0.2 && e.vz < 1, `recién cortado aún lo ve seguir recto (${off(e).toFixed(2)} m)`);
+  assert.ok(off(run(0, 6, 60)) < 0.05, 'un segundo después ya lo tiene otra vez');
+  assert.ok(H.length <= 40, 'no guarda más de 0,6 s'); now += 5; assert.equal(watchPose(H, o, now).length, 1); assert.equal(watchPose(H, o, 0).length, 1);
+});
+
+test('v117: desde parado no se llega a rematar un centro tenso a 5,5 m, y sí a uno a la distancia que da runReach', () => {
+  const p = mk(75), T = 0.86, d = runReach(p, 0, 7.8, T); assert.ok(d < 3.5, `llega a ${d.toFixed(2)} m`);
+  let t = 0; while (t < T) { go(p, 7.8, 0, false); t += dt; } assert.ok(Math.abs(p.x - d) < 0.35, `corre ${p.x.toFixed(2)} m, la cuenta dice ${d.toFixed(2)}`);
 });

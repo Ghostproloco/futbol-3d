@@ -1,7 +1,7 @@
 import { airContest, passLane, supportSlots, assignSlots, escapeShadow, boxSpots } from './support.js';
 import { crossing, keeperAbility, planSave } from './keeper.js';
 import { footPoint, tackleContact, TACKLE } from './contact.js';
-import { shapeTarget, TACTICS } from './engine.js';
+import { shapeTarget, TACTICS, defReaction, watchPose, seenPose } from './engine.js';
 import { receivingVelocity } from './motion.js';
 
 export const DIFFS = [
@@ -482,7 +482,7 @@ export function createPlayerAI(match) {
     if (ch.press === p) {
       if (o && aiTackle(p, o, dt)) return;
       if (o) { // entra por delante (lado de su portería), sin lanzarse por detrás
-        const od = Math.hypot(o.x - p.x, o.z - p.z);
+        const od = Math.hypot(o.x - p.x, o.z - p.z), e = seen(p, o);
         // v50: el portador casi parado tapando el balón con el cuerpo: lo rodea hacia el lado del balón (antes se quedaba
         // pegado a su espalda 8 s sin entrar). Va por el lado en el que ya está, hasta quedar por delante del balón.
         if (od < 3 && Math.hypot(o.vx, o.vz) < 1.5) {
@@ -497,13 +497,13 @@ export function createPlayerAI(match) {
         // v70: perseguidor por detrás o al costado, a menos de 4 m de quien conduce rápido: en vez de seguir apuntando a un
         // punto por delante (al que no llega nunca), esprinta hombro con hombro hacia el balón para quedar a la par y meter
         // el pie por el lado del balón. Antes iba 6-8 s a 2-3 m detrás sin entrar.
-        const ov = Math.hypot(o.vx, o.vz);
+        const ov = Math.hypot(e.vx, e.vz);
         if (od < 4 && ov > 3 && Math.hypot(-d * HL - o.x, o.z) > 19 && match.simT - (o.skillAt ?? -99) > 1.6) {   // no dentro del área (penalti) ni justo tras un regate (premia superarle)
-          const ux = o.vx / ov, uz = o.vz / ov, rx = p.x - o.x, rz = p.z - o.z, along = rx * ux + rz * uz;
+          const ux = e.vx / ov, uz = e.vz / ov, rx = p.x - e.x, rz = p.z - e.z, along = rx * ux + rz * uz;
           if (along < 0.6) {
             const lat = rx * -uz + rz * ux, side = Math.sign(lat) || 1;
             const lead = 0.35 + clamp(-along, 0, 3) * 0.12;
-            steer(p, ball.x + o.vx * lead - uz * side * 0.55, ball.z + o.vz * lead + ux * side * 0.55, 7.2 * sm, dt); return;
+            steer(p, ball.x + e.x - o.x + e.vx * lead - uz * side * 0.55, ball.z + e.z - o.z + e.vz * lead + ux * side * 0.55, 7.2 * sm, dt); return;
           }
         }
         // v62: superado (el portador ya está entre él y su portería y corre hacia ella): esprint de recuperación (sólo si es el último)
@@ -511,8 +511,8 @@ export function createPlayerAI(match) {
         if ((p.x - o.x) * d > -0.3 && -o.vx * d > 2 && !match.teams[p.team].some(q => q !== p && q.role !== 'GK' && q.x * d < o.x * d - 1)) { steer(p, o.x + o.vx * 0.5 - d * 1.0, o.z + o.vz * 0.5, 7.7 * sm, dt); return; }
         // v53: CONTENER. Si el portador cruza de lado (hacia dentro o hacia fuera), se adelanta a su camino en vez de
         // perseguirlo por el costado: con el balón pegado al pie hay que taparle el paso.
-        const zl = Math.abs(o.vz) > 1.5 * Math.abs(o.vx) ? 0.3 + Math.min(0.45, od / 10) : 0.3;   // sólo si cruza de lado (no si encara hacia la portería)
-        steer(p, o.x + o.vx * 0.3 - d * (0.9 + k), o.z + o.vz * zl, (k > 0.4 ? 7.6 : 6.2) * sm, dt);
+        const zl = Math.abs(e.vz) > 1.5 * Math.abs(e.vx) ? 0.3 + Math.min(0.45, od / 10) : 0.3;   // sólo si cruza de lado (no si encara hacia la portería)
+        steer(p, e.x + e.vx * 0.3 - d * (0.9 + k), e.z + e.vz * zl, (k > 0.4 ? 7.6 : 6.2) * sm, dt);
       } else chase(p, 7.8 * sm, dt);
       return;
     }
@@ -646,6 +646,11 @@ export function createPlayerAI(match) {
   // v117: a por el balón suelto, corriendo hasta el punto de encuentro (steer empieza a frenar a 2,5 m: con la aceleración
   // real llegaba 0,3 s tarde y el balón ya había pasado)
   function chase(p, v, dt) { const q = receivingVelocity(p, chasePoint(p), v); accel(p, q.x, q.z, dt); }
+
+  // v117: lo que el que presiona VE del conductor: lo que hacía hace `t` segundos, suponiendo que sigue recto. En carrera recta
+  // es exactamente donde está; en un recorte o una frenada, el defensa sigue un instante hacia donde iba. Antes copiaba el
+  // cambio de dirección en el mismo fotograma: con el giro real (0,4 s) ningún recorte con el stick servía (0 de 20)
+  const seen = (p, o) => seenPose(o._seen = watchPose(o._seen, o, match.simT), match.simT, defReaction(st(p, 'def')) + (p.team === 1 ? match.diff.react : 0.05));
 
   // Quién presiona, quién cubre y quién ofrece apoyo
   function pickChasers(team) {

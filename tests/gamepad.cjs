@@ -38,7 +38,8 @@ try {
  const after=await p.evaluate(n=>{const c=__game.players.find(q=>q.name===n);return {x:c.x,z:c.z};},before.n);
  assert.ok(Math.hypot(after.x-before.x,after.z-before.z)>1.5,'el stick mueve');
  // L1 cambia de jugador cuando no tienes el balón
- await p.evaluate(()=>{const g=__game,o=g.players.find(q=>q.team===1&&q.role==='MF');g.takeBall(o);});
+ // (lab.takeBall pone el balón a los pies del rival; antes se le daba la posesión a 35 m con el balón aún en los pies de tu jugador)
+ await p.evaluate(()=>{const g=__game,o=g.players.find(q=>q.team===1&&q.role==='MF');g.lab.takeBall(o);});
  const n0=await p.evaluate(()=>__game.ctrl.name);await tap(4);const n1=await p.evaluate(()=>__game.ctrl.name);
  assert.notEqual(n0,n1,'L1 cambia de jugador');
  // OPTIONS pausa

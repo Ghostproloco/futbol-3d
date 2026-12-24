@@ -46,7 +46,7 @@ import * as Blitz from './blitz.js';
 import { Admin, adminTest } from './admin.js';
 import { connect as netConnect, newCode, cleanCode } from './online.js';
 import { createOnlineSync, roundOnline as r2 } from './online-sync.js';
-import { moveVelocity, driveUser, bodyLoad, predictMove, DRIB, techniqueOf, carryLevel, contactAt, carryDrag, touchSpeed, touchTravel, touchTime, carryPeak, touchKindOf, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
+import { moveVelocity, driveUser, bodyLoad, predictMove, runReach, DRIB, techniqueOf, carryLevel, contactAt, carryDrag, touchSpeed, touchTravel, touchTime, carryPeak, touchKindOf, TACTICS, groundPassSpeed, groundTravel, travelTime, segmentDistance, ROLL_DECEL, interceptPoint } from './engine.js';
 import { skinReady, setSkinBall } from './skinned.js';
 import { INTRO_T, presentStep, presentCam, introPhase, WATER_T, waterStep, waterCam } from './presentation.js';
 import { buildTrophy, createShow, trophyStep, TROPHY_T, showDraw } from './europa.js';
@@ -1027,17 +1027,24 @@ function passTo(p, t, lofted) {
     }
     // el aire frena el balón (×e^(−0,08·t), ver ballPhysics): el golpeo lo compensa para que caiga donde se apunta.
     // Antes h = d/T y un envío de 50 m caía ~5 m corto, por delante del receptor y a merced del rival.
-    const h = Math.max(d * 0.08 / (1 - Math.exp(-0.08 * T)), 7);
+    // centro a la cabeza: el balón baja a 1,75 m en el momento th, a una fracción f del camino. v117: se manda lo justo de largo para
+    // que ese punto quede donde el rematador puede estar entonces corriendo de verdad (antes tenía que hacer 5,5 m en 0,9 s desde
+    // parado: llegaba 0,35 s tarde y no había ni un remate de cabeza en 36 centros)
+    let head = null, sc = 1;
+    // a la cabeza sólo si remata a menos de 12 m: desde más lejos el cabezazo no lleva fuerza y es mejor ponérsela al pie
+    if (isCross && Math.random() < 0.7 && Math.hypot(dirOf(p.team) * HL - tx, tz) < 12) for (let k = 0; k < 6; k++) {
+      const vy0 = G * T / 2, disc = vy0 * vy0 - 2 * G * 1.75; if (disc <= 0) { T += 0.1; continue; }
+      const th = (vy0 + Math.sqrt(disc)) / G, f = clamp(th / T, 0.6, 0.97), run = runReach(t, clamp(-(t.vx * dx + t.vz * dz) / d, -7, 7), 7.8 * spd(t), th - 0.08);
+      sc = clamp((d - Math.max(0, run)) / (d * f), 1, 1 / f); head = { f: f * sc, th };
+      if (d * sc / T <= 24) break; T += 0.08;   // a más de 24 m/s no es un centro: más alto y con más tiempo
+    }
+    const h = Math.max(d * sc * 0.08 / (1 - Math.exp(-0.08 * T)), 7);
     kick(p, dx / d * h, G * T / 2, dz / d * h, 0.7);
     // el receptor ataca el punto de caída (como en las jugadas a balón parado), no la trayectoria por arriba
     t.runTo = { x: tx, z: tz, t: T + 0.3 };
     // centro: el rematador ataca el balón en el aire, donde baja a la altura de la cabeza (antes esperaba a que cayera y
     // la controlaba con el pie o el pecho, y casi no había remates de cabeza)
-    if (isCross && Math.random() < 0.7) {
-      const vy0 = G * T / 2, disc = vy0 * vy0 - 2 * G * 1.75;
-      if (disc > 0) { const th = (vy0 + Math.sqrt(disc)) / G, f = clamp(th / T, 0.6, 0.97);
-        t.runTo = { x: ball.x + (tx - ball.x) * f, z: ball.z + (tz - ball.z) * f, t: th + 0.2 }; t.wantHeader = th + 0.3; }
-    }
+    if (head) { t.runTo = { x: ball.x + (tx - ball.x) * head.f, z: ball.z + (tz - ball.z) * head.f, t: head.th + 0.2 }; t.wantHeader = head.th + 0.3; }
     const dd = dirOf(p.team);
     if (Math.abs(p.z) > 18 && t.x * dd > HL - 20 && Math.abs(t.z) < 16) Sound.say('cross', 1);
     else if (d > 32) Sound.say('longball', 1);
@@ -2260,7 +2267,7 @@ function tackles(dt) {
       // a quien le roban queda desequilibrado un momento: antes podía meter el pie al instante y recuperarla en el mismo
       // segundo (visto en la transición: robo, contrarrobo y robo sin que nadie pudiera salir)
       // v115: sin stun > 0,25 (eso pone la animación de golpe en el pecho y parecía caerse sentado por un toque al balón)
-      if (o) { o.recoverT = Math.max(o.recoverT || 0, ROBBED); o.balanceT = Math.max(o.balanceT || 0, 0.4); }
+      if (o) { o.recoverT = Math.max(o.recoverT || 0, 0.6); o.balanceT = Math.max(o.balanceT || 0, 0.4); }
       logEvent('steal', { by: p.name, team: p.team, kind, victim: o ? o.name : null, footD: +r.dBall.toFixed(2), contact: 'ball', ballD: +Math.hypot(p.x - ball.x, p.z - ball.z).toFixed(2) });
       Sound.kick(0.35); if (p === ctrl || Math.random() < 0.4) Sound.say('tackle', 1);
       if (p.role === 'GK' && Math.hypot(ball.x - p.x, ball.z - p.z) < 1.6) { ball.vx *= 0.2; ball.vz *= 0.2; }
@@ -2308,13 +2315,10 @@ function loseTo(o, q, speed, kind) {
   const L = Math.hypot(ball.x - o.x, ball.z - o.z) || 1, ux = (q.x - o.x), uz = (q.z - o.z), M = Math.hypot(ux, uz) || 1;
   ball.owner = null; ball.noPick = o; ball.noPickT = 0.35; ball.target = null; ball.last = q.team; ball.lastTouch = q;
   ball.vx = ux / M * 1.2 + q.vx * 0.6 + (ball.x - o.x) / L * 0.5; ball.vz = uz / M * 1.2 + q.vz * 0.6 + (ball.z - o.z) / L * 0.5; ball.vy = 0.25;
-  o.cw = 0; o.duelT = 0; o.recoverT = Math.max(o.recoverT || 0, ROBBED); o.skillT = 0; o.skillV = null;
+  o.cw = 0; o.duelT = 0; o.recoverT = Math.max(o.recoverT || 0, 0.6); o.skillT = 0; o.skillV = null;
   logEvent('steal', { by: q.name, team: q.team, kind, victim: o.name, contact: kind === 'block' ? 'legs' : 'shoulder' });
   if (o === ctrl) buzz(35); Sound.fx('thud', 0.4);
 }
-// s que tarda en poder meter el pie otra vez el que acaba de perder el balón. v117: 0,6 -> 1,0: arrancar ya cuesta y en 0,6 s
-// el que robaba sólo se había ido 2 m (antes más de 3): se lo volvían a quitar 5 veces por partido en vez de 1
-const ROBBED = 1;
 const CARRY_MIN = 0.36;   // balón pegado al pie (evadeChance mide el hueco desde aquí)
 // v97: toque animado con el pie de verdad (IK en js/skinned.js): dura TAP_DUR y el contacto cae TAP_LEAD después de empezar
 const TAP_DUR = 0.22, TAP_LEAD = 0.11;   // el pico de la pierna (sin(π·t)) cae justo a la mitad: en el contacto
@@ -2436,10 +2440,12 @@ function carryBall(o, dt, speed, dx, dz, distance) {
     }
     if (Math.abs(latS) > 0.4 && Math.abs(latS) < 1.15 && along > -0.7 && along < 0.9 && speed > 2.5 && qs > 2.5 && (o.vx * q.vx + o.vz * q.vz) / (speed * qs) > 0.6) {   // corriendo a la par (misma dirección)
       duel = true; o.duelT = (o.duelT || 0) + dt; o.duelSide = Math.sign(latS); q.duelSide = -Math.sign(latS); q.duelK = o.duelK = 0.25;
-      const d = (strengthOf(o) - strengthOf(q)) / 40, ux = rx / dq, uz = rz / dq;
-      // empujón: el más débil se desplaza; los dos pierden algo de velocidad
+      const d = (strengthOf(o) - strengthOf(q)) / 40, sl = Math.sign(latS), ux = -mz * sl, uz = mx * sl;   // de lado respecto a la carrera
+      // empujón: el más débil se desplaza; los dos pierden algo de velocidad. v117: el hombro empuja de LADO. Antes empujaba en la
+      // línea entre los dos cuerpos: con el rival medio metro por delante frenaba 2,7 m/s² y, con la aceleración real, los dos
+      // acababan andando (de 5,4 a 3,3 m/s en medio segundo con el stick y el esprint a tope)
       q.vx += ux * (0.6 + d) * 3 * dt; q.vz += uz * (0.6 + d) * 3 * dt; o.vx -= ux * (0.6 - d) * 3 * dt; o.vz -= uz * (0.6 - d) * 3 * dt;
-      o.vx *= 1 - 0.25 * dt; o.vz *= 1 - 0.25 * dt;
+      o.vx *= 1 - 0.12 * dt; o.vz *= 1 - 0.12 * dt;
       if (o.duelT > 0.7) {
         // v114: con probabilidad (antes era un umbral fijo: con 60 de regate contra 75 de defensa lo perdía SIEMPRE y con 75
         // NUNCA). Con poca desventaja no pasa nada (como antes: el ejercicio Conducción, extremo de 84 contra lateral de 85

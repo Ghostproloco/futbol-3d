@@ -277,3 +277,17 @@ export function interceptPoint(ball, p, vmax, g = 9.8, react = 0.05, reach = 0.6
   }
   const q = at(Math.min(tEnd, 5)); return { ...q, t: Math.min(tEnd, 5) };
 }
+
+// v117: tiempo de reacción del que defiende al conductor (s): 0,16 con 99 de defensa, 0,21 con 75, 0,24 con 60
+export const defReaction = def => clamp(0.36 - def / 500, 0.15, 0.3);
+// últimos 0,6 s del conductor; vuelve a empezar si se dejó de mirar o si el reloj retrocede (otro partido)
+export function watchPose(H, o, now) {
+  if (!H || !H.length || now - H[H.length - 1].t > 0.1 || now < H[H.length - 1].t) H = [];
+  if (!H.length || H[H.length - 1].t < now) { H.push({ t: now, x: o.x, z: o.z, vx: o.vx, vz: o.vz }); while (now - H[0].t > 0.6) H.shift(); }
+  return H;
+}
+// dónde lo ve quien reacciona en `late` segundos: lo de hace ese rato, suponiendo que sigue recto
+export function seenPose(H, now, late) {
+  let h = H[0]; for (let i = H.length - 1; i >= 0; i--) if (H[i].t <= now - late) { h = H[i]; break; }
+  const k = now - h.t; return { x: h.x + h.vx * k, z: h.z + h.vz * k, vx: h.vx, vz: h.vz };
+}
